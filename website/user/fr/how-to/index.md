@@ -47,6 +47,7 @@ raisons d’une recette, lisez la page correspondante de la section
 
 ## Structure de l’application
 
+- [Construire une application avec des modules de fonctionnalité](build-an-application.md) : contrôleurs et modules de routes regroupés en modules, `hecate.respond`, problèmes, démarrage.
 - [Tester une application](test-an-application.md) : cas de test, démarrage de l’application avec des fakes, client
   en processus, couverture de routes, valeurs générées et propriétés avec réduction.
 
