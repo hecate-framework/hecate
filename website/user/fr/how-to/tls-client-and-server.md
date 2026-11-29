@@ -3,7 +3,7 @@ description: Ouvrir des connexions TLS avec le magasin de confiance du système 
 hecate: "0.x"
 lua: "5.5"
 order: 2
-source_revision: f1f3b5e
+source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Client et serveur TLS
@@ -14,7 +14,7 @@ hecate 0.x et Lua 5.5. Il suppose que vous savez
 [vous connecter et servir en TCP](connect-and-serve-over-tcp.md).
 
 TLS est fourni par [rustls](https://github.com/rustls/rustls) dans un module natif. Compilez-le
-une fois avec `lua tools/run.lua build-native`. Sans lui, `net.tls.available()` renvoie `false`
+une fois avec `lua tools/run.lua build-native net`. Sans lui, `net.tls.available()` renvoie `false`
 et la raison, et chaque appel TLS lève `TlsError` avec `context.reason` valant
 `"native_missing"`.
 
@@ -83,14 +83,28 @@ reactor.run(function()
 end)
 ```
 
-`system_roots = false` exige `ca_pem`. Le client termine la conversation avec `shutdown()`, qui
-envoie `close_notify`. Voir [Fermer un flux TLS](#close-a-tls-stream).
+`system_roots = false` exige `ca_pem`.
 
-Pour vous connecter plusieurs fois avec les mêmes options, construisez la configuration une fois
-avec `net.tls.client_config(options)` et passez-la comme `tls_config`. Elle exclut les autres
-options TLS. Sans elle, `connect_tls` construit une configuration à chaque appel. Le chargement
-du magasin du système est la partie coûteuse : mettez-la en cache quand vous vous connectez
-souvent.
+Le client termine la conversation avec `shutdown()`, qui envoie `close_notify`. Voir
+[Fermer un flux TLS](#close-a-tls-stream).
+
+### Réutiliser une configuration
+
+Construire une configuration de client charge le magasin du système, ce qui est la partie coûteuse. Avec la confiance
+par défaut (racines du système, ni `ca_pem` ni certificat client), `connect_tls` construit cette configuration une fois
+par liste ALPN et la réutilise. Avec toute autre option de confiance, il construit une nouvelle configuration à chaque
+appel.
+
+Pour vous connecter plusieurs fois avec de telles options, construisez la configuration une fois avec
+`net.tls.client_config(options)` et passez-la comme `tls_config` :
+
+```lua
+local config = net.tls.client_config({ ca_pem = ca, system_roots = false })
+local stream <close> = net.connect_tls(host, port, { tls_config = config })
+```
+
+`tls_config` ne peut pas être combiné avec `ca_pem`, `system_roots`, `cert_pem`, `key_pem` ni `alpn` : ceux-ci
+appartiennent à la configuration.
 
 ## Servir en TLS
 
@@ -112,16 +126,19 @@ cette seule connexion et prend possession du flux : si la poignée de main éch
 fermé.
 
 > [!TIP] Démarrer la poignée de main dans une coroutine
-> N’exécutez jamais la poignée de main dans la boucle d’acceptation elle-même. Un client qui se
-> connecte puis ne dit rien bloquerait tous les autres. Démarrez une coroutine par connexion avec
-> `fork` et exécutez-y `tls.accept`. La poignée de main est de toute façon bornée par
-> `handshake_timeout`, qui vaut 10 secondes par défaut. Passez `{ handshake_timeout = 5 }` comme
-> troisième argument pour la changer. À l’expiration, le flux est fermé et
-> `DeadlineExceededError` est levée.
+> N’exécutez jamais la poignée de main dans la boucle d’acceptation elle-même. Un client qui se connecte puis ne dit
+> rien bloquerait tous les autres clients pendant jusqu’à 60 secondes. Démarrez une coroutine par connexion avec `fork`
+> et exécutez-y `tls.accept`.
 
-L’exemple ci-dessous négocie un protocole applicatif avec ALPN (Application-Layer Protocol
-Negotiation, RFC 7301). Le serveur propose `echo` ; le client le demande ; chaque côté lit le
-résultat avec `stream:alpn()`.
+La poignée de main est de toute façon bornée par `handshake_timeout`. Il vaut 60 secondes par défaut pour `tls.accept`,
+et 10 pour `connect_tls` et `tls.connect`. Passez `{ handshake_timeout = 5 }` comme troisième argument de `tls.accept`
+pour le changer. À l’expiration, le flux est fermé et `DeadlineExceededError` est levée.
+
+### Négocier un protocole
+
+ALPN (Application-Layer Protocol Negotiation, RFC 7301) permet aux deux côtés de s’accorder sur un protocole applicatif
+pendant la poignée de main. Dans l’exemple ci-dessous, le serveur propose `echo` et le client le demande. Chaque côté
+lit le résultat avec `stream:alpn()`.
 
 <!-- example: packages/net/examples/hecate.net.tls.accept.lua -->
 ```lua
@@ -227,9 +244,17 @@ reactor.run(function()
 end)
 ```
 
-> [!NOTE]
-> Le serveur ne vérifie pas la révocation des certificats clients : il ne configure aucune liste de
-> révocation.
+### Contrôler la révocation
+
+Sans `client_crl_pem`, le serveur ne contrôle pas la révocation des certificats clients.
+
+Pour rejeter un certificat client révoqué, passez une ou plusieurs listes de révocation de certificats (PEM) dans
+`client_crl_pem`, avec `client_ca_pem`. Les limites :
+
+- Une autorité intermédiaire a besoin de sa propre liste dans la même chaîne PEM. Sans elle, les certificats que cette
+  autorité a émis sont refusés : un statut de révocation inconnu est refusé.
+- L’expiration d’une liste n’est pas appliquée.
+- Les listes sont lues une seule fois. Construisez une nouvelle configuration pour en charger une plus récente.
 
 ## Fermer un flux TLS {#close-a-tls-stream}
 
@@ -261,6 +286,9 @@ type d’échec quand il est reconnu :
 | `transport_ended` | Le transport s’est terminé pendant la poignée de main. |
 | `stalled` | La session TLS n’a plus progressé. |
 | `native_missing` | Le module TLS natif n’est pas compilé. |
+
+Dans l’exemple ci-dessous, le client fait confiance à une autre autorité que celle qui a signé le certificat du serveur.
+
 
 <!-- example: packages/net/examples/hecate.net.TlsError.lua -->
 ```lua
