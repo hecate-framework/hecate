@@ -3,7 +3,7 @@ description: Le générateur de documentation des projets utilisateurs : la conf
 hecate: "0.x"
 lua: "5.5"
 order: 3
-source_revision: 57ace85c67235547aa716c4fcac0d2c745f00057
+source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 <!-- Page de référence rédigée à la main (non générée) : à garder alignée sur packages/doc/README.md. -->
@@ -183,7 +183,7 @@ la barre latérale. Sans elle, la page courante est signalée par une graisse pl
 Un chemin doit être relatif, sans `..`, schéma ni requête. Un fichier absent de `public/` fait échouer la construction
 avec une `BuildError`. Les marques de hecate ne sont jamais recolorées. Le remplacement des gabarits n’est pas proposé.
 Chaque propriété, ce qu’elle affecte et comment livrer vos propres polices se trouvent dans
-Jetons de thème.
+[Jetons de thème](theme-tokens.md).
 
 Exemple de `public/theme.css`, avec une variante sombre (l’ensemble sombre est écrit deux fois : pour la préférence du
 système et pour le bouton de bascule) :
