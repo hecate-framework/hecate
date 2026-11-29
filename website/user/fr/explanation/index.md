@@ -13,6 +13,7 @@ Ces pages expliquent comment hecate fonctionne et pourquoi il est conçu ainsi. 
 pas de recettes : les [guides pratiques](../how-to/index.md) en donnent.
 
 - [La vie d’une requête](life-of-a-request.md) : de la connexion lue par le réacteur à la réponse écrite.
+- [Le modèle objet](object-model.md) : classes, traits, interfaces, finalisation, classes-valeurs et erreurs.
 - [Le modèle de transport](transport-model.md) : flux, suspension plutôt que rappels,
   contre-pression, fermeture partielle, tampons et annulation.
 - [Confiance TLS et valeurs par défaut de sécurité](tls-trust-and-security.md) : pourquoi le

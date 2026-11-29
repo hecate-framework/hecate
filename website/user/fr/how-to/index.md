@@ -24,6 +24,9 @@ raisons d’une recette, lisez la page correspondante de la section
 - [UDP, sockets Unix, tubes nommés et DNS](udp-pipes-and-dns.md) : les transports autres que TCP.
 - [Lancer des processus enfants et se passer des connexions](run-processes-and-pass-connections.md) :
   `run_process`, `spawn`, le tube de messages et le transfert d’une connexion à un enfant.
+- [Déléguer le travail lié au processeur au groupe de fils](offload-cpu-bound-work.md) : `reactor.offload`, fonctions
+  autonomes, valeurs qui traversent, erreurs, annulation et taille du groupe.
+- [Concurrence](concurrency.md) : fork et join, portées, select, échéances, canaux, et un mutex pour l’état partagé.
 
 ## HTTP
 
@@ -46,5 +49,7 @@ raisons d’une recette, lisez la page correspondante de la section
 
 - [Encoder et décoder du JSON](encode-and-decode-json.md) : entiers et flottants, `null`, tableaux
   vides, sortie canonique et erreurs de décodage.
+- [Normaliser des chaînes Unicode](normalise-unicode-strings.md) : comparer des noms en forme de normalisation C,
+  décomposer, lire les erreurs, connaître et changer la version d’Unicode.
 - [Journaliser des enregistrements structurés](log-structured-records.md) : gravités, contexte,
   puits, secrets et limites de volume.

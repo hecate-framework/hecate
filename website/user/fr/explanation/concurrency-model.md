@@ -11,7 +11,7 @@ source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 Cette page explique comment hecate exécute de nombreux calculs à la fois dans un seul processus, et les règles qui
 les gardent sûrs. Elle est écrite pour hecate 0.x et Lua 5.5. Les décisions sont l’ADR 0002 (libuv par luv) et
 l’ADR 0003 (concurrence transparente et structurée). Pour les recettes, lisez
-[Concurrence](../../../../user/en/how-to/concurrency/).
+[Concurrence](../how-to/concurrency.md).
 
 ## Un réacteur, de nombreuses coroutines
 
@@ -128,7 +128,7 @@ valeur qui traverse, et des modules natifs tous sûrs vis-à-vis des fils.
 
 La seule exception est `reactor.offload`, pour le travail lié au processeur : une fonction autonome s’exécute dans
 un état Lua séparé sur le groupe de fils de libuv, et ses arguments et résultats sont copiés. Voir
-[Déléguer le travail lié au processeur au groupe de fils](../../../../user/en/how-to/offload-cpu-bound-work/).
+[Déléguer le travail lié au processeur au groupe de fils](../how-to/offload-cpu-bound-work.md).
 
 ## Tests
 
@@ -138,7 +138,7 @@ donnent chaque fois le même résultat.
 
 ## Voir aussi
 
-- [Concurrence](../../../../user/en/how-to/concurrency/)
+- [Concurrence](../how-to/concurrency.md)
 - [Le modèle de transport](transport-model.md)
 - [Échéances et annulation sur les flux](../how-to/deadlines-and-cancellation.md)
 - Référence : [`hecate.reactor`](../reference/reactor/index.md)

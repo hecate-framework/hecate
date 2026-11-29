@@ -241,5 +241,5 @@ Dans les messages et le `context`, une interface est montrée par son nom.
 
 ## Voir aussi {#see-also}
 
-- [Concurrence](../../../../user/en/how-to/concurrency/) : les services scoped comme moyen d’éviter l’état partagé.
+- [Concurrence](concurrency.md) : les services scoped comme moyen d’éviter l’état partagé.
 - Référence : [`hecate.container`](../reference/container/index.md)
