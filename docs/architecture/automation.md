@@ -139,8 +139,9 @@ Rules:
   move to the newest release that runs on Node 24; when there is none, pin the commit of the default branch that
   declares Node 24 (commit SHA, with the reason in the comment) or replace the action by a few lines of our own. (Owner,
   2026-11-25; audit of that day: `ilammy/msvc-dev-cmd` v1.13.0 declared `node20` with no later release, so the local
-  composite action `.github/actions/msvc-env` replaces it; `EndBug/label-sync` v2.3.3 declared `node20`, so
-  `labels.yml` pins the commit of its default branch that declares `node24`, back to a release tag when one is out.)
+  composite action `.github/actions/msvc-env` replaces it; `EndBug/label-sync` v2.3.3 declared `node20`; the commit of its default branch that declares `node24` failed
+  with an empty error on the first run on `main` (run 45827400252), so `labels.yml` creates the labels with the `gh` CLI
+  of the runner, from a few lines of our own.)
 - Licences: the Rust crates must be permissive (`deny.toml`), so that Hecate stays MIT; any other
   licence fails CI and the project owner decides. Dependabot also watches the Rust crates of the
   native modules (`.github/dependabot.yml`).
