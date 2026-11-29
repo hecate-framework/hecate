@@ -3,22 +3,37 @@ description: Déclarer des schémas avec hecate.schema, valider et convertir des
 hecate: "0.x"
 lua: "5.5"
 order: 7
-source_revision: 73912587a7b3ba66207e40b62b745ba832ae80f8
+source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Valider des valeurs avec des schémas
 
-Ce guide montre comment déclarer un [schéma](../reference/glossary.md#types-and-validation) (*schema*), valider une valeur
-contre lui, convertir les textes d’une requête, construire des instances de vos classes et émettre le document JSON
-Schema correspondant avec `hecate.schema`. Il est écrit pour hecate 0.x et Lua 5.5. Pour comprendre pourquoi les
-schémas fonctionnent ainsi, lisez [Schémas et contrats](../explanation/schemas-and-contracts.md).
+Ce guide montre comment déclarer un [schéma](../reference/glossary.md#types-and-validation) (*schema*) avec
+`hecate.schema`, et quoi en faire. Un schéma est la déclaration d’un type : une seule valeur qui valide, convertit et
+décrit les données de votre API. Le guide est écrit pour hecate 0.x et Lua 5.5.
+
+Il couvre, dans l’ordre :
+
+- valider une valeur et rapporter ce qui ne va pas ;
+- donner son schéma à une classe, et construire des instances de cette classe ;
+- représenter une instance dans une réponse ;
+- émettre le document JSON Schema 2020-12 correspondant ;
+- les constructions qui demandent de l’attention : chaînes, nombres, tables associatives, énumérations, unions et noms.
+
+Pour comprendre pourquoi les schémas fonctionnent ainsi, lisez [Schémas et contrats](../explanation/schemas-and-contracts.md).
+Chaque constructeur, option et code de violation est listé dans
+[Mots-clés et formats de schéma](../reference/schema-keywords-and-formats.md).
 
 ## Déclarer et valider
 
-Un schéma est une valeur immuable construite à partir de constructeurs (`string`, `integer`, `object`, `array`,
-`optional`, `union`, ...) avec des raffinements comme options. `validate` collecte toutes les
-[violations](../reference/glossary.md#types-and-validation) (*violations*) ; le `path` de chacune est un JSON Pointer
-de la RFC 6901.
+Un schéma est une valeur immuable. Vous le construisez à partir de constructeurs comme `string`, `integer`, `object`,
+`array`, `optional` et `union`. Leurs options sont des raffinements : `integer` avec `minimum = 0` est un
+[type raffiné](../reference/glossary.md#types-and-validation) (*refinement type*), un type de base restreint par un
+prédicat.
+
+`validate` vérifie une valeur par rapport au schéma et collecte chaque
+[violation](../reference/glossary.md#types-and-validation) (*violation*), une raison pour laquelle la valeur n’est pas
+conforme. Le `path` de chaque violation est un JSON Pointer de la RFC 6901 vers la valeur fautive.
 
 <!-- example: packages/schema/examples/hecate.schema.validate.lua -->
 ```lua
@@ -37,21 +52,24 @@ print(("%s %d %s %s"):format(tostring(ok), #violations, violations[1].path, viol
 -- Prints: false 2 /age /name
 ```
 
-Les propriétés non déclarées d’un `object` sont refusées (violation `additional_properties`), sauf si l’option
-`additional_properties = true` dit le contraire. Les codes de violation sont stables ; la liste est dans la
-[spécification](https://github.com/hecate-framework/hecate/blob/main/docs/architecture/schemas-and-contracts.md#violation-codes).
+Un `object` rejette les propriétés qu’il ne déclare pas, avec la violation `additional_properties`. L’option
+`additional_properties = true` les accepte au contraire. Les codes de violation sont stables ; la liste est dans
+[Mots-clés et formats de schéma](../reference/schema-keywords-and-formats.md#violation-codes).
 
-`check(value)` est la forme qui lève de `validate` : elle renvoie la valeur quand elle est conforme, et lève sinon une
-`ValidationError` dont `context.violations` contient la même liste. `coerce` et `build` ne lèvent pas d’erreur : elles
-renvoient deux valeurs, `true` et le résultat, ou `false` et la liste des violations.
+`check(value)` est la forme qui lève de `validate`. Elle renvoie la valeur quand la valeur est conforme. Sinon elle lève
+une `ValidationError` dont `context.violations` contient la même liste.
+
+`coerce` et `build`, montrées plus bas, ne lèvent pas d’erreur. Elles renvoient deux valeurs : `true` et le résultat, ou
+`false` et la liste des violations.
 
 ### Rapporter les violations à un client
 
-Un client a besoin du JSON Pointer de chaque valeur fautive, d’un code stable et d’un message, pas d’une erreur Lua.
-`check` lève une `ValidationError` ; transformez `context.violations` en la table simple d’une réponse de détails de
-problème (RFC 9457) avec une entrée par violation. Le `message` d’une violation ne contient jamais la valeur envoyée par
-le client ; le noyau (*kernel*) ne l’ajoute pourtant que si `errors.expose_details` vaut `true`. Le noyau fait cette
-conversion pour vous ; l’exemple montre le `422` qu’il envoie.
+Un client qui a envoyé une valeur fausse a besoin de savoir quoi corriger : le JSON Pointer de chaque valeur fautive, un
+code stable et un message. Une erreur Lua ne lui dit rien.
+
+`check` lève une `ValidationError`. Son `context.violations` devient les `errors` d’une réponse de
+[détails de problème](../reference/glossary.md#http) (*problem details*, RFC 9457), une entrée par violation. L’exemple
+construit le `422` que le noyau (*kernel*) renvoie pour les entrées d’une requête :
 
 <!-- example: packages/schema/examples/hecate.schema.Schema.check.lua -->
 ```lua
@@ -99,15 +117,24 @@ print(user:check({ name = "Ada", age = 36 }).name)
 -- Prints: Ada
 ```
 
+Le noyau fait cette conversion pour vous quand il lit les entrées d’une requête. Chaque entrée porte aussi la `source`
+de l’entrée (`path`, `query`, `header`, `cookie` ou `content`). Le `message` d’une violation ne contient jamais la valeur
+envoyée par le client ; le noyau ne l’ajoute pourtant que si `errors.expose_details` vaut `true`. Une `ValidationError`
+levée par votre propre code, par `check` dans une action par exemple, répond `500` à la place. Voir
+[Faire correspondre les erreurs du domaine à des détails de problème](map-domain-errors-to-problem-details.md#know-what-the-guard-does).
+
 ## Donner son schéma à une classe
 
-Une classe possède le nom de son schéma. Déclarez une fonction de niveau classe `schema()` qui renvoie le schéma, et
-utilisez `schema.of(Class)` partout où la classe est une partie d’un autre schéma. Pour rendre la règle vérifiable,
-déclarez l’interface `schema.Representable`, qui exige `schema` : `finalise` lève alors une `ConformanceError` pour une
-classe qui la déclare sans fonction `schema`. La déclarer est obligatoire : `schema.of` refuse une classe qui ne la
-déclare pas, même si elle a `schema()`, avec une `ArgumentError` qui nomme la classe et l’interface. Le refus a lieu à la
-déclaration pour une classe déjà finalisée, sinon au premier emploi. L’émission place la définition une seule fois dans le `$defs` racine sous le nom de la classe et utilise un `$ref` à
-chaque emploi. Les classes peuvent se référencer mutuellement ou elles-mêmes.
+Une classe de votre application peut posséder le schéma de ses instances. Ce schéma est alors un
+[schéma lié à une classe](../reference/glossary.md#types-and-validation) (*class-bound schema*) : la classe possède son
+nom, et `build` fabrique des instances de la classe.
+
+Pour lier un schéma à une classe :
+
+1. Déclarez l’[interface](../reference/glossary.md#object-model-and-architecture) `schema.Representable` dans les
+   options de la classe. Elle exige une fonction de niveau classe `schema`.
+2. Écrivez cette fonction de niveau classe `schema()`, qui renvoie le schéma.
+3. Utilisez `schema.of(Class)` partout où la classe est une partie d’un autre schéma.
 
 <!-- example: packages/schema/examples/hecate.schema.of.lua -->
 ```lua
@@ -154,24 +181,51 @@ print(document["$ref"], document["$defs"].User.properties.address["$ref"])
 -- Prints: #/$defs/User	#/$defs/Address
 ```
 
+L’interface rend la règle vérifiable. `finalise` lève une `ConformanceError` pour une classe qui déclare
+`schema.Representable` sans fonction `schema`.
+
+La déclarer est obligatoire. `schema.of` refuse une classe qui ne la déclare pas, même si la classe a `schema()`, avec
+une `ArgumentError` qui nomme la classe et l’interface. Le refus a lieu à la déclaration pour une classe déjà finalisée,
+sinon au premier emploi.
+
+L’émission place la définition une seule fois dans le `$defs` racine, sous le nom de la classe, et utilise un `$ref` à
+chaque emploi. Les classes peuvent se référencer mutuellement ou elles-mêmes.
+
 ## Construire des instances
 
-`build(content, { method })` valide un contenu JSON décodé et renvoie `true` et la valeur, ou `false` et les
-violations. Une partie déclarée avec `schema.of(Class)` devient une instance de sa classe, dans les propriétés, les
-tableaux, les tables associatives et les unions. L’`init` de la classe n’est pas appelé. Un attribut absent, ou un
-`null` explicite, vaut `nil` dans l’instance. Quand une classe est une `value_class`, ses instances sont construites
-figées.
+[`build`](../reference/glossary.md#types-and-validation) valide un contenu JSON décodé, puis fabrique l’instance de
+chaque partie liée à une classe. Appelez-la sous la forme `build(content, { method })`. Elle renvoie `true` et la
+valeur, ou `false` et les violations.
+
+Ce que fait `build` :
+
+- Une partie déclarée avec `schema.of(Class)` devient une instance de sa classe, dans les propriétés, les tableaux, les
+  tables associatives et les unions.
+- L’`init` de la classe n’est pas appelé.
+- Un attribut absent, ou un `null` explicite, vaut `nil` dans l’instance.
+- Quand une classe est une `value_class`, ses instances sont construites figées.
 
 `method` vaut `"POST"` ou `"PUT"` (strict, par défaut) ou `"PATCH"`. La règle d’un PATCH est dans les sections
 suivantes.
 
 ### Construire à partir de textes de chemin, de requête et de champs d’en-tête
 
-Les valeurs de requête, de chemin et de champs d’en-tête sont des textes. Passez `coerce = true` pour les convertir avec les
-règles de `coerce` et construire les instances en un seul appel. Un texte qui ne peut pas être converti donne la même
-violation `coercion`, au même chemin, que `coerce`. Les valeurs par défaut s’appliquent une seule fois, dans la
-conversion, et jamais pour un PATCH. `schema.sent` n’enregistre que les attributs fournis par le client. `coerce` doit
-être un booléen.
+Les valeurs de requête, de chemin et de champs d’en-tête sont des textes. La
+[coercition](../reference/glossary.md#types-and-validation) (*coercion*), la conversion d’un texte en valeur typée, est
+le travail de `coerce`. `validate` ne convertit jamais :
+
+```lua
+local schema = require("hecate.schema")
+
+local page = schema.integer({ minimum = 1 })
+print(page:coerce("3"))
+-- Prints: true	3
+print((page:validate("3")))
+-- Prints: false
+```
+
+Passez `coerce = true` à `build` pour convertir les textes avec les règles de `coerce` et construire les instances en un
+seul appel :
 
 <!-- example: packages/schema/examples/hecate.schema.Schema.build.lua -->
 ```lua
@@ -208,13 +262,15 @@ print(ok, violations[1].path, violations[1].code)
 -- Prints: false	/limit	coercion
 ```
 
+- Un texte qui ne peut pas être converti donne la même violation `coercion`, au même chemin, que `coerce`.
+- Les valeurs par défaut s’appliquent une seule fois, dans la conversion, et jamais pour un PATCH.
+- `schema.sent` n’enregistre que les attributs fournis par le client.
+- `coerce` doit être un booléen ; toute autre valeur lève une `ArgumentError`.
+
 ### Remplir les propriétés absentes avec des valeurs par défaut
 
-`schema.default(inner, value)` rend une propriété facultative. `coerce` (textes) et `build` (contenu JSON) donnent à
-une propriété absente une copie profonde neuve de la valeur par défaut, de sorte qu’aucune table n’est partagée entre
-des requêtes et que le contenu que vous avez passé n’est jamais modifié. La valeur par défaut doit se conformer à
-`inner`, ce qui est vérifié à la déclaration. Un `null` explicite reste `null` et ne prend jamais la valeur par
-défaut. `validate` ne fournit jamais de valeur.
+`schema.default(inner, value)` rend une propriété facultative et lui donne une valeur quand elle est absente. `coerce`
+(textes) et `build` (contenu JSON) donnent à une propriété absente une copie profonde neuve de la valeur par défaut.
 
 <!-- example: packages/schema/examples/hecate.schema.default.lua -->
 ```lua
@@ -254,14 +310,18 @@ print((schema.object({ tags = schema.default(schema.string(), "x") }):validate({
 -- Prints: true
 ```
 
+Comme la valeur par défaut est copiée, aucune table n’est partagée entre des requêtes, et le contenu que vous avez passé
+n’est jamais modifié.
+
+La valeur par défaut doit se conformer à `inner` ; cela est vérifié à la déclaration. Un `null` explicite reste `null` et
+ne prend jamais la valeur par défaut. `validate` ne fournit jamais de valeur.
+
 ### Distinguer inchangé et effacé dans un PATCH
 
 Dans un PATCH, un attribut absent signifie inchangé et un `null` explicite signifie effacé. Les deux laissent
-l’attribut à `nil` dans l’instance, donc `schema.sent(instance, name)` les distingue. Elle vaut vrai quand l’attribut
-était dans le contenu, `null` compris, et faux pour un attribut rempli par une valeur par défaut. Un PATCH n’assouplit
-que les propriétés requises de l’objet de premier niveau. Les objets imbriqués restent stricts, et un `null` échoue
-sauf si la propriété est `nullable`. Une valeur que `build` n’a pas faite n’a rien envoyé, et `sent` renvoie faux sans
-lever d’erreur.
+l’attribut à `nil` dans l’instance. L’[ensemble de présence](../reference/glossary.md#types-and-validation)
+(*presence set*), les noms des attributs qui étaient dans le contenu, les distingue : lisez-le avec
+`schema.sent(instance, name)`.
 
 <!-- example: packages/schema/examples/hecate.schema.sent.lua -->
 ```lua
@@ -304,23 +364,22 @@ print(schema.sent({ name = "Ada" }, "name"))
 -- Prints: false
 ```
 
+`schema.sent` vaut vrai quand l’attribut était dans le contenu, `null` compris. Elle vaut faux pour un attribut rempli
+par une valeur par défaut.
+
+Un PATCH n’assouplit que les propriétés requises de l’objet de premier niveau. Les objets imbriqués restent stricts, et
+un `null` échoue sauf si la propriété est `nullable`.
+
+Une valeur que `build` n’a pas faite n’a rien envoyé : `sent` renvoie faux sans lever d’erreur.
+
 ## Représenter une instance dans une réponse
 
-`represent(value)` est l’autre sens de `build` : elle transforme une instance en valeurs simples que `json.encode` peut
-écrire, sa [représentation](../reference/glossary.md#types-and-validation) (*representation*). `hecate.json` ne sait
-rien des classes, c’est donc le schéma qui fait la conversion. Une partie liée à une classe devient une table simple
-des attributs que son schéma déclare, et seulement ceux-là : un attribut que le schéma ne déclare pas, comme un
-`password`, n’apparaît jamais, même si l’instance l’a. Un membre d’une énumération de `core` devient son nom. Les
-parties imbriquées, les tableaux, les tables associatives, les unions et les unions étiquetées se convertissent
-récursivement, et un tableau vide s’encode toujours en `[]` et une table associative vide en `{}`.
+[`represent`](../reference/glossary.md#types-and-validation) est l’autre sens de `build`. Elle transforme une instance
+en valeurs simples que `json.encode` peut écrire : sa [représentation](../reference/glossary.md#types-and-validation)
+(*representation*). `hecate.json` ne sait rien des classes : c’est donc le schéma qui fait la conversion.
 
-`represent` ne valide pas : elle fait confiance à la valeur, parce qu’une réponse non conforme est un bogue du serveur
-(appelez `validate` là où vous voulez la vérifier). Un attribut absent est omis, `json.null` reste null, et une valeur
-par défaut n’est jamais appliquée. L’entrée n’est pas modifiée et le résultat ne partage aucune table avec elle. Une
-union utilise l’alternative qui accepte la valeur, et lève `ValidationError` quand aucune ne l’accepte. La garde
-d’imbrication et le [budget de travail](../reference/glossary.md#types-and-validation) (*work budget*) s’appliquent
-comme pour `validate` : un cycle dans le graphe d’objets lève une `ValidationError` dont la violation a le code
-`depth_limit` et le JSON Pointer où elle s’est arrêtée.
+Une partie liée à une classe devient une table simple des attributs que son schéma déclare, et seulement ceux-là. Un
+attribut que le schéma ne déclare pas, comme un `password`, n’apparaît jamais, même si l’instance l’a.
 
 <!-- example: packages/schema/examples/hecate.schema.Schema.represent.lua -->
 ```lua
@@ -366,6 +425,27 @@ print(ok, err.context.violations[1].code)
 -- Prints: false	depth_limit
 ```
 
+La conversion suit le schéma :
+
+- Un membre d’une énumération de `core` devient son nom.
+- Les parties imbriquées, les tableaux, les tables associatives, les unions et les unions étiquetées se convertissent
+  récursivement.
+- Un tableau vide s’encode toujours en `[]`, et une table associative vide en `{}`.
+- Un attribut absent est omis, `json.null` reste null, et une valeur par défaut n’est jamais appliquée.
+- Un attribut qui a été envoyé comme `null` (une instance faite par `build`) revient comme `null` : le contenu fait donc
+  l’aller-retour.
+- Une méthode ou un champ de prototype de la classe n’apparaît jamais.
+
+`represent` ne valide pas : elle fait confiance à la valeur, parce qu’une réponse non conforme est un bogue du serveur.
+Appelez `validate` là où vous voulez la vérifier. La seule exception est une union : elle utilise l’alternative qui
+accepte la valeur, et lève `ValidationError` quand aucune ne l’accepte.
+
+L’entrée n’est pas modifiée, et le résultat ne partage aucune table avec elle.
+
+La garde d’imbrication et le [budget de travail](../reference/glossary.md#types-and-validation) (*work budget*)
+s’appliquent comme pour `validate`. Un cycle dans le graphe d’objets lève une `ValidationError` dont la violation a le
+code `depth_limit` et le JSON Pointer où elle s’est arrêtée.
+
 ## Émettre du JSON Schema
 
 `to_json_schema()` renvoie un document JSON Schema 2020-12 sous forme de valeurs simples.
@@ -389,15 +469,12 @@ print(("%s %d"):format(document.type, #document.required))
 Les choix faits de façon conservatrice (par exemple, `integer` refuse `1.0`) sont énumérés dans le README du paquet et
 dans les questions ouvertes.
 
-## Cas limites
+## Contraindre les chaînes
 
-Les sections suivantes couvrent les options et les constructions qui se comportent d’une façon qui peut surprendre.
+`format` vérifie un format courant : `uuid`, `date`, `date-time`, `email`, `ipv4` ou `uri`.
 
-### Contraindre les chaînes
-
-`format` vérifie un format courant : `uuid`, `date`, `date-time`, `email`, `ipv4` ou `uri`. `pattern` est un motif Lua,
-pas une expression régulière. La validation l’utilise tel qu’il est écrit. L’émission le traduit en expression
-régulière ECMA-262 pour le contrat.
+`pattern` est un motif Lua, pas une expression régulière. La validation l’utilise tel qu’il est écrit. L’émission le
+traduit en expression régulière ECMA-262 pour le contrat.
 
 <!-- example: packages/schema/examples/hecate.schema.string.lua -->
 ```lua
@@ -429,25 +506,35 @@ schema.string({ pattern = "%bxy", logger = { warning = function(_, message) prin
 -- Prints: schema: pattern "%bxy" cannot be emitted: %b has no exact translation
 ```
 
-La traduction est exacte pour un sous-ensemble défini et refuse le reste. Les constructions refusées sont `%b`, `%f`,
-la capture de position `()` et tout octet non ASCII dans le motif. Un schéma qui a un tel motif valide quand même en Lua,
-mais `to_json_schema()` lève une `ArgumentError` qui le dit et indique comment réécrire le motif : utilisez des
-ensembles, des classes, `format`, `min_length` ou `enum`. Passez un `logger` (tout objet doté d’une méthode
-`warning(message, fields)`) pour être prévenu à la déclaration : le texte de l’avertissement contient le motif et la
-raison, et `fields` aussi. Le sous-ensemble est décrit dans
+Les motifs Lua peuvent revenir en arrière (*backtrack*) : ancrez-les donc avec `^` et `$` et déclarez `max_length`.
+Sans `max_length`, une chaîne de plus de 65536 octets n’est pas appariée : elle reçoit une violation `pattern` avec
+`context.reason` valant `too_long_for_pattern`. Un motif mal formé comme `ab%` est refusé quand vous le déclarez.
+
+La traduction est exacte pour un sous-ensemble défini et refuse le reste. Parmi les constructions refusées figurent `%b`,
+`%f`, la capture de position `()`, tout octet non ASCII dans le motif et une classe complémentée dans un ensemble
+(`[%W]`). Le sous-ensemble est décrit dans
 [la spécification](https://github.com/hecate-framework/hecate/blob/main/docs/architecture/schemas-and-contracts.md#the-pattern-option).
 
-### Limiter les nombres et les décimales
+Un schéma qui a un tel motif valide quand même en Lua. Mais `to_json_schema()` lève une `ArgumentError` qui le dit et
+indique comment réécrire le motif : utilisez des ensembles, des classes, `format`, `min_length` ou `enum`.
 
-`integer` n’accepte que des entiers Lua, donc `1.0` est refusé. `multiple_of` prend un diviseur entier strictement
-positif. Un diviseur fractionnaire comme `0.01` est refusé à la déclaration, parce que les flottants binaires ne savent
-pas exprimer un pas décimal : `19.99` serait rejeté pour `0.01`, alors qu’un validateur à arithmétique décimale
-l’accepte, et le contrat et le validateur ne seraient pas d’accord. Pour limiter le nombre de décimales, choisissez
-l’une de ces deux solutions.
+Pour être prévenu à la déclaration, passez un `logger` : tout objet doté d’une méthode `warning(message, fields)`. Le
+texte de l’avertissement contient le motif et la raison, et `fields` aussi.
 
-- Utilisez un entier en unités mineures, par exemple des centimes, ce qui est le bon modèle pour l’argent.
-- Utilisez une chaîne avec un `pattern`, par exemple exactement deux décimales. JSON Schema n’a pas d’autre mot-clé
-  pour un nombre de décimales.
+## Limiter les nombres et les décimales
+
+`integer` n’accepte que des entiers Lua : `1.0` est donc refusé.
+
+`multiple_of` prend un diviseur entier strictement positif. Un diviseur fractionnaire comme `0.01` est refusé à la
+déclaration, parce que les flottants binaires ne savent pas exprimer un pas décimal. `19.99` serait rejeté pour `0.01`,
+alors qu’un validateur à arithmétique décimale l’accepte : le contrat et le validateur ne seraient pas d’accord.
+
+Pour limiter le nombre de décimales, choisissez l’une de ces deux solutions :
+
+- Utilisez un entier en [unités mineures](../reference/glossary.md#types-and-validation) (*minor units*), par exemple
+  des centimes, ce qui est le bon modèle pour l’argent.
+- Utilisez une chaîne avec un `pattern`, par exemple exactement deux décimales. JSON Schema n’a pas d’autre mot-clé pour
+  un nombre de décimales.
 
 <!-- example: packages/schema/examples/hecate.schema.integer.lua -->
 ```lua
@@ -476,11 +563,10 @@ print((price:validate("19.99")), (price:validate("19.9")))
 -- Prints: true	false
 ```
 
-### Déclarer des tables associatives et des énumérations
+## Déclarer une table associative
 
-Un `map` a des clés de type chaîne qui ne sont pas connues à l’avance et un seul schéma pour toutes les valeurs. Il ne
-prend pas de schéma de clés, parce que les clés d’un objet JSON sont toujours des chaînes. `min_properties` et
-`max_properties` bornent sa taille.
+Un `map` a des clés de type chaîne qui ne sont pas connues à l’avance, et un seul schéma pour toutes les valeurs.
+`min_properties` et `max_properties` bornent sa taille.
 
 <!-- example: packages/schema/examples/hecate.schema.map.lua -->
 ```lua
@@ -509,9 +595,12 @@ print(stock:to_json_schema().additionalProperties.type)
 -- Prints: integer
 ```
 
-`schema.enumeration` accepte aussi une énumération de `hecate.core`. La forme JSON d’un membre est son nom, donc
-`validate` et `coerce` acceptent exactement les noms et jamais un objet membre. `build` remplace un nom par le membre,
-y compris dans les objets, les tableaux et les tables associatives. Une valeur par défaut se donne sous forme de nom.
+Un `map` ne prend pas de schéma de clés, parce que les clés d’un objet JSON sont toujours des chaînes.
+
+## Utiliser une énumération de `hecate.core`
+
+`schema.enumeration` accepte aussi une [énumération](../reference/glossary.md#object-model-and-architecture) de
+`hecate.core`, un ensemble fermé de valeurs nommées. La forme JSON d’un membre est son nom.
 
 <!-- example: packages/schema/examples/hecate.schema.enumeration.lua -->
 ```lua
@@ -541,13 +630,18 @@ print(emitted.type, #emitted.enum)
 -- Prints: string	3
 ```
 
-### Choisir entre `union` et `tagged_union`
+- `validate` et `coerce` acceptent exactement les noms, et jamais un objet membre.
+- `build` remplace un nom par le membre, y compris dans les objets, les tableaux et les tables associatives.
+- Une valeur par défaut se donne sous forme de nom.
 
-Quand les alternatives d’une somme se distinguent par une propriété qui contient une constante (un champ `type` ou
-`kind`), déclarez une `tagged_union` : le validateur lit l’étiquette une fois et ne valide que la variante choisie,
-sans revalidation. Une violation à l’intérieur de la variante garde son propre chemin. Une étiquette absente est une
-violation `required` à la propriété d’étiquette, et une étiquette inconnue ou qui n’est pas une chaîne est une
-violation `tagged_union` qui énumère les variantes dans `context.values`.
+## Choisir entre `union` et `tagged_union`
+
+Un [type somme](../reference/glossary.md#types-and-validation) (*sum type*) est une valeur qui est exactement l’une de
+plusieurs variantes. `hecate.schema` a deux constructeurs pour cela : `union` et `tagged_union`.
+
+Quand les alternatives se distinguent par une propriété qui contient une constante (un champ `type` ou `kind`),
+déclarez une `tagged_union`. Le validateur lit l’étiquette une fois et ne valide que la variante choisie, sans
+revalidation.
 
 <!-- example: packages/schema/examples/hecate.schema.tagged_union.lua -->
 ```lua
@@ -584,11 +678,15 @@ print(#shape:to_json_schema().oneOf)
 -- Prints: 2
 ```
 
-Une union n’accepte jamais null d’elle-même : `nullable` est le seul moyen pour une propriété d’accepter
-`json.null`. `schema.union` refuse à la déclaration (une `ArgumentError`) toute alternative qui accepte null :
-`schema.null()`, un schéma `nullable`, `schema.literal(json.null)` ou une énumération contenant `json.null`, y compris
-sous `named`, `optional` ou `default`. Enveloppez plutôt l’union, sous la forme
-`nullable(union(...))` :
+- Une violation à l’intérieur de la variante garde son propre chemin.
+- Une étiquette absente est une violation `required` à la propriété d’étiquette.
+- Une étiquette inconnue ou qui n’est pas une chaîne est une violation `tagged_union` qui énumère les variantes dans
+  `context.values`.
+
+### Faire accepter null à une union
+
+Une union n’accepte jamais null d’elle-même : `nullable` est le seul moyen pour une propriété d’accepter `json.null`.
+Enveloppez plutôt l’union, sous la forme `nullable(union(...))`.
 
 <!-- example: packages/schema/examples/hecate.schema.union.lua -->
 ```lua
@@ -617,22 +715,47 @@ print((schema.union({ schema.string(), schema.any() }):validate(json.null)))
 -- Prints: true
 ```
 
-`schema.any()` n’est pas refusé : il accepte toutes les valeurs, null compris, par un choix explicite et différent.
+`schema.union` refuse à la déclaration, avec une `ArgumentError`, toute alternative qui accepte null :
 
-Une `union` décide chaque alternative à tour de rôle (en s’arrêtant à la première violation, propriétés littérales
-d’abord) et mémorise sa réponse pour chaque table du contenu pendant un appel, de sorte que le travail est
-proportionnel au nombre de tables multiplié par le nombre d’unions. En dernier recours, un appel qui demande plus de
-1 000 000 d’étapes se termine par une violation `complexity_limit` au chemin où il s’est arrêté. Une `union` en échec
-ne rapporte les violations de ses alternatives dans `context.alternatives` que pour l’union la plus externe.
+- `schema.null()` ;
+- un schéma `nullable` ;
+- `schema.literal(json.null)` ;
+- une énumération contenant `json.null`.
 
-### Nommer un schéma sans classe
+Le refus s’applique aussi sous `named`, `optional` ou `default`.
 
-Un schéma qui n’a ni classe ni appel à `named` est mis en ligne et ne reçoit jamais de nom.
+`schema.any()` n’est pas refusé. Il accepte toutes les valeurs, null compris, par un choix explicite et différent.
 
-Pour un schéma en ligne (*inline schema*) qui n’a pas de classe, `schema.named("User", definition)` est le choix
-explicite : il valide et convertit comme `definition`, et l’émission le nomme de la même façon. Un nom est composé
-de lettres, de chiffres, de `_`, de `.` et de `-`.
+### Connaître le coût d’une union
 
-Deux définitions différentes sous un même nom dans une même émission lèvent une `ArgumentError` qui nomme le nom en conflit et
-dit d’où vient chacun : une classe ou `named`. Cela couvre un nom en ligne égal au nom d’une classe. Des définitions égales
-partagent une seule définition.
+Une `union` décide chaque alternative à tour de rôle, en [mode à échec rapide](../reference/glossary.md#types-and-validation)
+(*fail-fast mode*) : elle s’arrête à la première violation, et vérifie d’abord les propriétés littérales. Elle mémorise
+sa réponse pour chaque table du contenu pendant un appel. Le travail est donc proportionnel au nombre de tables
+multiplié par le nombre d’unions.
+
+En dernier recours, un appel qui demande plus de 1 000 000 d’étapes se termine par une violation `complexity_limit` au
+chemin où il s’est arrêté.
+
+Une `union` en échec ne rapporte les violations de ses alternatives dans `context.alternatives` que pour l’union la plus
+externe.
+
+## Nommer un schéma sans classe
+
+Un schéma qui n’a ni classe ni appel à `named` est mis en ligne (*inlined*) et ne reçoit jamais de nom.
+
+Pour un schéma en ligne qui n’a pas de classe, `schema.named("User", definition)` est le choix explicite. Il valide et
+convertit comme `definition`, et l’émission le nomme de la même façon qu’une classe. Un nom est composé de lettres, de
+chiffres, de `_`, de `.` et de `-`.
+
+Deux définitions différentes sous un même nom dans une même émission lèvent une `ArgumentError`. L’erreur nomme le nom
+en conflit et dit d’où vient chaque définition : une classe ou `named`. Cela couvre un nom en ligne égal au nom d’une
+classe. Des définitions égales partagent une seule définition.
+
+## Voir aussi
+
+- [Schémas et contrats](../explanation/schemas-and-contracts.md) : pourquoi les schémas fonctionnent ainsi, et leurs
+  limites.
+- [Mots-clés et formats de schéma](../reference/schema-keywords-and-formats.md) : chaque constructeur, option et code.
+- [Faire correspondre les erreurs du domaine à des détails de problème](map-domain-errors-to-problem-details.md) :
+  comment le noyau répond aux violations.
+- [Encoder et décoder du JSON](encode-and-decode-json.md) : le codec que `represent` alimente.
