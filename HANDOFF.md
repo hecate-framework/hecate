@@ -4,8 +4,8 @@
 - roadmap_item: Website: Diátaxis structure, English source, French locale enabled, MDN-like theme, getting-started tutorial, reference generated from annotations, built by `hecate doc` (ADR 0012, after OQ-11)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-29T02:13:16Z
-- last_update: 2026-11-29T00:43:16Z
+- lock_until: 2026-11-29T05:15:52Z
+- last_update: 2026-11-29T03:45:52Z
 
 ## Done
 
@@ -14,10 +14,11 @@
 - Five more how-to pages translated (`map-domain-errors-to-problem-details`, `configure-an-application`, `filters`, `use-the-container`, `install-hecate`); `serve-http` now links the French map-domain-errors page.
 - French mirror of `explanation/concurrency-model` (commit: see branch log).
 - French mirrors of `explanation/object-model`, `normalise-unicode-strings`, `offload-cpu-bound-work`, `concurrency` (commit: see branch log). The anchor `#run-cleanup-while-the-scope-is-cancelled` link is dropped until the French `deadlines-and-cancellation` is retranslated.
+- Seven remaining English-only pages translated (3 how-to, 2 reference, 2 maintainer); fr glossary gained the Configuration section; fr indexes link them (commit: see branch log).
 
 ## Next steps
 
-1. Translate the other English-only pages (how-to: multi-process-deployment, before-going-to-production, serve-and-export-the-contract; reference: schema-keywords-and-formats, theme-tokens; maintainer: architecture-and-layers, index), then the remaining sub-items of the roadmap item.
+1. Sync the fr glossary (missing Testing and Documentation sections), then check the remaining sub-items of the roadmap item (French locale complete, then tick it and finish).
 
 ## Decisions taken (and where they are recorded)
 

@@ -28,6 +28,16 @@ raisons d’une recette, lisez la page correspondante de la section
   autonomes, valeurs qui traversent, erreurs, annulation et taille du groupe.
 - [Concurrence](concurrency.md) : fork et join, portées, select, échéances, canaux, et un mutex pour l’état partagé.
 
+## Application
+
+- [Déploiement multi-processus, arrêt en douceur et sondes de santé](multi-process-deployment.md) : workers,
+  stratégies, signaux, période de grâce, rechargement progressif et route de santé.
+- [Avant la mise en production](before-going-to-production.md) : une liste de contrôle de l’environnement, des détails
+  d’erreur, de la journalisation et du masquage, des secrets, du journal d’accès, de l’écoute et des limites, des
+  workers et de l’arrêt.
+- [Servir et exporter le contrat](serve-and-export-the-contract.md) : servir le document OpenAPI 3.1, l’exporter en
+  JSON, le contrôler et le comparer.
+
 ## HTTP
 
 - [Acheminer les requêtes](route-requests.md) : gabarits de chemin, précédence, 404 et 405 avec

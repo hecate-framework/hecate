@@ -246,4 +246,4 @@ Une action donnée directement à `hecate.http.Server` n’a pas de garde. Elle 
 
 - [Filtres](filters.md) : un filtre peut répondre un problème avant l’exécution de l’action.
 - [Valider des valeurs avec des schémas](validate-with-schemas.md) : violations, codes et JSON Pointers.
-- [Avant la mise en production](../../../../user/en/how-to/before-going-to-production/) : détails d’erreur et journalisation.
+- [Avant la mise en production](before-going-to-production.md) : détails d’erreur et journalisation.

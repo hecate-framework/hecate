@@ -8,7 +8,7 @@ source_revision: fafa8c2
 
 # La vie d’une requête
 
-Cette page suit une requête à travers le framework. Elle est écrite pour hecate 0.x et Lua 5.5. L’organisation des paquets en couches est expliquée dans [Architecture et couches](../../../../maintainer/en/explanation/architecture-and-layers/), sur le site des mainteneurs.
+Cette page suit une requête à travers le framework. Elle est écrite pour hecate 0.x et Lua 5.5. L’organisation des paquets en couches est expliquée dans [Architecture et couches](../../../../maintainer/fr/explanation/architecture-and-layers/), sur le site des mainteneurs.
 
 1. Le réacteur signale qu’une connexion est lisible. `http.Server` analyse la tête de la requête avec llhttp.
 2. Le serveur exécute l’action de l’application dans une nouvelle [coroutine](../reference/glossary.md#concurrency), à

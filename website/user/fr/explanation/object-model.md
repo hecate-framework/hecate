@@ -148,5 +148,5 @@ listés dans `fallback_provides`, afin que la finalisation puisse les compter po
 
 ## Voir aussi
 
-- [Architecture et couches](../../../../maintainer/en/explanation/architecture-and-layers/)
+- [Architecture et couches](../../../../maintainer/fr/explanation/architecture-and-layers/)
 - Référence : [`hecate.core`](../reference/core/index.md)

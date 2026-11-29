@@ -41,6 +41,7 @@ Pages rédigées à la main :
 
 - [Documentation d’un projet](project-documentation.md) : les pages générées pour un projet utilisateur, les fichiers meta de LuaLS, les points d’extension du thème et `llms.txt`.
 - [La commande `hecate`](cli.md) : la référence de l’exécutable.
-- Mots-clés et formats de schéma, jetons de thème : en anglais seulement pour l’instant.
+- [Mots-clés et formats de schéma](schema-keywords-and-formats.md) : chaque constructeur et option de `hecate.schema`, le mot-clé JSON Schema émis, les valeurs de `format` prises en charge et les codes de violation.
+- [Jetons de thème](theme-tokens.md) : chaque propriété personnalisée qu’un projet peut redéfinir (couleurs claires et sombres, coloration, polices, rayons, espacements, largeur de la barre latérale) et comment fournir ses propres polices.
 
 Le [glossaire](glossary.md) définit le vocabulaire utilisé partout.

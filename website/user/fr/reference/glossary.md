@@ -139,6 +139,20 @@ Les termes de la RFC 9110 sont utilisés tels que définis : *resource* (ressou
 des *problem details* (détails de problème, RFC 9457 ; `hecate.problem.*` est l’espace de noms). Les paramètres de chemin suivent la syntaxe des gabarits d’URI
 (RFC 6570, sous-ensemble de niveau 1).
 
+## Configuration {#configuration}
+
+| Terme | Signification | Référence | À la place de |
+|---|---|---|---|
+| configuration (*configuration*) | L’arbre clé-valeur immuable et validé avec lequel un processus démarre, fusionné à partir de couches (`hecate.config`) ; son accesseur `secrets()` renvoie les chemins pointés de ses clés secrètes, triés | The Twelve-Factor App, facteur III | settings, options (une table `options` est l’argument d’un appel) |
+| couche de configuration (*configuration layer*) | Une source de la fusion, par précédence croissante : valeurs par défaut du schéma, `config/default.lua`, `config/<environment>.lua`, variables d’environnement, fichiers de secrets | — | profile (pour une couche), override |
+| environnement (*environment*) | Le nom du profil de déploiement (`development`, `test`, `production`) qui sélectionne `config/<environment>.lua` (`production` par défaut) | facteur III | stage, mode |
+| fichier de secret (*secret file*) | Un fichier qui contient la valeur d’une clé secrète, tel qu’une plateforme de conteneurs le monte | — | key file |
+| variable d’environnement (*environment variable*) | Une valeur textuelle nommée de l’environnement du processus (`HECATE_DATABASE__PORT`) ; couche 4 de la configuration, son nom dérivé du chemin d’une feuille ; `<PREFIX>_ENV` nomme l’environnement | facteur III | env var, flag |
+| feuille (*leaf*) | Une clé déclarée qui n’est pas un `object` : un scalaire, une énumération ou un tableau ; l’unité que peut fournir une variable d’environnement ou un fichier de secret | — | setting, option |
+| `Section`, `List` | Les valeurs figées d’une configuration : une `Section` contient un objet ou un dictionnaire, une `List` un tableau (même vide) ; une écriture lève `ConformanceError` | — | table, dict, map (pour l’objet figé) |
+| objet secret (*secret object*) | L’enveloppe de la valeur d’une clé secrète (`hecate.log.Secret`, sinon `hecate.config.Secret`) : `tostring` donne `[redacted]` et `reveal()` donne la valeur | — | masked value, sensitive string |
+| clés du framework (*framework keys*) | Les clés que toute configuration déclare, `logging.*`, `limits.max_depth`, `errors.expose_details`, `requests.inputs`, `server.*` et `cors.*`, qu’une application ne peut pas redéclarer | — | built-in settings, core options |
+
 ## Journalisation {#logging}
 
 Les gravités (*severities*) suivent la RFC 5424 : `emergency`, `alert`, `critical`, `error`, `warning`,
