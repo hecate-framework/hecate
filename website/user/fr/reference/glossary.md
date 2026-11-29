@@ -176,7 +176,7 @@ des *problem details* (détails de problème, RFC 9457 ; `hecate.problem.*` es
 
 | Terme | Signification | Référence | À la place de |
 |---|---|---|---|
-| configuration (*configuration*) | L’arbre clé-valeur immuable et validé avec lequel un processus démarre, fusionné à partir de couches (`hecate.config`) ; son accesseur `secrets()` renvoie les chemins pointés de ses clés secrètes, triés | The Twelve-Factor App, facteur III | settings, options (une table `options` est l’argument d’un appel) |
+| configuration (*configuration*) | L’arbre clé-valeur immuable et validé avec lequel un processus démarre, fusionné à partir de couches (`hecate.config`) | The Twelve-Factor App, facteur III | settings, options (une table `options` est l’argument d’un appel) |
 | couche de configuration (*configuration layer*) | Une source de la fusion, par précédence croissante : valeurs par défaut du schéma, `config/default.lua`, `config/<environment>.lua`, variables d’environnement, fichiers de secrets | — | profile (pour une couche), override |
 | environnement (*environment*) | Le nom du profil de déploiement (`development`, `test`, `production`) qui sélectionne `config/<environment>.lua` (`production` par défaut) | facteur III | stage, mode |
 | fichier de secret (*secret file*) | Un fichier qui contient la valeur d’une clé secrète, tel qu’une plateforme de conteneurs le monte | — | key file |
