@@ -4,8 +4,8 @@
 - roadmap_item: Website: Diátaxis structure, English source, French locale enabled, MDN-like theme, getting-started tutorial, reference generated from annotations, built by `hecate doc` (ADR 0012, after OQ-11)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-29T17:14:09Z
-- last_update: 2026-11-29T15:44:09Z
+- lock_until: 2026-11-29T20:15:00Z
+- last_update: 2026-11-29T18:45:00Z
 
 ## Done
 
