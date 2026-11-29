@@ -4,8 +4,8 @@
 - roadmap_item: Website: Diátaxis structure, English source, French locale enabled, MDN-like theme, getting-started tutorial, reference generated from annotations, built by `hecate doc` (ADR 0012, after OQ-11)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-29T17:11:58Z
-- last_update: 2026-11-29T15:41:58Z
+- lock_until: 2026-11-29T17:14:09Z
+- last_update: 2026-11-29T15:44:09Z
 
 ## Done
 
@@ -26,9 +26,12 @@
 
 - French mirror of the tutorials (`website/user/fr/tutorials/`); check-docs-examples, check-links, check-glossary ok (commit: see branch log).
 
+- Task `check-translations` (+ `tools/lib/translations.lua`, test, automation.md row, CHANGELOG); typecheck, lint ok (commit: see branch log).
+
 ## Next steps
 
-1. `source_revision` stamps refreshed, `check-translations` (tools/tasks, automation.md row P3); then tick the item and finish.
+1. Run `lua tools/run.lua check-translations`: 23 French pages are stale or carry a `source_revision` that is no longer a commit (squash-merged history). Retranslate each against its current English page (glossary terms), restamp with the HEAD revision of the English edit, until the task is clean. Stale ones: schemas-and-contracts, deliver-to-a-server, encode-and-decode-json, route-requests, test-an-application, validate-with-schemas, reference/cli, maintainer measure-performance; unknown stamp: the rest (index pages, tls/transport/multi-process, tcp, deadlines, log, udp, glossary, project-documentation...). Do not just restamp: that would falsify it.
+2. Then wire `check-translations` into the `docs-checks` job of `ci.yml`, tick the item and finish.
 
 ## Decisions taken (and where they are recorded)
 
