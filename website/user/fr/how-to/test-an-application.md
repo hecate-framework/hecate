@@ -3,7 +3,7 @@ description: Tester une application avec hecate.test, écrire des cas de test, d
 hecate: "0.x"
 lua: "5.5"
 order: 21
-source_revision: b558aa5e9fd599aa610c63eb1b5debfa29543f9b
+source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Tester une application

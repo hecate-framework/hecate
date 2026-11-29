@@ -3,7 +3,7 @@ description: Livrer une application hecate sur un serveur sans Docker : une arch
 hecate: "0.x"
 lua: "5.5"
 order: 6
-source_revision: 1cda62b4db438468c5415a578cb7bde8c8a44b89
+source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Livrer sur un serveur
@@ -33,7 +33,7 @@ projet) : à chaque push et à chaque pull request, sur Linux, macOS et Windows,
 d’installation `hecate-framework/hecate-actions/setup`, puis exécute `hecate install --frozen`, `hecate test` et, pour un projet
 qui a un contrat, `hecate contract export` et `hecate contract lint`. Ajoutez `--doc` pour construire aussi la
 documentation. Le workflow n’appelle que des commandes `hecate` : une exécution se comporte donc comme une exécution
-locale ; régénérez-le avec `--force` après une mise à niveau de Hecate. Pour construire et empaqueter la livraison sur la
+locale ; la `version` qu’il passe à l’action est la version de Hecate, `X.Y.Z-R` (`0.4.0-1`, sans `v` ; une préversion s’écrit directement après `X.Y.Z` : `0.4.2rc1-1`). Régénérez-le avec `--force` après une mise à niveau de Hecate : la commande affiche d’abord le diff du fichier. Pour construire et empaqueter la livraison sur la
 plateforme du serveur, ajoutez un job qui exécute `hecate install --frozen` et `hecate package`.
 
 Deux autres workflows : `hecate generate workflow contract` écrit `.github/workflows/contract.yml`, qui, à chaque pull
@@ -66,12 +66,12 @@ systemctl reload shop
 ```
 
 Le répertoire de travail de l’unité est le lien `current`. `systemctl reload` envoie `SIGHUP`, qui remplace un à un les
-workers d’une application multiprocessus, sans interruption de service (un redémarrage
+workers d’une application [multiprocessus](multi-process-deployment.md), sans interruption de service (un redémarrage
 est `systemctl restart shop`). Pour revenir en arrière, faites pointer le lien vers la livraison précédente et
 rechargez.
 
 ## Placer un proxy inverse devant
 
 `hecate serve` écoute sur l’interface de bouclage. Laissez un proxy inverse tel que Caddy ou nginx posséder le port
-public et TLS, et transmettre les requêtes à `127.0.0.1:8080`. La liste de contrôle
+public et TLS, et transmettre les requêtes à `127.0.0.1:8080`. La [liste de contrôle](before-going-to-production.md)
 énumère ce qu’il faut vérifier avant le premier déploiement.
