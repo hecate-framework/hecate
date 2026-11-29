@@ -20,5 +20,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.unicode"] = "src/hecate/unicode/init.lua",
+    ["hecate.unicode.errors"] = "src/hecate/unicode/errors.lua",
+    ["hecate.unicode.internal.algorithm"] = "src/hecate/unicode/internal/algorithm.lua",
+    ["hecate.unicode.internal.hangul"] = "src/hecate/unicode/internal/hangul.lua",
+    ["hecate.unicode.internal.tables"] = "src/hecate/unicode/internal/tables.lua",
+  },
 }

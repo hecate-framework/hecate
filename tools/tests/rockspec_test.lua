@@ -14,7 +14,7 @@ function T:test_a_hand_made_build_survives_regeneration()
   local merged = rockspec.keep_build(GENERATED, 'package = "old"\n\n' .. CUSTOM)
   self:assert_true(merged:find('install = { lib', 1, true) ~= nil)
   self:assert_true(merged:find('package = "hecate-x"', 1, true) ~= nil, "the rest is regenerated")
-  self:assert_nil(merged:find("modules = {},", 1, true))
+  self:assert_nil(merged:find("src/hecate/x/init.lua", 1, true), "modules follow src/, not the old build")
 end
 
 function T:test_the_build_block_is_found_with_nested_braces()

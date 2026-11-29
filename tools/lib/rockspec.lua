@@ -8,9 +8,67 @@ function M.build_block(text)
   return text:match("\nbuild = (%b{})")
 end
 
---- Puts the `build` table of an existing rockspec into a generated one: the generator writes the default build
---- (`builtin`, no modules), and a package that ships native modules declares its own (`build.install.lib`, OQ-41),
---- which a regeneration must not erase.
+--- Module name of a source file under `src/` (`src/hecate/core/init.lua` is `hecate.core`), or nil.
+---@param path string  path relative to the package, `/` separated
+---@return string?
+function M.module_name(path)
+  local rest = path:match("^src/(.+)%.lua$")
+  if not rest then return nil end
+  rest = rest:gsub("/init$", "")
+  return (rest:gsub("/", "."))
+end
+
+--- The `modules` table of a builtin build: every Lua file of `src/`, sorted by module name.
+---@param files string[]  paths relative to the package
+---@return string
+function M.modules_block(files)
+  local entries = {}
+  for _, file in ipairs(files) do
+    local name = M.module_name(file)
+    if name then entries[#entries + 1] = { name = name, file = file } end
+  end
+  if #entries == 0 then return "{}" end
+  table.sort(entries, function(a, b) return a.name < b.name end)
+  local lines = {}
+  for _, e in ipairs(entries) do lines[#lines + 1] = ('    ["%s"] = "%s",'):format(e.name, e.file) end
+  return "{\n" .. table.concat(lines, "\n") .. "\n  }"
+end
+
+--- Problems of the `modules` of a rockspec compared with the files of `src/`.
+---@param rock string
+---@param text string
+---@param files string[]
+---@return string[]
+function M.module_problems(rock, text, files)
+  local problems = {}
+  local build = M.build_block(text)
+  local block = build and build:match("modules%s*=%s*(%b{})") or "{}"
+  local declared = {}
+  for name, file in block:gmatch('%["([^"]+)"%]%s*=%s*"([^"]+)"') do declared[name] = file end
+  local expected = {}
+  for _, file in ipairs(files) do
+    local name = M.module_name(file)
+    if name then expected[name] = file end
+  end
+  for name, file in pairs(expected) do
+    if declared[name] == nil then
+      problems[#problems + 1] = ("%s: module %s (%s) is missing from build.modules"):format(rock, name, file)
+    elseif declared[name] ~= file then
+      problems[#problems + 1] = ("%s: module %s is %s, expected %s"):format(rock, name, declared[name], file)
+    end
+  end
+  for name in pairs(declared) do
+    if expected[name] == nil then
+      problems[#problems + 1] = ("%s: build.modules lists %s, which has no file under src/"):format(rock, name)
+    end
+  end
+  table.sort(problems)
+  return problems
+end
+
+--- Puts the hand-made part of the `build` table of an existing rockspec into a generated one: a package that ships
+--- native modules declares `build.install` (OQ-41), which a regeneration must not erase. `modules` is always the
+--- generated one, since it follows `src/`.
 ---@param generated string
 ---@param existing string?  the rockspec on disk, if any
 ---@return string
@@ -19,9 +77,17 @@ function M.keep_build(generated, existing)
   if not kept then return generated end
   local default = M.build_block(generated)
   if not default or default == kept then return generated end
+  local modules = default:match("modules%s*=%s*(%b{})")
+  local old = kept:match("modules%s*=%s*(%b{})")
+  local merged = kept
+  if modules and old then
+    local a, b = kept:find("modules%s*=%s*" .. old:gsub("%p", "%%%0"))
+    merged = kept:sub(1, a - 1) .. "modules = " .. modules .. kept:sub(b + 1)
+  end
+  if merged == default then return generated end
   local first, last = generated:find("\nbuild = " .. default:gsub("%p", "%%%0"))
   if not first then return generated end
-  return generated:sub(1, first - 1) .. "\nbuild = " .. kept .. generated:sub(last + 1)
+  return generated:sub(1, first - 1) .. "\nbuild = " .. merged .. generated:sub(last + 1)
 end
 
 --- Packages released outside the lockstep version of ADR 0005, with the licence they declare. The rock version of

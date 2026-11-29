@@ -19,5 +19,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.container"] = "src/hecate/container/init.lua",
+    ["hecate.container.container"] = "src/hecate/container/container.lua",
+    ["hecate.container.errors"] = "src/hecate/container/errors.lua",
+    ["hecate.container.graph"] = "src/hecate/container/graph.lua",
+    ["hecate.container.lifetime"] = "src/hecate/container/lifetime.lua",
+  },
 }
