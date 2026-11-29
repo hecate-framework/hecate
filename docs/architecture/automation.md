@@ -98,7 +98,7 @@ Status column: `done` = implemented in `tools/`, `now` = workflow exists today, 
 | `release binaries` | build CLI executables for 6 targets | P3 |
 | `release sbom` / `release sign` | SPDX SBOM, cosign signatures, checksums | P3 |
 | `release packages` | Homebrew formula (`homebrew-hecate`) and winget manifest | P3 |
-| `split [--package p] [--ref r] [--push]` | split `packages/<name>` into `hecate-framework/hecate-<name>` with deterministic history, inject `.github/mirror-template/`, push branch or tag (ADR 0017, tool choice OQ-17) | P3 |
+| `split [--package p] [--ref r] [--push]` | split `packages/<name>` into `hecate-framework/hecate-<name>` with deterministic history, inject `.github/mirror-template/`, push branch or tag (ADR 0017, tool choice OQ-17) | P3; done (`splitsh-lite` when installed, else `git subtree split`, same SHAs; the mirror tip is a commit that adds the template files, pushed by force for `main`, a tag is never moved; tag `<version>-<revision>`, `v<Unicode version>` for `unicode-data`; `--engine`, `--org`, `--remote-base`; the local result is kept in `refs/hecate/mirrors/`); `mirrors ensure`, `check-mirrors` and `split.yml` pending |
 | `mirrors ensure` | create missing mirror repositories and apply settings (issues/wiki off, description, topics, homepage) through the GitHub API | P3 |
 | `check-mirrors` | verify mirror `main` and tags equal the split of the monorepo, and settings are correct | P3 |
 
