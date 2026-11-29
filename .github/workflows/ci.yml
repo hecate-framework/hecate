@@ -141,7 +141,7 @@ jobs:
       - name: Documentation checks
         run: |
           set -e
-          for task in check-adr-index check-docs-examples check-examples check-package-structure; do
+          for task in check-adr-index check-docs-examples check-examples check-package-structure check-translations; do
             echo "::group::$task"
             lua tools/run.lua "$task"
             echo "::endgroup::"

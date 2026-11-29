@@ -2,12 +2,14 @@
 # Handoff
 
 - roadmap_item: Website: Diátaxis structure, English source, French locale enabled, MDN-like theme, getting-started tutorial, reference generated from annotations, built by `hecate doc` (ADR 0012, after OQ-11)
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-11-29T20:15:00Z
 - last_update: 2026-11-29T18:45:00Z
 
 ## Done
+
+- All 23 stale French pages retranslated after comparison with the English ones, stamped `76389ce`; `check-translations` wired into `docs-checks` of `ci.yml` (commits: 80b4d99..8e9e1c7, then see branch log).
 
 - French reference index brought in step with the English one (commit: see branch log).
 - Six `http` pages translated into French (`explanation/http-model`, five how-tos) with the glossary terms; `serve-http` links the English `map-domain-errors-to-problem-details` until that page is translated.
@@ -30,12 +32,13 @@
 
 ## Next steps
 
-1. Run `lua tools/run.lua check-translations`: 23 French pages are stale or carry a `source_revision` that is no longer a commit (squash-merged history). Retranslate each against its current English page (glossary terms), restamp with the HEAD revision of the English edit, until the task is clean. Stale ones: schemas-and-contracts, deliver-to-a-server, encode-and-decode-json, route-requests, test-an-application, validate-with-schemas, reference/cli, maintainer measure-performance; unknown stamp: the rest (index pages, tls/transport/multi-process, tcp, deadlines, log, udp, glossary, project-documentation...). Do not just restamp: that would falsify it.
-2. Then wire `check-translations` into the `docs-checks` job of `ci.yml`, tick the item and finish.
+1. Wait for CI on the pushed head (docs-checks now runs `check-translations`). If green: delete `HANDOFF.md`, tick the website item in `docs/roadmap.md`, mark PR #240 ready, ask the owner for review. Never merge.
 
 ## Decisions taken (and where they are recorded)
 
 ## Doubts and questions for the owner
+
+- A squash merge makes the stamp commit (`76389ce`) vanish from `main`, so `check-translations` would fail there again (same cause as the 17 non-commit stamps). Needs a decision: stamp by blob hash/date instead, or merge without squash.
 
 ## Commands to re-run
 
