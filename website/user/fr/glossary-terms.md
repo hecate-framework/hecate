@@ -104,3 +104,10 @@ page (avec un lien vers le glossaire), puis le terme français seul.
 | persistent connection | connexion persistante | RFC 9112 section 9.3 ; « keep-alive » acceptable en prose, entre parenthèses |
 | pipelining | pipelining ; verbe : envoyer en pipeline | plusieurs requêtes envoyées sans attendre les réponses, servies dans l’ordre ; jamais « traitement par lots » |
 | lease | bail | droit d’utiliser une connexion du pool pour un échange, jusqu’à la lecture ou la fermeture du contenu de la réponse ; jamais « ticket » |
+| assertion | assertion | vérification faite par un test ; une assertion qui échoue lève `AssertionFailure` |
+| runner | runner | exécute les cas de test, chacun dans son propre réacteur ; gardé tel quel (options du runner) |
+| reporter | reporter | consomme les événements d’une exécution : console, TAP, JUnit XML ou lignes JSON ; gardé tel quel |
+| user documentation | documentation utilisateur | pages de l’audience `user` ; jamais « documentation publique » |
+| maintainer documentation | documentation mainteneur | pages de l’audience `maintainer` ; jamais « documentation interne » |
+| guide | guide | page Markdown écrite à la main, par opposition à une page générée |
+| API reference | référence d’API | réservé au contrat OpenAPI de l’API HTTP ; jamais pour la référence de code Lua |
