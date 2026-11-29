@@ -435,7 +435,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] `kernel`, `config`: shipped CORS filter configured by keys (OQ-136, owner direction of 2026-11-15): a global
       filter driven by `cors.*` configuration keys, settable from the environment of a container; tests first
       (preflight, credentials, refused combinations); how-to `filters` and the configuration reference updated.
-- [ ] Website: Diátaxis structure, English source, French locale enabled, MDN-like
+- [x] Website: Diátaxis structure, English source, French locale enabled, MDN-like
       theme, getting-started tutorial, reference generated from annotations, built by
       `hecate doc` (ADR 0012, after OQ-11). Pages may be drafted as Markdown earlier.
       The getting-started tutorial ("Your first API", documentation.md) walks through `examples/hello`, verbatim
