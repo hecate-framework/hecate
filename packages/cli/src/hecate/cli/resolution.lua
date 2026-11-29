@@ -9,7 +9,7 @@
 global <const> require, load, type, tostring, ipairs, pairs, table, error
 
 local core = require("hecate.core")
-local sandbox = require("hecate.cli.internal.sandbox")
+local sandbox = require("hecate.core.sandbox")
 local lockfile = require("hecate.cli.lockfile")
 
 ---@class hecate.cli.RockspecFacts

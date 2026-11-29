@@ -235,4 +235,10 @@ function T:test_an_unknown_path_in_secrets_is_an_argument_error_at_load()
   end
 end
 
+function T:test_a_file_that_loops_is_a_configuration_error()
+  local err = fixture.failure({ files = { ["config/default.lua"] = "while true do end" } })
+  self:assert_equal("hecate.core.ConfigurationError", err.code)
+  self:assert_true(tostring(err):find("instruction limit", 1, true) ~= nil, tostring(err))
+end
+
 return T

@@ -2,20 +2,22 @@
 # Handoff
 
 - roadmap_item: `core`, `doc`, `config`, `cli`: one shared sandbox for Lua files that only describe data (owner decision of 2026-11-22).
-- status: in-progress
-- lock_until: 2026-11-29T23:11:27Z
+- status: waiting-ci
+- lock_until: 2026-11-29T23:17:14Z
 - last_update: 2026-11-29T21:41:27Z
 
 ## Done
 
+- Core module, tests, doc/cli/config switched, docs, changelog, roadmap ticked (this commit). Local: core and config tests, lint, typecheck pass; doc and cli tests need native/luv not built here (CI decides).
+
 ## Next steps
 
-1. Tests first for `hecate.core.sandbox` (move the tests of `packages/doc/tests/unit/rockspec_hardening_test.lua`).
-2. Add `packages/core/src/hecate/core/sandbox.lua`, export it from `hecate.core`.
-3. Switch `doc`, `cli`, `config` to it; delete the two private copies.
-4. Docs: configuration.md, ADR 0009 pointer, core README, website reference, CHANGELOG, tick roadmap.
+1. Read CI on the three platforms; fix failures (doc, cli suites).
+2. When green: delete HANDOFF.md, mark ready for review, ask the owner for review in a comment.
 
 ## Decisions taken (and where they are recorded)
+
+- ADR 0009 is Accepted: not edited; pointers added in configuration.md and READMEs (roadmap item notes it).
 
 ## Doubts and questions for the owner
 

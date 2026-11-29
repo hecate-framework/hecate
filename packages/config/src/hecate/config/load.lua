@@ -1,8 +1,9 @@
 -- `config.load`: reads the layers, merges them, validates the result and freezes it (configuration.md).
 -- The Twelve-Factor App, factor III ("Config"): the values that vary between deploys come from the environment.
-global <const> require, type, pairs, ipairs, table, string, tostring, error, pcall, load, io, os, package, next, getmetatable, math
+global <const> require, type, pairs, ipairs, table, string, tostring, error, load, io, os, package, next, getmetatable, math
 
 local core = require("hecate.core")
+local sandbox = core.sandbox
 local declaration = require("hecate.config.declaration")
 local values = require("hecate.config.values")
 local Secret = require("hecate.config.secret")
@@ -241,7 +242,7 @@ local function evaluate(path, text)
     message = tostring(message):gsub("%s+near%s.*$", "")
     error(configuration_error(("%s: %s"):format(path, message), { file = path }), 0)
   end
-  local ok, result = pcall(chunk)
+  local ok, result = sandbox.run(chunk)
   if not ok then
     error(configuration_error(("%s: raised an error: %s"):format(path, tostring(result)), { file = path }), 0)
   end
