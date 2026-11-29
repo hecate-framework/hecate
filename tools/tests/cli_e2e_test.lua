@@ -9,9 +9,18 @@ local T = test.Case("CliEndToEndTest")
 local windows = util.is_windows()
 local executable -- the built executable, once
 
---- Builds the executable once for this file; nil when the platform has nothing to link.
+--- The executable under test, once for this file; nil when the platform has nothing to link. When `HECATE_CLI_EXE` names
+--- one (CI builds it in a step of its own, so a failure of the build is that step's), this test runs it and builds
+--- nothing; it never picks up an executable that nobody named, which could be a stale build of a developer's machine.
+--- Without the variable it builds its own.
 local function built()
   if executable ~= nil then return executable or nil end
+  local named = os.getenv("HECATE_CLI_EXE")
+  if named and named ~= "" then
+    assert(util.exists(named), "HECATE_CLI_EXE names " .. named .. ", which does not exist")
+    executable = named
+    return named
+  end
   local dir = ".hecate/build/cli-e2e"
   local out = dir .. "/hecate" .. (windows and ".exe" or "")
   local log, ok = util.capture(("%s tools/run.lua build-cli --output=%s 2>&1"):format(util.quote(util.interpreter()), out))
