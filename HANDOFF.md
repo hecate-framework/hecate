@@ -4,8 +4,8 @@
 - roadmap_item: Website: Diátaxis structure, English source, French locale enabled, MDN-like theme, getting-started tutorial, reference generated from annotations, built by `hecate doc` (ADR 0012, after OQ-11)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-29T08:13:12Z
-- last_update: 2026-11-29T06:43:12Z
+- lock_until: 2026-11-29T11:30:00Z
+- last_update: 2026-11-29T10:00:00Z
 
 ## Done
 
@@ -18,9 +18,12 @@
 
 - fr glossary synced (assertion, runner, reporter, user/maintainer documentation, guide, API reference rows; commit: see branch log).
 
+- Kernel how-to `build-an-application` + tested example `hecate.Application.feature_modules` (Phase 2 gate P7); typecheck, check-docs-examples, check-links ok (commit: see branch log).
+
 ## Next steps
 
-1. Walk the remaining sub-items of the roadmap item (French locale complete, `source_revision` stamps refreshed, Phase 2 gate glossary rows, tutorial, kernel how-to, `check-translations`), then tick it and finish.
+1. French mirror of `build-an-application`.
+2. Remaining sub-items: `source_revision` stamps refreshed, getting-started tutorial ("Your first API", walks `examples/hello`), `check-translations`; then tick the item and finish.
 
 ## Decisions taken (and where they are recorded)
 
@@ -29,6 +32,8 @@
 ## Commands to re-run
 
 ```sh
+export LUA_CPATH="/opt/lua-5.5/lib/lua/5.5/?.so;;"   # luv for tests in cloud
+lua tools/run.lua build-native json
 lua tools/run.lua setup-luals   # once per session: pinned LuaLS into spikes/luals
 lua tools/run.lua typecheck     # required before every push (CI fails on any warning)
 ```

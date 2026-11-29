@@ -41,6 +41,7 @@ read the matching page of the [explanation](../explanation/index.md) section.
   the logging and depth keys.
 - [Map domain errors to problem details](map-domain-errors-to-problem-details.md): built-in problem classes,
   your own with `problem.define`, returned or raised, the guard and `errors.expose_details`.
+- [Build an application with feature modules](build-an-application.md): controllers and route modules grouped in modules, `hecate.respond`, problems, boot.
 - [Filters](filters.md): the four layers of the chain and their order, authentication and CORS written as filters.
 - [Multi-process deployment, graceful shutdown and health checks](multi-process-deployment.md): workers, strategies,
   signals, the grace period, the rolling reload and a health route.
