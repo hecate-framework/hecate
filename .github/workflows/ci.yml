@@ -370,6 +370,41 @@ jobs:
           # shipped module no longer exports (ADR 0022): it is built apart and never installed.
           lua tools/run.lua build-native doc --spec
 
+      # The `hecate` executable is built here, once, before the tests: `cli_bundle_test` and `cli_e2e_test` build it too and
+      # find it ready. A failure of its third-party build (the libuv configure of CMake, the clones) then fails this step
+      # with its own log, instead of failing two tests that ran it at the same moment. The sources and the build trees
+      # of the dependencies (`.hecate/build/cli/deps`, pinned in tools/tasks/build_cli.lua) are cached, and saved only
+      # after a build that succeeded.
+      - name: Cache the dependencies of the executable
+        id: cli_deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/build/cli/deps
+          key: cli-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/tasks/build_cli.lua', 'tools/lib/util.lua', 'tools/bootstrap/**', 'packages/json/native/rust-toolchain.toml', '.github/workflows/ci.yml') }}
+
+      # The JSON encoder is Rust, linked into the executable: the toolchain pinned by its rust-toolchain.toml, which cargo
+      # would not pick up from the repository root.
+      - name: Rust toolchain for the executable
+        shell: bash
+        run: |
+          set -eo pipefail
+          (cd packages/json/native && rustup toolchain install)
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' packages/json/native/rust-toolchain.toml)
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+          cargo --version
+
+      # --strict (CI implies it): a module that cannot be linked in fails the build.
+      - name: Build the hecate executable
+        id: build_cli
+        shell: pwsh
+        run: |
+          lua tools/run.lua build-cli --strict
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The end-to-end tests run this executable instead of building one more (`cli_e2e_test`).
+          $exe = if ($env:RUNNER_OS -eq 'Windows') { '.hecate/build/cli/hecate.exe' } else { '.hecate/build/cli/hecate' }
+          if (-not (Test-Path $exe)) { throw "build-cli left no executable at $exe" }
+          Add-Content -Path $env:GITHUB_ENV -Value "HECATE_CLI_EXE=$exe"
+
       - name: Download the specification examples (Markdown)
         if: contains(format(' {0} ', needs.plan.outputs.packages), ' doc ')
         shell: bash
@@ -680,6 +715,14 @@ jobs:
             .hecate/rocks/lib/lua/5.5/hecate/doc/native.*
             packages/doc/native/target/spec/release/*hecate_doc_native.*
           key: ${{ steps.nc_doc.outputs.cache-primary-key }}
+
+      - name: Save cache dependencies of the executable
+        if: always() && steps.cli_deps.outputs.cache-hit != 'true' && steps.cli_deps.outputs.cache-primary-key != '' && steps.build_cli.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/build/cli/deps
+          key: ${{ steps.cli_deps.outputs.cache-primary-key }}
 
       - name: Save cache native build
         if: always() && steps.cargo.outputs.cache-hit != 'true' && steps.cargo.outputs.cache-primary-key != '' && steps.verify_native.outcome == 'success'
