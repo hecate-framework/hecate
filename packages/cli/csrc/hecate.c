@@ -126,6 +126,33 @@ static void install_searcher(lua_State *L, int first) {
 
 /* ---- executable path and native module directory ----------------------- */
 
+#if !defined(_WIN32)
+/* The executable that `argv0` names. A name with a slash is a path (relative to the working directory, as the shell
+ * resolved it); a bare name (`hecate`) was found by the shell through the PATH, so it is searched there, never in the
+ * working directory. Symbolic links and `..` are resolved. */
+static int resolve_argv0(char *buffer, size_t size, const char *argv0) {
+  if (!argv0 || !*argv0) return 0;
+  if (strchr(argv0, '/')) return realpath(argv0, buffer) != NULL;
+  const char *path = getenv("PATH");
+  if (!path) return 0;
+  char candidate[PATH_MAX];
+  while (*path) {
+    const char *end = strchr(path, ':');
+    size_t length = end ? (size_t)(end - path) : strlen(path);
+    if (length > 0 && path[0] == '/' && length + strlen(argv0) + 2 <= sizeof candidate) {
+      memcpy(candidate, path, length);
+      candidate[length] = '/';
+      strcpy(candidate + length + 1, argv0);
+      if (access(candidate, X_OK) == 0 && realpath(candidate, buffer)) return 1;
+    }
+    if (!end) break;
+    path = end + 1;
+  }
+  (void)size;
+  return 0;
+}
+#endif
+
 static int executable_path(char *buffer, size_t size, const char *argv0) {
 #if defined(_WIN32)
   DWORD n = GetModuleFileNameA(NULL, buffer, (DWORD)size);
@@ -137,11 +164,13 @@ static int executable_path(char *buffer, size_t size, const char *argv0) {
   if (n > 0) { buffer[n] = '\0'; return 1; }
 #elif defined(__APPLE__)
   uint32_t length = (uint32_t)size;
-  if (_NSGetExecutablePath(buffer, &length) == 0) return 1;
+  char raw[PATH_MAX];
+  if (length > sizeof raw) length = sizeof raw;
+  /* `_NSGetExecutablePath` may return a path through symbolic links or with `..`: resolve it. */
+  if (_NSGetExecutablePath(raw, &length) == 0 && realpath(raw, buffer)) return 1;
 #endif
 #if !defined(_WIN32)
-  if (argv0 && realpath(argv0, buffer)) return 1;
-  return 0;
+  return resolve_argv0(buffer, size, argv0);
 #endif
 }
 
@@ -332,11 +361,23 @@ static int prepare(lua_State *L) {
   return 0;
 }
 
+/* Whether `name` ends in `.lua`. The file systems of Windows and macOS ignore case by default, so `RUN.LUA` is a script
+ * there; on the others the extension is exact. */
+static int has_lua_extension(const char *name) {
+  size_t length = strlen(name);
+  if (length <= 4) return 0;
+  const char *tail = name + length - 4;
+#if defined(_WIN32) || defined(__APPLE__)
+  return tail[0] == '.' && (tail[1] | 0x20) == 'l' && (tail[2] | 0x20) == 'u' && (tail[3] | 0x20) == 'a';
+#else
+  return strcmp(tail, ".lua") == 0;
+#endif
+}
+
 /* The mode of this run, from the arguments (see main). */
 static int run_mode(int argc, char **argv) {
-  size_t first_length = argc > 1 ? strlen(argv[1]) : 0;
   if (argc > 1 && strcmp(argv[1], "--lua") == 0) return 2;
-  if (argc > 1 && first_length > 4 && strcmp(argv[1] + first_length - 4, ".lua") == 0) return 2;
+  if (argc > 1 && has_lua_extension(argv[1])) return 2;
   if (argc > 2 && strcmp(argv[1], "-e") == 0) return 2;
   if (argc > 1 && strcmp(argv[1], "--luarocks") == 0) return 1;
   return 0;
@@ -362,9 +403,8 @@ int main(int argc, char **argv) {
   lua_pushinteger(L, run_mode(argc, argv));
   if (report(L, lua_pcall(L, 2, 0, 0))) { lua_close(L); return 1; }
   int code;
-  size_t first_length = argc > 1 ? strlen(argv[1]) : 0;
   if (argc > 1 && strcmp(argv[1], "--lua") == 0) { program_name = "lua"; code = run_interpreter(L, argc, argv, 2); }
-  else if (argc > 1 && first_length > 4 && strcmp(argv[1] + first_length - 4, ".lua") == 0) { /* `$(LUA) script.lua` of a rockspec */
+  else if (argc > 1 && has_lua_extension(argv[1])) { /* `$(LUA) script.lua` of a rockspec */
     program_name = "lua";
     code = run_interpreter(L, argc, argv, 1);
   }
