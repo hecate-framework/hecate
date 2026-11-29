@@ -4,8 +4,8 @@
 - roadmap_item: Website: Diátaxis structure, English source, French locale enabled, MDN-like theme, getting-started tutorial, reference generated from annotations, built by `hecate doc` (ADR 0012, after OQ-11)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-29T14:11:17Z
-- last_update: 2026-11-29T12:41:17Z
+- lock_until: 2026-11-29T17:11:31Z
+- last_update: 2026-11-29T15:41:31Z
 
 ## Done
 
@@ -22,9 +22,12 @@
 
 - French mirror of `build-an-application` + fr how-to index entry; check-links, check-glossary, check-docs-examples ok (commit: see branch log).
 
+- English tutorials section: `tutorials/index.md` and `tutorials/your-first-api.md` (verbatim `examples/hello/src/hello/init.lua`); check-docs-examples, check-links, check-glossary ok (commit: see branch log).
+
 ## Next steps
 
-1. Remaining sub-items: `source_revision` stamps refreshed, getting-started tutorial ("Your first API", walks `examples/hello`), `check-translations`; then tick the item and finish.
+1. French mirror of the tutorials (`website/user/fr/tutorials/`), nav entry in the home pages if sections are listed there.
+2. `source_revision` stamps refreshed, `check-translations`; then tick the item and finish.
 
 ## Decisions taken (and where they are recorded)
 
