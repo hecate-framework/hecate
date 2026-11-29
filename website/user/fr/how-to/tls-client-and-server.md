@@ -289,7 +289,6 @@ type d’échec quand il est reconnu :
 
 Dans l’exemple ci-dessous, le client fait confiance à une autre autorité que celle qui a signé le certificat du serveur.
 
-
 <!-- example: packages/net/examples/hecate.net.TlsError.lua -->
 ```lua
 -- A failed verification raises a `TlsError` whose `context.reason` names the

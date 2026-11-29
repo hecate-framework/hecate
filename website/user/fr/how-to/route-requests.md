@@ -80,7 +80,6 @@ print(routes:url_for("users.show", { id = "Ada Lovelace" }))
 | 404 | aucune route n’a ce chemin | aucun |
 | 405 | le chemin existe, mais pas pour cette méthode | `allow`, `allow_field` (le champ `Allow`, RFC 9110 section 10.2.1) |
 
-
 ## Gabarits de chemin
 
 Les gabarits sont un sous-ensemble du niveau 1 de la RFC 6570. Un segment est de l’un de ces trois types :
