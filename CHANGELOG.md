@@ -11,7 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
-- `tools`: `check-rockspecs` requires `native/LICENSES-rust.md` in every package that has a Rust module, and `lib.rockspec.binary_text` derives the rockspec of a platform binary rock (`build.install.lib` and the licence page directory; ADR 0021, OQ-41). The `pack-rock` task follows.
+- `tools`: `check-rockspecs` requires `native/LICENSES-rust.md` in every package that has a Rust module, and `lib.rockspec.binary_text` derives the rockspec of a platform binary rock (`build.install.lib` and the licence page directory; ADR 0021, OQ-41). The `pack-rock <package>` task builds the native modules, stages the sources, the built files and the licence pages, and runs `luarocks make --pack-binary-rock` (`.hecate/release/rocks`).
 
 - `tools`: `gen-rockspecs` fills `build.modules` of every rockspec from `src/`, and `check-rockspecs` rejects a `modules` table that differs from the files of `src/` (OQ-46).
 
