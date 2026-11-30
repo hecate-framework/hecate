@@ -4,8 +4,8 @@
 - roadmap_item: Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032), `split.yml`; Homebrew tap repository
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-30T02:20:00Z
-- last_update: 2026-11-30T00:50:00Z
+- lock_until: 2026-11-30T05:18:29Z
+- last_update: 2026-11-30T03:48:29Z
 
 ## Done
 
@@ -13,9 +13,11 @@
 
 - `mirrors ensure` (task `mirrors`, `lib/mirrors.lua`, `MirrorsTest`, fake API; `gh api` untested against GitHub). Lint, typecheck, changelog ok; `test tools` shows the same 2 problems.
 
+- `check-mirrors` task (`tools/tasks/check_mirrors.lua`, `CheckMirrorsTest`, 6 cases pass; docs and changelog updated). Lint, typecheck, changelog, links ok. Real GitHub untested.
+
 ## Next steps
 
-1. `check-mirrors` (reuse `lib/mirrors.diff` and `mirrors.gh_api`; compare `main` and tags with `split`), then `split.yml` (tests first).
+1. Record doubt 1 (force push of mirror `main`) as an OQ with its mirror issue, then `split.yml` (tests first, affected packages on main, all on tags), and the Homebrew tap repository.
 2. Docs: website/maintainer page if any, roadmap tick only when all parts are done.
 
 ## Decisions taken (and where they are recorded)
