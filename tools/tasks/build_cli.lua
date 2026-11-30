@@ -80,6 +80,8 @@ local function find_file(dir, pattern)
 end
 
 -- System libraries that libuv and the Rust runtime need on Windows.
+--- Oldest macOS the executable runs on (also the value of `MACOSX_DEPLOYMENT_TARGET` for C, CMake and cargo).
+local MACOS_DEPLOYMENT_TARGET = "11.0"
 local WINDOWS_LIBRARIES = "ws2_32.lib iphlpapi.lib userenv.lib psapi.lib advapi32.lib ntdll.lib dbghelp.lib"
   .. " shell32.lib ole32.lib user32.lib bcrypt.lib kernel32.lib synchronization.lib"
 
@@ -119,7 +121,14 @@ local function build(ctx, release)
     modules[#modules + 1] = { name = "hecate.cli.version", source = ("return %q\n"):format(version) }
 
     local host = ctx.root .. "/packages/cli/csrc"
-    local linux = not windows and util.capture("uname -s") == "Linux"
+    local uname = not windows and util.capture("uname -s") or ""
+    local linux = uname == "Linux"
+    -- macOS: a binary built on a recent runner must run on older systems. The variable is read by `cc`, CMake and cargo
+    -- alike; a value already in the environment wins (a release job may pin another one).
+    local macos_env = ""
+    if uname == "Darwin" then
+      macos_env = "MACOSX_DEPLOYMENT_TARGET=" .. util.quote(os.getenv("MACOSX_DEPLOYMENT_TARGET") or MACOS_DEPLOYMENT_TARGET) .. " "
+    end
     local objects, defines, libraries, notes = {}, {}, {}, {}
     local object_suffix = windows and ".obj" or ".o"
 
@@ -136,7 +145,7 @@ local function build(ctx, release)
           (extra or ""):gsub("%f[%S]%-([ID])", "/%1"),
           util.quote(object), util.quote(source))
       else
-        cmd = ("cc -std=c11 -O2 -fstack-protector-strong" .. (sanitize and "" or " -D_FORTIFY_SOURCE=2") .. sanitizer .. " %s -I%s %s %s -c -o %s %s 2>&1"):format(strict and "-Wall -Wextra -Werror" or "",
+        cmd = (macos_env .. "cc -std=c11 -O2 -fstack-protector-strong" .. (sanitize and "" or " -D_FORTIFY_SOURCE=2") .. sanitizer .. " %s -I%s %s %s -c -o %s %s 2>&1"):format(strict and "-Wall -Wextra -Werror" or "",
           util.quote(lua .. "/include"), table.concat(defines, " "), extra or "", util.quote(object), util.quote(source))
       end
       local out, ok = util.capture(cmd)
@@ -162,7 +171,7 @@ local function build(ctx, release)
         -- or interrupted configure left behind, and CMake would configure on top of it; start from an empty one.
         if util.exists(build) then util.remove_tree(build) end
         if have_cmake then
-          out, ok = util.capture(("cmake -S %s -B %s -DBUILD_MODULE=OFF -DBUILD_STATIC_LIBS=ON -DWITH_LUA_ENGINE=Lua -DLUA_BUILD_TYPE=System -DLUA_INCLUDE_DIR=%s -DLUA_LIBRARIES=%s -DWITH_SHARED_LIBUV=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 && cmake --build %s --config Release -j4 2>&1")
+          out, ok = util.capture((macos_env .. "cmake -S %s -B %s -DBUILD_MODULE=OFF -DBUILD_STATIC_LIBS=ON -DWITH_LUA_ENGINE=Lua -DLUA_BUILD_TYPE=System -DLUA_INCLUDE_DIR=%s -DLUA_LIBRARIES=%s -DWITH_SHARED_LIBUV=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 && " .. macos_env .. "cmake --build %s --config Release -j4 2>&1")
             :format(util.quote(luv_dir), util.quote(build), util.quote(lua .. "/include"), util.quote(lua_library), util.quote(build)))
         end
         if have_cmake and not ok then
@@ -243,7 +252,7 @@ local function build(ctx, release)
           skip("the JSON encoder", "no MSVC link.exe on the path (only Git's coreutils one, or none): run from a Visual Studio developer prompt")
         end
       end
-      local out, ok = util.capture((env .. "cargo rustc --release --locked --lib --crate-type staticlib --manifest-path %s --target-dir %s 2>&1")
+      local out, ok = util.capture((env .. macos_env .. "cargo rustc --release --locked --lib --crate-type staticlib --manifest-path %s --target-dir %s 2>&1")
         :format(util.quote(ctx.root .. "/packages/json/native/Cargo.toml"), util.quote(rust)))
       local library = rust .. "/release/" .. (windows and "hecate_json_encoder_native.lib" or "libhecate_json_encoder_native.a")
       if not ok or not util.exists(library) then skip("the JSON encoder", "cargo failed:\n" .. out)
@@ -266,7 +275,7 @@ local function build(ctx, release)
         table.concat(libraries, " "), util.quote(lua_library), util.quote(host .. "/hecate.manifest"), WINDOWS_LIBRARIES)
     else
       cmd = table.concat({
-        "cc" .. sanitizer, "-o", util.quote(output), table.concat(objects, " "), table.concat(libraries, " "), util.quote(lua_library),
+        macos_env .. "cc" .. sanitizer, "-o", util.quote(output), table.concat(objects, " "), table.concat(libraries, " "), util.quote(lua_library),
         static and "-static" or "", linux and "-Wl,-E -Wl,-z,relro,-z,now" or "-Wl,-export_dynamic", "-lm", "-lpthread", linux and "-ldl -lrt" or "", "2>&1",
       }, " ")
     end

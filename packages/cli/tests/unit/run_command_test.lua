@@ -82,6 +82,15 @@ function T:test_a_lua_file_of_the_project_runs_by_its_path()
   self:assert_equal("tools/once.lua", calls.spawned[1].args[1])
 end
 
+function T:test_the_lua_extension_ignores_case_where_the_file_system_does()
+  local manifest = { scripts = {} }
+  local run_command = require("hecate.cli.commands.run")
+  self:assert_equal("tools/ONCE.LUA", (run_command.resolve(manifest, "tools/ONCE.LUA", "darwin-aarch64")))
+  self:assert_equal("tools/Once.Lua", (run_command.resolve(manifest, "tools/Once.Lua", "windows-x86_64")))
+  self:assert_equal(nil, (run_command.resolve(manifest, "tools/ONCE.LUA", "linux-x86_64")))
+  self:assert_equal(nil, (run_command.resolve(manifest, "tools/ONCE.LUA")))
+end
+
 function T:test_what_cannot_run_says_why()
   local function fails(args, fragment, files)
     local calls, dependencies = setup(files or PROJECT)
