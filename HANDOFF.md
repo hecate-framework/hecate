@@ -4,10 +4,12 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-30T23:30:00Z
-- last_update: 2026-11-30T21:55:00Z
+- lock_until: 2026-12-01T00:15:00Z
+- last_update: 2026-11-30T22:15:00Z
 
 ## Done
+
+- `release.yml`: job `binary-rocks` (3 platforms, `pack-rock net` and `json`, artifacts `rocks-*`), PR paths extended. Unverified until CI runs.
 
 - Task `pack-rock <package>` (`tools/tasks/pack_rock.lua`, tests with a faked LuaRocks, automation.md, changelog); `build_native.targets`. Not run against a real LuaRocks yet (no native build in this session): check it in the `release.yml` wiring.
 
@@ -17,8 +19,8 @@
 
 ## Next steps
 
-1. Wire `pack-rock` into `release.yml` (one binary rock per platform for `net` and `json`; upload as workflow artifacts and to the draft release).
-2. `release *` tasks; align `release.yml`; `docker.yml` arrives with PR 237, `cli-e2e.yml` and `website.yml` to verify.
+1. Check CI of the rehearsal: the `binary-rocks` job (first real run of `pack-rock` with LuaRocks, on three platforms; fix what it shows).
+2. `release *` tasks; `docker.yml` arrives with PR 237, `cli-e2e.yml` and `website.yml` to verify.
 3. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)
