@@ -168,4 +168,38 @@ function M.version_problem(name, version, lockstep, unicode_version)
   return nil
 end
 
+--- The rockspec of a binary rock (ADR 0021, OQ-41): the source rockspec plus `build.install.lib` for the native
+--- modules built on this platform, and `copy_directories` for the directory holding the licence page of the Rust
+--- crates (`native/LICENSES-rust.md`). Nil when the rockspec has no `build` table or already installs files by hand.
+---@param text string
+---@param libs table<string, string>  module name -> built file, relative to the rock's source directory
+---@param licences string  directory (relative to the source directory) that holds the licence page
+---@return string?
+function M.binary_text(text, libs, licences)
+  local build = M.build_block(text)
+  if not build or build:find("install%s*=") or build:find("copy_directories%s*=") then return nil end
+  local names = {}
+  for name in pairs(libs) do names[#names + 1] = name end
+  table.sort(names)
+  local entries = {}
+  for _, name in ipairs(names) do entries[#entries + 1] = ('["%s"] = "%s"'):format(name, libs[name]) end
+  local extra = ('  install = { lib = { %s } },\n  copy_directories = { "%s" },\n'):format(table.concat(entries, ", "), licences)
+  local patched = build:gsub("}$", function() return extra .. "}" end)
+  local start, stop = text:find(build, 1, true)
+  return text:sub(1, start - 1) .. patched .. text:sub(stop + 1)
+end
+
+--- Problems of the licence page of a package that compiles Rust crates into its binary: the page must exist
+--- (owner request of 2026-11-18). A package without a Rust module has none to check.
+---@param name string
+---@param has_rust boolean  the package has `native/Cargo.toml`
+---@param has_page boolean  `native/LICENSES-rust.md` exists
+---@return string[]
+function M.licence_page_problems(name, has_rust, has_page)
+  if has_rust and not has_page then
+    return { ("hecate-%s: native/LICENSES-rust.md is missing: run gen-rust-licences (the binary rock ships it)"):format(name) }
+  end
+  return {}
+end
+
 return M

@@ -11,6 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- `tools`: `check-rockspecs` requires `native/LICENSES-rust.md` in every package that has a Rust module, and `lib.rockspec.binary_text` derives the rockspec of a platform binary rock (`build.install.lib` and the licence page directory; ADR 0021, OQ-41). The `pack-rock` task follows.
+
 - `tools`: `gen-rockspecs` fills `build.modules` of every rockspec from `src/`, and `check-rockspecs` rejects a `modules` table that differs from the files of `src/` (OQ-46).
 
 - feat(cli): Linux packages in the release (owner decision of 2026-11-25, OQ-149): `package-cli --format=deb|rpm|archlinux|apk` (`tools/lib/linux_package.lua`: `.deb` as an `ar` written in Lua, `.rpm` through `rpmbuild`, Arch `.pkg.tar.zst`, unsigned Alpine `.apk`; one metadata table; versions `0.4.2rc1-1` mapped to `0.4.2~rc1-1` (deb), `0.4.2~rc1` release `1` (rpm), `0.4.2rc1` pkgrel `1` (Arch) and `0.4.2_rc1-r1` (Alpine); each with a `.sha256`; x86_64 only for now), the glibc guard of `package-cli` (`--max-glibc`, default 2.28) and `--list-assets`, `build-cli --static`; `release.yml` builds the Linux executables in `almalinux:8` (glibc 2.28) and `alpine:3.20` (static musl) with `docker run`, installs and runs every package in Debian 12, Ubuntu 22.04, AlmaLinux 9, Fedora, Arch Linux and Alpine 3.20, and attaches seven assets and their checksums to the draft release; new how-to `install-hecate`.

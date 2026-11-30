@@ -34,6 +34,8 @@ return {
         local prefix = ("%s/%s/"):format(pkgs, name)
         for _, f in ipairs(util.walk(prefix .. "src", ".lua")) do files[#files + 1] = f:gsub("\\", "/"):sub(#prefix + 1) end
         for _, problem in ipairs(rockspec.module_problems(rock, text, files)) do problems[#problems + 1] = problem end
+        for _, problem in ipairs(rockspec.licence_page_problems(name, util.exists(prefix .. "native/Cargo.toml"),
+          util.exists(prefix .. "native/LICENSES-rust.md"))) do problems[#problems + 1] = problem end
         local license = text:match('\n  license = "([^"]+)"')
         if license ~= rockspec.license(name) then
           problems[#problems + 1] = ("%s: license is %s, expected %s"):format(rock, tostring(license), rockspec.license(name))

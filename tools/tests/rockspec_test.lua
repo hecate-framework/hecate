@@ -94,4 +94,26 @@ function T:test_check_versions_compares_the_version_field_with_version_file()
   require("lib.util").remove_tree(root)
 end
 
+local BUILD = 'package = "hecate-x"\n\nbuild = {\n  type = "builtin",\n  modules = {\n    ["hecate.x"] = "src/hecate/x/init.lua",\n  },\n}\n'
+
+function T:test_a_binary_rock_installs_the_built_modules_and_the_licence_page()
+  local text = rockspec.binary_text(BUILD, { ["hecate.x.native"] = "native/hecate_x.so" }, "licences")
+  self:assert_not_nil(text)
+  local build = rockspec.build_block(text or "") or ""
+  self:assert_true(build:find('install = { lib = { ["hecate.x.native"] = "native/hecate_x.so" } }', 1, true) ~= nil)
+  self:assert_true(build:find('copy_directories = { "licences" }', 1, true) ~= nil)
+  self:assert_true(build:find('["hecate.x"] = "src/hecate/x/init.lua"', 1, true) ~= nil, "the Lua modules stay")
+end
+
+function T:test_a_binary_rock_refuses_a_rockspec_that_already_installs()
+  local custom = BUILD:gsub("\n}\n$", '\n  install = { lib = {} },\n}\n')
+  self:assert_nil(rockspec.binary_text(custom, { a = "b.so" }, "licences"))
+end
+
+function T:test_the_licence_page_of_a_native_module_is_required()
+  self:assert_equal(0, #rockspec.licence_page_problems("net", true, true))
+  self:assert_equal(1, #rockspec.licence_page_problems("net", true, false))
+  self:assert_equal(0, #rockspec.licence_page_problems("core", false, false))
+end
+
 return T
