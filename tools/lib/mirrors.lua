@@ -35,6 +35,21 @@ function M.desired(package, readme)
   }
 end
 
+M.TAP = "homebrew-hecate"
+
+--- The settings of the Homebrew tap repository (ADR 0017): not a mirror, written by the release pipeline. Issues stay
+--- on (formula problems are reported there); the wiki, projects and discussions are off.
+---@return table settings   same shape as `desired`
+function M.tap_desired()
+  return {
+    description = "Homebrew tap of Hecate. The formulae are written by the release pipeline of the Hecate monorepo.",
+    homepage = M.HOMEPAGE,
+    has_issues = true, has_wiki = false, has_projects = false, has_discussions = false,
+    archived = false,
+    topics = { "hecate", "homebrew", "homebrew-tap", "lua" },
+  }
+end
+
 M.SCALARS = { "description", "homepage", "has_issues", "has_wiki", "has_projects", "has_discussions", "archived" }
 
 --- The settings that differ: a list of problem texts and the names of the scalar keys to patch.

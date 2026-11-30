@@ -40,8 +40,8 @@ function M.gh_api(org)
     }
   end
   function api.create(name, settings)
-    local out = gh(("-X POST orgs/%s/repos -f name=%s -f description=%s -f homepage=%s -F private=false -F has_issues=false -F has_wiki=false -F has_projects=false --silent")
-      :format(org, q(name), q(settings.description), q(settings.homepage)))
+    local out = gh(("-X POST orgs/%s/repos -f name=%s -f description=%s -f homepage=%s -F private=false -F has_issues=%s -F has_wiki=false -F has_projects=false --silent")
+      :format(org, q(name), q(settings.description), q(settings.homepage), tostring(settings.has_issues)))
     if out:find("HTTP %d%d%d") then return nil, out end
     return true
   end
@@ -118,9 +118,15 @@ function M.run(ctx)
   local api = ctx.api or M.gh_api(options.org)
   local packages = #options.packages > 0 and options.packages or M.packages(ctx.root)
   local problems, lines, data = {}, {}, {}
+  local targets = {}
   for _, package in ipairs(packages) do
-    local name = "hecate-" .. package
-    local want = mirrors.desired(package, readme(ctx.root, package))
+    targets[#targets + 1] = { package = package, name = "hecate-" .. package, want = mirrors.desired(package, readme(ctx.root, package)) }
+  end
+  if #options.packages == 0 then -- the tap is ensured with the whole set, not with a selection of packages
+    targets[#targets + 1] = { package = "(tap)", name = mirrors.TAP, want = mirrors.tap_desired() }
+  end
+  for _, target in ipairs(targets) do
+    local package, name, want = target.package, target.name, target.want
     local actual, gerr = api.get(name)
     local status
     if not actual and gerr == "missing" then

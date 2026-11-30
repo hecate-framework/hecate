@@ -71,6 +71,23 @@ function T:test_ensure_creates_a_missing_mirror_then_is_idempotent()
   self:assert_equal(#api.calls, before)
 end
 
+function T:test_ensure_also_creates_the_homebrew_tap_with_issues_on()
+  local api = fake({})
+  local result = task.run({ root = ".hecate/none", api = api, args = { "ensure" } })
+  self:assert_true(result.ok, table.concat(result.problems, "\n"))
+  local created = false
+  for _, c in ipairs(api.calls) do if c == "create homebrew-hecate" then created = true end end
+  self:assert_true(created)
+  self:assert_equal(mirrors.tap_desired().has_issues, true)
+  self:assert_equal(mirrors.diff(mirrors.tap_desired(), mirrors.tap_desired()) ~= nil, true)
+end
+
+function T:test_a_selection_of_packages_leaves_the_tap_alone()
+  local api = fake({})
+  task.run({ root = ".hecate/none", api = api, args = { "ensure", "--package", "router" } })
+  for _, c in ipairs(api.calls) do self:assert_true(not c:find("homebrew", 1, true)) end
+end
+
 function T:test_ensure_repairs_settings_and_dry_run_changes_nothing()
   local broken = mirrors.desired("router", nil)
   broken.has_wiki = true
