@@ -4,18 +4,19 @@
 - roadmap_item: Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032), `split.yml`; Homebrew tap repository
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-11-30T00:30:58Z
-- last_update: 2026-11-29T23:00:58Z
+- lock_until: 2026-11-30T02:20:00Z
+- last_update: 2026-11-30T00:50:00Z
 
 ## Done
 
 - `split` task and tests (cfd1fcf). Typecheck, lint, changelog, links, constructs pass; `test tools` shows 2 problems outside split (benchmark_scenario_test, cli_e2e_test: sandbox lacks luv/native build, not verified against main). The 15 SplitTest cases pass.
 
+- `mirrors ensure` (task `mirrors`, `lib/mirrors.lua`, `MirrorsTest`, fake API; `gh api` untested against GitHub). Lint, typecheck, changelog ok; `test tools` shows the same 2 problems.
+
 ## Next steps
 
-1. Check that the 2 `test tools` problems also occur on main (CI result of this PR).
-2. Write `mirrors ensure`, then `check-mirrors`, then `split.yml` (tests first); `unicode-data` tag already handled by `split`.
-3. Docs: website/maintainer page if any, roadmap tick only when all parts are done.
+1. `check-mirrors` (reuse `lib/mirrors.diff` and `mirrors.gh_api`; compare `main` and tags with `split`), then `split.yml` (tests first).
+2. Docs: website/maintainer page if any, roadmap tick only when all parts are done.
 
 ## Decisions taken (and where they are recorded)
 
