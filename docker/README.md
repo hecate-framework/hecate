@@ -5,8 +5,8 @@ Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, a
 
 | Image | Purpose | Base variants |
 |---|---|---|
-| `hecate/runtime` | run applications: Lua 5.5, LuaRocks, libuv, OpenSSL, CA certificates, non-root user | `debian` (slim, default), `alpine` |
-| `hecate/build` | build stage: runtime + compilers, headers, `hecate` CLI | `debian`, `alpine` |
+| `hecate/runtime` | run applications: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv), CA certificates, non-root user | `debian` (slim, default), `alpine` |
+| `hecate/build` | build stage: runtime + a C toolchain (compilers, CMake, git), to install the rocks that compile | `debian`, `alpine` |
 | `hecate/dev` | dev containers: build + LuaLS, formatter, debugging tools | `debian` |
 
 Tags: `<version>-lua<lua line>-<variant>` (e.g. `0.3.0-lua5.5-debian`), `<major.minor>`,

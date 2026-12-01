@@ -32,6 +32,45 @@ rocks are kept in a named volume, because they are built for Linux. The applicat
 `http://localhost:8080/` and Swagger UI on `http://localhost:8081/`, with the
 [contract rendered](render-the-contract-with-docker-compose.md). Both ports are published on the loopback interface only.
 
+### Install the dependencies in an image layer
+
+`compose.dev.yaml` runs `hecate install` each time the container starts. When that is too slow (a rock that compiles, such
+as `luv`, takes a while on a fresh tree), install the dependencies when the image is built instead. Docker's layer cache
+then repeats the install only when the lockfile changes. Add a `Dockerfile.dev` next to the Compose file:
+
+```dockerfile
+FROM hecate/build:<version>-lua5.5-debian
+WORKDIR /app
+# The manifest and the lockfile alone: this layer is rebuilt only when they change.
+COPY --chown=hecate hecate.project.lua hecate.lock ./
+RUN hecate install --frozen
+```
+
+and let the `app` service build it, mount the source over it and ask Compose to rebuild it when the lockfile changes
+(`develop.watch` needs Docker Compose 2.22 or later):
+
+```yaml
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    volumes:
+      - ./src:/app/src
+      - ./config:/app/config
+      - ./main.lua:/app/main.lua
+    command: ["hecate", "serve", "--watch"]
+    develop:
+      watch:
+        - action: rebuild
+          path: hecate.lock
+```
+
+Start it with `docker compose -f compose.dev.yaml up --watch`. The installed tree stays in the image, and only your
+source is mounted, so nothing built for Linux is written into the project folder. After a change of the dependencies,
+`hecate.lock` changes, and Compose rebuilds the image and restarts the application.
+
 ## Production
 
 Build the image of the application in two stages, so that the final image has no compiler:
