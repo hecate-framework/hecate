@@ -156,12 +156,26 @@ jobs:
         if: steps.toolchain.outputs.cache-hit != 'true' && runner.os != 'Windows'
         run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
 
+      # A restored cache entry can be empty (seen on 2026-12-01: 216 bytes under the key, and an entry
+      # is never overwritten): treat it as a miss, so the job rebuilds the toolchain instead of failing with
+      # `lua: command not found`.
+      - name: Check the restored toolchain (Windows)
+        id: toolchain-check
+        if: steps.toolchain.outputs.cache-hit == 'true' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path (Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain/bin/lua.exe'))) {
+            Write-Host '::warning::the restored toolchain has no lua.exe, bootstrapping it again'
+            Remove-Item -Recurse -Force (Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain') -ErrorAction SilentlyContinue
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'rebuild=true'
+          }
+
       - name: MSVC environment (Windows)
         if: runner.os == 'Windows'
         uses: ./.github/actions/msvc-env
 
       - name: Bootstrap (Windows)
-        if: steps.toolchain.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        if: (steps.toolchain.outputs.cache-hit != 'true' || steps.toolchain-check.outputs.rebuild == 'true') && runner.os == 'Windows'
         shell: pwsh
         run: tools/bootstrap/bootstrap.ps1
 
