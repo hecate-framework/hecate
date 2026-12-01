@@ -5,9 +5,16 @@ order: 0
 
 # Guide
 
-The guide follows the questions you ask as you learn hecate, in the order they arise. The first three parts are meant
-to be read in order. After that, jump to the question you have: the later a part comes, the more specific or advanced
-it is.
+hecate is a framework for building web APIs in Lua. You declare a route and the shape of its data once, and hecate
+validates every request, answers errors in a standard form and writes the OpenAPI contract of your API. This guide is
+for developers who want to build such an API, whether or not they have used Lua for a server before.
+
+**Begin with [What is hecate?](discover/what-is-hecate.md).** It takes a few minutes, shows a complete example, and
+tells you what works today. Then follow the parts below.
+
+The guide follows the questions you ask as you learn, in the order they arise. The first three parts are meant to be
+read in order. After that, jump to the question you have: the later a part comes, the more specific or advanced it
+is. Nothing is hidden, it is only later.
 
 ```mermaid
 flowchart TD

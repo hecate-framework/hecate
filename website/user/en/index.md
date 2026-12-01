@@ -6,22 +6,38 @@ actions: ["Start here | guide/ | primary", "Read the reference | reference/", "R
 
 # hecate
 
-hecate is a complete ecosystem for building HTTP APIs in Lua: an asynchronous runtime, an
-HTTP server, a router, schemas and validation, automatic OpenAPI contracts, a test
-framework, a documentation generator, database drivers, an object-relational mapper and a
-command-line tool.
+hecate is a framework for building web APIs in Lua. You declare each route once, with the schemas of what it
+receives and what it answers. hecate then validates every request, answers errors in a standard form and writes the
+OpenAPI contract that your clients read. Routes, checks, errors and documentation come from one declaration, so they
+do not drift apart.
+
+```mermaid
+flowchart TD
+    D["One declaration<br/>route + schemas"] --> V["Validation"]
+    D --> E["Error answers"]
+    D --> C["OpenAPI contract"]
+```
+
+It is more than a router. hecate brings its own asynchronous runtime, HTTP server and client, configuration, logging,
+test framework and documentation generator, and a command-line tool that creates and runs projects. They share one
+way of building objects and reporting errors. Database drivers and an object-relational mapper are specified and not
+implemented yet.
 
 > [!NOTE] Status
-> The core, reactor, net, json, log, http, router, schema, container, config and kernel packages
-> are implemented and documented, and so is the generator that builds this site. See the
-> [guide](guide/index.md) and the generated [reference](reference/index.md). OpenAPI, the test framework, the CLI and data access are still
-> specified and not implemented. This site grows with the code, package by package.
+> hecate is in alpha. The runtime, HTTP, router, schemas, configuration, container, kernel, OpenAPI document, test
+> framework and documentation generator are implemented, and the command-line tool is in progress. Data access,
+> security, templates and WebSocket are specified and not implemented. See the [guide](guide/index.md) and the generated
+> [reference](reference/index.md). This site grows with the code.
 
 ## Principles
 
-- **One framework, not an assembly.** Every component shares the object model, the error
-  model, the naming and the release cycle.
-- **Contract-first.** A route and its schemas are declared once, as runtime data.
-  Validation, OpenAPI contracts, API documentation and contract tests derive from it.
-- **Transparent concurrency.** Actions read like sequential code; input and output
-  suspend the running coroutine.
+- **Declare once, derive the rest.** A route and its schemas are plain Lua data. Validation, the OpenAPI contract and
+  error answers are computed from them, so there is no second description to keep in step.
+- **One framework, not an assembly.** Every component shares the object model, the error model, the naming and the
+  release cycle. You do not glue a router, a validator and a server from different authors.
+- **Code that reads like sequential code.** Waiting for the network suspends the running coroutine and lets other
+  requests run. There is no callback and no `await`.
+- **Fail early.** Configuration, routes, schemas and dependencies are checked when the application starts, not on the
+  first request.
+
+Not sure where to begin? Read [What is hecate?](guide/discover/what-is-hecate.md).

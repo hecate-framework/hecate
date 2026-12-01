@@ -1,11 +1,27 @@
 ---
 description: Why hecate.schema describes types as runtime data, how validation, coercion and build differ, what the presence set records, and the bounds and limits to know.
-order: 3
+order: 4
 ---
 
 # Schemas and contracts
 
-This page explains how `hecate.schema` models types, and why.
+*Why is a schema an ordinary value, and what does that allow?*
+
+A [schema](../../reference/glossary.md#types-and-validation) says what a piece of data may look like: "an object with
+a `title` that is a non-empty text and a `year` that is a whole number". Most frameworks keep that statement in
+comments, in a second file or in a type that vanishes when the program runs. hecate keeps it as a Lua value. This page
+explains how `hecate.schema` models types, and why that is the base of the contract.
+
+```mermaid
+flowchart TD
+    S["Schema<br/>(one Lua value)"] --> V["validate<br/>the content"]
+    S --> C["coerce<br/>the texts"]
+    S --> B["build<br/>the instances"]
+    S --> J["emit<br/>JSON Schema"]
+```
+
+The four arrows are the four uses of the same value. The sections below explain each one, then the limits you should
+know. If you only want to use schemas, the recipes page below is a faster start.
 
 For recipes, see [Validate values with schemas](../make-it-serious/validate-with-schemas.md). The full specification is
 [schemas-and-contracts.md](https://github.com/hecate-framework/hecate/blob/main/docs/architecture/schemas-and-contracts.md)
@@ -252,9 +268,11 @@ would be looser than the validator.
 The generators of sample values (`generate`, `generate_invalid`, carried by the `test` package) do not exist yet.
 Neither does the generation of `---@meta` files for LuaLS (carried by `doc` or `cli`).
 
-## Related reading
+## Going further
 
-- [Validate values with schemas](../make-it-serious/validate-with-schemas.md), the recipes.
-- [Schema keywords and formats](../../reference/schema-keywords-and-formats.md), every constructor, option and code.
-- [Encode and decode JSON](../handle-real-traffic/encode-and-decode-json.md), the codec that shares the depth limit.
+- [Validate values with schemas](../make-it-serious/validate-with-schemas.md): the recipes, with the bookshelf.
+- [Schema keywords and formats](../../reference/schema-keywords-and-formats.md): every constructor, option and code.
+- [Encode and decode JSON](../handle-real-traffic/encode-and-decode-json.md): the codec that shares the depth limit.
+- [Serve and export the contract](../make-it-serious/serve-and-export-the-contract.md): turning the schemas of your
+  routes into the OpenAPI document.
 - The [glossary](../../reference/glossary.md).
