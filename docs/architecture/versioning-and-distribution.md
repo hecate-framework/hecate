@@ -85,11 +85,13 @@ tag.
 
 | Image | Content |
 |---|---|
-| `hecate/runtime` | Lua 5.5, LuaRocks, libuv, OpenSSL, CA certificates; for running applications |
-| `hecate/build` | runtime + compilers + headers + CLI; for building rocks and images (multi-stage) |
+| `hecate/runtime` | the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the CA certificates; for running applications |
+| `hecate/build` | runtime + a C toolchain (compilers, CMake, git); for installing the rocks of a project that compile and for building images (multi-stage) |
 | `hecate/dev` | build + development tools (LuaLS, formatter); for dev containers |
 
-Variants: `debian` (default, slim) and `alpine`. Architectures: amd64, arm64.
+Variants: `debian` (default, slim) and `alpine`. Architectures: amd64, arm64. No image contains a rock: the framework is a dependency of
+the application, installed by `hecate install` from its lockfile (the images only carry the executable of the release,
+which the Dockerfiles download and verify), and images are built when a release is published.
 Tags: `<hecate-version>-lua<lua-line>-<variant>`, plus moving tags `<major.minor>`,
 `latest` (debian). Images are rebuilt weekly for security updates and scanned in CI.
 

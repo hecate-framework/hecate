@@ -100,7 +100,7 @@ jobs:
 
       - name: Install luv
         if: steps.rocks.outputs.cache-hit != 'true'
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder) and
       # `doc` (Markdown), as in ci.yml, and the downloaded test data. The Rust build is cached.
@@ -168,7 +168,7 @@ jobs:
 
       - name: Install luv
         if: steps.rocks.outputs.cache-hit != 'true'
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder) and
       # `doc` (Markdown), as in ci.yml, and the downloaded test data. The Rust build is cached.

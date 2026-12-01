@@ -22,11 +22,12 @@ docker compose up
 
 Open `http://localhost:8081/` for the viewer. The application answers on `http://localhost:8080/`.
 
-The application container is the published runtime image, which contains Lua, the Hecate rocks and the `hecate`
-executable. Your project is mounted read-only at `/app`, and `hecate serve` runs it: nothing is built. Inside a
+The application container is the published runtime image, which contains the `hecate` executable (it embeds Lua 5.5
+and LuaRocks). Your project is mounted read-only at `/app`, with its dependencies installed in its tree by
+`hecate install`, and `hecate serve` runs it: nothing is built. Inside a
 container the application must listen on `0.0.0.0`, not on `127.0.0.1`: set the `host` of the server options of
-your `Application` accordingly. If your application has dependencies of its own, build an image from the runtime
-image that installs them instead of mounting the project.
+your `Application` accordingly. To ship the application as an image instead of mounting it, build it in two stages: `FROM hecate/build`, copy the
+project and run `hecate install` (some rocks compile), then `FROM hecate/runtime` and copy the project with its tree.
 
 ## Why CORS
 

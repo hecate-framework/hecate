@@ -1,7 +1,7 @@
 # Docker images
 
 Specification: [docs/architecture/versioning-and-distribution.md](../docs/architecture/versioning-and-distribution.md#docker-images).
-Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, alpine) are written and checked by `lua tools/run.lua check-docker`. They contain the Hecate rocks (binary rocks of luarocks.org) and the `hecate` executable of the release, so **they cannot be built until the first release is published**: `docker.yml` builds them on demand only, until then. `dev` comes later. amd64 only until the release builds the executable for Linux aarch64.
+Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, alpine) are written and checked by `lua tools/run.lua check-docker`. An image is the `hecate` executable of a release (it embeds Lua, LuaRocks and libuv) on a base image with the system CA certificates, `build` adding a C toolchain; no rock is installed (the framework is a dependency of the application, installed by `hecate install`). The Dockerfiles download the executable from the release, so **they cannot be built until the first release is published**: `docker.yml` builds them when a release is published and by hand. arm64 needs the Linux aarch64 executable of the release workflow. `dev` comes later.
 
 | Image | Purpose | Base variants |
 |---|---|---|

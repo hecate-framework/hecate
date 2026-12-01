@@ -13,8 +13,7 @@ group "default" {
 
 target "image" {
   context   = "."
-  # amd64 only: the release builds the `hecate` executable for Linux x86_64 only (roadmap, Docker images).
-  platforms = ["linux/amd64"]
+  platforms = ["linux/amd64", "linux/arm64"]
   args = {
     HECATE_VERSION  = HECATE_VERSION
     HECATE_REVISION = HECATE_REVISION

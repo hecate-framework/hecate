@@ -18,7 +18,7 @@ local bundle = require("lib.cli_bundle")
 local cmake_diagnostics = require("lib.cmake_diagnostics")
 
 -- Each dependency is pinned by tag and by the commit that tag must point to: a tag that moved is refused (supply chain).
-local LUV = { url = "https://github.com/luvit/luv", tag = "1.53.0-0", commit = "26e62e49b0230891ece45a78cc1f63c074e60020" } -- the version `ci.yml` installs
+local LUV = { url = "https://github.com/luvit/luv", tag = "1.53.0-1", commit = "61e08e7b6911b43e4b8d9d16c0fee35f76729354" } -- the version `ci.yml` installs
 local LUAROCKS = { url = "https://github.com/luarocks/luarocks", tag = "v3.13.0", commit = "3421bedc2ce2b64e79530bb97497531b014899a8" }
 local LFS = { url = "https://github.com/lunarmodules/luafilesystem", tag = "v1_9_0", commit = "a186cca5833691e830ed255e38ace8ff6b870dbf" }
 local DIGEST = { url = "https://github.com/osch/lua-digest", tag = "v0.0.1", commit = "9aa12563df9c56a1f5dcf2fd23da46c9c3319884" }

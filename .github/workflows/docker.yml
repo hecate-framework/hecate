@@ -1,13 +1,12 @@
 name: docker
 
 # The images of `docker/` (docker/README.md, docs/architecture/versioning-and-distribution.md#docker-images).
-# The images install the Hecate rocks (binary rocks of luarocks.org) and the `hecate` executable of a release, so they
-# cannot be built until the first release is published. Until then a pull request only runs the static rules
-# (`check-docker`, which also run in `ci.yml`), and the build, smoke test and Trivy scan run by hand
-# (`workflow_dispatch`, with the version of a published release). Once a release exists: build on pull requests that
-# touch `docker/`, on pushes to main and weekly (the weekly run picks up the security updates of the base images), and
-# add the linux/arm64 build when the release has the executable for Linux aarch64 (roadmap, Docker images).
-# Nothing is pushed to a registry here: publication belongs to `release.yml` (human gate).
+# An image is the `hecate` executable of a release on a base image, so it can only be built from a published release:
+# the build, the smoke test and the Trivy scan run when a release is published (the tag `<version>-<revision>` gives the
+# version) and by hand (`workflow_dispatch`, for a release that exists), for linux/amd64 and linux/arm64 on a native
+# runner of each. A pull request that touches `docker/` runs the static rules only (`check-docker`, also in `ci.yml`).
+# The weekly rebuild for the security updates of the base images comes with the publication.
+# Nothing is pushed to a registry here: publication belongs to `release.yml` (human gate, registries and credentials).
 
 on:
   pull_request:
@@ -17,16 +16,13 @@ on:
       - "tools/lib/dockerfile.lua"
       - "tools/tasks/check_docker.lua"
       - ".github/workflows/docker.yml"
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
-      version:
-        description: "Published Hecate release to build the images from (X.Y.Z[pre])"
+      tag:
+        description: "Tag of a published release (<version>-<revision>, for example 0.1.0-1)"
         required: true
-        type: string
-      revision:
-        description: "Revision of the release tag"
-        required: false
-        default: "1"
         type: string
 
 permissions:
@@ -52,28 +48,36 @@ jobs:
           .hecate/toolchain/bin/lua tools/run.lua check-docker
 
   images:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request'
+    name: ${{ matrix.image }} ${{ matrix.variant }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    env:
-      HECATE_VERSION: ${{ inputs.version }}
-      HECATE_REVISION: ${{ inputs.revision }}
     strategy:
       fail-fast: false
       matrix:
         image: [runtime, build]
         variant: [debian, alpine]
+        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Build (linux/amd64)
+      - name: Version of the release
+        run: |
+          # The tag is `<version>-<revision>`: the revision follows the last hyphen.
+          echo "HECATE_VERSION=${TAG%-*}" >> "$GITHUB_ENV"
+          echo "HECATE_REVISION=${TAG##*-}" >> "$GITHUB_ENV"
+      - name: Build
         run: |
           docker buildx bake -f docker/bake.hcl "${{ matrix.image }}-${{ matrix.variant }}" \
-            --set "*.platform=linux/amd64" --load
+            --set "*.platform=linux/${{ matrix.arch }}" --load
       - name: Smoke test
         run: |
           image="hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
-          docker run --rm "$image" lua -v
-          docker run --rm "$image" hecate version | grep -q "$HECATE_VERSION"
+          docker run --rm "$image" hecate version | grep -q "${HECATE_VERSION}"
           docker run --rm "$image" id -u | grep -qx 10001
           # The system trust store is present (ADR 0024): the default of hecate.net depends on it.
           docker run --rm --entrypoint sh "$image" -c 'test -s /etc/ssl/certs/ca-certificates.crt'

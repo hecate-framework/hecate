@@ -271,12 +271,12 @@ jobs:
       # Native rocks (luv) for the reactor tests; `tools/harness/run_file.lua` puts
       # `.hecate/rocks` on package.path and package.cpath, so no further environment is needed.
       # Pinned: TCP `reuseport` support (OQ-43) and the process/pipe behaviour the tests assert depend on
-      # the luv (and bundled libuv) version; bump it deliberately. 1.53.0-0 is what the Linux job installs today (OQ-1).
+      # the luv (and bundled libuv) version; bump it deliberately. 1.53.0-1 is what the jobs install (OQ-1, OQ-153).
       - name: Install luv
         id: install_luv
         if: steps.rocks.outputs.cache-hit != 'true'
         shell: bash
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # digest: the SHA-256 rock of `hecate.cli.digest` (ADR 0028); its contract test runs here.
       # On Windows it is built from pwsh: under bash, the `link` of Git for Windows (GNU coreutils) comes before the
