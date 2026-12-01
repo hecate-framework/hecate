@@ -1,0 +1,40 @@
+# Development: the application in the build image (it has the C toolchain, so `hecate install` can compile rocks), the
+# project mounted and reloaded on change, and Swagger UI reading /openapi.json. The viewer and the application have
+# different origins, so the application sends CORS response fields for the viewer (the `cors.*` keys, set below through
+# the environment). Every image is pinned by tag; replace <version> with a published Hecate version (for example 0.1.0).
+# Guide: website/user/en/how-to/run-with-docker-compose.md
+#
+#   docker compose -f compose.dev.yaml up
+#   http://localhost:8081/   the viewer
+#   http://localhost:8080/   the application
+services:
+  app:
+    image: hecate/build:<version>-lua5.5-debian
+    working_dir: /app
+    volumes:
+      - .:/app
+      # The rocks are built for Linux: keep them out of the project folder when the host is macOS or Windows.
+      - deps:/app/lua_modules
+    command: ["sh", "-c", "hecate install && hecate serve --watch"]
+    # The application must listen on 0.0.0.0 inside the container (the `host` of its server options). On a Linux host,
+    # run as your user so that the files written to the mounted project are yours: `user: "1000:1000"`.
+    environment:
+      HECATE_ENV: development
+      HECATE_CORS__ENABLED: "true"
+      HECATE_CORS__ALLOWED_ORIGINS: http://localhost:8081
+    ports:
+      # Loopback only: /openapi.json is served because the application runs in development; do not publish it.
+      - "127.0.0.1:8080:8080"
+    stop_grace_period: 15s
+
+  viewer:
+    image: swaggerapi/swagger-ui:v5.18.2
+    environment:
+      URL: http://localhost:8080/openapi.json
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      - app
+
+volumes:
+  deps:

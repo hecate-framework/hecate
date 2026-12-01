@@ -1,0 +1,89 @@
+name: docker
+
+# The images of `docker/` (docker/README.md, docs/architecture/versioning-and-distribution.md#docker-images).
+# An image is the `hecate` executable of a release on a base image, so it can only be built from a published release:
+# the build, the smoke test and the Trivy scan run when a release is published (the tag `<version>-<revision>` gives the
+# version) and by hand (`workflow_dispatch`, for a release that exists), for linux/amd64 and linux/arm64 on a native
+# runner of each. A pull request that touches `docker/` runs the static rules only (`check-docker`, also in `ci.yml`).
+# The weekly rebuild for the security updates of the base images comes with the publication.
+# Nothing is pushed to a registry here: publication belongs to `release.yml` (human gate, registries and credentials).
+
+on:
+  pull_request:
+    paths:
+      - "docker/**"
+      - "tools/bootstrap/**"
+      - "tools/lib/dockerfile.lua"
+      - "tools/tasks/check_docker.lua"
+      - ".github/workflows/docker.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of a published release (<version>-<revision>, for example 0.1.0-1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Trivy runs from its container image, pinned by tag, so that no third-party action is needed.
+  TRIVY_IMAGE: aquasec/trivy:0.58.2
+
+jobs:
+  static:
+    name: static rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+          .hecate/toolchain/bin/lua tools/run.lua check-docker
+
+  images:
+    if: github.event_name != 'pull_request'
+    name: ${{ matrix.image }} ${{ matrix.variant }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [runtime, build]
+        variant: [debian, alpine]
+        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Version of the release
+        run: |
+          # The tag is `<version>-<revision>`: the revision follows the last hyphen.
+          echo "HECATE_VERSION=${TAG%-*}" >> "$GITHUB_ENV"
+          echo "HECATE_REVISION=${TAG##*-}" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          docker buildx bake -f docker/bake.hcl "${{ matrix.image }}-${{ matrix.variant }}" \
+            --set "*.platform=linux/${{ matrix.arch }}" --load
+      - name: Smoke test
+        run: |
+          image="hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+          docker run --rm "$image" hecate version | grep -q "${HECATE_VERSION}"
+          docker run --rm "$image" id -u | grep -qx 10001
+          # The system trust store is present (ADR 0024): the default of hecate.net depends on it.
+          docker run --rm --entrypoint sh "$image" -c 'test -s /etc/ssl/certs/ca-certificates.crt'
+          docker inspect --format '{{ index .Config.Labels "org.hecate.lua-version" }}' "$image" | grep -qx 5.5
+      - name: Scan (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
+            "hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
