@@ -25,13 +25,13 @@
 
 ## Next steps
 
-0. Session 2026-12-01 12:45: the PR was `dirty` (CHANGELOG.md conflict with main), which is why the last two pushes ran no workflow. Merged main into the branch (CHANGELOG entries of both sides kept; typecheck, check-changelog ok). Check that CI now runs.
+1. Session 2026-12-01 12:45: the PR was `dirty` (CHANGELOG.md conflict with main), which is why the last two pushes ran no workflow. Merged main into the branch (CHANGELOG entries of both sides kept; typecheck, check-changelog ok). Check that CI now runs.
 
-0. Session 2026-12-01 09:40: `lua tools/run.lua pack-rock net` run locally on Linux: ok (28-file rock with native module). Commit 4dd85c9 (pwsh fix) has no `release`/`ci` workflow run on GitHub (only pr-hygiene): CI could not be checked; I cannot trigger it without an empty commit (forbidden). Next push will trigger it.
+2. Session 2026-12-01 09:40: `lua tools/run.lua pack-rock net` run locally on Linux: ok (28-file rock with native module). Commit 4dd85c9 (pwsh fix) has no `release`/`ci` workflow run on GitHub (only pr-hygiene): CI could not be checked; I cannot trigger it without an empty commit (forbidden). Next push will trigger it.
 
-1. Check CI of the rehearsal: the `binary-rocks` job (first real run of `pack-rock` with LuaRocks, on three platforms; fix what it shows).
-2. `release *` tasks; `docker.yml` arrives with PR 237, `cli-e2e.yml` and `website.yml` to verify.
-3. Tick the item only when all parts are done (publishing stays an owner gate).
+3. Check CI of the rehearsal: the `binary-rocks` job (first real run of `pack-rock` with LuaRocks, on three platforms; fix what it shows).
+4. `release *` tasks; `docker.yml` arrives with PR 237, `cli-e2e.yml` and `website.yml` to verify.
+5. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)
 
