@@ -75,7 +75,7 @@ jobs:
       # The same pinned luv as ci.yml (the reactor depends on its version).
       - name: Install luv
         if: steps.rocks.outputs.cache-hit != 'true'
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # hecate.json has no pure-Lua fallback (OQ-53) and http.Server needs the llhttp binding: the HTTP scenarios
       # build both (cargo and a C compiler are on the hosted runner). The base tree runs with the same modules.

@@ -428,10 +428,18 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       mirror `hecate-framework/hecate-actions` (owner gate, OQ-149); the `release` kind of `generate workflow`; a check of
       the generated workflow files (`actionlint`) and the French pages that the pages of this item link to (the item
       "follow-ups of the `cli` v1 item" before the Phase 3 gate).
-- [ ] Docker images (runtime and build variants, amd64 + arm64). **Also (OQ-135, owner decision of 2026-11-15):**
-      document a compose stack that shows the contract rendered: the application (`development`, or
-      `openapi.enabled = true`), a reverse proxy so that the viewer and the application share one origin (no CORS
-      needed), and a viewer image such as Swagger UI reading `/openapi.json`; every image pinned by tag or digest.
+- [x] Docker images (runtime and build variants, debian and alpine, amd64 and arm64). An image is the `hecate` executable
+      of the release (checksum verified; it embeds Lua, LuaRocks and libuv, ADR 0029) on a base image with the system CA
+      certificates; `build` adds a C toolchain. No Hecate module is compiled and no rock is installed in a Dockerfile: the
+      framework is a dependency of the application, installed by `hecate install` (owner, 2026-12-01). Written and checked
+      statically (`check-docker`); ticked at the owner's request (2026-12-01), **the build and the tests wait for the first release** (the executable is
+      downloaded from it; `docker.yml` runs when a release is published and by hand), and arm64 needs the Linux aarch64
+      executable of the release automation item; owner gate. At release also: pin the base images and Trivy by digest, and
+      extend `check-docker` to reject `curl | sh`, `ADD <url>` and secrets in ARGs. **Also (OQ-135, amended by the owner on
+      2026-12-01):** document a compose configuration for development (build image) and for production (runtime image), and a stack that shows the contract rendered: the application in the published runtime
+      image with the project mounted and started by `hecate serve` (`development`, or `openapi.enabled = true`), and a
+      viewer image such as Swagger UI reading `/openapi.json` from another origin (the shipped CORS filter, OQ-136; no
+      reverse proxy); every image pinned by tag or digest. A `hecate generate compose` kind is a later item (see below).
 - [x] `kernel`, `config`: shipped CORS filter configured by keys (OQ-136, owner direction of 2026-11-15): a global
       filter driven by `cors.*` configuration keys, settable from the environment of a container; tests first
       (preflight, credentials, refused combinations); how-to `filters` and the configuration reference updated.
@@ -474,9 +482,18 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [ ] Publish all rocks to luarocks.org (sources from mirrors).
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
+- [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
+      it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
+      provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
+      version filled in, and nothing more: no compose file tailored to the project.
 - [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`
-      and the `release *` tasks.
+      and the `release *` tasks. **Also (owner request of 2026-12-01):** the Linux executable for aarch64: the same build
+      line as x86_64 on an arm AlmaLinux 8 image (glibc 2.28, a native arm runner), packaged as
+      `hecate-<version>-linux-aarch64.tar.gz` with its `.sha256`, and the arm Alpine package (static musl), so that the
+      arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only.
+      **Also (owner, 2026-12-01, OQ-154):** the Linux packages are signed (`.apk`, `.deb`, `.rpm`, Arch), and the images keep
+      installing the packages (the Alpine image installs the `.apk`, with the project key once it exists).
 
       **Also (owner request of 2026-11-18):** every binary rock of a native Rust module ships the licence page of
       its module, `packages/<name>/native/LICENSES-rust.md` (generated and checked in CI by `gen-rust-licences`;
@@ -523,6 +540,10 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       French pages that the pages of the `cli` item link to and that exist in English only (`configure-an-application`,
       `serve-and-export-the-contract`, `multi-process-deployment`, `before-going-to-production`, `theme-tokens`,
       `reference/configuration-keys`): translate them, then replace the plain text of the French `cli` pages by links.
+      Also (owner, 2026-12-01, OQ-153): `hecate install` compiles the rocks that need it (for example `luv`, a source rock
+      built with CMake): the executable carries the Lua headers and the libraries it needs and a C toolchain is the only
+      prerequisite; verify it on the three platforms (ADR 0029 left it unchecked) and give a clear error naming the missing
+      compiler.
 - [ ] `cli`, `reactor`: stop the whole tree on Windows (found by the cross-platform review of the `cli` item): `kill` is
       `TerminateProcess`, so stopping `hecate serve` or `hecate run` leaves the application process running, holding its port and
       the executable. Give `reactor.spawn` a Windows job object with kill-on-close (the `own_group` option has no effect on
@@ -577,6 +598,12 @@ in under five minutes; tutorial reproducible verbatim.
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
       on a scenario that builds many instances per request.
+
+- [ ] Docker image `hecate/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
+      image plus the development tools for dev containers (LuaLS, debugging tools, and the formatter once OQ-3 is
+      resolved: if no formatter supports Lua 5.5 by then, ship without it and say so in the README). Same rules as the
+      other images (`check-docker`, `docker.yml`, built when a release is published); the compose development file may
+      then use it. Depends on the Docker images item and on OQ-3.
 
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates).
 
