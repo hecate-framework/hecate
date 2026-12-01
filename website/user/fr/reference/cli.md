@@ -68,5 +68,5 @@ Les dépendances d’un projet sont des rocks, listés dans `hecate.project.lua`
 `hecate.project.lua` est un fichier Lua qui renvoie une table, lu sans aucune variable globale. Ses clés : `name`,
 `version`, `description`, `license`, `lua`, `dependencies`, `development_dependencies`, `scripts`, `rocks_servers`,
 `contract` (`title`, `version`, `servers`) et `doc` (`guides_dir`, `output_dir`, `sources_dir`, `package_name`,
-`site_configuration_path`). Voir [Créer et exécuter un projet](../guide/start/create-and-run-a-project.md) pour une visite
+`site_configuration_path`). Voir [Créer et exécuter un projet](../../../../user/en/guide/start/create-and-run-a-project/) pour une visite
 guidée.

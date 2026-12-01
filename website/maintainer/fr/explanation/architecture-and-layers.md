@@ -64,7 +64,7 @@ raison : ils coopèrent alors avec le réacteur et n’exigent aucune constructi
 
 Une requête va du réacteur aux filtres, au routeur, à la validation et à l’action, puis revient. Le site des
 utilisateurs la décrit pas à pas dans
-[La vie d’une requête](../../../../user/fr/guide/discover/life-of-a-request/).
+[La vie d’une requête](../../../../user/en/guide/discover/life-of-a-request/).
 
 ## Un démarrage qui valide tout {#a-boot-that-validates-everything}
 

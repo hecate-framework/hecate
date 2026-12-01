@@ -228,7 +228,7 @@ local server = http.Server(action, {
 
 Une application de `hecate.kernel` fait correspondre pour vous les erreurs de son domaine à des détails de
 problème : voir
-[Faire correspondre les erreurs du domaine à des détails de problème](../make-it-serious/map-domain-errors-to-problem-details.md).
+[Faire correspondre les erreurs du domaine à des détails de problème](../../../../../user/en/guide/make-it-serious/map-domain-errors-to-problem-details/).
 
 ## Poser des cookies {#set-cookies}
 

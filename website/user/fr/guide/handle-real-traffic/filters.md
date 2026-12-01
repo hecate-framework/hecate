@@ -34,7 +34,7 @@ Dans `handle`, un filtre peut :
 - **post-traiter** : modifier ce que `next` a renvoyé avant de le renvoyer.
 
 Une erreur levée par un filtre est traitée comme une erreur de l’action : la garde la transforme en
-[détails de problème](../make-it-serious/map-domain-errors-to-problem-details.md). La chaîne est composée une fois, au démarrage : un
+[détails de problème](../../../../../user/en/guide/make-it-serious/map-domain-errors-to-problem-details/). La chaîne est composée une fois, au démarrage : un
 filtre ne coûte donc aucune allocation par requête. Rien n’empêche un filtre d’appeler `next` deux fois ; ne le faites
 que volontairement.
 
@@ -290,6 +290,6 @@ accepté seul, et jamais avec des identifiants : le démarrage échoue avec une 
 
 ## Voir aussi {#see-also}
 
-- [Faire correspondre les erreurs du domaine à des détails de problème](../make-it-serious/map-domain-errors-to-problem-details.md)
+- [Faire correspondre les erreurs du domaine à des détails de problème](../../../../../user/en/guide/make-it-serious/map-domain-errors-to-problem-details/)
 - [Utiliser le conteneur](use-the-container.md) : services résolus dans `request.services`.
 - [Journaliser des enregistrements structurés](../make-it-serious/log-structured-records.md)

@@ -5,9 +5,22 @@ order: 2
 
 # Install hecate
 
+*How do I get the `hecate` command on my machine?*
+
 This guide installs the `hecate` executable from a GitHub release. The
 executable is self-contained: it carries Lua 5.5, LuaRocks and the native modules, so nothing else has to be installed to
-run it. Once it is on your `PATH`, [create a project](create-and-run-a-project.md).
+run it. It is the only thing you install: it creates your projects, runs them and tests them.
+
+```mermaid
+flowchart TD
+    D["Download the asset<br/>of your platform"] --> V["Verify its checksum"]
+    V --> P["Put hecate<br/>on your PATH"]
+    P --> C["hecate version<br/>prints what it is"]
+    C --> N["Create a project"]
+```
+
+The picture is the whole procedure; the sections below give the exact commands for each platform. Once `hecate version`
+answers, [create your first project](your-first-project.md).
 
 Every release has the same assets, on `https://github.com/hecate-framework/hecate/releases`. A release is named
 `<version>-<revision>` with no `v`: `0.1.0-1`. `<version>` is what `hecate version` prints; the revision counts the
@@ -175,3 +188,10 @@ This is the first way to install hecate, and it is deliberately plain. Not avail
 
 To install `hecate` in a CI workflow of your project, use the setup action instead; see
 [Deliver to a server](../ship-it/deliver-to-a-server.md).
+
+## Going further
+
+- [Create your first project](your-first-project.md): the next step, from `hecate new` to a running API that you changed.
+- [Everyday commands](create-and-run-a-project.md): what each `hecate` command does, once the executable is installed.
+- [Deliver to a server](../ship-it/deliver-to-a-server.md): the setup action for your CI, and the release archive of a
+  project.

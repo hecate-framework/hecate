@@ -132,7 +132,7 @@ objets, et une absence attendue renvoie `nil`.
 
 Les détails de problème sont une sous-classe de `Error`, ce qui permet à une action de lever
 `hecate.problem.NotFound { ... }` et au noyau de la distinguer de toute autre erreur. Voir
-[Faire correspondre les erreurs du domaine à des détails de problème](../make-it-serious/map-domain-errors-to-problem-details.md).
+[Faire correspondre les erreurs du domaine à des détails de problème](../../../../../user/en/guide/make-it-serious/map-domain-errors-to-problem-details/).
 
 ## Des conventions plutôt qu’une contrainte
 

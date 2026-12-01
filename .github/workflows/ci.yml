@@ -606,6 +606,10 @@ jobs:
               echo "::group::test examples/hello"
               lua tools/run.lua test examples/hello
               echo "::endgroup::"
+              # The bookshelf projects of the guide (one stage each) run on the same condition.
+              echo "::group::test examples/bookshelf-first-project examples/bookshelf-validated"
+              lua tools/run.lua test examples/bookshelf-first-project examples/bookshelf-validated
+              echo "::endgroup::"
               ;;
             *" doc "*)
               echo "::group::test examples/hello:docs_build_test"

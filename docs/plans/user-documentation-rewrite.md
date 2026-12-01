@@ -1,6 +1,6 @@
 # Plan: rewrite the documentation as a learning path
 
-Status: **approved by the owner (2026-12-01), in progress.** Stages A and B are done; the next stage is C (the pilot). The owner's answers
+Status: **approved by the owner (2026-12-01), in progress.** Stages A, B and C are done; the pilot is waiting for the owner's review before stage D. The owner's answers
 are recorded in section 6.
 
 Origin: the owner's review of the website (pull request 240, 2026-12-01). The findings, in short: the home page does
@@ -185,4 +185,11 @@ are the checkpoints.
   updated. The user site is organised as `guide/<part>/` (seven parts, each with an `index.md`, ordered by `order`), all
   existing pages moved without rewriting, in English and French; links, the tests and the Docker Compose files that name
   them follow; the top navigation is Guide and Reference. The strict build of both sites passes.
-- **C. Pilot:** next. Parts 1 and 2 and two Part 3 pages, with `examples/bookshelf/01-first-project` and `02-validated`.
+- **C. Pilot: done, waiting for the owner's review.** Part 1 ("What is hecate?", "Key concepts", with the two
+  existing pages lightly edited), Part 2 ("Create your first project", "Anatomy of a project", "Everyday commands",
+  light edits to install and test) and two Part 3 pages ("Validate values with schemas", "Map domain errors to
+  problem details", fully rewritten), with the tested projects `examples/bookshelf-first-project` and
+  `examples/bookshelf-validated` (flat names, because the `test` task takes one directory level). The French copies
+  of the rewritten and stale pages are removed (fallback to English). Known limits: the scaffold's comments are
+  rewrapped to 80 characters in the example (`check-examples`), so the generated files differ from the tutorial only
+  there; `hecate install` output is not quoted; contract tests are described as planned.

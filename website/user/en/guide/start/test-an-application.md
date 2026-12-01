@@ -1,12 +1,26 @@
 ---
 description: Test an application with hecate.test, write test cases, boot the application with fakes, send requests without a socket, see which routes a test never reached, and check properties over generated values.
-order: 5
+order: 6
 ---
 
 # Test an application
 
-This guide shows how to test an application with `hecate.test`. It the
-package is **alpha**: the parts listed at the end are not available yet.
+*How do I check that my application does what I declared, without starting a server by hand?*
+
+The bookshelf project already has tests: [Create your first project](your-first-project.md) wrote `tests/books_test.lua`.
+This guide explains what those tests are made of and everything else `hecate.test` can do. The package is **alpha**:
+the parts listed at the end are not available yet.
+
+```mermaid
+flowchart TD
+    F["tests/books_test.lua"] --> R["hecate test<br/>runs each test"]
+    R --> B["test.boot<br/>boots the application"]
+    B --> C["client<br/>sends requests<br/>(no socket)"]
+    C --> A["assertions<br/>on the response"]
+```
+
+A test boots the real application, sends it requests through a client that opens no socket, and asserts on the
+responses. It exercises the same code path as a request that comes from the network.
 
 `hecate.test` runs each test in a reactor of its own, so a test can suspend, fork and wait like production code. A
 test that leaves coroutines running fails, and they are cancelled, so one test never disturbs the next.
@@ -251,3 +265,13 @@ coverage services read. Recording slows the run, so turn it on for a coverage ru
   secrets.
 - Not available yet: database fixtures with a transaction rolled back per test (they come with the `sql` package).
 - Coverage counts lines, not branches, and it sees only code running in the Lua state of the test.
+
+## Going further
+
+- [Everyday commands](create-and-run-a-project.md): `hecate test --filter`, `--jobs` and the rest of the daily loop.
+- [Validate input with schemas](../make-it-serious/validate-with-schemas.md): what to test next, the refusals of an
+  API, with the `422` answers that the schemas produce.
+- [Answer errors with problem details](../make-it-serious/map-domain-errors-to-problem-details.md): test the errors of
+  your domain, with the status and the type a client reads.
+- [Build an application with feature modules](../make-it-serious/build-an-application.md): the fakes of `test.boot`
+  matter more once an application has services.

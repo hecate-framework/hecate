@@ -20,13 +20,15 @@ in stage C of the plan; pages marked (planned) wait for the package they documen
    - Schemas and contracts: runtime schemas, validation versus coercion versus build, the presence set and PATCH (`schemas-and-contracts.md`)
 2. **Start** (`start/`): *how do I create my own project?*
    - Install hecate (`install-hecate.md`)
-   - Your first API, from an empty directory (`your-first-api.md`, to be rewritten)
-   - Create and run a project (`create-and-run-a-project.md`)
-   - Anatomy of a project (new, P3)
+   - Create your first project, from an empty directory with `hecate new bookshelf` (`your-first-project.md`; the
+     files come from `examples/bookshelf-first-project`)
+   - Anatomy of a project (`anatomy-of-a-project.md`)
+   - Everyday commands of `hecate` (`create-and-run-a-project.md`)
    - Test an application (`test-an-application.md`)
 3. **Make it serious** (`make-it-serious/`): *it runs; how do I build something real?*
-   - Validate values with schemas, answer errors as problem details, configure an application, log structured
-     records, build an application with feature modules, serve and export the contract, before going to production
+   - Validate input with schemas and answer errors with problem details (rewritten for the pilot, from
+     `examples/bookshelf-validated`), then configure an application, log structured records, build an application with
+     feature modules, serve and export the contract, before going to production
 4. **Handle real traffic** (`handle-real-traffic/`)
    - Route requests, serve HTTP, filters, encode and decode JSON, handle forms and multipart, stream HTTP content, use
      the HTTP client, use the container, document a project with `hecate doc` (planned move)

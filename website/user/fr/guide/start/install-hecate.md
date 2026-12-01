@@ -8,7 +8,7 @@ source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 
 Ce guide installe l’exécutable `hecate` depuis une version publiée sur GitHub.
 L’exécutable est autonome : il embarque Lua 5.5, LuaRocks et les modules natifs, rien d’autre n’est donc à installer
-pour l’exécuter. Une fois qu’il est dans votre `PATH`, [créez un projet](create-and-run-a-project.md).
+pour l’exécuter. Une fois qu’il est dans votre `PATH`, [créez un projet](../../../../../user/en/guide/start/create-and-run-a-project/).
 
 Chaque version a les mêmes fichiers, sur `https://github.com/hecate-framework/hecate/releases`. Une version se nomme
 `<version>-<révision>` sans `v` : `0.1.0-1`. `<version>` est ce qu’affiche `hecate version` ; la révision compte les

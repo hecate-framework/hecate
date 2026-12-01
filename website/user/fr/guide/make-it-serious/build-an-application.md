@@ -9,7 +9,7 @@ source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 Ce guide montre comment assembler une application avec `hecate.Application` : regrouper les routes de chaque
 fonctionnalité dans un [module de fonctionnalité](../../reference/glossary.md#object-model-and-architecture) (*feature
 module*), répondre avec `hecate.respond`, signaler les échecs comme des
-[détails de problème](map-domain-errors-to-problem-details.md) (*problem details*) et démarrer le résultat. Il suppose que vous savez [acheminer les requêtes](../handle-real-traffic/route-requests.md).
+[détails de problème](../../../../../user/en/guide/make-it-serious/map-domain-errors-to-problem-details/) (*problem details*) et démarrer le résultat. Il suppose que vous savez [acheminer les requêtes](../handle-real-traffic/route-requests.md).
 
 ## Déclarer les routes d’une fonctionnalité {#declare-the-routes-of-a-feature}
 

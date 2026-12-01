@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- docs(doc): pilot of the rewrite of the user guide (stage C): the tutorial "Create your first project" (from `hecate new bookshelf`, replaces "Your first API"), "Anatomy of a project", "Everyday commands", and the rewritten "Validate input with schemas" and "Answer errors with problem details", with Mermaid diagrams; new tested examples `examples/bookshelf-first-project` and `examples/bookshelf-validated` (CI runs them with `examples/hello`). The French copies of the rewritten pages are removed: the site falls back to the English page.
 - feat(doc): website tutorials section ("Your first API", English and French, verbatim `examples/hello`) and the `check-translations` task (French pages without source, stamp or current `source_revision`; `--missing`).
 - docs(doc): the pages no longer state the hecate and Lua version they cover and the home page leads with "Start here"; plan to rewrite the documentation as a learning path (`docs/plans/user-documentation-rewrite.md`).
 - docs(doc): the user site is one guide in seven parts (discover, start, make it serious, handle real traffic, ship it, concurrency and processes, down to the network) followed by the reference; the tutorials, how-to and explanation sections are merged into it (ADR 0012 amended, 2026-12-01).

@@ -12,7 +12,7 @@ docs/architecture/schemas-and-contracts.md. -->
 Cette page liste ce que `hecate.schema` accepte : chaque constructeur, ses options, le
 mot-clé JSON Schema 2020-12 qu’il émet, et les valeurs de `format`. Les options suivent le vocabulaire de JSON Schema
 en `snake_case` ([glossaire](glossary.md#types-and-validation)). Pour savoir comment les utiliser, lisez
-[Valider des valeurs avec des schémas](../guide/make-it-serious/validate-with-schemas.md).
+[Valider des valeurs avec des schémas](../../../../user/en/guide/make-it-serious/validate-with-schemas/).
 
 Une option inconnue, une option d’un mauvais type ou un intervalle incohérent (`minimum` au-dessus de `maximum`) lève
 `hecate.core.ArgumentError` à la déclaration, avec la liste des options acceptées.
@@ -188,6 +188,6 @@ Lua a renoncé à l’appariement.
 
 ## Voir aussi {#see-also}
 
-- [Valider des valeurs avec des schémas](../guide/make-it-serious/validate-with-schemas.md)
-- [Schémas et contrats](../guide/discover/schemas-and-contracts.md)
+- [Valider des valeurs avec des schémas](../../../../user/en/guide/make-it-serious/validate-with-schemas/)
+- [Schémas et contrats](../../../../user/en/guide/discover/schemas-and-contracts/)
 - La référence générée de [`hecate.schema`](schema/index.md)
