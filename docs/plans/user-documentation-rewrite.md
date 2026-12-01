@@ -1,6 +1,7 @@
 # Plan: rewrite the documentation as a learning path
 
-Status: **proposed, waiting for the owner's answers** (section 6). Nothing in this plan is implemented.
+Status: **approved by the owner (2026-12-01), in progress.** Stage A is done; the next stage is B. The owner's answers
+are recorded in section 6.
 
 Origin: the owner's review of the website (pull request 240, 2026-12-01). The findings, in short: the home page does
 not send a newcomer anywhere useful; the tutorial runs a repository example from a source checkout, which is
@@ -111,8 +112,11 @@ treatment when the user site's pilot is approved.
 6. **Print what a human wants to see.** When a snippet prints, it prints the data being worked on, in a shape that
    shows its structure (a decoded request body, the validation problems, the response). Never a bare `true`, never a
    line that only proves the code ran. Each printed result is followed by the sentence that says what to notice.
-7. **Diagrams where the idea is structural.** A Mermaid diagram for flows, layers, lifecycles, sequences and state;
-   then a precise text that says what the diagram cannot. The diagram may simplify, the text may not.
+7. **Diagrams, early and often.** Do not hold back: a Mermaid diagram wherever a mechanism, a flow, a layering, a
+   lifecycle or a relation is easier to see than to read, and from the first pages of the guide. A diagram is
+   *illustrative*, not exhaustive: it may simplify and leave details out. It must stay readable in a narrow viewport
+   (few nodes, short labels, top-to-bottom flow). The text that follows completes it, precisely, with what the
+   picture cannot say.
 8. **Few tables.** A table only for short, parallel facts (a key and a one-word value). Comparisons with sentences in
    the cells become prose or a list with a short lead-in per item.
 9. **No version line.** The pages no longer say which hecate or Lua version they cover (section 5, step A).
@@ -159,19 +163,22 @@ Estimated size: parts 1 and 2 (the pilot) are 5 to 6 new pages. Parts 3 to 7 reu
 rather than copied, plus the new signpost pages. That is a large body of work and it is not rushed: the stages above
 are the checkpoints.
 
-## 6. Questions for the owner
+## 6. The owner's decisions (2026-12-01)
 
-1. **Structure.** Do you confirm the merged **Guide** (seven parts) followed by Reference and Glossary, with the
-   Tutorials, How-to and Explanation sections dissolved? It requires amending the Accepted ADR 0012 (Diátaxis).
-   Recommendation: yes, in place, recorded in `docs/open-questions.md`.
-2. **Running example.** Is a bookshelf API (books, authors) a good domain? Any domain with a few related entities will
-   do.
-3. **Installation.** The `hecate` executable has no published release yet (OQ-149 is decided, the first release is
-   not made), so "Install hecate" can only describe building from source today. Recommendation: write the
-   installation page for the release archives and keep one clearly marked block for the build-from-source route until
-   the first release exists.
-4. **French meanwhile.** Is the fallback to the English page acceptable while a part is rewritten?
-5. **Pilot scope.** Is "Part 1, Part 2 and two Part 3 pages" the right amount to judge the style on, before the
-   mass rewrite?
-6. **Version badge.** Remove the version lines from the pages, as planned, and keep the capability in the generator
-   for the day documentation is versioned?
+1. **Structure.** Confirmed: the merged Guide in seven parts, then Reference and Glossary. ADR 0012 is amended in place
+   in stage B, and the decision recorded in `docs/open-questions.md`.
+2. **Running example.** The bookshelf API, unless something closer to Lua or to the framework itself turns out better
+   while writing part 2.
+3. **Installation.** Write "Install hecate" as if a release existed (release archives); no build-from-source block.
+4. **French.** The fallback to the English page while a part is rewritten is accepted.
+5. **Pilot.** Parts 1 and 2 plus two Part 3 pages.
+6. **Version lines.** Removed from the pages; the generator keeps the ability to show them.
+7. **Diagrams.** More of them, introduced early, illustrative and narrow-viewport friendly (rule 7).
+8. **Staging.** A to F as written, with a review at the end of each stage.
+
+## 7. Progress
+
+- **A. Quick fixes: done.** The home page leads with "Start here" (the tutorials section until the guide exists);
+  the `hecate:` and `lua:` front matter keys and the "written for hecate 0.x and Lua 5.5" sentences are gone from the
+  English and French pages of both sites.
+- **B. Decisions and skeleton:** next.
