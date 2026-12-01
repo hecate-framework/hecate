@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-01T02:15:00Z
-- last_update: 2026-12-01T00:45:00Z
+- lock_until: 2026-12-01T05:20:00Z
+- last_update: 2026-12-01T03:50:00Z
 
 ## Done
 
@@ -18,6 +18,8 @@
 - OQ-46: `build.modules` generated from `src/` and checked (`rockspec.module_name/modules_block/module_problems`, tests, automation.md, changelog).
 
 - `pack-rock`: CI run showed `File not found: tools/../.hecate/.../hecate-net-0.0.0-1.rockspec` (relative root + `cd stage`); now passes the bare rockspec file name. Lint ok; tools tests only fail on pre-existing missing native modules (hello example, tcp_echo bench).
+
+- `pack-rock`: CI run (3 platforms) failed on `Could not satisfy dependency hecate-core` (unpublished rocks); now `--deps-mode none`. Lint/tests below; CI rerun pending.
 
 ## Next steps
 

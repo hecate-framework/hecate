@@ -45,7 +45,7 @@ function T:test_it_stages_the_rock_and_packs_it()
   local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
   self:assert_equal(1, #self.commands)
-  self:assert_true(self.commands[1]:find("luarocks make --pack-binary-rock", 1, true) ~= nil)
+  self:assert_true(self.commands[1]:find("luarocks make --pack-binary-rock --deps-mode none", 1, true) ~= nil)
   local stage = self.root .. "/.hecate/release/rock/net"
   local spec = read(stage .. "/hecate-net-1.2.3-1.rockspec") or ""
   self:assert_true(spec:find('version = "1.2.3-1"', 1, true) ~= nil)
