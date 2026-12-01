@@ -1,0 +1,58 @@
+local test = require("harness.test")
+local util = require("lib.util")
+local task = require("tasks.release")
+local T = test.Case("ReleaseTest")
+
+local GOOD = "# Changelog\n\n## [Unreleased] — Lua 5.5\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n### Added\n\n- `core`: first.\n"
+
+local function write(path, data)
+  util.mkdir(path:match("^(.*)/[^/]*$"))
+  local f = assert(io.open(path, "wb"))
+  f:write(data)
+  f:close()
+end
+
+function T:set_up()
+  self.root = assert(util.make_temp_dir(".hecate/tmp", "release-test"))
+  write(self.root .. "/VERSION", "0.1.0\n")
+  write(self.root .. "/CHANGELOG.md", GOOD)
+  write(self.root .. "/docs/adr/README.md", "| [0011](0011-x.md) | ORM follows Data Mapper | Proposed |\n| [0001](0001-x.md) | Lua | Accepted |\n")
+end
+
+function T:tear_down() util.remove_tree(self.root) end
+
+function T:test_a_releasable_tree_passes()
+  local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal("0.1.0", report.data.version)
+  self:assert_equal("0011 ORM follows Data Mapper", report.data.proposed[1])
+  self:assert_equal(1, #report.data.proposed)
+end
+
+function T:test_a_missing_version_section_is_reported()
+  write(self.root .. "/VERSION", "0.2.0\n")
+  local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
+  self:assert_false(report.ok)
+  self:assert_true(report.problems[1]:find("[0.2.0]", 1, true) ~= nil)
+end
+
+function T:test_unreleased_entries_and_a_missing_lua_line_are_reported()
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n- `core`: pending.\n\n## [0.1.0] — 2026-12-01\n\n- `core`: first.\n")
+  local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
+  self:assert_equal(2, #report.problems)
+end
+
+function T:test_a_failing_gate_fails_the_task()
+  local gates = {}
+  for _, name in ipairs(task.GATES) do gates[name] = function() return { ok = true, problems = {} } end end
+  gates["check-versions"] = function() return { ok = false, problems = { "rockspec differs" } } end
+  local report = task.run({ root = self.root, args = { "verify" }, gates = gates })
+  self:assert_false(report.ok)
+  self:assert_equal("check-versions: rockspec differs", report.problems[1])
+end
+
+function T:test_other_subcommands_are_refused()
+  self:assert_false(task.run({ root = self.root, args = { "prepare" } }).ok)
+end
+
+return T

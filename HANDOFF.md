@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-01T14:40:00Z
-- last_update: 2026-12-01T13:10:00Z
+- lock_until: 2026-12-01T17:30:00Z
+- last_update: 2026-12-01T16:00:00Z
 
 ## Done
 
@@ -25,9 +25,11 @@
 
 - Merged main twice (CHANGELOG conflicts, both sides kept) and fixed markdownlint MD029 of this file; the conflict had stopped CI from running. CI of 6d629bc all green: ci, docs, website, release (`binary rocks` on ubuntu, macos, windows; build and install jobs of the release rehearsal too).
 
+- Task `release verify` (`tools/tasks/release.lua`, tests, automation.md, changelog). Lint, typecheck, glossary ok; the tools test pool aborts early on pre-existing native-module errors, so run `LUA_PATH="tools/?.lua;tools/lib/?.lua;tools/harness/?.lua;;" lua tools/harness/run_file.lua tools/tests/release_test.lua`.
+
 ## Next steps
 
-1. `release *` tasks; `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
+1. Other `release *` tasks (`prepare`, `rocks`, `binaries`, `sbom`, `sign`, `packages`); `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
 2. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)
