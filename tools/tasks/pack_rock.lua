@@ -119,10 +119,11 @@ function M.run(ctx)
   copy(ctx.root .. "/LICENSE", stage .. "/licences/LICENSE")
   local text, problem = M.release_rockspec(source, version, libs, "licences")
   if not text then return { ok = false, problems = { rock .. ": " .. problem } } end
-  local spec = ("%s/%s-%s.rockspec"):format(stage, rock, version)
-  write(spec, text)
+  -- The command runs inside `stage`, and `ctx.root` may be relative: give LuaRocks the bare file name.
+  local spec_name = ("%s-%s.rockspec"):format(rock, version)
+  write(stage .. "/" .. spec_name, text)
   local cd = util.is_windows() and "cd /d " or "cd "
-  local cmd = ("%s%s && luarocks make --pack-binary-rock %s 2>&1"):format(cd, util.quote(stage), util.quote(spec))
+  local cmd = ("%s%s && luarocks make --pack-binary-rock %s 2>&1"):format(cd, util.quote(stage), util.quote(spec_name))
   local output, ok = run(cmd)
   if not ok then return { ok = false, problems = { "luarocks make failed:\n" .. output } } end
   local destination = out or (ctx.root .. "/.hecate/release/rocks")
