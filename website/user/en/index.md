@@ -1,7 +1,7 @@
 ---
 description: A modular, contract-first web API framework for Lua 5.5.
 layout: home
-actions: ["Start here | tutorials/ | primary", "How-to guides | how-to/", "Explanation | explanation/", "Read the glossary | reference/glossary", "Source code | https://github.com/hecate-framework/hecate"]
+actions: ["Start here | guide/ | primary", "Read the reference | reference/", "Read the glossary | reference/glossary", "Source code | https://github.com/hecate-framework/hecate"]
 ---
 
 # hecate
@@ -14,8 +14,7 @@ command-line tool.
 > [!NOTE] Status
 > The core, reactor, net, json, log, http, router, schema, container, config and kernel packages
 > are implemented and documented, and so is the generator that builds this site. See the
-> [how-to guides](how-to/index.md), the [explanation](explanation/index.md) and the generated
-> [reference](reference/index.md). OpenAPI, the test framework, the CLI and data access are still
+> [guide](guide/index.md) and the generated [reference](reference/index.md). OpenAPI, the test framework, the CLI and data access are still
 > specified and not implemented. This site grows with the code, package by package.
 
 ## Principles

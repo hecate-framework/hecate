@@ -2,7 +2,7 @@
 description: Un cadre applicatif modulaire, piloté par contrat, pour les API web en Lua 5.5.
 layout: home
 source_revision: e879b59e4ca7af5a59b72945a515523bdc27b611
-actions: ["Commencer ici | tutorials/ | primary", "Guides pratiques | how-to/", "Explications | explanation/", "Lire le glossaire | reference/glossary", "Code source | https://github.com/hecate-framework/hecate"]
+actions: ["Commencer ici | guide/ | primary", "Lire la référence | reference/", "Lire le glossaire | reference/glossary", "Code source | https://github.com/hecate-framework/hecate"]
 ---
 
 # hecate
@@ -14,9 +14,8 @@ données, un mappeur objet-relationnel et un outil en ligne de commande.
 
 > [!NOTE] État d’avancement
 > Les paquets core, reactor, net, json, log, http, router, schema, container, config et kernel sont
-> implémentés et documentés, de même que le générateur qui construit ce site. Voir les
-> [guides pratiques](how-to/index.md), les [explications](explanation/index.md) et la
-> [référence](reference/index.md) générée. OpenAPI, le cadre de test, la CLI et l’accès aux données
+> implémentés et documentés, de même que le générateur qui construit ce site. Voir le
+> [guide](guide/index.md) et la [référence](reference/index.md) générée. OpenAPI, le cadre de test, la CLI et l’accès aux données
 > sont encore spécifiés et non implémentés. Ce site grandit avec le code, paquet par paquet.
 
 ## Principes

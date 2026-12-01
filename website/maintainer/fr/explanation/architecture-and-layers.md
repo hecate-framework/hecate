@@ -64,7 +64,7 @@ raison : ils coopèrent alors avec le réacteur et n’exigent aucune constructi
 
 Une requête va du réacteur aux filtres, au routeur, à la validation et à l’action, puis revient. Le site des
 utilisateurs la décrit pas à pas dans
-[La vie d’une requête](../../../../user/fr/explanation/life-of-a-request/).
+[La vie d’une requête](../../../../user/fr/guide/discover/life-of-a-request/).
 
 ## Un démarrage qui valide tout {#a-boot-that-validates-everything}
 
@@ -90,10 +90,10 @@ quand un client la découvre. Un démarrage échoué ne change non plus aucun r�
 
 Avec plusieurs workers, le [primaire](../../../../user/fr/reference/glossary/#concurrency) démarre l’application une
 fois avant de démarrer un worker : une telle erreur est donc signalée une fois. Voir
-[Le service multi-processus](../../../../user/fr/explanation/multi-process-serving/).
+[Le service multi-processus](../../../../user/fr/guide/ship-it/multi-process-serving/).
 
 ## Voir aussi {#see-also}
 
-- [Le modèle objet](../../../../user/fr/explanation/object-model/)
-- [Le modèle de concurrence](../../../../user/fr/explanation/concurrency-model/)
-- [Le modèle HTTP](../../../../user/fr/explanation/http-model/)
+- [Le modèle objet](../../../../user/fr/guide/down-to-the-network/object-model/)
+- [Le modèle de concurrence](../../../../user/fr/guide/concurrency-and-processes/concurrency-model/)
+- [Le modèle HTTP](../../../../user/fr/guide/down-to-the-network/http-model/)

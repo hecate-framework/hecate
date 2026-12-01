@@ -62,7 +62,7 @@ the reactor and need no build per platform.
 
 A request travels from the reactor through the filters, the router, the validation and the action, and back. The user
 site describes it step by step in
-[The life of a request](../../../../user/en/explanation/life-of-a-request/).
+[The life of a request](../../../../user/en/guide/discover/life-of-a-request/).
 
 ## A boot that validates everything
 
@@ -85,10 +85,10 @@ changes no process-wide setting.
 
 With several workers, the [primary](../../../../user/en/reference/glossary/#concurrency) boots the application once before it
 starts any worker, so such an error is reported once. See
-[Multi-process serving](../../../../user/en/explanation/multi-process-serving/).
+[Multi-process serving](../../../../user/en/guide/ship-it/multi-process-serving/).
 
 ## See also
 
-- [The object model](../../../../user/en/explanation/object-model/)
-- [The concurrency model](../../../../user/en/explanation/concurrency-model/)
-- [The HTTP model](../../../../user/en/explanation/http-model/)
+- [The object model](../../../../user/en/guide/down-to-the-network/object-model/)
+- [The concurrency model](../../../../user/en/guide/concurrency-and-processes/concurrency-model/)
+- [The HTTP model](../../../../user/en/guide/down-to-the-network/http-model/)

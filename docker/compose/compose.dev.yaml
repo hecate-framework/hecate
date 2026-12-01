@@ -2,7 +2,7 @@
 # project mounted and reloaded on change, and Swagger UI reading /openapi.json. The viewer and the application have
 # different origins, so the application sends CORS response fields for the viewer (the `cors.*` keys, set below through
 # the environment). Every image is pinned by tag; replace <version> with a published Hecate version (for example 0.1.0).
-# Guide: website/user/en/how-to/run-with-docker-compose.md
+# Guide: website/user/en/guide/ship-it/run-with-docker-compose.md
 #
 #   docker compose -f compose.dev.yaml up
 #   http://localhost:8081/   the viewer
