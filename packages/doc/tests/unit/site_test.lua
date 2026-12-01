@@ -312,14 +312,14 @@ function T:test_a_site_relative_link_leads_to_the_site_of_another_audience()
   }
   local fs = build(files, configuration, { audience = "user" })
   local home = fs:read("o/en/index.html")
-  self:assert_true(home:find('<a class="button" href="../maintainer/en/index.html">Maintainers</a>', 1, true) ~= nil,
+  self:assert_true(home:find('<a class="button" href="../../maintainer/en/index.html">Maintainers</a>', 1, true) ~= nil,
     "the action leads to the sibling site, in the locale of the page")
-  self:assert_true(home:find('href="../maintainer/en/index.html"', 1, true) ~= nil)
+  self:assert_true(home:find('href="../../maintainer/en/index.html">Maintainers</a>', 1, true) ~= nil, "the header link too")
   self:assert_nil(home:find("../user/en/index.html", 1, true), "the link to the site being built is left out")
   local guide = fs:read("o/en/guide/index.html")
   self:assert_true(guide:find('href="../../../maintainer/en/index.html"', 1, true) ~= nil,
     "the header link is relative to the root of the site, whatever the depth of the page")
-  self:assert_true(fs:read("o/fr/index.html"):find('href="../maintainer/fr/index.html"', 1, true) ~= nil)
+  self:assert_true(fs:read("o/fr/index.html"):find('href="../../maintainer/fr/index.html"', 1, true) ~= nil)
   local other = build(files, configuration, { audience = "maintainer" })
   self:assert_true(other:read("o/en/guide/index.html"):find('href="../../../user/en/index.html"', 1, true) ~= nil,
     "the site of the maintainers links to the site of the users")
