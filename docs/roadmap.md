@@ -599,6 +599,12 @@ in under five minutes; tutorial reproducible verbatim.
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
       on a scenario that builds many instances per request.
 
+- [ ] Docker image `hecate/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
+      image plus the development tools for dev containers (LuaLS, debugging tools, and the formatter once OQ-3 is
+      resolved: if no formatter supports Lua 5.5 by then, ship without it and say so in the README). Same rules as the
+      other images (`check-docker`, `docker.yml`, built when a release is published); the compose development file may
+      then use it. Depends on the Docker images item and on OQ-3.
+
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates).
 
 Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
