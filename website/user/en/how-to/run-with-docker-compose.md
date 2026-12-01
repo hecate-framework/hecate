@@ -27,7 +27,7 @@ There are two ways to get the dependencies into the development container. Choos
 | How | the container runs `hecate install` before it serves | the image is built with the dependencies, and only your source is mounted |
 | Files | `compose.dev.yaml` of the repository | a `Dockerfile.dev` and a Compose service that builds it |
 | Start | slower: the install runs every time, and a fresh tree compiles the rocks that need it | immediate, once the image is built |
-| After a change of the dependencies | restart the container | Compose rebuilds the image (`develop.watch`, Compose 2.22 or later) |
+| After a change of the dependencies | restart the container, or run `hecate install` again in the running one (`docker compose exec app hecate install`) | Compose rebuilds the image (`develop.watch`, Compose 2.22 or later) |
 | Moving parts | few: one image, one command | more: a Dockerfile, a build, a watch rule |
 | Suits | small projects, few or no rocks that compile, a first try | larger projects, many dependencies, a rock that compiles, a team where startup time matters |
 
