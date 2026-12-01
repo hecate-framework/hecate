@@ -492,6 +492,8 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       line as x86_64 on an arm AlmaLinux 8 image (glibc 2.28, a native arm runner), packaged as
       `hecate-<version>-linux-aarch64.tar.gz` with its `.sha256`, and the arm Alpine package (static musl), so that the
       arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only.
+      **Also (owner, 2026-12-01, OQ-154):** the Linux packages are signed (`.apk`, `.deb`, `.rpm`, Arch), and the images keep
+      installing the packages (the Alpine image installs the `.apk`, with the project key once it exists).
 
       **Also (owner request of 2026-11-18):** every binary rock of a native Rust module ships the licence page of
       its module, `packages/<name>/native/LICENSES-rust.md` (generated and checked in CI by `gen-rust-licences`;
@@ -538,6 +540,10 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       French pages that the pages of the `cli` item link to and that exist in English only (`configure-an-application`,
       `serve-and-export-the-contract`, `multi-process-deployment`, `before-going-to-production`, `theme-tokens`,
       `reference/configuration-keys`): translate them, then replace the plain text of the French `cli` pages by links.
+      Also (owner, 2026-12-01, OQ-153): `hecate install` compiles the rocks that need it (for example `luv`, a source rock
+      built with CMake): the executable carries the Lua headers and the libraries it needs and a C toolchain is the only
+      prerequisite; verify it on the three platforms (ADR 0029 left it unchecked) and give a clear error naming the missing
+      compiler.
 - [ ] `cli`, `reactor`: stop the whole tree on Windows (found by the cross-platform review of the `cli` item): `kill` is
       `TerminateProcess`, so stopping `hecate serve` or `hecate run` leaves the application process running, holding its port and
       the executable. Give `reactor.spawn` a Windows job object with kill-on-close (the `own_group` option has no effect on
