@@ -24,4 +24,4 @@ Requirements:
 Layout: `docker/<image>/Dockerfile.<variant>` (`runtime`, `build`; `dev` planned) and `docker/bake.hcl` (buildx bake
 matrix). Build from the repository root: `docker buildx bake -f docker/bake.hcl runtime-debian`.
 
-Compose stack (OQ-135): `docker/compose/` shows the contract rendered (the application in the published runtime image, Swagger UI; the viewer reads the contract through the CORS filter, no proxy); see the how-to `render-the-contract-with-docker-compose`.
+Compose stack (OQ-135): `docker/compose/` has `compose.dev.yaml` (the build image, reload and Swagger UI reading the contract through the CORS filter, no proxy) and `compose.prod.yaml` (an application image `FROM hecate/runtime`); see the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`.

@@ -436,7 +436,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       downloaded from it; `docker.yml` runs when a release is published and by hand), and arm64 needs the Linux aarch64
       executable of the release automation item; owner gate. At release also: pin the base images and Trivy by digest, and
       extend `check-docker` to reject `curl | sh`, `ADD <url>` and secrets in ARGs. **Also (OQ-135, amended by the owner on
-      2026-12-01):** document a compose stack that shows the contract rendered: the application in the published runtime
+      2026-12-01):** document a compose configuration for development (build image) and for production (runtime image), and a stack that shows the contract rendered: the application in the published runtime
       image with the project mounted and started by `hecate serve` (`development`, or `openapi.enabled = true`), and a
       viewer image such as Swagger UI reading `/openapi.json` from another origin (the shipped CORS filter, OQ-136; no
       reverse proxy); every image pinned by tag or digest. A `hecate generate compose` kind is a later item (see below).
@@ -484,7 +484,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       regenerate the monorepo's `website.yml` with it.
 - [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
-      provides (`docker/compose/compose.yaml`, the how-to `render-the-contract-with-docker-compose`) with the Hecate
+      provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
       version filled in, and nothing more: no compose file tailored to the project.
 - [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`

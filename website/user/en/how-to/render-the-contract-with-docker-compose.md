@@ -13,18 +13,18 @@ wiring with two containers. It needs a published Hecate release: the images are 
 
 ## Run the stack
 
-The file is `docker/compose/compose.yaml` of the repository. Copy it into your project as `docker-compose.yml`,
-replace `<version>` with a published Hecate version, and run, from the root of the project:
+The file is `docker/compose/compose.dev.yaml` of the repository, described in [Run an application with Docker Compose](run-with-docker-compose.md).
+Copy it into your project, replace `<version>` with a published Hecate version, and run, from the root of the project:
 
 ```sh
-docker compose up
+docker compose -f compose.dev.yaml up
 ```
 
 Open `http://localhost:8081/` for the viewer. The application answers on `http://localhost:8080/`.
 
-The application container is the published runtime image, which contains the `hecate` executable (it embeds Lua 5.5
-and LuaRocks). Your project is mounted read-only at `/app`, with its dependencies installed in its tree by
-`hecate install`, and `hecate serve` runs it: nothing is built. Inside a
+The application container is the published build image, which contains the `hecate` executable (it embeds Lua 5.5
+and LuaRocks) and a C toolchain. Your project is mounted at `/app`, `hecate install` installs its dependencies and
+`hecate serve --watch` runs it: nothing is built into an image. Inside a
 container the application must listen on `0.0.0.0`, not on `127.0.0.1`: set the `host` of the server options of
 your `Application` accordingly. To ship the application as an image instead of mounting it, build it in two stages: `FROM hecate/build`, copy the
 project and run `hecate install` (some rocks compile), then `FROM hecate/runtime` and copy the project with its tree.
