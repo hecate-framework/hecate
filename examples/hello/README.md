@@ -48,7 +48,7 @@ LuaRocks; building `luv` needs CMake and a C compiler) and build the native modu
 `.hecate/rocks`:
 
 ```sh
-luarocks --tree .hecate/rocks install luv 1.53.0-0
+luarocks --tree .hecate/rocks install luv 1.53.0-1
 lua tools/run.lua build-native json
 lua tools/run.lua build-native http
 ```
