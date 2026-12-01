@@ -1,5 +1,9 @@
-# hecate/build, debian variant: Lua 5.5, LuaRocks, libuv, OpenSSL and the system CA certificates, plus compilers and headers, to build rocks and images.
-# Build from the repository root: docker build -f docker/build/Dockerfile.debian .
+# hecate/build, debian variant: the runtime plus compilers and headers, to build rocks and images.
+# Build from the repository root with the version of a published release:
+#   docker build -f docker/build/Dockerfile.debian --build-arg HECATE_VERSION=<X.Y.Z[pre]> .
+# Nothing of Hecate is compiled here: the Hecate rocks are the binary rocks of luarocks.org and the executable is the
+# one of the release. They exist only once a release is published, so the build fails until then. Lua and LuaRocks
+# (no distribution packages Lua 5.5) and `luv` (a third-party C rock without binary rock, OQ-153) are the only things built.
 # Specification: docs/architecture/versioning-and-distribution.md#docker-images
 
 ARG DEBIAN_TAG=bookworm-slim
@@ -12,7 +16,33 @@ RUN apt-get update \
 COPY tools/bootstrap/bootstrap.sh /tmp/bootstrap.sh
 RUN bash /tmp/bootstrap.sh --prefix /opt/lua-5.5
 
-# Stage 2: the runtime plus compilers and headers, to build rocks with native modules.
+# Stage 2: the rocks. `luv` is compiled (pinned, as in ci.yml); the Hecate rocks are binary rocks, so neither a Rust
+# toolchain nor a Hecate compilation is needed (ADR 0021): a missing binary rock fails the build instead of compiling.
+FROM toolchain AS rocks
+ARG HECATE_VERSION=0.0.0-dev
+ARG HECATE_REVISION=1
+ARG LUV_ROCK_VERSION=1.53.0-0
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends cmake git \
+ && rm -rf /var/lib/apt/lists/*
+ENV PATH=/opt/lua-5.5/bin:$PATH
+RUN luarocks install luv ${LUV_ROCK_VERSION} \
+ && luarocks install hecate ${HECATE_VERSION}-${HECATE_REVISION}
+
+# Stage 3: the `hecate` executable, from the release archive (glibc 2.28 build, x86_64 only for now), checksum verified.
+FROM toolchain AS executable
+ARG TARGETARCH
+ARG HECATE_VERSION=0.0.0-dev
+ARG HECATE_REVISION=1
+RUN set -eu; \
+    [ "${TARGETARCH:-amd64}" = amd64 ] || { echo "no hecate executable for ${TARGETARCH} yet (release.yml builds x86_64 for Linux)" >&2; exit 1; }; \
+    base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
+    asset="hecate-${HECATE_VERSION}-linux-x86_64.tar.gz"; \
+    mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
+    curl -fsSLO "${base}/${asset}" && curl -fsSLO "${base}/${asset}.sha256"; \
+    sha256sum -c "${asset}.sha256" && tar -xzf "${asset}" && rm "${asset}" "${asset}.sha256"
+
+# Stage 4: the runtime plus compilers and headers.
 FROM debian:${DEBIAN_TAG}
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
@@ -22,13 +52,14 @@ LABEL org.opencontainers.image.title="hecate/build" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${HECATE_VERSION}" \
       org.hecate.lua-version="${LUA_VERSION}"
+COPY --from=executable /opt/hecate-bin/hecate /usr/local/bin/hecate
 # System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates build-essential git curl unzip libuv1 libuv1-dev libssl3 libssl-dev libreadline8 \
+ && apt-get install -y --no-install-recommends ca-certificates build-essential cmake git curl unzip libuv1 libuv1-dev libssl3 libssl-dev libreadline8 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 hecate \
  && useradd --system --uid 10001 --gid hecate --create-home --home-dir /app --shell /usr/sbin/nologin hecate
-COPY --from=toolchain /opt/lua-5.5 /opt/lua-5.5
+COPY --from=rocks /opt/lua-5.5 /opt/lua-5.5
 ENV PATH=/opt/lua-5.5/bin:$PATH
 WORKDIR /app
 USER hecate

@@ -428,14 +428,17 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       mirror `hecate-framework/hecate-actions` (owner gate, OQ-149); the `release` kind of `generate workflow`; a check of
       the generated workflow files (`actionlint`) and the French pages that the pages of this item link to (the item
       "follow-ups of the `cli` v1 item" before the Phase 3 gate).
-- [x] Docker images (runtime and build variants, amd64 + arm64). **Also (OQ-135, owner decision of 2026-11-15):**
-      document a compose stack that shows the contract rendered: the application (`development`, or
-      `openapi.enabled = true`), a reverse proxy so that the viewer and the application share one origin (no CORS
-      needed), and a viewer image such as Swagger UI reading `/openapi.json`; every image pinned by tag or digest.
-- [ ] Docker images: the `hecate` executable. Add it to the runtime and build images once a release publishes it (or
-      the Rust toolchain is accepted in the build stage); owner gate. Also pin the base images and Trivy by digest at
-      release, and extend `check-docker` to reject `curl | sh`, `ADD <url>` and secrets in ARGs (deferred from the Docker
-      images item).
+- [ ] Docker images (runtime and build variants, debian and alpine; amd64 now, arm64 when the release builds the
+      executable for Linux aarch64). The images ship the Hecate rocks as the binary rocks of luarocks.org and the `hecate`
+      executable of the release (checksum verified): no Hecate module is compiled in a Dockerfile (ADR 0021); only Lua,
+      LuaRocks and `luv` are (OQ-153). Written and checked statically (`check-docker`); **built and tested only once the
+      first release is published** (rocks on luarocks.org, executable in the release), so `docker.yml` builds on demand
+      until then; owner gate. At release also: pin the base images and Trivy by digest, and extend `check-docker` to
+      reject `curl | sh`, `ADD <url>` and secrets in ARGs. **Also (OQ-135, amended by the owner on 2026-12-01):** document a
+      compose stack that shows the contract rendered: the application in the published runtime image with the project
+      mounted and started by `hecate serve` (`development`, or `openapi.enabled = true`), and a viewer image such as
+      Swagger UI reading `/openapi.json` from another origin (the shipped CORS filter, OQ-136; no reverse proxy); every
+      image pinned by tag or digest. A `hecate generate compose` kind is a later item (see below).
 - [x] `kernel`, `config`: shipped CORS filter configured by keys (OQ-136, owner direction of 2026-11-15): a global
       filter driven by `cors.*` configuration keys, settable from the environment of a container; tests first
       (preflight, credentials, refused combinations); how-to `filters` and the configuration reference updated.
@@ -478,6 +481,10 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [ ] Publish all rocks to luarocks.org (sources from mirrors).
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
+- [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
+      it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
+      provides (`docker/compose/compose.yaml`, the how-to `render-the-contract-with-docker-compose`) with the Hecate
+      version filled in, and nothing more: no compose file tailored to the project.
 - [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`
       and the `release *` tasks.

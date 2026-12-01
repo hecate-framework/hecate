@@ -1,7 +1,7 @@
 # Docker images
 
 Specification: [docs/architecture/versioning-and-distribution.md](../docs/architecture/versioning-and-distribution.md#docker-images).
-Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, alpine) are written, checked by `lua tools/run.lua check-docker` and built by `docker.yml`; `dev` and the `hecate` executable in `build` come later.
+Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, alpine) are written and checked by `lua tools/run.lua check-docker`. They contain the Hecate rocks (binary rocks of luarocks.org) and the `hecate` executable of the release, so **they cannot be built until the first release is published**: `docker.yml` builds them on demand only, until then. `dev` comes later. amd64 only until the release builds the executable for Linux aarch64.
 
 | Image | Purpose | Base variants |
 |---|---|---|
@@ -24,4 +24,4 @@ Requirements:
 Layout: `docker/<image>/Dockerfile.<variant>` (`runtime`, `build`; `dev` planned) and `docker/bake.hcl` (buildx bake
 matrix). Build from the repository root: `docker buildx bake -f docker/bake.hcl runtime-debian`.
 
-Compose stack (OQ-135): `docker/compose/` shows the contract rendered (application, reverse proxy for one origin, Swagger UI); see the how-to `render-the-contract-with-docker-compose`.
+Compose stack (OQ-135): `docker/compose/` shows the contract rendered (the application in the published runtime image, Swagger UI; the viewer reads the contract through the CORS filter, no proxy); see the how-to `render-the-contract-with-docker-compose`.

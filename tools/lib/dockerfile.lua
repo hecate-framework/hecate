@@ -7,7 +7,7 @@ local M = {}
 --- dropped and a line ending in a backslash is joined with the next one. Lines before the first `FROM` (the `ARG`s) are
 --- returned as the stage `preamble`.
 ---@param text string
----@return { preamble: string[], stages: { from: string, lines: string[] }[] }
+---@return { preamble: string[], stages: { from: string, name: string?, lines: string[] }[] }
 function M.parse(text)
   local joined, current = {}, ""
   for line in (text .. "\n"):gmatch("(.-)\r?\n") do
@@ -27,7 +27,7 @@ function M.parse(text)
   for _, line in ipairs(joined) do
     local from = line:match("^FROM%s+(%S+)")
     if from then
-      result.stages[#result.stages + 1] = { from = from, lines = {} }
+      result.stages[#result.stages + 1] = { from = from, name = line:match("%sAS%s+(%S+)%s*$"), lines = {} }
     elseif #result.stages == 0 then
       result.preamble[#result.preamble + 1] = line
     else
@@ -57,9 +57,14 @@ function M.check(label, text)
   local parsed = M.parse(text)
   local args = defaults(parsed.preamble)
   if #parsed.stages == 0 then return { label .. ": no FROM instruction" } end
+  local named = {} -- the stages already defined: `FROM toolchain AS rocks` starts from an image checked above
   for _, stage in ipairs(parsed.stages) do
+    local is_stage = named[stage.from]
+    if stage.name then named[stage.name] = true end
     local image = (stage.from:gsub("%${([%w_]+)}", function(name) return args[name] or ("${" .. name .. "}") end))
-    if image:find("%${") then
+    if is_stage then
+      -- not an external image
+    elseif image:find("%${") then
       problems[#problems + 1] = ("%s: the base image %s uses a variable without a default"):format(label, stage.from)
     elseif not image:find("@sha256:", 1, true) then
       local tag = image:match("^[^/:]+[^:]*:([^:]+)$") or image:match("^[^:]+:([^:]+)$")

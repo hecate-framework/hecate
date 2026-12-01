@@ -1,10 +1,13 @@
 name: docker
 
-# The images of `docker/` (docker/README.md, docs/architecture/versioning-and-distribution.md#docker-images):
-# a pull request that touches them builds every image for linux/amd64 and scans it; a push to main and the weekly
-# schedule do the same for linux/amd64 and linux/arm64 (the weekly run picks up the security updates of the base
-# images). Nothing is pushed to a registry here: publication belongs to `release.yml` (human gate).
-# Only the static rules (`check-docker`) need no daemon; they also run in `ci.yml`.
+# The images of `docker/` (docker/README.md, docs/architecture/versioning-and-distribution.md#docker-images).
+# The images install the Hecate rocks (binary rocks of luarocks.org) and the `hecate` executable of a release, so they
+# cannot be built until the first release is published. Until then a pull request only runs the static rules
+# (`check-docker`, which also run in `ci.yml`), and the build, smoke test and Trivy scan run by hand
+# (`workflow_dispatch`, with the version of a published release). Once a release exists: build on pull requests that
+# touch `docker/`, on pushes to main and weekly (the weekly run picks up the security updates of the base images), and
+# add the linux/arm64 build when the release has the executable for Linux aarch64 (roadmap, Docker images).
+# Nothing is pushed to a registry here: publication belongs to `release.yml` (human gate).
 
 on:
   pull_request:
@@ -14,15 +17,17 @@ on:
       - "tools/lib/dockerfile.lua"
       - "tools/tasks/check_docker.lua"
       - ".github/workflows/docker.yml"
-  push:
-    branches: [main]
-    paths:
-      - "docker/**"
-      - "tools/bootstrap/**"
-      - ".github/workflows/docker.yml"
-  schedule:
-    - cron: "17 3 * * 1"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Published Hecate release to build the images from (X.Y.Z[pre])"
+        required: true
+        type: string
+      revision:
+        description: "Revision of the release tag"
+        required: false
+        default: "1"
+        type: string
 
 permissions:
   contents: read
@@ -36,9 +41,23 @@ env:
   TRIVY_IMAGE: aquasec/trivy:0.58.2
 
 jobs:
+  static:
+    name: static rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+          .hecate/toolchain/bin/lua tools/run.lua check-docker
+
   images:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      HECATE_VERSION: ${{ inputs.version }}
+      HECATE_REVISION: ${{ inputs.revision }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,18 +65,15 @@ jobs:
         variant: [debian, alpine]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Static rules
-        run: |
-          tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
-          .hecate/toolchain/bin/lua tools/run.lua check-docker
       - name: Build (linux/amd64)
         run: |
           docker buildx bake -f docker/bake.hcl "${{ matrix.image }}-${{ matrix.variant }}" \
             --set "*.platform=linux/amd64" --load
       - name: Smoke test
         run: |
-          image="hecate/${{ matrix.image }}:0.0.0-dev-lua5.5-${{ matrix.variant }}"
+          image="hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
           docker run --rm "$image" lua -v
+          docker run --rm "$image" hecate version | grep -q "$HECATE_VERSION"
           docker run --rm "$image" id -u | grep -qx 10001
           # The system trust store is present (ADR 0024): the default of hecate.net depends on it.
           docker run --rm --entrypoint sh "$image" -c 'test -s /etc/ssl/certs/ca-certificates.crt'
@@ -66,18 +82,4 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
-            "hecate/${{ matrix.image }}:0.0.0-dev-lua5.5-${{ matrix.variant }}"
-
-  multi-arch:
-    # The arm64 build runs under QEMU: slow, so only on main, on the schedule and by hand.
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: QEMU and buildx
-        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v9.2.0 --install arm64
-      - name: Builder
-        run: docker buildx create --use --driver docker-container
-      - name: Build both architectures
-        run: docker buildx bake -f docker/bake.hcl default
+            "hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"

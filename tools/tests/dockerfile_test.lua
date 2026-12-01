@@ -41,6 +41,13 @@ function T:test_a_digest_pins_an_image()
   self:assert_equal(0, #dockerfile.check("d", text))
 end
 
+function T:test_a_stage_may_start_from_an_earlier_stage()
+  local with_stage = (GOOD:gsub("\nFROM alpine:%${TAG}\n", "\nFROM toolchain AS rocks\nRUN true\nFROM alpine:${TAG}\n", 1))
+  self:assert_equal(0, #dockerfile.check("d", with_stage))
+  local unknown = (GOOD:gsub("\nFROM alpine:%${TAG}\n", "\nFROM nothing AS rocks\nFROM alpine:${TAG}\n", 1))
+  matches(self, dockerfile.check("d", unknown)[1], "not pinned")
+end
+
 function T:test_a_variable_without_default_is_reported()
   local problems = dockerfile.check("d", (GOOD:gsub("ARG TAG=3.22\n", "")))
   matches(self, problems[1], "without a default")

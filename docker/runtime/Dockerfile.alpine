@@ -1,5 +1,9 @@
-# hecate/runtime, alpine variant: Lua 5.5, LuaRocks, libuv, OpenSSL and the system CA certificates, to run applications.
-# Build from the repository root: docker build -f docker/runtime/Dockerfile.alpine .
+# hecate/runtime, alpine variant: Lua 5.5, LuaRocks, libuv, OpenSSL, the system CA certificates, the Hecate rocks and the `hecate` executable, to run applications.
+# Build from the repository root with the version of a published release:
+#   docker build -f docker/runtime/Dockerfile.alpine --build-arg HECATE_VERSION=<X.Y.Z[pre]> .
+# Nothing of Hecate is compiled here: the Hecate rocks are the binary rocks of luarocks.org and the executable is the
+# one of the release. They exist only once a release is published, so the build fails until then. Lua and LuaRocks
+# (no distribution packages Lua 5.5) and `luv` (a third-party C rock without binary rock, OQ-153) are the only things built.
 # Specification: docs/architecture/versioning-and-distribution.md#docker-images
 
 ARG ALPINE_TAG=3.22
@@ -10,7 +14,33 @@ RUN apk add --no-cache bash build-base ca-certificates curl readline-dev unzip
 COPY tools/bootstrap/bootstrap.sh /tmp/bootstrap.sh
 RUN bash /tmp/bootstrap.sh --prefix /opt/lua-5.5
 
-# Stage 2: the runtime, without compilers.
+# Stage 2: the rocks. `luv` is compiled (pinned, as in ci.yml); the Hecate rocks are binary rocks, so neither a Rust
+# toolchain nor a Hecate compilation is needed (ADR 0021): a missing binary rock fails the build instead of compiling.
+FROM toolchain AS rocks
+ARG HECATE_VERSION=0.0.0-dev
+ARG HECATE_REVISION=1
+ARG LUV_ROCK_VERSION=1.53.0-0
+RUN apk add --no-cache cmake git linux-headers
+ENV PATH=/opt/lua-5.5/bin:$PATH
+RUN luarocks install luv ${LUV_ROCK_VERSION} \
+ && luarocks install hecate ${HECATE_VERSION}-${HECATE_REVISION}
+
+# Stage 3: the `hecate` executable, from the release package of Alpine (static musl build, x86_64 only for now),
+# fetched here and installed in the final stage. The release version `0.4.2rc1` is `0.4.2_rc1` for apk.
+FROM toolchain AS executable
+ARG TARGETARCH
+ARG HECATE_VERSION=0.0.0-dev
+ARG HECATE_REVISION=1
+RUN set -eu; \
+    [ "${TARGETARCH:-amd64}" = amd64 ] || { echo "no hecate executable for ${TARGETARCH} yet (release.yml builds x86_64 for Linux)" >&2; exit 1; }; \
+    base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
+    apk_version="$(echo "${HECATE_VERSION}" | sed -E 's/(alpha|beta|rc|pre)/_\1/')-r${HECATE_REVISION}"; \
+    asset="hecate-${apk_version}.x86_64.apk"; \
+    mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
+    curl -fsSL -o hecate.apk "${base}/${asset}" && curl -fsSL -o hecate.apk.sha256 "${base}/${asset}.sha256"; \
+    echo "$(cut -d' ' -f1 hecate.apk.sha256)  hecate.apk" | sha256sum -c -
+
+# Stage 4: without compilers.
 FROM alpine:${ALPINE_TAG}
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
@@ -20,11 +50,13 @@ LABEL org.opencontainers.image.title="hecate/runtime" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${HECATE_VERSION}" \
       org.hecate.lua-version="${LUA_VERSION}"
+COPY --from=executable /opt/hecate-bin/hecate.apk /tmp/hecate.apk
 # System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libuv libssl3 readline \
+ && apk add --no-cache --allow-untrusted /tmp/hecate.apk && rm /tmp/hecate.apk \
  && addgroup -S -g 10001 hecate \
  && adduser -S -u 10001 -G hecate -h /app -s /sbin/nologin hecate
-COPY --from=toolchain /opt/lua-5.5 /opt/lua-5.5
+COPY --from=rocks /opt/lua-5.5 /opt/lua-5.5
 ENV PATH=/opt/lua-5.5/bin:$PATH
 WORKDIR /app
 USER hecate

@@ -1,5 +1,5 @@
 ---
-description: Render the OpenAPI contract of an application in Swagger UI with Docker Compose - the application, a reverse proxy that gives both one origin, and a pinned viewer image.
+description: Render the OpenAPI contract of an application in Swagger UI with Docker Compose - the application in the published runtime image and a pinned viewer image.
 hecate: "0.x"
 lua: "5.5"
 order: 25
@@ -9,43 +9,38 @@ order: 25
 
 The application serves only the JSON contract, `GET /openapi.json` (see [Serve and export the contract](serve-and-export-the-contract.md)).
 It has no viewer page: a viewer is your own wiring. This guide is written for hecate 0.x and Lua 5.5 and shows one
-wiring with three containers.
-
-## Build the application image
-
-Start from the runtime image and copy the application. It runs as the non-root user `hecate`.
-
-```dockerfile
-FROM hecate/runtime:latest
-COPY --chown=hecate . /app
-CMD ["lua", "main.lua"]
-```
-
-Inside a container the application must listen on `0.0.0.0`, not on `127.0.0.1`: set the `host` of the server
-options of your `Application` accordingly.
+wiring with two containers. It needs a published Hecate release: the images are published with the release.
 
 ## Run the stack
 
-The files are `docker/compose/compose.yaml` and `docker/compose/nginx.conf` of the repository. Copy them next to your
-Dockerfile, then:
+The file is `docker/compose/compose.yaml` of the repository. Copy it into your project as `docker-compose.yml`,
+replace `<version>` with a published Hecate version, and run, from the root of the project:
 
 ```sh
-docker compose up --build
+docker compose up
 ```
 
-Open `http://localhost:8080/docs/` for the viewer. The application answers on `http://localhost:8080/`.
+Open `http://localhost:8081/` for the viewer. The application answers on `http://localhost:8080/`.
 
-## Why a proxy
+The application container is the published runtime image, which contains Lua, the Hecate rocks and the `hecate`
+executable. Your project is mounted read-only at `/app`, and `hecate serve` runs it: nothing is built. Inside a
+container the application must listen on `0.0.0.0`, not on `127.0.0.1`: set the `host` of the server options of
+your `Application` accordingly. If your application has dependencies of its own, build an image from the runtime
+image that installs them instead of mounting the project.
 
-A browser enforces the same-origin policy: a viewer served from another origin could read `/openapi.json` only if
-the application sent CORS response fields. The proxy serves `/docs/` from the viewer and everything else from the application,
-so both share one origin and no CORS configuration is needed.
+## Why CORS
+
+A browser enforces the same-origin policy. The viewer and the application have different origins (two ports), so the
+viewer can read `/openapi.json` only if the application sends CORS response fields for the origin of the viewer. The compose
+file turns the shipped CORS filter on through the environment (`HECATE_CORS__ENABLED` and `HECATE_CORS__ALLOWED_ORIGINS`,
+the keys `cors.enabled` and `cors.allowed_origins`). Keep the list of origins to the viewer: do not use `*`.
 
 ## Make the contract available
 
 The document is served by default only in the `development` environment. The compose file sets `HECATE_ENV=development`.
 To serve it in another environment, give the `openapi` option `enabled = true` instead, and keep the route
-unreachable from the internet: it describes every route of the application.
+unreachable from the internet: it describes every route of the application. Both ports are published on the loopback
+interface only.
 
 ## Pin the images
 
