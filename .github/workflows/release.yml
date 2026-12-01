@@ -408,17 +408,24 @@ jobs:
           }
 
       # Each package pins its own Rust toolchain (rust-toolchain.toml in its native directory).
+      # pwsh on every platform: on Windows, Git's bash puts /usr/bin/link (GNU coreutils) before MSVC link.exe and the
+      # Rust build scripts fail to link.
       - name: Pack the binary rocks
-        shell: bash
+        shell: pwsh
         run: |
-          set -eo pipefail
-          version="${{ needs.plan.outputs.version }}"
-          for package in net json; do
-            (cd "packages/$package/native" && rustup toolchain install)
-            channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "packages/$package/native/rust-toolchain.toml")
-            RUSTUP_TOOLCHAIN="$channel" lua tools/run.lua pack-rock "$package" --version="$version" --out=.hecate/release/rocks
-          done
-          ls -l .hecate/release/rocks
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ needs.plan.outputs.version }}'
+          foreach ($package in 'net', 'json') {
+            Push-Location "packages/$package/native"
+            rustup toolchain install
+            if ($LASTEXITCODE -ne 0) { throw 'rustup toolchain install failed' }
+            Pop-Location
+            $channel = (Select-String -Path "packages/$package/native/rust-toolchain.toml" -Pattern '^channel\s*=\s*"(.*)"').Matches[0].Groups[1].Value
+            $env:RUSTUP_TOOLCHAIN = $channel
+            lua tools/run.lua pack-rock $package "--version=$version" --out=.hecate/release/rocks
+            if ($LASTEXITCODE -ne 0) { throw "pack-rock $package failed" }
+          }
+          Get-ChildItem .hecate/release/rocks
 
       - name: Upload the binary rocks
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
