@@ -4,7 +4,7 @@ description: Des recettes qui résolvent un problème précis avec hecate, écri
 hecate: "0.x"
 lua: "5.5"
 order: 0
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
 ---
 
 # Guides pratiques
@@ -49,6 +49,11 @@ raisons d’une recette, lisez la page correspondante de la section
   filtres.
 - [Déploiement multi-processus, arrêt en douceur et sondes de santé](multi-process-deployment.md) : workers,
   stratégies, signaux, période de grâce, rechargement progressif et route de santé.
+- [Exécuter une application avec Docker Compose](run-with-docker-compose.md) : un fichier Compose pour le
+  développement (image de construction, rechargement) et un pour la production (image d’exécution, lecture seule,
+  sans compilateur).
+- [Rendre le contrat avec Docker Compose](render-the-contract-with-docker-compose.md) : l’application dans l’image
+  d’exécution publiée et un Swagger UI épinglé, reliés par CORS.
 - [Avant la mise en production](before-going-to-production.md) : une liste de contrôle de l’environnement, des détails
   d’erreur, de la journalisation et du masquage, des secrets, du journal d’accès, de l’écoute et des limites, des
   workers et de l’arrêt.
