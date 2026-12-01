@@ -51,8 +51,25 @@ function T:test_a_failing_gate_fails_the_task()
   self:assert_equal("check-versions: rockspec differs", report.problems[1])
 end
 
+function T:test_prepare_moves_the_unreleased_entries_to_a_dated_section()
+  write(self.root .. "/CHANGELOG.md", "# Changelog\n\n## [Unreleased] — Lua 5.5\n\n### Added\n\n- `core`: pending.\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n- `core`: first.\n")
+  local report = task.run({ root = self.root, args = { "prepare", "0.2.0" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  self:assert_true(changelog:find("## [Unreleased] — Lua 5.5\n\n## [0.2.0] — 2026-12-24 — Lua 5.5\n\n### Added\n\n- `core`: pending.", 1, true) ~= nil)
+  self:assert_equal("0.2.0\n", assert(io.open(self.root .. "/VERSION", "rb")):read("a"))
+  self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
+end
+
+function T:test_prepare_refuses_a_bad_version_an_empty_unreleased_and_a_version_going_back()
+  self:assert_false(task.run({ root = self.root, args = { "prepare", "v1.0" } }).ok)
+  self:assert_false(task.run({ root = self.root, args = { "prepare", "0.2.0" }, today = "2026-12-24" }).ok)
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n- `core`: pending.\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n- `core`: first.\n")
+  self:assert_false(task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" }).ok)
+end
+
 function T:test_other_subcommands_are_refused()
-  self:assert_false(task.run({ root = self.root, args = { "prepare" } }).ok)
+  self:assert_false(task.run({ root = self.root, args = { "rocks" } }).ok)
 end
 
 return T

@@ -11,6 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- `tools`: `release prepare <version>` writes `VERSION` and turns `[Unreleased]` into the dated section of the release
+
 - `tools`: `release verify` checks that the tree can be released: the static gates, the changelog section of `VERSION` (Lua line, entries, `[Unreleased]` empty) and the list of `Proposed` ADRs; `release prepare`, `rocks`, `binaries`, `sbom`, `sign` and `packages` follow.
 
 - `tools`: `check-rockspecs` requires `native/LICENSES-rust.md` in every package that has a Rust module, and `lib.rockspec.binary_text` derives the rockspec of a platform binary rock (`build.install.lib` and the licence page directory; ADR 0021, OQ-41). The `pack-rock <package>` task builds the native modules, stages the sources, the built files and the licence pages, and runs `luarocks make --pack-binary-rock` (`.hecate/release/rocks`); `release.yml` runs it for `net` and `json` on the three platforms (job `binary-rocks`, artifacts `rocks-*`).

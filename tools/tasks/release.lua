@@ -2,7 +2,8 @@
 -- checks the repository). It runs the static gates that decide whether the tree is releasable, then checks the
 -- changelog: the section of the version in `VERSION` exists and states its Lua line, and `[Unreleased]` is empty.
 -- `Proposed` ADRs are listed (`data.proposed`), they do not fail the task: promoting an ADR is an owner gate.
--- `release prepare`, `rocks`, `binaries`, `sbom`, `sign` and `packages` are specified in automation.md and still to do.
+-- release prepare <X.Y.Z[pre]>: writes `VERSION` and turns `[Unreleased]` into the section of the release.
+-- `rocks`, `binaries`, `sbom`, `sign` and `packages` are specified in automation.md and still to do.
 
 local M = {}
 
@@ -67,14 +68,55 @@ function M.proposed(text)
   return rows
 end
 
+--- Turns the `[Unreleased]` section of a changelog into the section of `version`, dated `date`.
+---@param text string
+---@param version string
+---@param date string  `YYYY-MM-DD`
+---@return string? text
+---@return string? problem
+function M.promote_unreleased(text, version, date)
+  if text:find("\n## %[" .. version:gsub("%p", "%%%0") .. "%]") then
+    return nil, ("CHANGELOG.md already has a section [%s]"):format(version)
+  end
+  local head, lua_line, rest = text:match("^(.-\n?)## %[Unreleased%]([^\n]*)\n(.*)$")
+  if not head then return nil, "CHANGELOG.md has no [Unreleased] section" end
+  local body, tail = rest:match("^(.-)(\n## %[.*)$")
+  if not body then body, tail = rest, "" end
+  if not body:match("%S") then return nil, "the [Unreleased] section of CHANGELOG.md has no entry to release" end
+  local lua = lua_line:match("Lua%s+%d+%.%d+") or "Lua 5.5"
+  return ("%s## [Unreleased] — %s\n\n## [%s] — %s — %s\n%s%s"):format(head, lua, version, date, lua, body:gsub("%%", "%%%%"), tail), nil
+end
+
 M.description = "release verify: the static gates, the changelog section of VERSION and the Proposed ADRs (no publishing)"
+
+---@param ctx { root: string, args: string[], today?: string }
+---@return table
+function M.prepare(ctx)
+  local version = ctx.args[2]
+  if not require("lib.release_version").is_base(version) then
+    return { ok = false, problems = { "usage: release prepare <X.Y.Z[pre]> (no `v`, no revision)" } }
+  end
+  local current = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
+  if current == version then return { ok = false, problems = { "VERSION already is " .. version } } end
+  local changelog = read(ctx.root .. "/CHANGELOG.md")
+  if not changelog then return { ok = false, problems = { "CHANGELOG.md is missing" } } end
+  local updated, problem = M.promote_unreleased(changelog, version, ctx.today or tostring(os.date("!%Y-%m-%d")))
+  if not updated then return { ok = false, problems = { problem } } end
+  for _, file in ipairs({ { "/VERSION", version .. "\n" }, { "/CHANGELOG.md", updated } }) do
+    local f = assert(io.open(ctx.root .. file[1], "wb"))
+    f:write(file[2])
+    f:close()
+  end
+  return { ok = true, problems = {}, data = { version = version, previous = current } }
+end
 
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
   local sub = ctx.args[1]
+  if sub == "prepare" then return M.prepare(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates]  (prepare, rocks, binaries, sbom, sign and packages are not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]>  (rocks, binaries, sbom, sign and packages are not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end
