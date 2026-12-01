@@ -428,11 +428,11 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       mirror `hecate-framework/hecate-actions` (owner gate, OQ-149); the `release` kind of `generate workflow`; a check of
       the generated workflow files (`actionlint`) and the French pages that the pages of this item link to (the item
       "follow-ups of the `cli` v1 item" before the Phase 3 gate).
-- [ ] Docker images (runtime and build variants, debian and alpine, amd64 and arm64). An image is the `hecate` executable
+- [x] Docker images (runtime and build variants, debian and alpine, amd64 and arm64). An image is the `hecate` executable
       of the release (checksum verified; it embeds Lua, LuaRocks and libuv, ADR 0029) on a base image with the system CA
       certificates; `build` adds a C toolchain. No Hecate module is compiled and no rock is installed in a Dockerfile: the
       framework is a dependency of the application, installed by `hecate install` (owner, 2026-12-01). Written and checked
-      statically (`check-docker`); **built and tested only once the first release is published** (the executable is
+      statically (`check-docker`); ticked at the owner's request (2026-12-01), **the build and the tests wait for the first release** (the executable is
       downloaded from it; `docker.yml` runs when a release is published and by hand), and arm64 needs the Linux aarch64
       executable of the release automation item; owner gate. At release also: pin the base images and Trivy by digest, and
       extend `check-docker` to reject `curl | sh`, `ADD <url>` and secrets in ARGs. **Also (OQ-135, amended by the owner on
