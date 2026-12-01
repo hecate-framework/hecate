@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-01T11:15:00Z
-- last_update: 2026-12-01T09:45:00Z
+- lock_until: 2026-12-01T14:15:00Z
+- last_update: 2026-12-01T12:45:00Z
 
 ## Done
 
@@ -24,6 +24,8 @@
 - `binary-rocks`: CI (3 platforms) showed macOS and Linux passing and Windows failing at link (`/usr/bin/link` of Git's bash shadowed MSVC `link.exe`); the pack step now runs under `pwsh` on every platform. CI rerun pending.
 
 ## Next steps
+
+0. Session 2026-12-01 12:45: the PR was `dirty` (CHANGELOG.md conflict with main), which is why the last two pushes ran no workflow. Merged main into the branch (CHANGELOG entries of both sides kept; typecheck, check-changelog ok). Check that CI now runs.
 
 0. Session 2026-12-01 09:40: `lua tools/run.lua pack-rock net` run locally on Linux: ok (28-file rock with native module). Commit 4dd85c9 (pwsh fix) has no `release`/`ci` workflow run on GitHub (only pr-hygiene): CI could not be checked; I cannot trigger it without an empty commit (forbidden). Next push will trigger it.
 
