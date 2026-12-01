@@ -1,7 +1,5 @@
 ---
 description: Comment hecate est construit - des paquets en couches sans dépendance montante, du Lua d’abord et du code natif seulement quand il le faut, la vie d’une requête, et un démarrage qui valide tout avant de servir.
-hecate: "0.x"
-lua: "5.5"
 order: 6
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
@@ -9,7 +7,7 @@ source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 # Architecture et couches
 
 Cette page explique comment hecate est divisé en paquets et pourquoi, comment une requête les traverse, et ce qui se
-passe au démarrage. Elle est écrite pour hecate 0.x et Lua 5.5.
+passe au démarrage.
 
 ## Un framework, de nombreux paquets {#one-framework-many-packages}
 

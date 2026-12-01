@@ -1,7 +1,5 @@
 ---
 description: Se connecter à un serveur TCP, accepter des connexions, lire et écrire des lignes, fermer une seule direction d’une connexion et résoudre des noms d’hôte avec hecate.net.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Se connecter et servir en TCP
 
 Ce guide montre comment ouvrir une connexion TCP, comment accepter des connexions dans un serveur, et comment les lire,
-les écrire et les fermer. Il est écrit pour hecate 0.x et Lua 5.5. Pour le modèle sous-jacent, lisez
+les écrire et les fermer. Pour le modèle sous-jacent, lisez
 [Le modèle de transport](../explanation/transport-model.md).
 
 Chaque appel qui attend le réseau *suspend* la [coroutine](../reference/glossary.md#concurrency) en cours : la coroutine

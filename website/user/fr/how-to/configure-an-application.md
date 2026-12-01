@@ -1,15 +1,12 @@
 ---
 description: Configurer une application avec hecate.config - couches, variables d’environnement, secrets, validation au démarrage et clés du framework pour la journalisation, la profondeur et l’arrêt.
-hecate: "0.x"
-lua: "5.5"
 order: 8
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
 
 # Configurer une application
 
-Ce guide montre comment charger la configuration d’un processus avec `hecate.config`. Il est écrit pour hecate 0.x et
-Lua 5.5.
+Ce guide montre comment charger la configuration d’un processus avec `hecate.config`.
 
 La [configuration](../../../../user/en/reference/glossary/#configuration) (*configuration*) est l’arbre clé-valeur
 immuable et validé avec lequel un processus démarre. Elle est lue une fois au démarrage, validée par un schéma, puis

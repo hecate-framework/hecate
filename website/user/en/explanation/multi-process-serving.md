@@ -1,14 +1,11 @@
 ---
 description: The design of multi-process serving in hecate (ADR 0023): share-nothing workers, a primary, two listening strategies and a message pipe, and which parts exist today.
-hecate: "0.x"
-lua: "5.5"
 order: 3
 ---
 
 # Multi-process serving
 
-This page explains how hecate uses several processes to serve requests, and why. It is written for hecate 0.x and
-Lua 5.5. The design is ADR 0023 (accepted 2026-10-18). For the recipe, read
+This page explains how hecate uses several processes to serve requests, and why. The design is ADR 0023 (accepted 2026-10-18). For the recipe, read
 [Multi-process deployment, graceful shutdown and health checks](../how-to/multi-process-deployment.md).
 
 > [!NOTE] What exists today

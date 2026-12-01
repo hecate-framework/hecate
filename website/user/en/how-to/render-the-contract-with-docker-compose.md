@@ -1,14 +1,12 @@
 ---
 description: Render the OpenAPI contract of an application in Swagger UI with Docker Compose - the application in the published runtime image and a pinned viewer image.
-hecate: "0.x"
-lua: "5.5"
 order: 25
 ---
 
 # Render the contract with Docker Compose
 
 The application serves only the JSON contract, `GET /openapi.json` (see [Serve and export the contract](serve-and-export-the-contract.md)).
-It has no viewer page: a viewer is your own wiring. This guide is written for hecate 0.x and Lua 5.5 and shows one
+It has no viewer page: a viewer is your own wiring. This guide shows one
 wiring with two containers. It needs a published Hecate release: the images are published with the release.
 
 ## Run the stack

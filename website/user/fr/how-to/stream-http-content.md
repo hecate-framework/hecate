@@ -1,7 +1,5 @@
 ---
 description: Lire le contenu d’une requête fragment par fragment, diffuser une réponse avec une fonction, et savoir comment le serveur cadre, borne et purge le contenu.
-hecate: "0.x"
-lua: "5.5"
 order: 9
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
@@ -9,7 +7,7 @@ source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 # Diffuser du contenu HTTP
 
 Ce guide montre comment lire le contenu d’une requête, et écrire le contenu d’une réponse, sans tout garder en
-mémoire. Il est écrit pour hecate 0.x et Lua 5.5, et suppose que vous savez [servir du HTTP](serve-http.md).
+mémoire. Il suppose que vous savez [servir du HTTP](serve-http.md).
 
 La diffusion repose sur la [contre-pression](../reference/glossary.md#concurrency) (*back-pressure*) : un producteur
 se suspend tant que son consommateur est plus lent, au lieu de tamponner sans borne. Sur le serveur, elle joue dans

@@ -1,14 +1,12 @@
 ---
 description: Bound connects, reads, writes and accepts with reactor.deadline, and know what each cancelled operation leaves behind.
-hecate: "0.x"
-lua: "5.5"
 order: 3
 ---
 
 # Deadlines and cancellation on streams
 
 This guide shows how to bound a network operation in time, and what state a stream is in after the operation was
-cancelled. It is written for hecate 0.x and Lua 5.5. It assumes you know
+cancelled. It assumes you know
 [how to connect and serve over TCP](connect-and-serve-over-tcp.md).
 
 ## Bound an operation with `reactor.deadline`

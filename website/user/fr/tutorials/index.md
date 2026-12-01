@@ -1,8 +1,6 @@
 ---
 title: Tutoriels
-description: Apprendre hecate en construisant quelque chose, pas à pas, chaque tutoriel étant écrit pour hecate 0.x et Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: Apprendre hecate en construisant quelque chose, pas à pas, chaque tutoriel étant.
 order: 0
 source_revision: 5592e1963bfcdc1a23ef100fad0aaae3ffd5c02f
 ---

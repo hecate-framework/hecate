@@ -1,14 +1,11 @@
 ---
 description: Put UTF-8 strings in Normalization Form C or D with hecate.unicode, compare names that look the same, read the errors and know which Unicode version is in use.
-hecate: "0.x"
-lua: "5.5"
 order: 22
 ---
 
 # Normalise Unicode strings
 
-This guide shows how to compare and store text that can be spelled in more than one way, with `hecate.unicode`. It is
-written for hecate 0.x and Lua 5.5.
+This guide shows how to compare and store text that can be spelled in more than one way, with `hecate.unicode`.
 
 The same visible text can be several byte strings. "café" can end with the letter U+00E9, or with the letter `e`
 followed by the combining accent U+0301. A file system on macOS writes the second form, one on Linux keeps what it

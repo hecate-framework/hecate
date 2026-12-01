@@ -1,14 +1,12 @@
 ---
 description: Installer l’exécutable hecate depuis une version publiée - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher glibc et les versions préliminaires.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 source_revision: 95f28fe2026e96510f0256818dbc1fcb5b084c5a
 ---
 
 # Installer hecate
 
-Ce guide installe l’exécutable `hecate` depuis une version publiée sur GitHub. Il est écrit pour hecate 0.x et Lua 5.5.
+Ce guide installe l’exécutable `hecate` depuis une version publiée sur GitHub.
 L’exécutable est autonome : il embarque Lua 5.5, LuaRocks et les modules natifs, rien d’autre n’est donc à installer
 pour l’exécuter. Une fois qu’il est dans votre `PATH`, [créez un projet](create-and-run-a-project.md).
 

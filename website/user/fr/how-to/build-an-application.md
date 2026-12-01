@@ -1,7 +1,5 @@
 ---
 description: Construire une application avec hecate.Application - des modules de fonctionnalité qui regroupent contrôleurs et modules de routes, des réponses avec hecate.respond, les échecs comme problèmes, et le démarrage de l’application.
-hecate: "0.x"
-lua: "5.5"
 order: 23
 source_revision: bfb8a9a1897135da5357db86a934dfaeedf0adcb
 ---
@@ -11,8 +9,7 @@ source_revision: bfb8a9a1897135da5357db86a934dfaeedf0adcb
 Ce guide montre comment assembler une application avec `hecate.Application` : regrouper les routes de chaque
 fonctionnalité dans un [module de fonctionnalité](../reference/glossary.md#object-model-and-architecture) (*feature
 module*), répondre avec `hecate.respond`, signaler les échecs comme des
-[détails de problème](map-domain-errors-to-problem-details.md) (*problem details*) et démarrer le résultat. Il est
-écrit pour hecate 0.x et Lua 5.5, et suppose que vous savez [acheminer les requêtes](route-requests.md).
+[détails de problème](map-domain-errors-to-problem-details.md) (*problem details*) et démarrer le résultat. Il suppose que vous savez [acheminer les requêtes](route-requests.md).
 
 ## Déclarer les routes d’une fonctionnalité {#declare-the-routes-of-a-feature}
 

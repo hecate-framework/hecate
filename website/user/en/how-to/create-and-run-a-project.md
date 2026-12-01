@@ -1,14 +1,11 @@
 ---
 description: Create a hecate project, install its dependencies, run it, test it, export its contract, build its documentation and keep its dependencies up to date, all with the hecate command.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 ---
 
 # Create and run a project
 
-This guide takes a new project from nothing to a tested, documented API with the [`hecate` command](../reference/cli.md).
-It is written for hecate 0.x and Lua 5.5. You need the `hecate` executable and nothing else: no Lua, no LuaRocks.
+This guide takes a new project from nothing to a tested, documented API with the [`hecate` command](../reference/cli.md). You need the `hecate` executable and nothing else: no Lua, no LuaRocks.
 
 ## Create it
 

@@ -1,7 +1,5 @@
 ---
 description: Un cadre applicatif modulaire, piloté par contrat, pour les API web en Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
 layout: home
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 actions: ["Guides pratiques | how-to/ | primary", "Explications | explanation/", "Lire le glossaire | reference/glossary", "Code source | https://github.com/hecate-framework/hecate"]

@@ -1,7 +1,5 @@
 ---
 description: Documentation for the people who build and maintain hecate - architecture, the specifications, the decision records, the roadmap, the open questions, the reviews and how performance is measured.
-hecate: "0.x"
-lua: "5.5"
 ---
 
 # hecate for maintainers

@@ -1,14 +1,11 @@
 ---
 description: A checklist of what to verify before you deploy a hecate application - environment, logging and redaction, secrets, error details, the access log, listening and limits, workers and shutdown.
-hecate: "0.x"
-lua: "5.5"
 order: 15
 ---
 
 # Before going to production
 
-This guide is a checklist to go through before you deploy an application built with `hecate.kernel`. It is written
-for hecate 0.x and Lua 5.5.
+This guide is a checklist to go through before you deploy an application built with `hecate.kernel`.
 
 Each item names the key or the option that controls it, and its default. Most defaults are already the safe choice.
 The list tells you which ones are, and which ones you must set yourself.

@@ -1,7 +1,5 @@
 ---
 description: Mettre des chaînes UTF-8 en forme de normalisation C ou D avec hecate.unicode, comparer des noms qui se ressemblent, lire les erreurs et savoir quelle version d’Unicode est utilisée.
-hecate: "0.x"
-lua: "5.5"
 order: 22
 source_revision: 66fb6c65ed7071de570ac44c3f223f67f0c9b1da
 ---
@@ -9,7 +7,7 @@ source_revision: 66fb6c65ed7071de570ac44c3f223f67f0c9b1da
 # Normaliser des chaînes Unicode
 
 Ce guide montre comment comparer et stocker du texte qui peut s’écrire de plusieurs façons, avec `hecate.unicode`. Il
-est écrit pour hecate 0.x et Lua 5.5.
+est.
 
 Un même texte visible peut correspondre à plusieurs chaînes d’octets. « café » peut se terminer par la lettre U+00E9,
 ou par la lettre `e` suivie de l’accent combinant U+0301. Un système de fichiers sous macOS écrit la seconde forme,

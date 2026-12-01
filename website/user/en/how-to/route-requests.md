@@ -1,14 +1,12 @@
 ---
 description: Declare routes as data, compile them with hecate.router, match requests with static, parameter and wildcard segments, answer 404 and 405 with Allow, and build URLs from route names.
-hecate: "0.x"
-lua: "5.5"
 order: 13
 ---
 
 # Route requests
 
 This guide shows how to declare routes, match requests against them and build URLs from route names with
-`hecate.router`. It is written for hecate 0.x and Lua 5.5.
+`hecate.router`.
 
 `hecate.router` answers one question: which route serves this method and this path? It turns a table of routes into
 a compiled radix tree, once. It does not call the

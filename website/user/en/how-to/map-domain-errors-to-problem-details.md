@@ -1,7 +1,5 @@
 ---
 description: Turn the errors of your domain into RFC 9457 problem details with hecate.problem - built-in classes, problem.define, returning or raising a problem, the guard, and errors.expose_details.
-hecate: "0.x"
-lua: "5.5"
 order: 16
 ---
 
@@ -9,7 +7,7 @@ order: 16
 
 This guide shows how an application answers its errors as
 [problem details](../reference/glossary.md#http) ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): a JSON
-object with the media type `application/problem+json`. It is written for hecate 0.x and Lua 5.5, and assumes you
+object with the media type `application/problem+json`. It assumes you
 have an `Application` with routes (see [Route requests](route-requests.md)).
 
 The problem classes live in `hecate.problem` (the same table as `hecate.kernel.problem`). A problem is a

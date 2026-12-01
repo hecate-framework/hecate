@@ -1,14 +1,12 @@
 ---
 description: How hecate moves bytes over the network: streams, suspension instead of callbacks, back-pressure, half-close, buffering, cancellation rules and why close never suspends.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 ---
 
 # The transport model
 
 This page explains how `hecate.reactor` and `hecate.net` move bytes between processes, and why the API has the shape
-it has. It is written for hecate 0.x and Lua 5.5. For recipes, read
+it has. For recipes, read
 [Connect and serve over TCP](../how-to/connect-and-serve-over-tcp.md).
 
 ## Two layers

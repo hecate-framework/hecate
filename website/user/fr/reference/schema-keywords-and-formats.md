@@ -1,7 +1,5 @@
 ---
 description: Chaque constructeur et option de hecate.schema, le mot-clé JSON Schema 2020-12 que chacun émet, les valeurs de format prises en charge et les codes de violation.
-hecate: "0.x"
-lua: "5.5"
 order: 2
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
@@ -11,7 +9,7 @@ docs/architecture/schemas-and-contracts.md. -->
 
 # Mots-clés et formats de schéma
 
-Cette page liste ce que `hecate.schema` accepte, pour hecate 0.x et Lua 5.5 : chaque constructeur, ses options, le
+Cette page liste ce que `hecate.schema` accepte : chaque constructeur, ses options, le
 mot-clé JSON Schema 2020-12 qu’il émet, et les valeurs de `format`. Les options suivent le vocabulaire de JSON Schema
 en `snake_case` ([glossaire](glossary.md#types-and-validation)). Pour savoir comment les utiliser, lisez
 [Valider des valeurs avec des schémas](../how-to/validate-with-schemas.md).

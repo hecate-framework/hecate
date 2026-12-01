@@ -1,15 +1,12 @@
 ---
 title: Your first API
 description: Run the hello example, call its routes, read the code that declares them and add a route of your own.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 ---
 
 # Your first API
 
-In this tutorial you run a small JSON API, call it, read the code that declares it and add a route. It is written for
-hecate 0.x and Lua 5.5, and uses `examples/hello` of the repository.
+In this tutorial you run a small JSON API, call it, read the code that declares it and add a route. It uses `examples/hello` of the repository.
 
 ## Run it
 

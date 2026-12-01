@@ -1,7 +1,5 @@
 ---
 description: The documentation generator for user projects: the site configuration, the pages generated from the configuration schema, LuaLS meta files, and the theme extension points.
-hecate: "0.x"
-lua: "5.5"
 order: 3
 ---
 
@@ -10,7 +8,7 @@ order: 3
 # Project documentation
 
 `hecate.doc` builds the documentation site of a user project with the same theme as the hecate website.
-This page covers what a project can configure and what is generated for it, for hecate 0.x and Lua 5.5.
+This page covers what a project can configure and what is generated for it.
 
 ## Audiences
 

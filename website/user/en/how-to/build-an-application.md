@@ -1,7 +1,5 @@
 ---
 description: Build an application with hecate.Application - feature modules that group controllers and route modules, answers with hecate.respond, failures as problems, and booting the application.
-hecate: "0.x"
-lua: "5.5"
 order: 23
 ---
 
@@ -9,8 +7,7 @@ order: 23
 
 This guide shows how to assemble an application with `hecate.Application`: group the routes of each feature in a
 [feature module](../reference/glossary.md#object-model-and-architecture), answer with `hecate.respond`, report
-failures as [problem details](map-domain-errors-to-problem-details.md) and boot the result. It is written for
-hecate 0.x and Lua 5.5, and assumes you know how to [route requests](route-requests.md).
+failures as [problem details](map-domain-errors-to-problem-details.md) and boot the result. It assumes you know how to [route requests](route-requests.md).
 
 ## Declare the routes of a feature
 

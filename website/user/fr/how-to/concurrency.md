@@ -1,15 +1,12 @@
 ---
 description: Exécuter du travail en concurrence avec hecate.reactor - fork et join, portées, select, échéances, canaux, et un mutex pour protéger l’état partagé entre des points de suspension.
-hecate: "0.x"
-lua: "5.5"
 order: 18
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
 
 # Concurrence : fork, join, select, échéances, canaux et état partagé
 
-Ce guide montre les primitives de concurrence de `hecate.reactor` sur de petites tâches. Il est écrit pour hecate 0.x
-et Lua 5.5. Pour le modèle qui les sous-tend, lisez [Le modèle de concurrence](../explanation/concurrency-model.md).
+Ce guide montre les primitives de concurrence de `hecate.reactor` sur de petites tâches. Pour le modèle qui les sous-tend, lisez [Le modèle de concurrence](../explanation/concurrency-model.md).
 
 Chaque primitive ci-dessous s’exécute dans `reactor.run(fn)`, qui exécute `fn` dans une
 [coroutine](../reference/glossary.md#concurrency) gérée et retourne quand elle et tout ce qu’elle a démarré sont

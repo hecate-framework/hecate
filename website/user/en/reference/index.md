@@ -1,8 +1,6 @@
 ---
 title: Reference
 description: The reference of hecate: the generated code reference of each package, the error codes, the configuration keys and the glossary.
-hecate: "0.x"
-lua: "5.5"
 order: 0
 ---
 

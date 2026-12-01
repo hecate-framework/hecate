@@ -1,15 +1,12 @@
 ---
 description: Lier des services dans un conteneur, choisir des durées de vie singleton, scoped ou transient, valider le graphe au démarrage, résoudre par injection par constructeur, fermer les services et les remplacer dans les tests avec hecate.container.
-hecate: "0.x"
-lua: "5.5"
 order: 14
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
 
 # Utiliser le conteneur
 
-Ce guide montre comment construire les objets d’une application avec `hecate.container`. Il est écrit pour hecate 0.x
-et Lua 5.5.
+Ce guide montre comment construire les objets d’une application avec `hecate.container`.
 
 Un [conteneur](../reference/glossary.md#object-model-and-architecture) (*container*) est un objet qui résout et
 construit des dépendances. Chaque objet qu’il construit est un

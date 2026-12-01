@@ -1,7 +1,5 @@
 ---
 description: Declare schemas with hecate.schema, validate and coerce values with JSON Pointer error paths, build instances of your classes, and emit JSON Schema 2020-12.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 ---
 
@@ -9,7 +7,7 @@ order: 7
 
 This guide shows how to declare a [schema](../reference/glossary.md#types-and-validation) with `hecate.schema`, and
 what to do with it. A schema is the declaration of a type: one value that validates, converts and describes the data
-of your API. The guide is written for hecate 0.x and Lua 5.5.
+of your API.
 
 It covers, in order:
 

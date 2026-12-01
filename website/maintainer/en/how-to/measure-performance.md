@@ -1,14 +1,11 @@
 ---
 description: Run the network benchmarks (TCP echo, plaintext HTTP, JSON through the kernel), read their latency and throughput figures, and compare your working tree with a Git reference.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 ---
 
 # Measure performance
 
-This guide shows how to run the network benchmarks of the repository and how to compare a change with its base. It
-is written for hecate 0.x and Lua 5.5. The benchmarks run on Linux and macOS.
+This guide shows how to run the network benchmarks of the repository and how to compare a change with its base. It The benchmarks run on Linux and macOS.
 
 A benchmark scenario starts a server, then drives it with a load generator written in Lua. You run it with
 `lua tools/run.lua bench <scenario>` from the root of the repository.

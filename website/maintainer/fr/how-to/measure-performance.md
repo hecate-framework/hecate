@@ -1,15 +1,12 @@
 ---
 description: Exécuter les benchmarks réseau (écho TCP, HTTP en texte brut, JSON à travers le noyau), lire leurs chiffres de latence et de débit, et comparer votre arbre de travail à une référence Git.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Mesurer les performances
 
-Ce guide montre comment exécuter les benchmarks réseau du dépôt et comment comparer une modification à sa base. Il est
-écrit pour hecate 0.x et Lua 5.5. Les benchmarks fonctionnent sous Linux et macOS.
+Ce guide montre comment exécuter les benchmarks réseau du dépôt et comment comparer une modification à sa base. Les benchmarks fonctionnent sous Linux et macOS.
 
 Un scénario de benchmark démarre un serveur, puis le charge avec un générateur de charge écrit en Lua. Vous l’exécutez
 avec `lua tools/run.lua bench <scenario>` depuis la racine du dépôt.

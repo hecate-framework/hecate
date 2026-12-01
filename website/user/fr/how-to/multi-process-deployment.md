@@ -1,7 +1,5 @@
 ---
 description: Servir une application hecate avec plusieurs processus workers, l’arrêter en douceur, remplacer ses workers sans interruption et répondre aux sondes de santé avec une route ordinaire.
-hecate: "0.x"
-lua: "5.5"
 order: 19
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
@@ -9,8 +7,7 @@ source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 # Déploiement multi-processus, arrêt en douceur et sondes de santé
 
 Ce guide montre comment servir une `Application` avec plusieurs processus, l’arrêter sans perdre de requêtes,
-remplacer ses workers par du code nouveau et répondre aux sondes de santé d’une plateforme de conteneurs. Il est écrit
-pour hecate 0.x et Lua 5.5. La conception qui le sous-tend est dans
+remplacer ses workers par du code nouveau et répondre aux sondes de santé d’une plateforme de conteneurs. La conception qui le sous-tend est dans
 [Le service multi-processus](../explanation/multi-process-serving.md).
 
 ## Démarrer plusieurs workers {#start-several-workers}

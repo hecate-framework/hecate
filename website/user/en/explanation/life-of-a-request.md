@@ -1,13 +1,11 @@
 ---
 description: What happens to an HTTP request in hecate, from the connection read by the reactor to the response written - filters, routing, validation, the action and serialisation.
-hecate: "0.x"
-lua: "5.5"
 order: 9
 ---
 
 # The life of a request
 
-This page follows one request through the framework. It is written for hecate 0.x and Lua 5.5. How the packages are layered is explained in [Architecture and layers](../../../../maintainer/en/explanation/architecture-and-layers/), on the maintainer site.
+This page follows one request through the framework. How the packages are layered is explained in [Architecture and layers](../../../../maintainer/en/explanation/architecture-and-layers/), on the maintainer site.
 
 1. The reactor reports that a connection is readable. `http.Server` parses the request head with llhttp.
 2. The server runs the action of the application in a new [coroutine](../reference/glossary.md#concurrency), inside

@@ -1,7 +1,5 @@
 ---
 description: Rendre le contrat OpenAPI d’une application dans Swagger UI avec Docker Compose - l’application dans l’image d’exécution publiée et une image de visionneuse épinglée.
-hecate: "0.x"
-lua: "5.5"
 order: 25
 source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
 ---
@@ -9,8 +7,7 @@ source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
 # Rendre le contrat avec Docker Compose
 
 L’application ne sert que le contrat JSON, `GET /openapi.json` (voir [Servir et exporter le contrat](serve-and-export-the-contract.md)).
-Elle n’a pas de page de visionneuse : une visionneuse est votre propre câblage. Ce guide est écrit pour hecate 0.x et
-Lua 5.5 et montre un câblage à deux conteneurs. Il demande une version publiée de Hecate : les images sont publiées
+Elle n’a pas de page de visionneuse : une visionneuse est votre propre câblage. Ce guide montre un câblage à deux conteneurs. Il demande une version publiée de Hecate : les images sont publiées
 avec la version.
 
 ## Lancer la pile {#run-the-stack}

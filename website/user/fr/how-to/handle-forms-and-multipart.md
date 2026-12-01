@@ -1,7 +1,5 @@
 ---
 description: Lire des formulaires urlencoded et des téléversements multipart dans une action, ne jamais faire confiance au nom de fichier d’un client, et envoyer des formulaires et des messages multipart avec le client.
-hecate: "0.x"
-lua: "5.5"
 order: 11
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
@@ -10,7 +8,7 @@ source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 
 Ce guide montre comment lire un contenu `application/x-www-form-urlencoded` et `multipart/form-data` dans une
 [action](../reference/glossary.md#object-model-and-architecture) (*action*), la fonction qui sert une requête. Il
-montre aussi comment envoyer les deux avec le client. Il est écrit pour hecate 0.x et Lua 5.5, et suppose que vous
+montre aussi comment envoyer les deux avec le client. Il suppose que vous
 savez [servir du HTTP](serve-http.md).
 
 Les analyseurs de formulaires sont en Lua pur. Ils n’ont besoin d’aucun module natif.

@@ -1,15 +1,12 @@
 ---
 description: Pourquoi hecate vérifie les serveurs TLS avec le vérificateur du système d’exploitation, ce qu’ajoute ca_pem, ce qui ne peut pas être désactivé, et les réserves propres à chaque plateforme sur la révocation et la durée de vie des certificats.
-hecate: "0.x"
-lua: "5.5"
 order: 2
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Confiance TLS et valeurs par défaut de sécurité
 
-Cette page explique comment hecate décide de faire confiance à un serveur TLS, et quels choix il fait à votre place.
-Elle est écrite pour hecate 0.x et Lua 5.5. La décision est consignée dans l’ADR 0024 (acceptée le 2026-10-18). Pour
+Cette page explique comment hecate décide de faire confiance à un serveur TLS, et quels choix il fait à votre place. La décision est consignée dans l’ADR 0024 (acceptée le 2026-10-18). Pour
 les recettes, lisez [Client et serveur TLS](../how-to/tls-client-and-server.md).
 
 ## Ce qu’un client croit par défaut

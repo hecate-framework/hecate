@@ -1,7 +1,5 @@
 ---
 description: Les commandes de l’exécutable hecate : ce que fait chacune, ses options et ses codes de sortie.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---

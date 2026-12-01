@@ -1,7 +1,5 @@
 ---
 description: Une liste de contrôle de ce qu’il faut vérifier avant de déployer une application hecate - environnement, journalisation et masquage, secrets, détails d’erreur, journal d’accès, écoute et limites, workers et arrêt.
-hecate: "0.x"
-lua: "5.5"
 order: 15
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
@@ -9,7 +7,7 @@ source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 # Avant la mise en production
 
 Ce guide est une liste de contrôle à parcourir avant de déployer une application construite avec `hecate.kernel`. Il
-est écrit pour hecate 0.x et Lua 5.5.
+est.
 
 Chaque point nomme la clé ou l’option qui le commande, et sa valeur par défaut. La plupart des valeurs par défaut sont
 déjà le choix sûr. La liste dit lesquelles, et lesquelles vous devez régler vous-même.

@@ -1,7 +1,5 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---

@@ -1,14 +1,11 @@
 ---
 description: Why hecate has one object model, and how it works - classes with single inheritance, traits with explicit conflicts, interfaces checked at finalisation, value classes and the error hierarchy.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 ---
 
 # The object model: classes, traits, interfaces
 
-This page explains the object model of `hecate.core` and the reasons for its shape. It is written for hecate 0.x and
-Lua 5.5. The decision is ADR 0007.
+This page explains the object model of `hecate.core` and the reasons for its shape. The decision is ADR 0007.
 
 ## Why one object model
 

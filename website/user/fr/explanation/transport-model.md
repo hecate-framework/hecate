@@ -1,7 +1,5 @@
 ---
 description: Comment hecate déplace des octets sur le réseau : flux, suspension plutôt que rappels, contre-pression, fermeture partielle, tampons, règles d’annulation et pourquoi close ne suspend jamais.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Le modèle de transport
 
 Cette page explique comment `hecate.reactor` et `hecate.net` déplacent des octets entre processus, et pourquoi l’API a
-la forme qu’elle a. Elle est écrite pour hecate 0.x et Lua 5.5. Pour les recettes, lisez
+la forme qu’elle a. Pour les recettes, lisez
 [Se connecter et servir en TCP](../how-to/connect-and-serve-over-tcp.md).
 
 ## Deux couches

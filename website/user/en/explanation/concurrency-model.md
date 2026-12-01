@@ -1,14 +1,11 @@
 ---
 description: How hecate runs concurrent code - one reactor per process, coroutines that suspend transparently, the exact list of suspension points, structured concurrency with scopes, cooperative cancellation and processes for several cores.
-hecate: "0.x"
-lua: "5.5"
 order: 8
 ---
 
 # The concurrency model
 
-This page explains how hecate runs many computations at once in one process, and the rules that keep them safe. It
-is written for hecate 0.x and Lua 5.5. The decisions are ADR 0002 (libuv through luv) and ADR 0003 (transparent,
+This page explains how hecate runs many computations at once in one process, and the rules that keep them safe. It The decisions are ADR 0002 (libuv through luv) and ADR 0003 (transparent,
 structured concurrency). For recipes, read [Concurrency](../how-to/concurrency.md).
 
 ## One reactor, many coroutines

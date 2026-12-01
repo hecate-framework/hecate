@@ -1,13 +1,11 @@
 ---
 description: Log structured records with hecate.log, keep a context on a logger, hide secrets and limit the volume.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 ---
 
 # Log structured records
 
-This guide shows how to write structured records with `hecate.log`. It is written for hecate 0.x and Lua 5.5.
+This guide shows how to write structured records with `hecate.log`.
 
 A record is a message with its severity and named fields, not a line of free text.
 

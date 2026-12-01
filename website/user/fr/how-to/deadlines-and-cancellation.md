@@ -1,7 +1,5 @@
 ---
 description: Borner les connexions, lectures, écritures et acceptations avec reactor.deadline, et savoir ce que laisse chaque opération annulée.
-hecate: "0.x"
-lua: "5.5"
 order: 3
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Échéances et annulation sur les flux
 
 Ce guide montre comment borner une opération réseau dans le temps, et dans quel état se trouve un flux après
-l’annulation d’une opération. Il est écrit pour hecate 0.x et Lua 5.5. Il suppose que vous savez
+l’annulation d’une opération. Il suppose que vous savez
 [vous connecter et servir en TCP](connect-and-serve-over-tcp.md).
 
 ## Borner une opération avec `reactor.deadline`

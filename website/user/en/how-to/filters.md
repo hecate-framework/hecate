@@ -1,7 +1,5 @@
 ---
 description: Wrap actions with filters, the chain of responsibility of hecate.kernel - the four layers and their order, short-circuits, authentication and CORS written as filters, and what is not available yet.
-hecate: "0.x"
-lua: "5.5"
 order: 17
 ---
 
@@ -10,8 +8,7 @@ order: 17
 A [filter](../reference/glossary.md#object-model-and-architecture) wraps the
 [action](../reference/glossary.md#object-model-and-architecture) of a route. The filters of a request form a
 [chain of responsibility](../reference/glossary.md#object-model-and-architecture): each one sees the request on the
-way in and the result on the way out, and may stop the request before the action. This guide is written for
-hecate 0.x and Lua 5.5, and assumes you know how to declare routes with `hecate.routes` or a
+way in and the result on the way out, and may stop the request before the action. This guide assumes you know how to declare routes with `hecate.routes` or a
 [controller](../reference/glossary.md#object-model-and-architecture).
 
 ## Write a filter

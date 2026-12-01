@@ -1,7 +1,5 @@
 ---
 description: A modular, contract-first web API framework for Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
 layout: home
 actions: ["How-to guides | how-to/ | primary", "Explanation | explanation/", "Read the glossary | reference/glossary", "Source code | https://github.com/hecate-framework/hecate"]
 ---

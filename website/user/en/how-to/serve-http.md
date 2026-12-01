@@ -1,14 +1,12 @@
 ---
 description: Serve HTTP/1.1 with hecate.http.Server, write an action that returns strings, JSON and problem details, read the request, set cookies and shut down gracefully.
-hecate: "0.x"
-lua: "5.5"
 order: 8
 ---
 
 # Serve HTTP
 
 This guide shows how to start an HTTP/1.1 server with `hecate.http.Server`, answer requests and stop the server
-cleanly. It is written for hecate 0.x and Lua 5.5, and assumes you know
+cleanly. It assumes you know
 [how to connect and serve over TCP](connect-and-serve-over-tcp.md). For the reasons behind the design, read
 [The HTTP model](../explanation/http-model.md).
 

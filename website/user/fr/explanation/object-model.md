@@ -1,15 +1,12 @@
 ---
 description: Pourquoi hecate a un seul modèle objet, et comment il fonctionne - classes à héritage simple, traits à conflits explicites, interfaces vérifiées à la finalisation, classes-valeurs et hiérarchie d’erreurs.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 source_revision: 43f9fb7b7efc539b68e3f4ee27658b73b6a8f461
 ---
 
 # Le modèle objet : classes, traits, interfaces
 
-Cette page explique le modèle objet de `hecate.core` et les raisons de sa forme. Elle est écrite pour hecate 0.x et
-Lua 5.5. La décision est l’ADR 0007.
+Cette page explique le modèle objet de `hecate.core` et les raisons de sa forme. La décision est l’ADR 0007.
 
 ## Pourquoi un seul modèle objet
 

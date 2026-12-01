@@ -1,7 +1,5 @@
 ---
 description: The vocabulary of hecate, taken from the academic literature, and the terms it replaces.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 ---
 

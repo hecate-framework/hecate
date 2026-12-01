@@ -1,7 +1,5 @@
 ---
 description: Ouvrir des connexions TLS avec le magasin de confiance du système ou une autorité privée, servir en TLS avec l’acceptation en deux temps, négocier ALPN, exiger des certificats clients et lire les erreurs TLS.
-hecate: "0.x"
-lua: "5.5"
 order: 2
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,8 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Client et serveur TLS
 
 Ce guide montre comment utiliser TLS avec `hecate.net` : un client qui vérifie un serveur, un
-serveur qui accepte des clients, et les erreurs que vous pouvez rencontrer. Il est écrit pour
-hecate 0.x et Lua 5.5. Il suppose que vous savez
+serveur qui accepte des clients, et les erreurs que vous pouvez rencontrer. Il suppose que vous savez
 [vous connecter et servir en TCP](connect-and-serve-over-tcp.md).
 
 TLS est fourni par [rustls](https://github.com/rustls/rustls) dans un module natif. Compilez-le

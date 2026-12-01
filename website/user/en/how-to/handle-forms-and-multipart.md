@@ -1,7 +1,5 @@
 ---
 description: Read urlencoded forms and multipart uploads in an action, never trust a client filename, and send forms and multipart messages with the client.
-hecate: "0.x"
-lua: "5.5"
 order: 11
 ---
 
@@ -9,7 +7,7 @@ order: 11
 
 This guide shows how to read `application/x-www-form-urlencoded` and `multipart/form-data` content in an
 [action](../reference/glossary.md#object-model-and-architecture), the function that serves a request. It also shows
-how to send both with the client. It is written for hecate 0.x and Lua 5.5, and assumes you know
+how to send both with the client. It assumes you know
 [how to serve HTTP](serve-http.md).
 
 The form parsers are pure Lua. They need no native module.

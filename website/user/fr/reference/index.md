@@ -1,8 +1,6 @@
 ---
 title: Référence
 description: La référence de hecate : la référence de code générée de chaque paquet et le glossaire.
-hecate: "0.x"
-lua: "5.5"
 order: 0
 source_revision: 79f332b
 ---

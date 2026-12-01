@@ -1,7 +1,5 @@
 ---
 description: Échanger des datagrammes UDP, écouter sur des sockets Unix et des tubes nommés Windows, et résoudre des noms d’hôte avec hecate.net.
-hecate: "0.x"
-lua: "5.5"
 order: 4
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # UDP, sockets Unix, tubes nommés et DNS
 
 Ce guide couvre les transports de `hecate.net` autres que TCP : datagrammes, sockets locaux et résolution de noms. Il
-est écrit pour hecate 0.x et Lua 5.5. Il suppose que vous savez
+est. Il suppose que vous savez
 [vous connecter et servir en TCP](connect-and-serve-over-tcp.md).
 
 Tous les appels ci-dessous qui attendent suspendent la [coroutine](../reference/glossary.md#concurrency) en cours : elle

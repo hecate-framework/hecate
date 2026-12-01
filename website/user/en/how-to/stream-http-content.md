@@ -1,14 +1,12 @@
 ---
 description: Read request content chunk by chunk, stream a response with a function, and know how the server frames, bounds and drains content.
-hecate: "0.x"
-lua: "5.5"
 order: 9
 ---
 
 # Stream HTTP content
 
 This guide shows how to read the content of a request, and write the content of a response, without holding it all
-in memory. It is written for hecate 0.x and Lua 5.5, and assumes you know [how to serve HTTP](serve-http.md).
+in memory. It assumes you know [how to serve HTTP](serve-http.md).
 
 Streaming relies on [back-pressure](../reference/glossary.md#concurrency): a producer suspends while its consumer is
 slower, instead of buffering without bound. On the server it works in both directions:

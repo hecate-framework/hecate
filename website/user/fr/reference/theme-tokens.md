@@ -1,7 +1,5 @@
 ---
 description: Chaque propriété personnalisée du thème de hecate.doc qu’un projet peut redéfinir, ce qu’elle affecte et comment fournir ses propres polices.
-hecate: "0.x"
-lua: "5.5"
 order: 4
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
@@ -11,7 +9,7 @@ source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 Le thème de `hecate.doc` est une feuille de style construite sur des propriétés personnalisées (variables CSS). Un projet
 change l’apparence de son site de documentation en les redéfinissant dans un fichier CSS, nommé par la clé de
 configuration du site `stylesheet_path`. Cette page liste chaque propriété que vous pouvez redéfinir et ce qu’elle
-affecte, pour hecate 0.x et Lua 5.5. Les clés de configuration elles-mêmes sont dans
+affecte. Les clés de configuration elles-mêmes sont dans
 [Documentation d’un projet](project-documentation.md).
 
 ## Où va le fichier {#where-the-file-goes}

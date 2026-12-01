@@ -1,7 +1,5 @@
 ---
 description: Servir le document OpenAPI 3.1 d’une application, l’exporter en JSON depuis le code et le contrôler avec hecate.openapi - l’option openapi, ses valeurs par défaut et les règles du contrôle de style.
-hecate: "0.x"
-lua: "5.5"
 order: 20
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
@@ -9,7 +7,7 @@ source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 # Servir et exporter le contrat
 
 Le [contrat](../reference/glossary.md) d’une application est le document OpenAPI 3.1 que `hecate.openapi` assemble à
-partir de sa table de routes. Ce guide est écrit pour hecate 0.x et Lua 5.5, et suppose que vous savez
+partir de sa table de routes. Ce guide suppose que vous savez
 [acheminer les requêtes](route-requests.md). Chaque route doit avoir un `name` explicite : il devient l’`operationId`.
 
 ## Le servir {#serve-it}

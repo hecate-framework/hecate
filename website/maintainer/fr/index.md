@@ -1,7 +1,5 @@
 ---
 description: La documentation de celles et ceux qui construisent et maintiennent hecate - architecture, spécifications, registres de décisions, feuille de route, questions ouvertes, revues et mesure des performances.
-hecate: "0.x"
-lua: "5.5"
 source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
 ---
 

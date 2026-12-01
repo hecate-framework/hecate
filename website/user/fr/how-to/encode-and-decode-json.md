@@ -1,7 +1,5 @@
 ---
 description: Encoder et décoder du JSON avec hecate.json, distinguer entiers et flottants, écrire null et les tableaux vides, borner une entrée hostile et lire les erreurs de décodage.
-hecate: "0.x"
-lua: "5.5"
 order: 6
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Encoder et décoder du JSON
 
 Ce guide montre comment lire et écrire du texte JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) avec
-`hecate.json`. Il est écrit pour hecate 0.x et Lua 5.5.
+`hecate.json`.
 
 `hecate.json` n’a pas de solution de repli en Lua pur : il a besoin de son module natif. Dans un clone du dépôt,
 construisez-le une fois avec `lua tools/run.lua build-native json`.

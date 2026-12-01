@@ -1,14 +1,12 @@
 ---
 description: How hecate.http models messages, runs a connection from accept to close, bounds every resource, and why its limits have the defaults they have.
-hecate: "0.x"
-lua: "5.5"
 order: 4
 ---
 
 # The HTTP model
 
 This page explains how `hecate.http` represents messages, how a connection lives, and why the limits and defaults
-are what they are. It is written for hecate 0.x and Lua 5.5. For recipes, read [Serve HTTP](../how-to/serve-http.md).
+are what they are. For recipes, read [Serve HTTP](../how-to/serve-http.md).
 
 `hecate.http` is a protocol layer built on [`hecate.net`](transport-model.md). It speaks HTTP/1.1
 ([RFC 9112](https://www.rfc-editor.org/rfc/rfc9112)) and follows the semantics of

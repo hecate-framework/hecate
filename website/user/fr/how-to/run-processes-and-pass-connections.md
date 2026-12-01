@@ -1,7 +1,5 @@
 ---
 description: Exécuter des programmes jusqu’à leur terme ou les laisser tourner avec hecate.reactor, dialoguer avec un enfant par un tube de messages et lui passer une connexion ouverte.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Lancer des processus enfants et se passer des connexions
 
 Ce guide montre comment lancer un autre programme depuis un processus hecate, comment lui parler, et comment lui donner
-une connexion TCP ouverte. Il est écrit pour hecate 0.x et Lua 5.5. Ce sont les primitives sur lesquelles le service
+une connexion TCP ouverte. Ce sont les primitives sur lesquelles le service
 multiprocessus est construit ; pour la conception, lisez [Service multiprocessus](../explanation/multi-process-serving.md).
 
 Dans hecate, *spawn* ([lancer](../reference/glossary.md#concurrency)) signifie démarrer un processus du système

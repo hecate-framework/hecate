@@ -1,14 +1,12 @@
 ---
 description: Serve the OpenAPI 3.1 document of an application, export it as JSON from code, and lint it with hecate.openapi - the openapi option, its defaults and the rules of the lint.
-hecate: "0.x"
-lua: "5.5"
 order: 20
 ---
 
 # Serve and export the contract
 
 The [contract](../reference/glossary.md) of an application is the OpenAPI 3.1 document that `hecate.openapi`
-assembles from its route table. This guide is written for hecate 0.x and Lua 5.5, and assumes you know how to
+assembles from its route table. This guide assumes you know how to
 [route requests](route-requests.md). Every route must have an explicit `name`: it becomes the `operationId`.
 
 ## Serve it

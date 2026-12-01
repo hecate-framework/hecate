@@ -1,7 +1,5 @@
 ---
 description: Every custom property of the hecate.doc theme that a project can override, what it affects, and how to ship its own fonts.
-hecate: "0.x"
-lua: "5.5"
 order: 4
 ---
 
@@ -9,7 +7,7 @@ order: 4
 
 The theme of `hecate.doc` is one stylesheet built on custom properties (CSS variables). A project changes the look of its
 documentation site by overriding them in one CSS file, named by the site configuration key `stylesheet_path`. This page lists
-every property you can override and what it affects, for hecate 0.x and Lua 5.5. The configuration keys themselves are
+every property you can override and what it affects. The configuration keys themselves are
 in [Project documentation](project-documentation.md).
 
 ## Where the file goes

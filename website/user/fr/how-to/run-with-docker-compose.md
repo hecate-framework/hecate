@@ -1,14 +1,12 @@
 ---
 description: Exécuter une application hecate avec Docker Compose, en développement (image de construction, rechargement, visionneuse du contrat) et en production (image d’exécution, lecture seule, sans compilateur).
-hecate: "0.x"
-lua: "5.5"
 order: 24
 source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
 ---
 
 # Exécuter une application avec Docker Compose
 
-Ce guide est écrit pour hecate 0.x et Lua 5.5. Il donne un fichier Compose pour le développement et un pour la
+Ce guide donne un fichier Compose pour le développement et un pour la
 production, chacun sur l’image qui lui convient. Les images sont publiées avec une version de Hecate : remplacez
 `<version>` par l’une d’elles.
 

@@ -1,14 +1,11 @@
 ---
 description: Run work concurrently with hecate.reactor - fork and join, scopes, select, deadlines, channels, and a mutex to protect state shared across suspension points.
-hecate: "0.x"
-lua: "5.5"
 order: 18
 ---
 
 # Concurrency: fork, join, select, deadlines, channels and shared state
 
-This guide shows the concurrency primitives of `hecate.reactor` on small tasks. It is written for hecate 0.x and
-Lua 5.5. For the model behind them, read [The concurrency model](../explanation/concurrency-model.md).
+This guide shows the concurrency primitives of `hecate.reactor` on small tasks. For the model behind them, read [The concurrency model](../explanation/concurrency-model.md).
 
 Every primitive below runs inside `reactor.run(fn)`, which runs `fn` in a managed
 [coroutine](../reference/glossary.md#concurrency) and returns once it and everything it forked have finished. An

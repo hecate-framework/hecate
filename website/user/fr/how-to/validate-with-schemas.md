@@ -1,7 +1,5 @@
 ---
 description: Déclarer des schémas avec hecate.schema, valider et convertir des valeurs avec des chemins d’erreur JSON Pointer, construire des instances de vos classes et émettre du JSON Schema 2020-12.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -10,7 +8,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 
 Ce guide montre comment déclarer un [schéma](../reference/glossary.md#types-and-validation) (*schema*) avec
 `hecate.schema`, et quoi en faire. Un schéma est la déclaration d’un type : une seule valeur qui valide, convertit et
-décrit les données de votre API. Le guide est écrit pour hecate 0.x et Lua 5.5.
+décrit les données de votre API. Le guide est.
 
 Il couvre, dans l’ordre :
 

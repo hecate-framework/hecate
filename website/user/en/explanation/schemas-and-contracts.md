@@ -1,13 +1,11 @@
 ---
 description: Why hecate.schema describes types as runtime data, how validation, coercion and build differ, what the presence set records, and the bounds and limits to know.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 ---
 
 # Schemas and contracts
 
-This page explains how `hecate.schema` models types, and why. It is written for hecate 0.x and Lua 5.5.
+This page explains how `hecate.schema` models types, and why.
 
 For recipes, see [Validate values with schemas](../how-to/validate-with-schemas.md). The full specification is
 [schemas-and-contracts.md](https://github.com/hecate-framework/hecate/blob/main/docs/architecture/schemas-and-contracts.md)

@@ -1,15 +1,12 @@
 ---
 description: Serve a hecate application with several worker processes, stop it gracefully, replace its workers without downtime, and answer health checks with a plain route.
-hecate: "0.x"
-lua: "5.5"
 order: 19
 ---
 
 # Multi-process deployment, graceful shutdown and health checks
 
 This guide shows how to serve an `Application` with several processes, stop it without losing requests, replace its
-workers with new code, and answer the health checks of a container platform. It is written for hecate 0.x and
-Lua 5.5. The design behind it is in [Multi-process serving](../explanation/multi-process-serving.md).
+workers with new code, and answer the health checks of a container platform. The design behind it is in [Multi-process serving](../explanation/multi-process-serving.md).
 
 ## Start several workers
 

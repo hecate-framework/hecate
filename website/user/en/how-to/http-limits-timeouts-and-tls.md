@@ -1,14 +1,11 @@
 ---
 description: Set the limits, timeouts and TLS options of hecate.http.Server, read the defaults, and configure TLS trust for hecate.http.Client.
-hecate: "0.x"
-lua: "5.5"
 order: 12
 ---
 
 # Set limits, timeouts and TLS on the HTTP server
 
-This guide shows how to tighten or relax the bounds of `http.Server`, and how to serve and call HTTPS. It is written
-for hecate 0.x and Lua 5.5, and assumes you know [how to serve HTTP](serve-http.md).
+This guide shows how to tighten or relax the bounds of `http.Server`, and how to serve and call HTTPS. It assumes you know [how to serve HTTP](serve-http.md).
 
 Every limit is an option of the server, and every option has a default, so a server is never unbounded by accident.
 This page is also the list of every limit. For the reasons behind the values, read

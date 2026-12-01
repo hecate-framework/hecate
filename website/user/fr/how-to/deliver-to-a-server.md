@@ -1,14 +1,12 @@
 ---
 description: Livrer une application hecate sur un serveur sans Docker : une archive de livraison, une unité systemd, un lien symbolique pour changer de version et un proxy inverse pour TLS.
-hecate: "0.x"
-lua: "5.5"
 order: 6
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Livrer sur un serveur
 
-Ce guide livre un projet sur un serveur Linux sans conteneur. Il est écrit pour hecate 0.x et Lua 5.5. Le serveur n’a
+Ce guide livre un projet sur un serveur Linux sans conteneur. Le serveur n’a
 besoin que de l’exécutable `hecate`.
 
 ## Construire la livraison

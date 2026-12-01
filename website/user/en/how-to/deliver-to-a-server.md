@@ -1,13 +1,11 @@
 ---
 description: Deliver a hecate application to a server without Docker - a release archive, a systemd unit, a symbolic link to switch versions and a reverse proxy for TLS.
-hecate: "0.x"
-lua: "5.5"
 order: 6
 ---
 
 # Deliver to a server
 
-This guide delivers a project to a Linux server without a container. It is written for hecate 0.x and Lua 5.5. The
+This guide delivers a project to a Linux server without a container. The
 server needs the `hecate` executable and nothing else.
 
 ## Build the release

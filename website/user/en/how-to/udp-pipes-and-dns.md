@@ -1,14 +1,11 @@
 ---
 description: Exchange UDP datagrams, listen on Unix sockets and Windows named pipes, and resolve host names with hecate.net.
-hecate: "0.x"
-lua: "5.5"
 order: 4
 ---
 
 # UDP, Unix sockets, named pipes and DNS
 
-This guide covers the transports of `hecate.net` other than TCP: datagrams, local sockets and name resolution. It is
-written for hecate 0.x and Lua 5.5. It assumes you know [how to connect and serve over TCP](connect-and-serve-over-tcp.md).
+This guide covers the transports of `hecate.net` other than TCP: datagrams, local sockets and name resolution. It assumes you know [how to connect and serve over TCP](connect-and-serve-over-tcp.md).
 
 All the calls below that wait suspend the running [coroutine](../reference/glossary.md#concurrency): it pauses and
 lets the others run. Run them inside `reactor.run`.

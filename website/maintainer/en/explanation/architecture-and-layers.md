@@ -1,14 +1,12 @@
 ---
 description: How hecate is built - packages in layers with no upward dependency, Lua first and native code only where needed, the life of a request, and a boot that validates everything before serving.
-hecate: "0.x"
-lua: "5.5"
 order: 6
 ---
 
 # Architecture and layers
 
 This page explains how hecate is divided into packages and why, how a request travels through them, and what
-happens at boot. It is written for hecate 0.x and Lua 5.5.
+happens at boot.
 
 ## One framework, many packages
 

@@ -1,8 +1,6 @@
 ---
 title: Explications
-description: Les concepts et les raisons de conception de hecate, écrits pour hecate 0.x et Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: Les concepts et les raisons de conception de hecate.
 order: 0
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---

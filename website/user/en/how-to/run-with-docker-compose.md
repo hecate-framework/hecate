@@ -1,13 +1,11 @@
 ---
 description: Run a hecate application with Docker Compose, in development (build image, reload, contract viewer) and in production (runtime image, read-only, no compiler).
-hecate: "0.x"
-lua: "5.5"
 order: 24
 ---
 
 # Run an application with Docker Compose
 
-This guide is written for hecate 0.x and Lua 5.5. It gives one Compose file for development and one for production,
+This guide gives one Compose file for development and one for production,
 each on the image that suits it. The images are published with a Hecate release: replace `<version>` with one.
 
 | Environment | Image | What it is for |

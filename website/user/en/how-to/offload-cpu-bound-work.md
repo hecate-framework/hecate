@@ -1,14 +1,11 @@
 ---
 description: Run CPU-bound Lua functions on the libuv thread pool with reactor.offload, so the reactor keeps serving other computations.
-hecate: "0.x"
-lua: "5.5"
 order: 15
 ---
 
 # Offload CPU-bound work to the thread pool
 
-This guide shows how to run a long calculation off the reactor thread with `reactor.offload`. It is written for
-hecate 0.x and Lua 5.5.
+This guide shows how to run a long calculation off the reactor thread with `reactor.offload`.
 
 The [reactor](../reference/glossary.md#concurrency), the event demultiplexer of `hecate.reactor`, runs every
 computation on one thread. A computation that calculates for a long time without

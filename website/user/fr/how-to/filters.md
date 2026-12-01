@@ -1,7 +1,5 @@
 ---
 description: Envelopper des actions avec des filtres, la chaîne de responsabilité de hecate.kernel - les quatre niveaux et leur ordre, les court-circuits, l’authentification et CORS écrits comme des filtres, et ce qui n’existe pas encore.
-hecate: "0.x"
-lua: "5.5"
 order: 17
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
@@ -12,7 +10,7 @@ Un [filtre](../reference/glossary.md#object-model-and-architecture) (*filter*) e
 [action](../reference/glossary.md#object-model-and-architecture) (*action*) d’une route. Les filtres d’une requête
 forment une [chaîne de responsabilité](../reference/glossary.md#object-model-and-architecture) (*chain of
 responsibility*) : chacun voit la requête à l’aller et le résultat au retour, et peut arrêter la requête avant
-l’action. Ce guide est écrit pour hecate 0.x et Lua 5.5, et suppose que vous savez déclarer des routes avec
+l’action. Ce guide suppose que vous savez déclarer des routes avec
 `hecate.routes` ou un [contrôleur](../reference/glossary.md#object-model-and-architecture) (*controller*).
 
 ## Écrire un filtre {#write-a-filter}

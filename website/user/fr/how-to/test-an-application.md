@@ -1,14 +1,12 @@
 ---
 description: Tester une application avec hecate.test, écrire des cas de test, démarrer l’application avec des fakes, envoyer des requêtes sans socket, voir quelles routes un test n’a jamais atteintes et vérifier des propriétés sur des valeurs générées.
-hecate: "0.x"
-lua: "5.5"
 order: 21
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Tester une application
 
-Ce guide montre comment tester une application avec `hecate.test`. Il est écrit pour hecate 0.x et Lua 5.5, et le
+Ce guide montre comment tester une application avec `hecate.test`. Il le
 paquet est en **alpha** : les parties listées à la fin ne sont pas encore disponibles.
 
 `hecate.test` exécute chaque test dans un réacteur qui lui est propre, si bien qu’un test peut suspendre, démarrer des

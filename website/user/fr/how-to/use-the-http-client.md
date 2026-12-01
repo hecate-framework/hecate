@@ -1,14 +1,12 @@
 ---
 description: Envoyer des requêtes avec hecate.http.Client, lire ou diffuser les réponses, réutiliser des connexions du pool, suivre les redirections, fixer des délais et traiter les échecs.
-hecate: "0.x"
-lua: "5.5"
 order: 10
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
 
 # Utiliser le client HTTP
 
-Ce guide montre comment appeler un serveur HTTP avec `http.Client`. Il est écrit pour hecate 0.x et Lua 5.5.
+Ce guide montre comment appeler un serveur HTTP avec `http.Client`.
 
 Exécutez les appels dans `reactor.run`. Chaque appel *suspend* la [coroutine](../reference/glossary.md#concurrency)
 en cours, l’unité d’exécution de Lua, pendant qu’il attend le réseau : le réacteur exécute entre-temps d’autres

@@ -1,15 +1,12 @@
 ---
 description: Exécuter des fonctions Lua liées au processeur sur le groupe de fils de libuv avec reactor.offload, pour que le réacteur continue de servir les autres calculs.
-hecate: "0.x"
-lua: "5.5"
 order: 15
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
 
 # Déléguer le travail lié au processeur au groupe de fils
 
-Ce guide montre comment exécuter un long calcul hors du fil du réacteur avec `reactor.offload`. Il est écrit pour
-hecate 0.x et Lua 5.5.
+Ce guide montre comment exécuter un long calcul hors du fil du réacteur avec `reactor.offload`.
 
 Le [réacteur](../reference/glossary.md#concurrency) (*reactor*), le démultiplexeur d’événements de `hecate.reactor`,
 exécute tous les calculs sur un seul fil. Un calcul qui travaille longtemps sans

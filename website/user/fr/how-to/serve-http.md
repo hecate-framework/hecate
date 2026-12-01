@@ -1,7 +1,5 @@
 ---
 description: Servir du HTTP/1.1 avec hecate.http.Server, écrire une action qui renvoie des chaînes, du JSON et des détails de problème, lire la requête, poser des cookies et arrêter le serveur en douceur.
-hecate: "0.x"
-lua: "5.5"
 order: 8
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
@@ -9,7 +7,7 @@ source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 # Servir du HTTP
 
 Ce guide montre comment démarrer un serveur HTTP/1.1 avec `hecate.http.Server`, répondre à des requêtes et arrêter
-proprement le serveur. Il est écrit pour hecate 0.x et Lua 5.5, et suppose que vous savez
+proprement le serveur. Il suppose que vous savez
 [vous connecter et servir en TCP](connect-and-serve-over-tcp.md). Pour les raisons de la conception, lisez
 [Le modèle HTTP](../explanation/http-model.md).
 

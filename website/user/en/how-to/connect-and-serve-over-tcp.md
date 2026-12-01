@@ -1,14 +1,12 @@
 ---
 description: Connect to a TCP server, accept connections, read and write lines, half-close a connection and resolve host names with hecate.net.
-hecate: "0.x"
-lua: "5.5"
 order: 1
 ---
 
 # Connect and serve over TCP
 
 This guide shows how to open a TCP connection, how to accept connections in a server, and how to read, write and close
-them. It is written for hecate 0.x and Lua 5.5. For the model behind it, read
+them. For the model behind it, read
 [The transport model](../explanation/transport-model.md).
 
 Every call that waits on the network *suspends* the running [coroutine](../reference/glossary.md#concurrency): the

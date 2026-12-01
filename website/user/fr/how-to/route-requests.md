@@ -1,7 +1,5 @@
 ---
 description: Déclarer des routes comme des données, les compiler avec hecate.router, apparier des requêtes avec des segments statiques, paramétrés et génériques, répondre 404 et 405 avec Allow, et construire des URL à partir des noms de routes.
-hecate: "0.x"
-lua: "5.5"
 order: 13
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -9,7 +7,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Acheminer les requêtes
 
 Ce guide montre comment déclarer des routes, apparier des requêtes avec elles et construire des URL à partir des noms
-de routes avec `hecate.router`. Il est écrit pour hecate 0.x et Lua 5.5.
+de routes avec `hecate.router`.
 
 `hecate.router` répond à une seule question : quelle route sert cette méthode et ce chemin ? Il transforme une table de
 routes en arbre radix compilé, une seule fois. Il n’appelle pas l’[action](../reference/glossary.md#object-model-and-architecture)

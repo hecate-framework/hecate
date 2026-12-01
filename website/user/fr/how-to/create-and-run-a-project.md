@@ -1,15 +1,12 @@
 ---
 description: Créer un projet hecate, installer ses dépendances, l’exécuter, le tester, exporter son contrat, construire sa documentation et garder ses dépendances à jour, le tout avec la commande hecate.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Créer et exécuter un projet
 
-Ce guide mène un nouveau projet de rien à une API testée et documentée avec la [commande `hecate`](../reference/cli.md).
-Il est écrit pour hecate 0.x et Lua 5.5. Vous n’avez besoin que de l’exécutable `hecate` : ni Lua, ni LuaRocks.
+Ce guide mène un nouveau projet de rien à une API testée et documentée avec la [commande `hecate`](../reference/cli.md). Vous n’avez besoin que de l’exécutable `hecate` : ni Lua, ni LuaRocks.
 
 ## Le créer
 

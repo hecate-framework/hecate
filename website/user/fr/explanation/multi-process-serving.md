@@ -1,15 +1,12 @@
 ---
 description: La conception du service multiprocessus dans hecate (ADR 0023) : workers sans état partagé, un primaire, deux stratégies d’écoute et un tube de messages, et ce qui existe aujourd’hui.
-hecate: "0.x"
-lua: "5.5"
 order: 3
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Service multiprocessus
 
-Cette page explique comment hecate utilise plusieurs processus pour servir des requêtes, et pourquoi. Elle est écrite
-pour hecate 0.x et Lua 5.5. La conception est l’ADR 0023 (acceptée le 2026-10-18). Pour la recette, lisez
+Cette page explique comment hecate utilise plusieurs processus pour servir des requêtes, et pourquoi. La conception est l’ADR 0023 (acceptée le 2026-10-18). Pour la recette, lisez
 [Déploiement multi-processus, arrêt en douceur et sondes de santé](../how-to/multi-process-deployment.md).
 
 > [!NOTE] Ce qui existe aujourd’hui

@@ -1,15 +1,12 @@
 ---
 description: Pourquoi hecate.schema décrit les types comme des données d’exécution, en quoi validation, coercition et build diffèrent, ce que l’ensemble de présence enregistre, et les bornes et limites à connaître.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Schémas et contrats
 
-Cette page explique comment `hecate.schema` modélise les types, et pourquoi. Elle est écrite pour hecate 0.x et
-Lua 5.5.
+Cette page explique comment `hecate.schema` modélise les types, et pourquoi.
 
 Pour des recettes, voir [Valider des valeurs avec des schémas](../how-to/validate-with-schemas.md). La spécification
 complète est [schemas-and-contracts.md](https://github.com/hecate-framework/hecate/blob/main/docs/architecture/schemas-and-contracts.md)

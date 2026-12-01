@@ -1,15 +1,12 @@
 ---
 description: Journaliser des enregistrements structurés avec hecate.log, attacher un contexte à un journaliseur, masquer les secrets et limiter le volume.
-hecate: "0.x"
-lua: "5.5"
 order: 7
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
 
 # Journaliser des enregistrements structurés
 
-Ce guide montre comment écrire des enregistrements structurés avec `hecate.log`. Il est écrit pour hecate 0.x et
-Lua 5.5.
+Ce guide montre comment écrire des enregistrements structurés avec `hecate.log`.
 
 Un enregistrement est un message avec sa gravité et des champs nommés, pas une ligne de texte libre.
 

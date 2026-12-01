@@ -1,14 +1,12 @@
 ---
 description: Encode and decode JSON with hecate.json, keep integers and floats apart, write null and empty arrays, bound hostile input and read decode errors.
-hecate: "0.x"
-lua: "5.5"
 order: 6
 ---
 
 # Encode and decode JSON
 
 This guide shows how to read and write JSON text ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) with
-`hecate.json`. It is written for hecate 0.x and Lua 5.5.
+`hecate.json`.
 
 `hecate.json` has no pure-Lua fallback: it needs its native module. In a clone of the repository, build it once with
 `lua tools/run.lua build-native json`.

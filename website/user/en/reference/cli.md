@@ -1,7 +1,5 @@
 ---
 description: The commands of the hecate executable - what each one does, its options and its exit codes.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 ---
 

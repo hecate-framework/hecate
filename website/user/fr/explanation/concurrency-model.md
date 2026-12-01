@@ -1,7 +1,5 @@
 ---
 description: Comment hecate exécute du code concurrent - un réacteur par processus, des coroutines qui se suspendent de façon transparente, la liste exacte des points de suspension, la concurrence structurée avec les portées, l’annulation coopérative et les processus pour plusieurs cœurs.
-hecate: "0.x"
-lua: "5.5"
 order: 8
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
@@ -9,7 +7,7 @@ source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 # Le modèle de concurrence
 
 Cette page explique comment hecate exécute de nombreux calculs à la fois dans un seul processus, et les règles qui
-les gardent sûrs. Elle est écrite pour hecate 0.x et Lua 5.5. Les décisions sont l’ADR 0002 (libuv par luv) et
+les gardent sûrs. Les décisions sont l’ADR 0002 (libuv par luv) et
 l’ADR 0003 (concurrence transparente et structurée). Pour les recettes, lisez
 [Concurrence](../how-to/concurrency.md).
 

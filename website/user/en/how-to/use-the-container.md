@@ -1,14 +1,11 @@
 ---
 description: Bind services in a container, choose singleton, scoped or transient lifetimes, validate the graph at boot, resolve by constructor injection, close services and replace them in tests with hecate.container.
-hecate: "0.x"
-lua: "5.5"
 order: 14
 ---
 
 # Use the container
 
-This guide shows how to build the objects of an application with `hecate.container`. It is written for hecate 0.x
-and Lua 5.5.
+This guide shows how to build the objects of an application with `hecate.container`.
 
 A [container](../reference/glossary.md#object-model-and-architecture) is an object that resolves and constructs
 dependencies. Each object it builds is a [service](../reference/glossary.md#object-model-and-architecture). You list

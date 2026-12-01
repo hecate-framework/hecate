@@ -1,7 +1,5 @@
 ---
 description: Le générateur de documentation des projets utilisateurs : la configuration du site, les pages générées à partir du schéma de configuration, les fichiers meta de LuaLS et les points d’extension du thème.
-hecate: "0.x"
-lua: "5.5"
 order: 3
 source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 ---
@@ -11,7 +9,7 @@ source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
 # Documentation d’un projet
 
 `hecate.doc` construit le site de documentation d’un projet utilisateur avec le même thème que le site de hecate.
-Cette page couvre ce qu’un projet peut configurer et ce qui est généré pour lui, pour hecate 0.x et Lua 5.5.
+Cette page couvre ce qu’un projet peut configurer et ce qui est généré pour lui.
 
 ## Audiences
 

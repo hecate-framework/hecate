@@ -1,14 +1,11 @@
 ---
 description: Why hecate verifies TLS servers with the operating system's verifier, what ca_pem adds, what cannot be disabled, and the platform caveats on revocation and certificate lifetime.
-hecate: "0.x"
-lua: "5.5"
 order: 2
 ---
 
 # TLS trust and security defaults
 
-This page explains how hecate decides whether to trust a TLS server, and which choices it makes for you. It is
-written for hecate 0.x and Lua 5.5. The decision is ADR 0024 (accepted 2026-10-18). For recipes, read
+This page explains how hecate decides whether to trust a TLS server, and which choices it makes for you. The decision is ADR 0024 (accepted 2026-10-18). For recipes, read
 [TLS client and server](../how-to/tls-client-and-server.md).
 
 ## What a client trusts by default

@@ -1,14 +1,11 @@
 ---
 description: Configure an application with hecate.config - layers, environment variables, secrets, validation at boot and the framework keys for logging, depth and shutdown.
-hecate: "0.x"
-lua: "5.5"
 order: 8
 ---
 
 # Configure an application
 
-This guide shows how to load the configuration of a process with `hecate.config`. It is written for hecate 0.x and
-Lua 5.5.
+This guide shows how to load the configuration of a process with `hecate.config`.
 
 The [configuration](../reference/glossary.md#configuration) is the immutable, validated key-value tree a process is
 booted with. It is read once at boot, validated against a schema, then frozen. The specification is

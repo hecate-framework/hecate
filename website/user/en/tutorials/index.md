@@ -1,8 +1,6 @@
 ---
 title: Tutorials
-description: Learn hecate by building something, step by step, each tutorial written for hecate 0.x and Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: Learn hecate by building something, step by step.
 order: 0
 ---
 

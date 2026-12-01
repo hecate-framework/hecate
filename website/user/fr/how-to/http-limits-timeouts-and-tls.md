@@ -1,15 +1,12 @@
 ---
 description: Définir les limites, les délais et les options TLS de hecate.http.Server, lire les valeurs par défaut, et configurer la confiance TLS de hecate.http.Client.
-hecate: "0.x"
-lua: "5.5"
 order: 12
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
 
 # Définir les limites, les délais et TLS du serveur HTTP
 
-Ce guide montre comment resserrer ou relâcher les bornes de `http.Server`, et comment servir et appeler du HTTPS. Il
-est écrit pour hecate 0.x et Lua 5.5, et suppose que vous savez [servir du HTTP](serve-http.md).
+Ce guide montre comment resserrer ou relâcher les bornes de `http.Server`, et comment servir et appeler du HTTPS. Il suppose que vous savez [servir du HTTP](serve-http.md).
 
 Chaque limite est une option du serveur, et chaque option a une valeur par défaut, si bien qu’un serveur n’est
 jamais non borné par accident. Cette page est aussi la liste de toutes les limites. Pour les raisons des valeurs,

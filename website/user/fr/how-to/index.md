@@ -1,8 +1,6 @@
 ---
 title: Guides pratiques
-description: Des recettes qui résolvent un problème précis avec hecate, écrites pour hecate 0.x et Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: Des recettes qui résolvent un problème précis avec hecate.
 order: 0
 source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
 ---

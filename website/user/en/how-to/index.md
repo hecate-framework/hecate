@@ -1,8 +1,6 @@
 ---
 title: How-to guides
-description: Recipes that solve one problem with hecate, each written for hecate 0.x and Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: Recipes that solve one problem with hecate.
 order: 0
 ---
 

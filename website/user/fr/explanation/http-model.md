@@ -1,7 +1,5 @@
 ---
 description: Comment hecate.http modélise les messages, mène une connexion de l’acceptation à la fermeture, borne chaque ressource, et pourquoi ses limites ont les valeurs par défaut qu’elles ont.
-hecate: "0.x"
-lua: "5.5"
 order: 4
 source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 ---
@@ -9,7 +7,7 @@ source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
 # Le modèle HTTP
 
 Cette page explique comment `hecate.http` représente les messages, comment vit une connexion, et pourquoi les
-limites et les valeurs par défaut sont ce qu’elles sont. Elle est écrite pour hecate 0.x et Lua 5.5. Pour les
+limites et les valeurs par défaut sont ce qu’elles sont. Pour les
 recettes, lisez [Servir du HTTP](../how-to/serve-http.md).
 
 `hecate.http` est une couche de protocole bâtie sur [`hecate.net`](transport-model.md). Elle parle HTTP/1.1

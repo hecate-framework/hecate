@@ -1,8 +1,6 @@
 ---
 title: Explanation
-description: The concepts and the reasons behind hecate, written for hecate 0.x and Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: The concepts and the reasons behind hecate.
 order: 0
 ---
 

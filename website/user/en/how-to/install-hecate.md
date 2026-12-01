@@ -1,13 +1,11 @@
 ---
 description: Install the hecate executable from a release - the archives and how to verify their checksum, the Linux packages (deb, rpm, Arch, Alpine), the Windows zip, the macOS archive, the glibc floor and pre-release versions.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 ---
 
 # Install hecate
 
-This guide installs the `hecate` executable from a GitHub release. It is written for hecate 0.x and Lua 5.5. The
+This guide installs the `hecate` executable from a GitHub release. The
 executable is self-contained: it carries Lua 5.5, LuaRocks and the native modules, so nothing else has to be installed to
 run it. Once it is on your `PATH`, [create a project](create-and-run-a-project.md).
 

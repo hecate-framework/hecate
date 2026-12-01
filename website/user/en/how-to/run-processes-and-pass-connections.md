@@ -1,14 +1,12 @@
 ---
 description: Run programs to completion or keep them running with hecate.reactor, talk to a child over a message pipe and hand it an open connection.
-hecate: "0.x"
-lua: "5.5"
 order: 5
 ---
 
 # Run child processes and pass connections between processes
 
 This guide shows how to run another program from a hecate process, how to talk to it, and how to give it an open TCP
-connection. It is written for hecate 0.x and Lua 5.5. These are the primitives on which multi-process serving is
+connection. These are the primitives on which multi-process serving is
 built; for the design, read [Multi-process serving](../explanation/multi-process-serving.md).
 
 In hecate, to [spawn](../reference/glossary.md#concurrency) means to start an operating-system process. Starting a
