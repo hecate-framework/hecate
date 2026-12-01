@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-01T14:25:00Z
-- last_update: 2026-12-01T12:55:00Z
+- lock_until: 2026-12-01T14:40:00Z
+- last_update: 2026-12-01T13:10:00Z
 
 ## Done
 
@@ -23,15 +23,12 @@
 
 - `binary-rocks`: CI (3 platforms) showed macOS and Linux passing and Windows failing at link (`/usr/bin/link` of Git's bash shadowed MSVC `link.exe`); the pack step now runs under `pwsh` on every platform. CI rerun pending.
 
+- Merged main twice (CHANGELOG conflicts, both sides kept) and fixed markdownlint MD029 of this file; the conflict had stopped CI from running. CI of 6d629bc all green: ci, docs, website, release (`binary rocks` on ubuntu, macos, windows; build and install jobs of the release rehearsal too).
+
 ## Next steps
 
-1. Session 2026-12-01 12:45: the PR was `dirty` (CHANGELOG.md conflict with main), which is why the last two pushes ran no workflow. Merged main into the branch (CHANGELOG entries of both sides kept; typecheck, check-changelog ok). Check that CI now runs.
-
-2. Session 2026-12-01 09:40: `lua tools/run.lua pack-rock net` run locally on Linux: ok (28-file rock with native module). Commit 4dd85c9 (pwsh fix) has no `release`/`ci` workflow run on GitHub (only pr-hygiene): CI could not be checked; I cannot trigger it without an empty commit (forbidden). Next push will trigger it.
-
-3. Check CI of the rehearsal: the `binary-rocks` job (first real run of `pack-rock` with LuaRocks, on three platforms; fix what it shows).
-4. `release *` tasks; `docker.yml` arrives with PR 237, `cli-e2e.yml` and `website.yml` to verify.
-5. Tick the item only when all parts are done (publishing stays an owner gate).
+1. `release *` tasks; `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
+2. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)
 
