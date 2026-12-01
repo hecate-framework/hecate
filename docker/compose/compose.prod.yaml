@@ -1,0 +1,27 @@
+# Production: the application image that you build `FROM hecate/runtime` (two stages, see the guide), run read-only as the
+# non-root user of the image, with no compiler, no viewer and no source mounted. Secrets and the deployment's settings come
+# from a file outside the repository. TLS and the public port belong to the platform's reverse proxy or load balancer.
+# Replace the image with yours, pinned by tag or digest. Guide: website/user/en/how-to/run-with-docker-compose.md
+#
+#   docker compose -f compose.prod.yaml up -d
+services:
+  app:
+    image: registry.example.com/my-app:1.0.0
+    restart: unless-stopped
+    environment:
+      HECATE_ENV: production
+    env_file:
+      # HECATE_* settings and secrets (a secret can be a file: HECATE_<KEY>_FILE). Never commit it.
+      - app.env
+    ports:
+      # Loopback: the reverse proxy of the host forwards to it. Publish it elsewhere only on purpose.
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # SIGTERM drains the requests in flight (ADR 0023): leave more time than the grace timeout of the application.
+    stop_grace_period: 30s
