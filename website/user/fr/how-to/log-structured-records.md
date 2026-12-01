@@ -1,7 +1,7 @@
 ---
 description: Journaliser des enregistrements structurés avec hecate.log, attacher un contexte à un journaliseur, masquer les secrets et limiter le volume.
 order: 7
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Journaliser des enregistrements structurés

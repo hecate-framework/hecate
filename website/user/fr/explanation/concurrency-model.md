@@ -1,7 +1,7 @@
 ---
 description: Comment hecate exécute du code concurrent - un réacteur par processus, des coroutines qui se suspendent de façon transparente, la liste exacte des points de suspension, la concurrence structurée avec les portées, l’annulation coopérative et les processus pour plusieurs cœurs.
 order: 8
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Le modèle de concurrence

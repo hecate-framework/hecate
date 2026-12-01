@@ -1,7 +1,7 @@
 ---
 description: Définir les limites, les délais et les options TLS de hecate.http.Server, lire les valeurs par défaut, et configurer la confiance TLS de hecate.http.Client.
 order: 12
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Définir les limites, les délais et TLS du serveur HTTP

@@ -1,7 +1,7 @@
 ---
 description: Rendre le contrat OpenAPI d’une application dans Swagger UI avec Docker Compose - l’application dans l’image d’exécution publiée et une image de visionneuse épinglée.
 order: 25
-source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Rendre le contrat avec Docker Compose

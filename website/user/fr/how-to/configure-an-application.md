@@ -1,7 +1,7 @@
 ---
 description: Configurer une application avec hecate.config - couches, variables d’environnement, secrets, validation au démarrage et clés du framework pour la journalisation, la profondeur et l’arrêt.
 order: 8
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Configurer une application

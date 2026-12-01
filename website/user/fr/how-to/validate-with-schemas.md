@@ -1,7 +1,7 @@
 ---
 description: Déclarer des schémas avec hecate.schema, valider et convertir des valeurs avec des chemins d’erreur JSON Pointer, construire des instances de vos classes et émettre du JSON Schema 2020-12.
 order: 7
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Valider des valeurs avec des schémas

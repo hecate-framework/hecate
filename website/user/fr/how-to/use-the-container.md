@@ -1,7 +1,7 @@
 ---
 description: Lier des services dans un conteneur, choisir des durées de vie singleton, scoped ou transient, valider le graphe au démarrage, résoudre par injection par constructeur, fermer les services et les remplacer dans les tests avec hecate.container.
 order: 14
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Utiliser le conteneur

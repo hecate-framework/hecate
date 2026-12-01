@@ -1,7 +1,7 @@
 ---
 description: Pourquoi hecate vérifie les serveurs TLS avec le vérificateur du système d’exploitation, ce qu’ajoute ca_pem, ce qui ne peut pas être désactivé, et les réserves propres à chaque plateforme sur la révocation et la durée de vie des certificats.
 order: 2
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Confiance TLS et valeurs par défaut de sécurité

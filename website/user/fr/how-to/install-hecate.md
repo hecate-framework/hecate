@@ -1,7 +1,7 @@
 ---
 description: Installer l’exécutable hecate depuis une version publiée - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher glibc et les versions préliminaires.
 order: 5
-source_revision: 95f28fe2026e96510f0256818dbc1fcb5b084c5a
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Installer hecate

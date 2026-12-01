@@ -1,7 +1,7 @@
 ---
 description: Borner les connexions, lectures, écritures et acceptations avec reactor.deadline, et savoir ce que laisse chaque opération annulée.
 order: 3
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Échéances et annulation sur les flux

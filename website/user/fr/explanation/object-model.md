@@ -1,7 +1,7 @@
 ---
 description: Pourquoi hecate a un seul modèle objet, et comment il fonctionne - classes à héritage simple, traits à conflits explicites, interfaces vérifiées à la finalisation, classes-valeurs et hiérarchie d’erreurs.
 order: 7
-source_revision: 43f9fb7b7efc539b68e3f4ee27658b73b6a8f461
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Le modèle objet : classes, traits, interfaces

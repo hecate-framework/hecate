@@ -1,7 +1,7 @@
 ---
 description: Chaque propriété personnalisée du thème de hecate.doc qu’un projet peut redéfinir, ce qu’elle affecte et comment fournir ses propres polices.
 order: 4
-source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Jetons de thème

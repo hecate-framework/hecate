@@ -1,7 +1,7 @@
 ---
 description: Exécuter des fonctions Lua liées au processeur sur le groupe de fils de libuv avec reactor.offload, pour que le réacteur continue de servir les autres calculs.
 order: 15
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Déléguer le travail lié au processeur au groupe de fils

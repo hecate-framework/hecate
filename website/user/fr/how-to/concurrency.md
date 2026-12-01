@@ -1,7 +1,7 @@
 ---
 description: Exécuter du travail en concurrence avec hecate.reactor - fork et join, portées, select, échéances, canaux, et un mutex pour protéger l’état partagé entre des points de suspension.
 order: 18
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Concurrence : fork, join, select, échéances, canaux et état partagé

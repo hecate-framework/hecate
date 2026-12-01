@@ -1,7 +1,7 @@
 ---
 description: Comment hecate déplace des octets sur le réseau : flux, suspension plutôt que rappels, contre-pression, fermeture partielle, tampons, règles d’annulation et pourquoi close ne suspend jamais.
 order: 1
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Le modèle de transport

@@ -1,7 +1,7 @@
 ---
 description: Encoder et décoder du JSON avec hecate.json, distinguer entiers et flottants, écrire null et les tableaux vides, borner une entrée hostile et lire les erreurs de décodage.
 order: 6
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Encoder et décoder du JSON

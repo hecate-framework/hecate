@@ -1,7 +1,7 @@
 ---
 description: Exécuter des programmes jusqu’à leur terme ou les laisser tourner avec hecate.reactor, dialoguer avec un enfant par un tube de messages et lui passer une connexion ouverte.
 order: 5
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Lancer des processus enfants et se passer des connexions

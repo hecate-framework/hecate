@@ -1,7 +1,7 @@
 ---
 description: Transformer les erreurs de votre domaine en détails de problème RFC 9457 avec hecate.problem - classes intégrées, problem.define, renvoyer ou lever un problème, la garde et errors.expose_details.
 order: 16
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Faire correspondre les erreurs du domaine à des détails de problème

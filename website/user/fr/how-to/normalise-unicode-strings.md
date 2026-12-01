@@ -1,7 +1,7 @@
 ---
 description: Mettre des chaînes UTF-8 en forme de normalisation C ou D avec hecate.unicode, comparer des noms qui se ressemblent, lire les erreurs et savoir quelle version d’Unicode est utilisée.
 order: 22
-source_revision: 66fb6c65ed7071de570ac44c3f223f67f0c9b1da
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Normaliser des chaînes Unicode

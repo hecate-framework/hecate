@@ -1,7 +1,7 @@
 ---
 description: Servir le document OpenAPI 3.1 d’une application, l’exporter en JSON depuis le code et le contrôler avec hecate.openapi - l’option openapi, ses valeurs par défaut et les règles du contrôle de style.
 order: 20
-source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Servir et exporter le contrat

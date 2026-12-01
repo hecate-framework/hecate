@@ -1,7 +1,7 @@
 ---
 description: Le générateur de documentation des projets utilisateurs : la configuration du site, les pages générées à partir du schéma de configuration, les fichiers meta de LuaLS et les points d’extension du thème.
 order: 3
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 <!-- Page de référence rédigée à la main (non générée) : à garder alignée sur packages/doc/README.md. -->

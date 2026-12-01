@@ -1,7 +1,7 @@
 ---
 description: Envelopper des actions avec des filtres, la chaîne de responsabilité de hecate.kernel - les quatre niveaux et leur ordre, les court-circuits, l’authentification et CORS écrits comme des filtres, et ce qui n’existe pas encore.
 order: 17
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Filtres

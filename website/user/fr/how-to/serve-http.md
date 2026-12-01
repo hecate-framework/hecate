@@ -1,7 +1,7 @@
 ---
 description: Servir du HTTP/1.1 avec hecate.http.Server, écrire une action qui renvoie des chaînes, du JSON et des détails de problème, lire la requête, poser des cookies et arrêter le serveur en douceur.
 order: 8
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Servir du HTTP

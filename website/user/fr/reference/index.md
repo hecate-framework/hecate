@@ -2,7 +2,7 @@
 title: Référence
 description: La référence de hecate : la référence de code générée de chaque paquet et le glossaire.
 order: 0
-source_revision: 79f332b
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Référence

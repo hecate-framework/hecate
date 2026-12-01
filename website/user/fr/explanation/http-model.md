@@ -1,7 +1,7 @@
 ---
 description: Comment hecate.http modélise les messages, mène une connexion de l’acceptation à la fermeture, borne chaque ressource, et pourquoi ses limites ont les valeurs par défaut qu’elles ont.
 order: 4
-source_revision: 127cb3d2f023c24467492b8959dd7bc7bc0390d7
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Le modèle HTTP

@@ -1,7 +1,7 @@
 ---
 description: Créer un projet hecate, installer ses dépendances, l’exécuter, le tester, exporter son contrat, construire sa documentation et garder ses dépendances à jour, le tout avec la commande hecate.
 order: 5
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Créer et exécuter un projet

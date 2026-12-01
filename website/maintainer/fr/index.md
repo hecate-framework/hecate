@@ -1,6 +1,6 @@
 ---
 description: La documentation de celles et ceux qui construisent et maintiennent hecate - architecture, spécifications, registres de décisions, feuille de route, questions ouvertes, revues et mesure des performances.
-source_revision: 2d1454139f302f0187359e251e0eada379cc6e0f
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # hecate pour les mainteneurs

@@ -1,7 +1,7 @@
 ---
 description: Exécuter une application hecate avec Docker Compose, en développement (image de construction, rechargement, visionneuse du contrat) et en production (image d’exécution, lecture seule, sans compilateur).
 order: 24
-source_revision: f62de47628a7cbc826cbe20a83b080a97487b6ac
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # Exécuter une application avec Docker Compose

@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate : ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_revision: 76389cebbaa19104cfd5ef494ef13ec4ba2138b8
+source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
 ---
 
 # La commande `hecate`
