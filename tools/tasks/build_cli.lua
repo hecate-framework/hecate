@@ -15,6 +15,7 @@
 -- shared Lua of the bootstrap (`lib/lua55.lib`, `bin/lua55.dll`, copied beside `hecate.exe`).
 local util = require("lib.util")
 local bundle = require("lib.cli_bundle")
+local cmake_diagnostics = require("lib.cmake_diagnostics")
 
 -- Each dependency is pinned by tag and by the commit that tag must point to: a tag that moved is refused (supply chain).
 local LUV = { url = "https://github.com/luvit/luv", tag = "1.53.0-0", commit = "26e62e49b0230891ece45a78cc1f63c074e60020" } -- the version `ci.yml` installs
@@ -157,9 +158,18 @@ local function build(ctx, release)
       if not built() then
         local _, have_cmake = util.capture("cmake --version")
         local out, ok
+        -- The lock is held: nobody else is using this directory. One that exists without a finished build is what a failed
+        -- or interrupted configure left behind, and CMake would configure on top of it; start from an empty one.
+        if util.exists(build) then util.remove_tree(build) end
         if have_cmake then
           out, ok = util.capture(("cmake -S %s -B %s -DBUILD_MODULE=OFF -DBUILD_STATIC_LIBS=ON -DWITH_LUA_ENGINE=Lua -DLUA_BUILD_TYPE=System -DLUA_INCLUDE_DIR=%s -DLUA_LIBRARIES=%s -DWITH_SHARED_LIBUV=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 && cmake --build %s --config Release -j4 2>&1")
             :format(util.quote(luv_dir), util.quote(build), util.quote(lua .. "/include"), util.quote(lua_library), util.quote(build)))
+        end
+        if have_cmake and not ok then
+          -- The reason of a failure that is seen once on a runner is in the logs of CMake, which the next run does not have:
+          -- put them in the report, then leave no half-configured directory for the next build.
+          out = out .. "\n" .. cmake_diagnostics.collect(build)
+          util.remove_tree(build)
         end
         if not have_cmake or not ok then skip("luv", have_cmake and ("cmake failed:\n" .. out) or "cmake not found") end
       end
