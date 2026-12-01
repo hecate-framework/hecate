@@ -72,4 +72,26 @@ function T:test_other_subcommands_are_refused()
   self:assert_false(task.run({ root = self.root, args = { "rocks" } }).ok)
 end
 
+local ROCK = 'package = "hecate-net"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core >= 0.1.0",\n}\n'
+
+function T:test_sbom_lists_the_packages_and_their_dependencies()
+  write(self.root .. "/packages/core/hecate-core-scm-1.rockspec", 'package = "hecate-core"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n')
+  write(self.root .. "/packages/net/hecate-net-scm-1.rockspec", ROCK)
+  local report = task.run({ root = self.root, args = { "sbom" }, today = "2026-12-01" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(2, report.data.packages)
+  local f = assert(io.open(self.root .. "/" .. report.data.file, "rb"))
+  local text = f:read("a")
+  f:close()
+  self:assert_true(text:find('"spdxVersion":"SPDX-2.3"', 1, true) ~= nil)
+  self:assert_true(text:find('"versionInfo":"0.1.0"', 1, true) ~= nil)
+  self:assert_true(text:find('"licenseDeclared":"MIT"', 1, true) ~= nil)
+  self:assert_true(text:find('"relationshipType":"DEPENDS_ON"', 1, true) ~= nil)
+  self:assert_true(text:find('"relatedSpdxElement":"SPDXRef-Package-hecate-core"', 1, true) ~= nil)
+end
+
+function T:test_sbom_without_packages_fails()
+  self:assert_false(task.run({ root = self.root, args = { "sbom" } }).ok)
+end
+
 return T

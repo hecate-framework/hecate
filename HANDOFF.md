@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-01T20:30:00Z
-- last_update: 2026-12-01T19:00:00Z
+- lock_until: 2026-12-01T23:13:39Z
+- last_update: 2026-12-01T21:43:39Z
 
 ## Done
 
@@ -29,9 +29,11 @@
 
 - Task `release prepare <version>` step 1 (VERSION and changelog promotion, tests, automation.md, changelog).
 
+- Task `release sbom` step 1 (`tools/lib/sbom.lua`, tests, automation.md, changelog). Lint, typecheck, glossary, links ok.
+
 ## Next steps
 
-1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks`, `binaries`, `sbom`, `sign`, `packages`); `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
+1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks`, `binaries`, `sbom` step 2: Rust crates and vendored C libs + release.yml wiring, `sign`, `packages`); `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
 2. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)

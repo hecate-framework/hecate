@@ -98,7 +98,8 @@ Status column: `done` = implemented in `tools/`, `now` = workflow exists today, 
 | `release verify [--skip-gates]` | the static gates that decide whether the tree is releasable (`check-versions`, `check-rockspecs`, `check-package-structure`, `check-adr-index`, `check-boundaries`), then the changelog: the section of the `VERSION` exists, states its Lua line and has entries, and `[Unreleased]` is empty. `Proposed` ADRs are listed in `data.proposed` and do not fail the task (promoting an ADR is an owner gate). Tests in `tools/tests/release_test.lua`; the documentation build stays a job of `release.yml` | done |
 | `release rocks` | build and publish every rock in dependency order (idempotent, resumable) | P3 |
 | `release binaries` | build CLI executables for 6 targets | P3 |
-| `release sbom` / `release sign` | SPDX SBOM, cosign signatures, checksums | P3 |
+| `release sbom [--out=<file>]` | step 1, done: the SPDX 2.3 JSON document of the packages under `packages/` (`tools/lib/sbom.lua`: name, `VERSION`, declared licence, `DEPENDS_ON` between Hecate packages; default `.hecate/release/sbom.spdx.json`; tests in `release_test.lua`). To come: the Rust crates and vendored C libraries, wiring in `release.yml` | P3 (step 1 done) |
+| `release sign` | cosign signatures, checksums | P3 |
 | `release packages` | Homebrew formula (`homebrew-hecate`) and winget manifest | P3 |
 | `split [--package p] [--ref r] [--push]` | split `packages/<name>` into `hecate-framework/hecate-<name>` with deterministic history, inject `.github/mirror-template/`, push branch or tag (ADR 0017, tool choice OQ-17) | P3 |
 | `mirrors ensure` | create missing mirror repositories and apply settings (issues/wiki off, description, topics, homepage) through the GitHub API | P3 |
