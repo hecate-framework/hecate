@@ -1,7 +1,7 @@
 ---
 description: Livrer une application hecate sur un serveur sans Docker : une archive de livraison, une unité systemd, un lien symbolique pour changer de version et un proxy inverse pour TLS.
 order: 3
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Livrer sur un serveur

@@ -1,7 +1,7 @@
 ---
 description: Se connecter à un serveur TCP, accepter des connexions, lire et écrire des lignes, fermer une seule direction d’une connexion et résoudre des noms d’hôte avec hecate.net.
 order: 2
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Se connecter et servir en TCP

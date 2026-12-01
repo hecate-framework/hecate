@@ -1,7 +1,7 @@
 ---
 description: Envoyer des requêtes avec hecate.http.Client, lire ou diffuser les réponses, réutiliser des connexions du pool, suivre les redirections, fixer des délais et traiter les échecs.
 order: 8
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Utiliser le client HTTP

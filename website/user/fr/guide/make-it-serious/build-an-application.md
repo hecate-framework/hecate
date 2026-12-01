@@ -1,7 +1,7 @@
 ---
 description: Construire une application avec hecate.Application - des modules de fonctionnalité qui regroupent contrôleurs et modules de routes, des réponses avec hecate.respond, les échecs comme problèmes, et le démarrage de l’application.
 order: 6
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Construire une application avec des modules de fonctionnalité

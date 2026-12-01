@@ -1,7 +1,7 @@
 ---
 description: Chaque constructeur et option de hecate.schema, le mot-clé JSON Schema 2020-12 que chacun émet, les valeurs de format prises en charge et les codes de violation.
 order: 2
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 <!-- Page de référence rédigée à la main (non générée) : à tenir synchrone avec packages/schema/README.md et

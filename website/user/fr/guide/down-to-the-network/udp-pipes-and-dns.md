@@ -1,7 +1,7 @@
 ---
 description: Échanger des datagrammes UDP, écouter sur des sockets Unix et des tubes nommés Windows, et résoudre des noms d’hôte avec hecate.net.
 order: 3
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # UDP, sockets Unix, tubes nommés et DNS

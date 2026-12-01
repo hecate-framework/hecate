@@ -1,6 +1,6 @@
 # Plan: rewrite the documentation as a learning path
 
-Status: **approved by the owner (2026-12-01), in progress.** Stage A is done; the next stage is B. The owner's answers
+Status: **approved by the owner (2026-12-01), in progress.** Stages A and B are done; the next stage is C (the pilot). The owner's answers
 are recorded in section 6.
 
 Origin: the owner's review of the website (pull request 240, 2026-12-01). The findings, in short: the home page does
@@ -181,4 +181,8 @@ are the checkpoints.
 - **A. Quick fixes: done.** The home page leads with "Start here" (the tutorials section until the guide exists);
   the `hecate:` and `lua:` front matter keys and the "written for hecate 0.x and Lua 5.5" sentences are gone from the
   English and French pages of both sites.
-- **B. Decisions and skeleton:** next.
+- **B. Decisions and skeleton: done.** ADR 0012 and `documentation.md` amended; `website/CLAUDE.md` and `OUTLINE.md`
+  updated. The user site is organised as `guide/<part>/` (seven parts, each with an `index.md`, ordered by `order`), all
+  existing pages moved without rewriting, in English and French; links, the tests and the Docker Compose files that name
+  them follow; the top navigation is Guide and Reference. The strict build of both sites passes.
+- **C. Pilot:** next. Parts 1 and 2 and two Part 3 pages, with `examples/bookshelf/01-first-project` and `02-validated`.

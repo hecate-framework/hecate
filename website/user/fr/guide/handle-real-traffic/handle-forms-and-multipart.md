@@ -1,7 +1,7 @@
 ---
 description: Lire des formulaires urlencoded et des téléversements multipart dans une action, ne jamais faire confiance au nom de fichier d’un client, et envoyer des formulaires et des messages multipart avec le client.
 order: 6
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Traiter les formulaires et le multipart

@@ -1,7 +1,7 @@
 ---
 description: Pourquoi hecate.schema décrit les types comme des données d’exécution, en quoi validation, coercition et build diffèrent, ce que l’ensemble de présence enregistre, et les bornes et limites à connaître.
 order: 3
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Schémas et contrats

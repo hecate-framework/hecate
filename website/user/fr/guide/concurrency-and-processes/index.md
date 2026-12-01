@@ -1,6 +1,7 @@
 ---
 description: Comment fait-il plusieurs choses à la fois, et comment le contrôler ?
 order: 6
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Concurrence et processus

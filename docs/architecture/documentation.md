@@ -19,10 +19,13 @@ Hosted at <https://hecate.theandre.dev> (provisional domain), deployed from `mai
 
 | Section | Purpose | Examples |
 |---|---|---|
-| Tutorials | learning by doing, reproducible verbatim | "Your first API", "A CRUD API with PostgreSQL" |
-| How-to guides | solving one task | "Paginate a collection", "Deploy with Docker", "Add JWT authentication" |
+| Guide | one learning path in seven parts (discover, start, make it serious, handle real traffic, ship it, concurrency and processes, down to the network); each page answers one question completely, explains its concepts and solves the problem with code that continues a running example | "What is hecate?", "Create your first project", "Validate input", "Deploy with Docker", "The HTTP message model" |
 | Reference | exhaustive, mostly generated | every package, class, function, CLI command, configuration key, error code |
-| Explanation | concepts and rationale | concurrency model, suspension points, object model, data mapper, contracts |
+| Glossary | the public version of `docs/glossary.md` | terms of the framework |
+
+Owner decision of 2026-12-01 (ADR 0012, amended): the Diátaxis sections (tutorials, how-to guides, explanation) are
+merged into the Guide. Plan, page rules and the running example (a bookshelf API): [the documentation
+plan](../plans/user-documentation-rewrite.md).
 
 Plus: migration guides between minor versions, glossary (public version of
 `docs/glossary.md`), correspondence tables (relational algebra ↔ SQL; Hecate ↔ FastAPI /

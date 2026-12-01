@@ -1,6 +1,7 @@
 ---
 description: Un guide qui suit les questions que vous vous posez en apprenant hecate, de la première idée aux sujets avancés.
 order: 0
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Guide

@@ -1,7 +1,7 @@
 ---
 description: Ouvrir des connexions TLS avec le magasin de confiance du système ou une autorité privée, servir en TLS avec l’acceptation en deux temps, négocier ALPN, exiger des certificats clients et lire les erreurs TLS.
 order: 4
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Client et serveur TLS

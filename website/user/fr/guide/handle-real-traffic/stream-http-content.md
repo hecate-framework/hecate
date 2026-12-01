@@ -1,7 +1,7 @@
 ---
 description: Lire le contenu d’une requête fragment par fragment, diffuser une réponse avec une fonction, et savoir comment le serveur cadre, borne et purge le contenu.
 order: 7
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Diffuser du contenu HTTP

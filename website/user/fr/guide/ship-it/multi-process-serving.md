@@ -1,7 +1,7 @@
 ---
 description: La conception du service multiprocessus dans hecate (ADR 0023) : workers sans état partagé, un primaire, deux stratégies d’écoute et un tube de messages, et ce qui existe aujourd’hui.
 order: 7
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Service multiprocessus

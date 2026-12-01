@@ -1,7 +1,7 @@
 ---
 description: Servir une application hecate avec plusieurs processus workers, l’arrêter en douceur, remplacer ses workers sans interruption et répondre aux sondes de santé avec une route ordinaire.
 order: 6
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Déploiement multi-processus, arrêt en douceur et sondes de santé

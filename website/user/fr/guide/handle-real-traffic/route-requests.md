@@ -1,7 +1,7 @@
 ---
 description: Déclarer des routes comme des données, les compiler avec hecate.router, apparier des requêtes avec des segments statiques, paramétrés et génériques, répondre 404 et 405 avec Allow, et construire des URL à partir des noms de routes.
 order: 2
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Acheminer les requêtes

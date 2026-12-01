@@ -1,7 +1,7 @@
 ---
 description: Une liste de contrôle de ce qu’il faut vérifier avant de déployer une application hecate - environnement, journalisation et masquage, secrets, détails d’erreur, journal d’accès, écoute et limites, workers et arrêt.
 order: 8
-source_revision: b0aee5bed8eadda22efb09d1222d66ac062b3614
+source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 ---
 
 # Avant la mise en production
