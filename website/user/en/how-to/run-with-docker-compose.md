@@ -20,6 +20,21 @@ not on `127.0.0.1`: set the `host` of the server options of your `Application` a
 
 ## Development
 
+There are two ways to get the dependencies into the development container. Choose by the size of the project:
+
+| | Install at each start | Install in an image layer |
+|---|---|---|
+| How | the container runs `hecate install` before it serves | the image is built with the dependencies, and only your source is mounted |
+| Files | `compose.dev.yaml` of the repository | a `Dockerfile.dev` and a Compose service that builds it |
+| Start | slower: the install runs every time, and a fresh tree compiles the rocks that need it | immediate, once the image is built |
+| After a change of the dependencies | restart the container | Compose rebuilds the image (`develop.watch`, Compose 2.22 or later) |
+| Moving parts | few: one image, one command | more: a Dockerfile, a build, a watch rule |
+| Suits | small projects, few or no rocks that compile, a first try | larger projects, many dependencies, a rock that compiles, a team where startup time matters |
+
+Start with the first, and move to the second when the start-up install becomes a nuisance.
+
+### Install at each start
+
 The file is `docker/compose/compose.dev.yaml` of the repository. Copy it into your project, replace `<version>`, and run
 from the root of the project:
 
@@ -32,11 +47,10 @@ rocks are kept in a named volume, because they are built for Linux. The applicat
 `http://localhost:8080/` and Swagger UI on `http://localhost:8081/`, with the
 [contract rendered](render-the-contract-with-docker-compose.md). Both ports are published on the loopback interface only.
 
-### Install the dependencies in an image layer
+### Install in an image layer
 
-`compose.dev.yaml` runs `hecate install` each time the container starts. When that is too slow (a rock that compiles, such
-as `luv`, takes a while on a fresh tree), install the dependencies when the image is built instead. Docker's layer cache
-then repeats the install only when the lockfile changes. Add a `Dockerfile.dev` next to the Compose file:
+Install the dependencies when the image is built instead. Docker's layer cache then repeats the install only when the
+lockfile changes. Add a `Dockerfile.dev` next to the Compose file:
 
 ```dockerfile
 FROM hecate/build:<version>-lua5.5-debian
@@ -46,7 +60,8 @@ COPY --chown=hecate hecate.project.lua hecate.lock ./
 RUN hecate install --frozen
 ```
 
-and let the `app` service build it, mount the source over it and ask Compose to rebuild it when the lockfile changes
+and let the `app` service build it (replacing the `image` and the command of `compose.dev.yaml`; keep its `viewer`
+service, its environment and its ports), mount the source over it and ask Compose to rebuild it when the lockfile changes
 (`develop.watch` needs Docker Compose 2.22 or later):
 
 ```yaml
