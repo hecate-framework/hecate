@@ -8,24 +8,105 @@ docs/architecture/schemas-and-contracts.md. -->
 
 # Schema keywords and formats
 
-This page lists what `hecate.schema` accepts: each constructor, its options, the
-JSON Schema 2020-12 keyword it emits, and the values of `format`. Options follow the JSON Schema vocabulary in
-`snake_case` ([glossary](glossary.md#types-and-validation)). For how to use them, read
-[Validate values with schemas](../guide/make-it-serious/validate-with-schemas.md).
+This page lists everything `hecate.schema` accepts: each constructor, its options, the
+[JSON Schema](https://json-schema.org/draft/2020-12) 2020-12 keyword it emits, the values of `format` and the codes of
+the [violations](glossary.md#types-and-validation). Read it when you write a schema and want to know whether an option
+exists, how it is spelled, what the contract will say about it, or which `code` a client will receive.
 
-An unknown option, an option of the wrong type or an inconsistent range (`minimum` above `maximum`) raises
+It does not teach schemas. For that, read [Validate values with schemas](../guide/make-it-serious/validate-with-schemas.md),
+which builds the bookshelf schemas step by step, and [Schemas and contracts](../guide/discover/schemas-and-contracts.md),
+which explains why a schema is a value of the program. The signatures are in the generated reference of
+[`hecate.schema`](schema/index.md).
+
+Options follow the JSON Schema vocabulary in `snake_case` ([glossary](glossary.md#types-and-validation)). An unknown
+option, an option of the wrong type or an inconsistent range (`minimum` above `maximum`) raises
 `hecate.core.ArgumentError` at declaration, with the list of accepted options.
+
+## The constructors at a glance
+
+```mermaid
+flowchart TD
+    S["schema"] --> B["Base types<br/>string, integer, number,<br/>boolean, null, any"]
+    S --> K["Constants<br/>literal, enumeration"]
+    S --> C["Containers<br/>object, map, array"]
+    S --> U["Sum types<br/>union, tagged_union"]
+    S --> N["Names and classes<br/>named, of"]
+    C --> W["Property wrappers<br/>optional, nullable, default"]
+```
+
+Each box is a section below. A schema is built by composing these constructors: an `object` holds schemas, and a
+wrapper decorates one property of an object.
+
+## One declaration, one document
+
+This example declares a book and prints the JSON Schema it emits. Read it next to the sections below: `optional`
+leaves `year` out of `required`, `enumeration` becomes `enum`, and the options become `minLength`, `maxLength`,
+`minimum` and `maxItems`.
+
+<!-- example: packages/schema/examples/hecate.schema.emission.lua -->
+```lua
+-- One declaration, and the JSON Schema document it emits. Each constructor of
+-- the reference maps to a keyword: optional leaves a property out of
+-- `required`, `enumeration` becomes `enum`, `array` takes `maxItems`.
+local json = require("hecate.json")
+local schema = require("hecate.schema")
+
+local book = schema.object({
+  title = schema.string({ min_length = 1, max_length = 200 }),
+  year = schema.optional(schema.integer({ minimum = 1450 })),
+  genre = schema.enumeration({ "novel", "essay" }),
+  tags = schema.array(schema.string(), { max_items = 5 }),
+})
+
+print(json.encode(book:to_json_schema(), { pretty = true, canonical = true }))
+-- Prints: {
+--   "$schema": "https://json-schema.org/draft/2020-12/schema",
+--   "additionalProperties": false,
+--   "properties": {
+--     "genre": {
+--       "enum": [
+--         "novel",
+--         "essay"
+--       ]
+--     },
+--     "tags": {
+--       "items": {
+--         "type": "string"
+--       },
+--       "maxItems": 5,
+--       "type": "array"
+--     },
+--     "title": {
+--       "maxLength": 200,
+--       "minLength": 1,
+--       "type": "string"
+--     },
+--     "year": {
+--       "minimum": 1450,
+--       "type": "integer"
+--     }
+--   },
+--   "required": [
+--     "genre",
+--     "tags",
+--     "title"
+--   ],
+--   "type": "object"
+-- }
+```
+
+Notice that `required` lists `genre`, `tags` and `title` and not `year`, that `additionalProperties` is `false` by
+default, and that the keys come out in alphabetical order: the encoding is canonical, so the same schema always emits
+the same text.
 
 ## Base types
 
-| Constructor | Accepts | Emits |
-|---|---|---|
-| `schema.string(options?)` | a Lua string | `type: string` |
-| `schema.integer(options?)` | a Lua integer; `1.0` and `1.5` are refused | `type: integer` |
-| `schema.number(options?)` | any Lua number | `type: number` |
-| `schema.boolean()` | `true`, `false` | `type: boolean` |
-| `schema.null()` | `json.null` only | `type: null` |
-| `schema.any()` | every value, `json.null` included | `{}` (no constraint) |
+- `schema.string(options?)` accepts a Lua string and emits `type: string`.
+- `schema.integer(options?)` accepts a Lua integer (`1.0` and `1.5` are refused) and emits `type: integer`.
+- `schema.number(options?)` accepts any Lua number and emits `type: number`.
+- `schema.boolean()` accepts `true` and `false` and emits `type: boolean`.
+- `schema.null()` accepts `json.null` only and emits `type: null`.
+- `schema.any()` accepts every value, `json.null` included, and emits `{}` (no constraint).
 
 ## String options
 
@@ -54,14 +135,14 @@ An unknown option, an option of the wrong type or an inconsistent range (`minimu
 `format` accepts these values. Any other value is refused at declaration, with the list of accepted formats. The
 checks are conservative subsets of the standards.
 
-| Format | Accepts | Standard |
-|---|---|---|
-| `uuid` | 8-4-4-4-12 hexadecimal digits with hyphens, either case | RFC 9562 (text form) |
-| `date` | `YYYY-MM-DD`, a real calendar date (leap years included) | RFC 3339 `full-date` |
-| `date-time` | a `date`, `T` or `t`, `hh:mm:ss`, optional fraction, then `Z`, `z` or `+hh:mm`/`-hh:mm`; a second of 60 is accepted | RFC 3339 `date-time` |
-| `email` | one `@`, a non-empty local part, a dotted domain without empty labels; no whitespace or control character; at most 254 bytes | RFC 5321 (length) |
-| `ipv4` | a dotted quad, each part 0 to 255, no leading zero | RFC 2673, section 3.2 |
-| `uri` | a scheme followed by `:`, only unreserved, reserved and percent-encoded characters | RFC 3986 |
+- `uuid` accepts 8-4-4-4-12 hexadecimal digits with hyphens, in either case (RFC 9562, text form).
+- `date` accepts `YYYY-MM-DD`, a real calendar date, leap years included (RFC 3339 `full-date`).
+- `date-time` accepts a `date`, `T` or `t`, `hh:mm:ss`, an optional fraction, then `Z`, `z` or `+hh:mm`/`-hh:mm`. A
+  second of 60 is accepted (RFC 3339 `date-time`).
+- `email` accepts one `@`, a non-empty local part and a dotted domain without empty labels. No whitespace or control
+  character is allowed, and the text has at most 254 bytes (RFC 5321, length).
+- `ipv4` accepts a dotted quad, each part 0 to 255, with no leading zero (RFC 2673, section 3.2).
+- `uri` accepts a scheme followed by `:` and only unreserved, reserved and percent-encoded characters (RFC 3986).
 
 Other formats of JSON Schema (`hostname`, `ipv6`, `time`, `uri-reference`, ...) are not supported.
 
@@ -82,30 +163,29 @@ Other formats of JSON Schema (`hostname`, `ipv6`, `time`, `uri-reference`, ...) 
 
 ## Constants
 
-| Constructor | Accepts | Emits | Violation code |
-|---|---|---|---|
-| `schema.literal(value)` | exactly `value` | `const` | `literal` |
-| `schema.enumeration({ "a", "b" })` | one of the constants | `enum` | `enum` |
-| `schema.enumeration(core_enumeration)` | the name of one member; `build` gives the member | `type: string`, `enum` | `enum` |
+- `schema.literal(value)` accepts exactly `value`, emits `const` and reports the code `literal`.
+- `schema.enumeration({ "a", "b" })` accepts one of the constants, emits `enum` and reports the code `enum`.
+- `schema.enumeration(core_enumeration)` accepts the name of one member of a `hecate.core` enumeration, and `build`
+  gives the member. It emits `type: string` and `enum`, and reports the code `enum`.
 
 ## Objects and maps
 
-| Constructor | Options | Emits |
-|---|---|---|
-| `schema.object(properties, options?)` | `additional_properties` (boolean, default `false`) | `type: object`, `properties`, `required`, `additionalProperties` |
-| `schema.map(value, options?)` | `min_properties`, `max_properties` (integers) | `type: object`, `additionalProperties: <value>`, `minProperties`, `maxProperties` |
+- `schema.object(properties, options?)` has the option `additional_properties` (boolean, default `false`). It emits
+  `type: object`, `properties`, `required` and `additionalProperties`.
+- `schema.map(value, options?)` has the options `min_properties` and `max_properties` (integers). It emits
+  `type: object`, `additionalProperties: <value>`, `minProperties` and `maxProperties`.
 
-- Every property of an `object` is required unless it is wrapped (next table). An undeclared property is the violation
-  `additional_properties`; a missing one is `required`.
-- A `map` has string keys that are not declared in advance, all with the schema `value`. There is no key schema.
+Every property of an `object` is required unless it is wrapped (next section). An undeclared property is the violation
+`additional_properties`; a missing one is `required`. A `map` has string keys that are not declared in advance, all
+with the schema `value`. There is no key schema.
 
 ### Property wrappers
 
-| Wrapper | Meaning | Emits |
-|---|---|---|
-| `schema.optional(inner)` | the property may be absent | the schema of `inner`; the property is not in `required` |
-| `schema.nullable(inner)` | the value may also be `json.null` | `anyOf: [<inner>, { type: null }]` |
-| `schema.default(inner, value)` | absent: `coerce` and `build` (not PATCH) supply a copy of `value` | the schema of `inner` with `default` |
+- `schema.optional(inner)`: the property may be absent. It emits the schema of `inner`, and the property is not in
+  `required`.
+- `schema.nullable(inner)`: the value may also be `json.null`. It emits `anyOf: [<inner>, { type: null }]`.
+- `schema.default(inner, value)`: when the property is absent, `coerce` and `build` (not PATCH) supply a copy of
+  `value`. It emits the schema of `inner` with `default`.
 
 ## Arrays
 
@@ -123,20 +203,20 @@ Other formats of JSON Schema (`hostname`, `ipv6`, `time`, `uri-reference`, ...) 
 
 ## Sum types
 
-| Constructor | Meaning | Emits |
-|---|---|---|
-| `schema.union(alternatives)` | a value accepted by at least one alternative ([sum type](glossary.md#types-and-validation)) | `anyOf` |
-| `schema.tagged_union(tag, variants)` | `variants` maps a name to an `object` schema; the property `tag` holds the name | `oneOf`, each variant with its tag as `const` |
+- `schema.union(alternatives)` accepts a value that at least one alternative accepts
+  ([sum type](glossary.md#types-and-validation)). It emits `anyOf`.
+- `schema.tagged_union(tag, variants)` takes `variants`, a map from a name to an `object` schema, and the property `tag`
+  holds the name. It emits `oneOf`, each variant with its tag as `const`.
 
-A `union` refuses at declaration every alternative that accepts null, except `schema.any()`: write `schema.nullable(schema.union(...))`.
-Prefer `tagged_union` for objects that differ by a tag: it dispatches on the tag and costs less.
+A `union` refuses at declaration every alternative that accepts null, except `schema.any()`: write
+`schema.nullable(schema.union(...))`. Prefer `tagged_union` for objects that differ by a tag: it dispatches on the tag
+and costs less.
 
 ## Names and classes
 
-| Constructor | Meaning | Emits |
-|---|---|---|
-| `schema.of(Class)` | the schema of a class that implements `schema.Representable` ([class-bound schema](glossary.md#types-and-validation)) | `$ref` to `$defs/<class name>` |
-| `schema.named(name, inner)` | an inline schema given a name | `$ref` to `$defs/<name>` |
+- `schema.of(Class)` is the schema of a class that implements `schema.Representable`
+  ([class-bound schema](glossary.md#types-and-validation)). It emits a `$ref` to `$defs/<class name>`.
+- `schema.named(name, inner)` is an inline schema given a name. It emits a `$ref` to `$defs/<name>`.
 
 Two different bodies under one name in one emission raise `ArgumentError`.
 
@@ -154,7 +234,8 @@ would be looser than the check.
 ## Violation codes
 
 Every [violation](glossary.md#types-and-validation) has a `path` (JSON Pointer, RFC 6901), a `code`, a `message` and
-a `context`. The codes are stable.
+a `context`. The codes are stable. A client reads them in the `errors` of a `422` answer; [Validate values with schemas](../guide/make-it-serious/validate-with-schemas.md)
+shows one.
 
 | Code | Context fields | Raised by |
 |---|---|---|
@@ -183,8 +264,13 @@ a `context`. The codes are stable.
 `context.reason` of `pattern` and `format` is `too_long_for_pattern`, or `malformed_pattern` for a `pattern` that Lua
 gave up on.
 
-## See also
+## Going further
 
-- [Validate values with schemas](../guide/make-it-serious/validate-with-schemas.md)
-- [Schemas and contracts](../guide/discover/schemas-and-contracts.md)
-- The generated reference of [`hecate.schema`](schema/index.md)
+- [Validate values with schemas](../guide/make-it-serious/validate-with-schemas.md): how to use these constructors on
+  the bookshelf, and what the client reads when a rule is broken.
+- [Map domain errors to problem details](../guide/make-it-serious/map-domain-errors-to-problem-details.md): how a
+  violation becomes a `422` answer.
+- [Schemas and contracts](../guide/discover/schemas-and-contracts.md): why a schema is a runtime value, and the limits
+  of the translation to JSON Schema.
+- [Error codes](error-codes.md): the error classes, as opposed to the violation codes of this page.
+- The generated reference of [`hecate.schema`](schema/index.md): the signature of every function.

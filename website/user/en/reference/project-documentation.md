@@ -7,8 +7,28 @@ order: 3
 
 # Project documentation
 
+This page is for you if your project has, or should have, a documentation site of its own. It says what you can
+configure (the trees of pages, the site, the options of the generator), what `hecate.doc` writes for you (the
+configuration reference, the code reference, the licences page, `llms.txt`) and how to give the site your identity.
+Read it when you want the exact name of an option or the rule behind a generated page. For the command that builds the
+site, see [The `hecate` command](cli.md) (`hecate doc build`); for the colours and fonts, see
+[Theme tokens](theme-tokens.md). To see a project that has a `docs` directory, read
+[Anatomy of a project](../guide/start/anatomy-of-a-project.md).
+
 `hecate.doc` builds the documentation site of a user project with the same theme as the hecate website.
-This page covers what a project can configure and what is generated for it.
+
+```mermaid
+flowchart TD
+    G["Your guides<br/>docs/user, docs/maintainer"] --> B["generate_project_documentation"]
+    A["The application<br/>(its configuration schema)"] --> B
+    S["Annotated sources<br/>(src/)"] --> B
+    B --> P["Generated pages<br/>configuration, code reference,<br/>licences"]
+    B --> D["docs/dist/user<br/>docs/dist/maintainer"]
+    P --> D
+```
+
+The sections below follow the picture: the audiences (the trees of guides), the generated pages, the LuaLS meta files,
+the theme extension points and `llms.txt`.
 
 ## Audiences
 
@@ -39,11 +59,11 @@ theme files and `404.html`, and no page of the other tree. The public address of
 `llms.txt`) is the `base_path` of the configuration plus the audience. The links inside a site are relative to the page and
 the output is static files: it opens from the file system and from any static host, with no server. `<output_dir>/` itself holds only a marker file and a redirect to the first site.
 
-| Where | Name | Meaning |
-|---|---|---|
-| Option of `generate_project_documentation` | `audiences` | The trees to build. Default `{ "maintainer" }`. Ask for `{ "user", "maintainer" }` for both. |
-| `<guides_dir>/<audience>/` | content tree | Each tree needs its own home page: `index.md` in the default locale. |
-| `<guides_dir>/site.lua` | site configuration | One file. Its title, locales, theme and other keys apply to every audience site; a different title or theme for one audience is not possible. |
+Three places control it:
+
+- The option `audiences` of `generate_project_documentation` names the trees to build. The default is `{ "maintainer" }`; ask for `{ "user", "maintainer" }` for both.
+- Each content tree, `<guides_dir>/<audience>/`, needs its own home page: `index.md` in the default locale.
+- `<guides_dir>/site.lua` is the one site configuration. Its title, locales, theme and other keys apply to every audience site; a different title or theme for one audience is not possible.
 
 A tree that is not listed in `audiences` is not built, and that is not an error. A listed tree that does not exist is a
 problem, which fails the build under `fail_on_problems`, and tells you the file to add (`add docs/user/en/index.md`). A
@@ -102,16 +122,14 @@ only turns a content tree into a site. Every option has a default taken from the
 so `doc.generate_project_documentation({ application = application })` works from the project directory. A name that
 ends in `_dir` is a directory and a name that ends in `_path` is a file; relative paths are relative to `project_dir`.
 
-| Option | Default | Effect |
-|---|---|---|
-| `project_dir` | `.` | The directory of the project. |
-| `guides_dir` | `docs` | The root of the guides: one content tree per audience, `<guides_dir>/<audience>/<locale>/*.md` and `<guides_dir>/<audience>/public/`, and `site.lua`. Generated pages are written into the trees. |
-| `audiences` | `{ "maintainer" }` | The trees to build, each into its own site (see "Audiences"). |
-| `output_dir` | `docs/dist` | Where the sites are written, one per tree, in `<output_dir>/<audience>/`. It may be below `guides_dir` (the default), but not `guides_dir` or `project_dir`, nor hold either, nor overlap `sources_dir`. |
-| `site_configuration_path` | `<guides_dir>/site.lua` | The file that returns the site configuration; a path you give is relative to `project_dir`, the default is below `guides_dir`. `site_configuration` passes the table instead; giving both is an error. A missing file is a `BuildError` that names the remedies. |
-| `application` | none | Adds `configuration.md`, one row per key, from the JSON Schema of the configuration the application was given (a page of the `maintainer` tree, written when it is built). The application is the only source: a project without one has no configuration reference. The schema is the single source of the secrets: a key marked `writeOnly: true` or `format: "password"` (`Configuration:schema()` does it for the secrets of `hecate.config`), or that holds such a key below it, never prints its default, its enumeration or its constant. |
-| `package_name` | none | Asks for the code reference `reference/<package_name>/`, from the annotated sources in `sources_dir` (default `src`; needs LuaLS). LuaLS runs the plugins that the configurations it reaches declare: the project must be one you trust (see the warning below). |
-| `licences_page` | off | Adds the third-party licences page: `true`, or a table `{ rocks_tree_dir, root_rocks, audience, include_bundled }`. |
+- `project_dir` (default: `.`): The directory of the project.
+- `guides_dir` (default: `docs`): The root of the guides: one content tree per audience, `<guides_dir>/<audience>/<locale>/*.md` and `<guides_dir>/<audience>/public/`, and `site.lua`. Generated pages are written into the trees.
+- `audiences` (default: `{ "maintainer" }`): The trees to build, each into its own site (see "Audiences").
+- `output_dir` (default: `docs/dist`): Where the sites are written, one per tree, in `<output_dir>/<audience>/`. It may be below `guides_dir` (the default), but not `guides_dir` or `project_dir`, nor hold either, nor overlap `sources_dir`.
+- `site_configuration_path` (default: `<guides_dir>/site.lua`): The file that returns the site configuration; a path you give is relative to `project_dir`, the default is below `guides_dir`. `site_configuration` passes the table instead; giving both is an error. A missing file is a `BuildError` that names the remedies.
+- `application` (default: none): Adds `configuration.md`, one row per key, from the JSON Schema of the configuration the application was given (a page of the `maintainer` tree, written when it is built). The application is the only source: a project without one has no configuration reference. The schema is the single source of the secrets: a key marked `writeOnly: true` or `format: "password"` (`Configuration:schema()` does it for the secrets of `hecate.config`), or that holds such a key below it, never prints its default, its enumeration or its constant.
+- `package_name` (default: none): Asks for the code reference `reference/<package_name>/`, from the annotated sources in `sources_dir` (default `src`; needs LuaLS). LuaLS runs the plugins that the configurations it reaches declare: the project must be one you trust (see the warning below).
+- `licences_page` (default: off): Adds the third-party licences page: `true`, or a table `{ rocks_tree_dir, root_rocks, audience, include_bundled }`.
 
 The other options are `content_locale`, `file_system`, `clean_output_dir`, `fail_on_problems`, `last_updated`,
 `language_server_path`, `language_server_config_path`, `theme_file_system` and `theme_files_dir`; they are described in
@@ -146,11 +164,9 @@ deterministic.
 The site configuration has options to give a project its own identity. The first three name files of the `public/`
 directory of the content root, which the build copies to the root of the site.
 
-| Option | Effect |
-|---|---|
-| `logo_path` | A path, or `{ light, dark }`. Replaces the hecate logo in the header. The image is shown as it is. |
-| `favicon_path` | A path, or `{ light, dark }`, of an `.svg`, `.png` or `.ico` file. Replaces the hecate favicon; the `type` attribute of the `<link rel="icon">` follows the extension. With a pair, each file carries a `prefers-color-scheme` media query. |
-| `stylesheet_path` | A CSS file (`.css`) loaded after the theme stylesheet. It overrides the custom properties of the theme: colours in light and dark, code highlighting, the three font families, radii, spacing and the width of the sidebar. It may declare its own `@font-face` for font files of `public/`. |
+- `logo_path`: A path, or `{ light, dark }`. Replaces the hecate logo in the header. The image is shown as it is.
+- `favicon_path`: A path, or `{ light, dark }`, of an `.svg`, `.png` or `.ico` file. Replaces the hecate favicon; the `type` attribute of the `<link rel="icon">` follows the extension. With a pair, each file carries a `prefers-color-scheme` media query.
+- `stylesheet_path`: A CSS file (`.css`) loaded after the theme stylesheet. It overrides the custom properties of the theme: colours in light and dark, code highlighting, the three font families, radii, spacing and the width of the sidebar. It may declare its own `@font-face` for font files of `public/`.
 
 The option `sidebar_marker` (a boolean, default `false`) draws an accent bar at the left of the current page in the
 sidebar. Without it, the current page is shown by a stronger weight and a subtle tint.
@@ -185,3 +201,11 @@ would replace it.
 
 Only the pages of the tree of the site appear (the other audience has its own files). Only the default
 locale is written. The output is deterministic.
+
+## Going further
+
+- [Theme tokens](theme-tokens.md): every custom property of the theme, to restyle the site in one CSS file.
+- [The `hecate` command](cli.md): `hecate doc build` and `hecate generate meta`, the two commands that use this page.
+- [Configuration keys](configuration-keys.md): the page that becomes `configuration.md` in your site, shown for the
+  framework keys.
+- [Anatomy of a project](../guide/start/anatomy-of-a-project.md): where `docs/` sits in a project.
