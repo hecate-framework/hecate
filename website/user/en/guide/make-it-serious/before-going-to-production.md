@@ -1,23 +1,108 @@
 ---
-description: A checklist of what to verify before you deploy a hecate application - environment, logging and redaction, secrets, error details, the access log, listening and limits, workers and shutdown.
+description: A checklist to go through before real users reach the bookshelf - the environment, error details, logging and redaction, secrets, the access log, listening and limits, workers and shutdown - with a script that checks the production configuration, and the pages of Ship it that carry each item further.
 order: 8
 ---
 
 # Before going to production
 
-This guide is a checklist to go through before you deploy an application built with `hecate.kernel`.
+*My bookshelf works on my laptop. What must I check before I put it in front of real users?*
 
-Each item names the key or the option that controls it, and its default. Most defaults are already the safe choice.
-The list tells you which ones are, and which ones you must set yourself.
+A development setup is generous. It shows the cause of an error, logs everything, serves its own contract, listens on
+one process and trusts the people who call it. Production is the opposite. This page is a checklist: each item names the
+key or the option that controls it, its default, and what goes wrong if you ignore it. Most defaults are already the safe
+choice, and the list says which ones are and which ones you must set yourself. It closes this part of the guide: you
+have a validated, configured, structured bookshelf, and this is the last look before it leaves your machine.
 
-A *key* is read from the [configuration](../../reference/glossary.md#configuration), the validated key-value tree the
-process is booted with. Keys come from files, environment variables and secret files, and
-`Application({ configuration = configuration })` applies them. An explicit option of `Application` wins over its key.
+```mermaid
+flowchart TD
+    E["The environment<br/>production, not development"] --> D["Error details<br/>nothing leaks to clients"]
+    D --> L["Logging<br/>the right records, no secrets"]
+    L --> S["Secrets<br/>wrapped, from outside the repository"]
+    S --> A["The access log<br/>and the query string"]
+    A --> N["Listening and limits<br/>who may connect, how much"]
+    N --> W["Workers and shutdown<br/>several processes, a clean stop"]
+    W --> G["Ship it<br/>the next part of the guide"]
+```
 
-Some settings are *options* only, with no key and no environment variable: the items say so. How layers, files and
-environment variables combine is in [Configure an application](configure-an-application.md).
+Two words first. A **key** is read from the [configuration](../../reference/glossary.md#configuration), the validated
+tree the process is booted with (files, environment variables, secret files), and
+`Application({ configuration = configuration })` applies it. An explicit **option** of `Application` wins over its key.
+Some settings are options only, with no key and no environment variable: the items say so. How the layers combine is in
+[Configure an application](configure-an-application.md).
 
-## The environment
+## Run the checks as a script
+
+Many items of this list are values you can read from the configuration. A script that reads them is better than a human
+who remembers them, and you can run it in CI against the production configuration. The bookshelf has one,
+`tour/preflight.lua`. Run it with `hecate run tour/preflight.lua`.
+
+<!-- example: examples/bookshelf-structured/tour/preflight.lua -->
+```lua
+-- The checks of "Before going to production", as a script that you can run
+-- in CI against the production configuration. Run it from the project
+-- directory: `hecate run tour/preflight.lua`.
+package.path = "src/?.lua;src/?/init.lua;" .. package.path
+local log = require("hecate.log")
+local reactor = require("hecate.reactor")
+local test = require("hecate.test")
+local bookshelf = require("bookshelf")
+local settings = require("bookshelf.settings")
+
+-- The project directory, so that the script runs from anywhere.
+local root = debug.getinfo(1, "S").source:match("^@(.*)/tour/[^/]+$") or "."
+
+-- The environment of the deployment, as the platform sets it: the password
+-- comes from outside the repository.
+local variables = { HECATE_ENV = "production", HECATE_DATABASE__PASSWORD = "s3cr3t" }
+local configuration = settings.load({
+  directory = root .. "/config",
+  getenv = function(name) return variables[name] end,
+})
+
+--- One line of the report: ok or FAIL, then what was checked.
+---@param passed boolean
+---@param what string
+---@return string
+local function report(passed, what)
+  return (passed and "ok    " or "FAIL  ") .. what
+end
+
+print(report(configuration:environment() == "production", "the environment is production"))
+-- Prints: ok    the environment is production
+print(report(configuration:get("errors.expose_details") == false, "error details are off"))
+-- Prints: ok    error details are off
+print(report(configuration:get("requests.inputs") == "strict", "undeclared parameters are refused"))
+-- Prints: ok    undeclared parameters are refused
+print(report(configuration:get("logging.severity") ~= "debug", "the severity is not debug"))
+-- Prints: ok    the severity is not debug
+local sinks = configuration:get("logging.sinks")
+print(report(sinks[1] == "json_lines", "the log is written as JSON lines"))
+-- Prints: ok    the log is written as JSON lines
+print(report(tostring(configuration:get("database.password")) == "[redacted]", "the password is wrapped"))
+-- Prints: ok    the password is wrapped
+print(report(not configuration:describe():find("s3cr3t", 1, true), "describe() hides the password"))
+-- Prints: ok    describe() hides the password
+
+-- The contract is not served by default in production.
+reactor.run(function()
+  local quiet = log.Logger({ sinks = { log.MemorySink() } })
+  log.set_default(quiet)
+  local client = test.boot(bookshelf.options({
+    configuration = configuration,
+    logger = quiet,
+    openapi = { info = { title = "bookshelf", version = "0.1.0" } },
+  }))
+  print(report(client:get("/openapi.json").status == 404, "the contract is not served"))
+  -- Prints: ok    the contract is not served
+end)
+```
+
+Each line says `ok` or `FAIL`. Here every check passes, because `config/production.lua` and the defaults are the safe
+ones, and because the script gives the password the way a platform would, from the environment. Change `production.lua`
+to put `expose_details = true`, or forget the variable, and the report names what broke. Add your own lines as the
+application grows. The rest of the page is the reasoning behind each line, and the items no script can read.
+
+## 1. The environment
 
 The [environment](../../reference/glossary.md#configuration) is the name of the deployment profile. It selects
 `config/<environment>.lua`.
@@ -38,8 +123,11 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
 - [ ] **Response validation is off, or on by choice.** The `validate_responses` option (no key) defaults to `true` in
   `development` and `test`, and to `false` elsewhere. Turn it on in production only if you accept its cost on every
   response.
+- [ ] **The contract is served on purpose.** The `openapi` option serves `GET /openapi.json` only in the `development`
+  environment by default. In production, keep it off unless your clients need it there. See
+  [Serve and export the contract](serve-and-export-the-contract.md).
 
-## Error details
+## 2. Error details
 
 - [ ] **`errors.expose_details` is `false`** (the default; `HECATE_ERRORS__EXPOSE_DETAILS`). When it is `true`:
 
@@ -59,18 +147,20 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
   query parameter is then refused with a 422. The answer names each such parameter, never its value, so a client
   learns about a misspelt parameter at once.
 
-## Logging
+## 3. Logging
 
-- [ ] **Load the configuration with `kernel.load_configuration`**, not `config.load` directly. It passes
-  `hecate.log.Secret` as the `wrap_secret` option, so every logging sink renders a secret key as `[redacted]`.
+[Log structured records](log-structured-records.md) explains each mechanism. These are the items to check.
+
+- [ ] **Load the configuration with `kernel.load_configuration`** (also `hecate.load_configuration`), not `config.load`
+  directly. It passes `hecate.log.Secret` as the `wrap_secret` option, so every logging sink renders a secret key as
+  `[redacted]`.
 
   `config.load` alone does the same only when `hecate.log` is already loaded. Otherwise it uses its own class. That
   class still prints `[redacted]` through `tostring`, but a sink does not recognise it as a secret.
 - [ ] **Let the configuration build the logger.** An explicit `logger` option of `Application` replaces the logger
   built from the `logging.*` keys. None of them applies then, `logging.redact` included: give such a logger its own
   `redact` list.
-- [ ] **Choose the severity.** A [severity](../../reference/glossary.md#logging) is the urgency of a record.
-  `logging.severity` defaults to `informational` (`HECATE_LOGGING__SEVERITY`).
+- [ ] **Choose the severity.** `logging.severity` defaults to `informational` (`HECATE_LOGGING__SEVERITY`).
 
   The names are the eight severities of RFC 5424, `emergency` to `debug`; there is no `info`. `debug` in production
   records far more than you need. `logging.severities` gives one logger a severity of its own, matched exactly against
@@ -126,10 +216,10 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
   itself, with its context and its causes. A connection string or a driver message can be in them. Record its class
   and its code instead.
 
-## Secrets
+## 4. Secrets
 
 - [ ] **Every secret key is listed in `secrets`.** Pass the dotted paths of the leaves to `kernel.load_configuration`,
-  for example `secrets = { "database.password", "session.signing_key" }`.
+  for example `secrets = { "database.password", "session.signing_key" }`. The bookshelf does it in `settings.secrets`.
 
   A listed key is wrapped after validation in a [secret object](../../reference/glossary.md#configuration): `tostring`
   gives `[redacted]`, and only `reveal()` gives the value. An unknown path is an `ArgumentError` at load, so a typo
@@ -151,7 +241,7 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
 - [ ] **Call `reveal()` at the last moment**, where the value is used (the driver, the signing function). Never store
   the revealed value in a field of a record or an error.
 
-## Redaction does not read free text
+## 5. Redaction does not read free text
 
 The logger redacts by **field name**, never by scanning text. This is the item that is easiest to get wrong.
 
@@ -166,12 +256,13 @@ The logger redacts by **field name**, never by scanning text. This is the item t
   An object with a metatable, such as `request.fields`, is not inspected, and the `json_lines` sink writes it as it
   is. Copy the fields you need into a plain table instead.
 - [ ] **No secret is ever written into a message or an error message.**
-  `logger:error("login failed for " .. password)` records the password. So does `error("cannot connect with " .. dsn)`: the message of an unhandled error
-  is a field of the record, and the client receives it too when `errors.expose_details` is `true`.
+  `logger:error("login failed for " .. password)` records the password. So does `error("cannot connect with " .. dsn)`:
+  the message of an unhandled error is a field of the record, and the client receives it too when
+  `errors.expose_details` is `true`.
 
   Put values in named fields, or better leave them out: `logger:warning("login failed", { user = id })`.
 
-## The access log
+## 6. The access log
 
 The framework writes no access log of its own. If you want one, pass an `on_response` hook in the `server` option of
 `Application`. It receives, once per response:
@@ -194,7 +285,7 @@ The items below apply to that hook.
 - [ ] **Keep the hook cheap**, or hand the record to an `AsyncSink`: it runs on every response. An error raised by the
   hook is discarded, so test it.
 
-## Listening and limits
+## 7. Listening and limits
 
 - [ ] **The server listens where you mean it to.** `host`, an option of `server` with no configuration key, defaults
   to `127.0.0.1`: this machine only.
@@ -208,7 +299,7 @@ The items below apply to that hook.
   `reactor.deadline`, in the action or in a filter, so that a stuck dependency does not hold a connection forever.
 
   Catch the `DeadlineExceededError` and answer 503 or 504 yourself. Uncaught, it gives a generic 500 and a log record
-  with no traceback.
+  with no traceback. [Deadlines and cancellation](../concurrency-and-processes/deadlines-and-cancellation.md) shows how.
 - [ ] **Check the content and time limits.** Two bounds apply to every request:
 
   - request content is limited to 1 MiB (`max_content`, a 413 beyond it);
@@ -222,9 +313,10 @@ The items below apply to that hook.
   `HECATE_LIMITS__MAX_DEPTH`) bounds the nesting accepted by `hecate.json` and `hecate.schema` together. A lower value
   makes a hostile, deeply nested document cheaper to refuse.
 - [ ] **With TLS, bound the handshakes.** `max_handshakes`, `handshake_timeout` and `max_handshake_bytes` limit what a
-  silent or slow client can hold before its first request. See the TLS section of the limits guide.
+  silent or slow client can hold before its first request. See the TLS section of
+  [the limits page](../ship-it/http-limits-timeouts-and-tls.md).
 
-## Workers and shutdown
+## 8. Workers and shutdown
 
 - [ ] **Choose the number of workers.** `server.workers` defaults to `"auto"`: one worker per core minus one, at least 1
   (`HECATE_SERVER__WORKERS`; `1` means one process serving by itself, as in the generated development and test
@@ -233,7 +325,10 @@ The items below apply to that hook.
   Above 1, the [primary](../../reference/glossary.md#concurrency), the process that starts and supervises the workers,
   starts that many [workers](../../reference/glossary.md#concurrency). It spreads the connections with
   `server.strategy`, the [listening strategy](../../reference/glossary.md#concurrency) (`auto` is `round_robin` until
-  `reuseport` is supported). See [Multi-process serving](../ship-it/multi-process-serving.md).
+  `reuseport` is supported). See [Multi-process deployment](../ship-it/multi-process-deployment.md).
+- [ ] **State is not kept in the process.** Each worker is a separate process. The bookshelf of this part keeps its
+  books in memory, so with several workers each one has its own shelf and a book added through one is unknown to the
+  others. Run one worker until the state is in a database, or anywhere all the workers share.
 - [ ] **Signals reach the process.** Run the application as the first process of the container, or behind an init that
   forwards signals.
 
@@ -252,8 +347,29 @@ The items below apply to that hook.
   both, the platform kills the process before hecate is done. Set the key a few seconds below the platform's timeout,
   or raise the platform's.
 
-## Next steps
+## What you have now
 
-- [Configure an application](configure-an-application.md): the layers, environment variables and secret files in detail.
-- [Log structured records](log-structured-records.md): sinks, secrets and volume limits.
-- [Set limits, timeouts and TLS on the HTTP server](../ship-it/http-limits-timeouts-and-tls.md): every bound and its default.
+You have a list of what a development setup gets away with and a production setup cannot, each item with its key and
+its default, and a script that reads the configuration and says which items fail. What the list cannot check for you is
+what you write: no secret in a message, no personal data in a path, a deadline around slow work.
+
+## Going further
+
+You leave this part with an application that is validated, configured, structured and documented. The next part,
+[Ship it](../ship-it/index.md), takes it to a machine. Each page carries some of the items above further.
+
+- [Set limits, timeouts and TLS on the HTTP server](../ship-it/http-limits-timeouts-and-tls.md): every bound of
+  section 7 with its default, and how to serve HTTPS (what a certificate is, why a client trusts it).
+- [Deliver to a server](../ship-it/deliver-to-a-server.md): build a release archive, run it as a systemd service, switch
+  versions with a symbolic link and roll back, with a reverse proxy in front for TLS.
+- [Run with Docker Compose](../ship-it/run-with-docker-compose.md): the images, a development setup that reloads on
+  change, and a locked-down production setup. This is where `host = "0.0.0.0"` and secret files come from.
+- [Multi-process deployment](../ship-it/multi-process-deployment.md): the workers and the signals of section 8 in
+  depth, a graceful stop, a rolling reload, and the health check of a container platform.
+
+Back in this part:
+
+- [Configure an application](configure-an-application.md): the layers behind every key named here, and the secret files.
+- [Log structured records](log-structured-records.md): sinks, redaction by name, the request id and the volume limits.
+- [Answer errors with problem details](map-domain-errors-to-problem-details.md): what `expose_details` adds to an answer.
+- [Handle real traffic](../handle-real-traffic/index.md): the questions that come once real clients use the API.

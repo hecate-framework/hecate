@@ -23,17 +23,27 @@ flowchart TD
     K --> P["Before production<br/>the checklist"]
 ```
 
-The first two pages continue the bookshelf of the previous part: they add rules to its schemas, a filter on its list,
-authors, and errors of its own (a book that already exists). Each page names the next question at its end, and you can
-read them in this order or jump to the one you need.
+The bookshelf of the previous part grows page by page, and each page ends with a project you can run: after the second
+page it refuses bad data and answers its own errors, after the fourth it has settings and a log, after the sixth it is
+organised in feature modules, and the last two pages give it a contract and a checklist. The pages are meant to be read
+in this order, and each one says which next question it opens. If you have a specific problem, jump to its page: each
+one starts from the problem and explains what it needs.
 
-- [Validate input with schemas](validate-with-schemas.md): Add real rules to the bookshelf API with hecate.schema - lengths, a pattern, a range, optional and default values, a filter read from the query string - see exactly what a client receives when it breaks them, and learn the rest of the schema vocabulary.
-- [Answer errors with problem details](map-domain-errors-to-problem-details.md): Answer every error of the bookshelf in the standard form of RFC 9457 problem details - the built-in classes, your own with problem.define, returning or raising a problem, what happens to an unexpected error, extra header fields, and errors.expose_details.
-- [Configure an application](configure-an-application.md): Configure an application with hecate.config - layers, environment variables, secrets, validation at boot and the framework keys for logging, depth and shutdown.
-- [Log structured records](log-structured-records.md): Log structured records with hecate.log, keep a context on a logger, hide secrets and limit the volume.
-- [Build an application with feature modules](build-an-application.md): Build an application with hecate.Application - feature modules that group controllers and route modules, answers with hecate.respond, failures as problems, and booting the application.
-- [Serve and export the contract](serve-and-export-the-contract.md): Serve the OpenAPI 3.1 document of an application, export it as JSON from code, and lint it with hecate.openapi - the openapi option, its defaults and the rules of the lint.
-- [Before going to production](before-going-to-production.md): A checklist of what to verify before you deploy a hecate application - environment, logging and redaction, secrets, error details, the access log, listening and limits, workers and shutdown.
+- [Validate input with schemas](validate-with-schemas.md): a book needs an ISBN of 13 digits and a year that is not 12.
+  Add the rules, filter a list from the query string, and read exactly what a client receives when it breaks them.
+- [Answer errors with problem details](map-domain-errors-to-problem-details.md): the ISBN is valid but already on the
+  shelf. Answer every error in one standard form, and see what a bug looks like to a client.
+- [Configure an application](configure-an-application.md): the same code must run on your laptop, in the tests and on a
+  server, with a database password nobody may read. Declare settings, layer them, and see where each value comes from.
+- [Log structured records](log-structured-records.md): find out afterwards what happened. Write records with fields,
+  tag every record of a request with its id, and keep passwords out of the log.
+- [Build an application with feature modules](build-an-application.md): books, authors, statistics. Put each feature in
+  its place, let controllers receive their services, and have a wrong assembly refused at boot.
+- [Serve and export the contract](serve-and-export-the-contract.md): give your API's exact description to the people who
+  call it, lint it, and catch a breaking change before a client does.
+- [Before going to production](before-going-to-production.md): the last look. A checklist and a script, from the
+  environment to the shutdown, that leads into the next part.
 
-When you can answer these questions, continue with [Handle real traffic](../handle-real-traffic/index.md): what
+When you can answer these questions, the bookshelf is ready to leave your machine: continue with
+[Ship it](../ship-it/index.md) to deliver it, or with [Handle real traffic](../handle-real-traffic/index.md) for what
 happens when real clients use your API with forms, files, streams and other services.

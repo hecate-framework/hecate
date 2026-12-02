@@ -606,9 +606,11 @@ jobs:
               echo "::group::test examples/hello"
               lua tools/run.lua test examples/hello
               echo "::endgroup::"
-              # The bookshelf projects of the guide (one stage each) run on the same condition.
-              echo "::group::test examples/bookshelf-first-project examples/bookshelf-validated"
-              lua tools/run.lua test examples/bookshelf-first-project examples/bookshelf-validated
+              # The bookshelf projects of the guide (one directory per stage, `examples/bookshelf-*`) run on the same
+              # condition: a stage added for the guide is tested without editing this file.
+              BOOKSHELF=$(echo examples/bookshelf-*)
+              echo "::group::test $BOOKSHELF"
+              lua tools/run.lua test $BOOKSHELF
               echo "::endgroup::"
               ;;
             *" doc "*)

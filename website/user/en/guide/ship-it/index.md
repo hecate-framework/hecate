@@ -7,11 +7,35 @@ order: 5
 
 *How do I put it on a server?*
 
-Limits and timeouts, TLS, delivery to a server, containers, several processes and graceful shutdown.
+The bookshelf works on your machine, where every client is you. A real server meets slow clients, huge requests and the
+open internet, and it must start by itself, survive a crash, stop without cutting a request, and be replaced by the next
+version. This part answers those questions in the order they come: first **protect** the server, then **deliver** it,
+then **run it on every core**.
 
-- [Set limits, timeouts and TLS on the HTTP server](http-limits-timeouts-and-tls.md): Set the limits, timeouts and TLS options of hecate.http.Server, read the defaults, and configure TLS trust for hecate.http.Client.
-- [Deliver to a server](deliver-to-a-server.md): Deliver a hecate application to a server without Docker - a release archive, a systemd unit, a symbolic link to switch versions and a reverse proxy for TLS.
-- [Run an application with Docker Compose](run-with-docker-compose.md): Run a hecate application with Docker Compose, in development (build image, reload, contract viewer) and in production (runtime image, read-only, no compiler).
-- [Render the contract with Docker Compose](render-the-contract-with-docker-compose.md): Render the OpenAPI contract of an application in Swagger UI with Docker Compose - the application in the published runtime image and a pinned viewer image.
-- [Multi-process deployment, graceful shutdown and health checks](multi-process-deployment.md): Serve a hecate application with several worker processes, stop it gracefully, replace its workers without downtime, and answer health checks with a plain route.
-- [Multi-process serving](multi-process-serving.md): The design of multi-process serving in hecate (ADR 0023): share-nothing workers, a primary, two listening strategies and a message pipe, and which parts exist today.
+```mermaid
+flowchart TD
+    L["Protect<br/>limits, timeouts, TLS"] --> D["Deliver<br/>a Linux server, or containers"]
+    D --> C["See the contract<br/>a viewer in Compose"]
+    C --> M["Use every core<br/>workers, signals, reload"]
+```
+
+The pages continue the project `examples/bookshelf-shipped`, the bookshelf with its limits, its TLS files and its
+workers set by the configuration. Each page ends with the questions that come next. Read them in this order, or jump to
+the one you need.
+
+- [Set limits, timeouts and TLS on the HTTP server](http-limits-timeouts-and-tls.md): what can one bad client do to your
+  server, how each limit stops it, and what a certificate is, so that you can serve HTTPS and know why a client trusts it.
+- [Deliver to a server](deliver-to-a-server.md): a release archive built in CI, a systemd service, a symbolic link to
+  switch versions and roll back, and a reverse proxy in front: your application on a Linux server, without a container.
+- [Run an application with Docker Compose](run-with-docker-compose.md): what an image, a container and Compose are, the
+  two Hecate images, a development setup that reloads on change and a locked-down production image.
+- [Render the contract with Docker Compose](render-the-contract-with-docker-compose.md): read your contract as a web page
+  next to the running application, and understand why a browser needs CORS to let that happen.
+- [Multi-process serving](multi-process-serving.md): why one process uses one core, why the workers share nothing, and how
+  they share one port.
+- [Multi-process deployment, graceful shutdown and health checks](multi-process-deployment.md): start the workers, stop
+  them without losing a request, replace them with new code without downtime, and answer a health check.
+
+When the question is about concurrency inside one process, go to
+[Concurrency and processes](../concurrency-and-processes/index.md). The checklist that gathers these pages is
+[Before going to production](../make-it-serious/before-going-to-production.md).

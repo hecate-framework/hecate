@@ -1,31 +1,385 @@
 ---
-description: Declare routes as data, compile them with hecate.router, match requests with static, parameter and wildcard segments, answer 404 and 405 with Allow, and build URLs from route names.
-order: 2
+description: Grow the bookshelf's routes with prefixes and a nested resource, learn which route wins when several fit, what a client reads when none does (404 and 405), how to build URLs from route names, and which mistakes hecate refuses at boot.
+order: 1
 ---
 
 # Route requests
 
-This guide shows how to declare routes, match requests against them and build URLs from route names with
-`hecate.router`.
+*A request arrives, `GET /books/42`. How does hecate decide which code answers it, and what does the client read when no code does?*
 
-`hecate.router` answers one question: which route serves this method and this path? It turns a table of routes into
-a compiled radix tree, once. It does not call the
-[action](../../reference/glossary.md#object-model-and-architecture) (the function that serves a request), validate
-parameters or build responses. The kernel does that with the answer.
+Until now every route of the bookshelf was a single line: a method, a path, a function. The API is about to grow. Books
+get a cover and an export, authors get their own books. Paths start to overlap: `/books/export` and `/books/{id}` both
+fit `GET /books/export`. This page explains how hecate picks one, and how you organise a growing list of routes. The
+code is the project `examples/bookshelf-traffic`, which continues the project of
+[Validate input with schemas](../make-it-serious/validate-with-schemas.md).
 
-The router depends only on `hecate.core`. It needs no native module.
+## What routing decides
 
-## Declare and match
+Routing answers one question: *which route serves this method and this path?* It takes no other input. It does not look
+at the body, it does not validate anything and it calls no code of yours. It only chooses.
 
-A route is a table with these keys:
+```mermaid
+flowchart TD
+    R["GET /books/42"] --> T["router<br/>compiled once, at boot"]
+    T -->|"a route fits"| M["200: the route<br/>and its parameters"]
+    T -->|"the path exists,<br/>not this method"| N["405 and Allow"]
+    T -->|"no path fits"| X["404"]
+    T -->|"the path is unreadable"| B["400"]
+    M --> A["the kernel runs the action"]
+```
 
-- `method`, one method or a list of methods;
-- `path`, a [path template](../../reference/glossary.md#http): a path whose segments can be parameters, such as
-  `/users/{id}`;
-- an optional `name`;
-- any metadata you want back.
+The vocabulary is small. A **route** is a method, a path and a name, plus what the kernel needs to serve it. The
+**path** of a route is a [path template](../../reference/glossary.md#http): literal segments, and parameters between
+braces such as `/books/{id}`. The list of all the routes of an application is its
+[route table](../../reference/glossary.md#http). The
+[action](../../reference/glossary.md#object-model-and-architecture) is the function that serves a matched route.
 
-The router keeps the table you gave it. The list of routes is the [route table](../../reference/glossary.md#http).
+The package `hecate.router` does the choosing. You rarely call it yourself: you declare routes, and the application
+compiles them into a radix tree when it boots. A radix tree is a tree of path segments, so that finding a route costs
+one table access per segment, however many routes there are. It is compiled once and never changes. A mistake in the
+table is found at boot, before the first request.
+
+## Declare routes that grow: prefixes and nesting
+
+A route module is created with `hecate.routes(name)`. Its option `prefix` is put in front of the path of every route it
+declares, so a module that is all about `/authors` does not repeat the word. The path `"/"` stands for the prefix
+itself.
+
+This is the authors module of the bookshelf, which now has four routes. The last one is a **nested resource**: the books
+of one author live under the path of the author.
+
+<!-- example: examples/bookshelf-traffic/src/bookshelf/authors.lua -->
+```lua
+-- The route module of the authors, under the prefix `/authors`: add, list,
+-- show, and the books of one author (a nested resource).
+local hecate = require("hecate")
+local catalogue = require("bookshelf.catalogue")
+local schemas = require("bookshelf.schemas")
+
+local authors = {}
+
+--- The route module of the authors over a catalogue.
+---@param shelf traffic.Store
+---@param protect hecate.kernel.Filter  the filter of the routes that write
+---@return hecate.kernel.RouteModule
+function authors.routes(shelf, protect)
+  local routes = hecate.routes("authors", { prefix = "/authors" })
+
+  routes:get("/", {
+    name = "authors.list",
+    summary = "Lists the authors",
+    responses = { [200] = schemas.Authors },
+    action = function() return shelf.authors end,
+  })
+
+  routes:post("/", {
+    name = "authors.create",
+    summary = "Adds an author",
+    content = { ["application/json"] = schemas.NewAuthor },
+    responses = { [201] = schemas.Author, [422] = hecate.problem.UnprocessableContent },
+    filters = { protect },
+    action = function(request)
+      return hecate.respond(201, catalogue.add_author(shelf, assert(request.content).name))
+    end,
+  })
+
+  -- The same resource from a plain HTML form (urlencoded).
+  routes:post("/form", {
+    name = "authors.create_from_form",
+    summary = "Adds an author from an HTML form",
+    responses = {
+      [201] = schemas.Author,
+      [400] = hecate.problem.BadRequest,
+      [415] = hecate.problem.UnsupportedMediaType,
+      [422] = hecate.problem.UnprocessableContent,
+    },
+    filters = { protect },
+    action = function(request)
+      local name = request:read_form({ max_pairs = 10 }):get("name")
+      local ok, violations = schemas.NewAuthor:validate({ name = name })
+      if not ok then
+        local first = assert(violations)[1]
+        return hecate.problem.UnprocessableContent({
+          detail = "The form field `name` is not valid: " .. first.code .. ".",
+        })
+      end
+      return hecate.respond(201, catalogue.add_author(shelf, assert(name)))
+    end,
+  })
+
+  routes:get("/{id}", {
+    name = "authors.show",
+    summary = "Shows an author",
+    parameters = { path = { id = schemas.AuthorId } },
+    responses = { [200] = schemas.Author, [404] = hecate.problem.NotFound },
+    action = function(request)
+      return catalogue.find_author(shelf, assert(request.parameters.path).id)
+    end,
+  })
+
+  -- A nested resource: the books of one author.
+  routes:get("/{id}/books", {
+    name = "authors.books",
+    summary = "Lists the books of an author",
+    parameters = { path = { id = schemas.AuthorId } },
+    responses = { [200] = schemas.Books, [404] = hecate.problem.NotFound },
+    action = function(request)
+      local id = assert(request.parameters.path).id
+      if not shelf.authors[id] then return catalogue.find_author(shelf, id) end
+      return catalogue.list_books(shelf, { author_id = id, limit = 100 })
+    end,
+  })
+
+  return routes
+end
+
+return authors
+```
+
+Four things to notice.
+
+- Every route has a `name`, and the name is mandatory. A route has no automatic name, because the name is its public
+  identity: it is what you use to build the URL (see "Build URLs from route names" below), and it becomes the `operationId` of the contract.
+- A path parameter is declared in `parameters.path` with a schema, as in the previous part. The router binds the text
+  of the segment, and the kernel converts it to an integer before your action runs.
+- The prefix `/authors` is part of the full path. `authors.books` is `GET /authors/{id}/books`.
+- A module has a name for diagnostics and no other role. Its prefix is the only thing it adds to its routes.
+
+> [!NOTE] See more: two ways to declare routes
+> A route module is the light style. The other one is a [controller](../../reference/glossary.md#object-model-and-architecture),
+> a class whose methods are actions, with its own `prefix`. Both produce the same route table.
+> [Build an application with feature modules](../make-it-serious/build-an-application.md) shows controllers and how
+> the kernel groups routes into feature modules.
+
+## See the route table and ask the router
+
+The script `tour/routes.lua` boots the bookshelf and prints what the application declared, then asks the router which
+route serves some requests. Run it from the project directory with `hecate run tour/routes.lua`.
+
+<!-- example: examples/bookshelf-traffic/tour/routes.lua -->
+```lua
+-- How the bookshelf routes requests: the route table, which route wins, the
+-- 404 and 405 answers, and URLs built from route names. Run it from the
+-- project directory: `hecate run tour/routes.lua`.
+package.path = "src/?.lua;src/?/init.lua;" .. package.path
+local json = require("hecate.json")
+local reactor = require("hecate.reactor")
+local test = require("hecate.test")
+local bookshelf = require("bookshelf")
+
+--- Writes a value as indented JSON, members in alphabetical order.
+local function pretty(value)
+  return json.encode(value, { pretty = true, canonical = true })
+end
+
+reactor.run(function()
+  local client, application = test.boot(bookshelf.options())
+  local router = assert(application.router)
+
+  -- The route table: what the application declared, compiled at boot.
+  for _, route in ipairs(assert(application.entries)) do
+    print(("%-6s %-22s %s"):format(route.method, route.path, route.name))
+    -- Prints: GET    /health                health.check
+    -- GET    /me                    me.show
+    -- GET    /authors               authors.list
+    -- POST   /authors               authors.create
+    -- POST   /authors/form          authors.create_from_form
+    -- GET    /authors/{id}          authors.show
+    -- GET    /authors/{id}/books    authors.books
+    -- GET    /books                 books.list
+    -- POST   /books                 books.create
+    -- GET    /books/{id}            books.show
+    -- GET    /books/export          books.export
+    -- POST   /books/import          books.import
+    -- PUT    /books/{id}/cover      books.cover.put
+    -- GET    /books/{id}/cover      books.cover.get
+    -- GET    /books/{id}/details    books.details
+  end
+
+  -- Which route serves a request? The router answers with a match.
+  local function which(method, path)
+    local match = router:match(method, path)
+    if match.status == 200 then
+      return ("%s %s -> %s %s"):format(method, path, match.route.name, json.encode(match.parameters, { canonical = true }))
+    end
+    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow_field or "-")
+  end
+  print(which("GET", "/books/export"))
+  -- Prints: GET /books/export -> books.export {}
+  print(which("GET", "/books/42"))
+  -- Prints: GET /books/42 -> books.show {"id":"42"}
+  print(which("GET", "/books/42/cover"))
+  -- Prints: GET /books/42/cover -> books.cover.get {"id":"42"}
+  print(which("DELETE", "/books/42"))
+  -- Prints: DELETE /books/42 -> 405 GET, HEAD, OPTIONS
+  print(which("GET", "/shelves"))
+  -- Prints: GET /shelves -> 404 -
+
+  -- The same answers, as a client sees them.
+  local missing = client:get("/shelves")
+  print(missing.status, pretty(missing:read_json()))
+  -- Prints: 404	{
+  --   "detail": "No resource matches the request target.",
+  --   "status": 404,
+  --   "title": "Not Found",
+  --   "type": "about:blank"
+  -- }
+  local refused = client:delete("/books/42")
+  print(refused.status, refused.fields:get("Allow"))
+  -- Prints: 405	GET, HEAD, OPTIONS
+  local options = client:options("/books/42")
+  print(options.status, options.fields:get("Allow"))
+  -- Prints: 204	GET, HEAD, OPTIONS
+
+  -- Reverse routing: the path of a named route.
+  print(router:url_for("authors.books", { id = 2 }))
+  -- Prints: /authors/2/books
+  print(router:url_for("books.cover.get", { id = 7 }))
+  -- Prints: /books/7/cover
+end)
+```
+
+Read the table first. It is the application's routes, in the order of the modules that declared them. Each line is a
+method, the full path with its prefix and its name. You can give this table to a documentation tool or to the contract
+generator: it is data, not code.
+
+Then the matches. `GET /books/export` is served by `books.export` with no parameters, although `/books/{id}` would fit
+too. `GET /books/42` is served by `books.show`, and the parameter `id` is the text `"42"`: the router binds text, and the
+integer comes later, from the schema. `GET /books/42/cover` finds the longer route.
+
+### Which route wins
+
+When several routes could serve a path, the router prefers, segment by segment:
+
+1. a literal segment (`export`);
+2. a parameter with literal text around it, the longer text first (`{name}.json`);
+3. a plain parameter (`{id}`);
+4. a wildcard (`{path...}`, described below).
+
+When the preferred branch has no route for the method, the router goes back to a branch of lower precedence. So the
+order in which you declare routes never matters, and `/books/export` needs no special care. Two routes that could match
+the same path with no winner, such as `/users/{id}` and `/users/{user}`, are refused at boot (see "Mistakes found at boot").
+
+## Path templates
+
+A segment of a template is one of three kinds. The templates are a subset of RFC 6570, level 1.
+
+- **Literal.** `/books` is a literal path. Literal segments are case-sensitive and may hold percent-encoded bytes.
+- **Parameter.** `{id}` binds one non-empty segment. Literal text may surround it inside the segment:
+  `/files/{name}.json` binds `name` to `data` for `/files/data.json`. A segment holds one expression only, so `{a}-{b}`
+  is refused.
+- **Wildcard.** `{path...}`, as the last segment, binds the rest of the path (at least one segment) as one string. The
+  `/` it holds separate the segments. The notation `...` is the router's own, it is not in RFC 6570.
+
+A literal segment costs one table access whatever the number of routes. The parameters with literal text at one position
+are tried one by one, so their cost grows with their number at that position.
+
+## What the client reads when nothing fits
+
+The first answers a client meets are not from your code. The last part of the script shows them.
+
+A path that no route has is a **404**. A path that exists, but not for this method, is a **405**, and it carries an
+`Allow` field that lists the methods that would work (RFC 9110 section 10.2.1). Both are problem details: the media type
+is `application/problem+json` and the body says nothing about the inside of the application.
+
+Notice the `Allow` of the 405: `GET, HEAD, OPTIONS`, although `/books/{id}` declares only `GET`. The router answers two
+methods for you.
+
+- `HEAD` is served by the `GET` route: same answer, no content. Declare a `HEAD` route to take over, or set
+  `automatic_head = false`.
+- `OPTIONS` is answered with `204` and `Allow`, which is what the last request of the script printed. Declare an
+  `OPTIONS` route to take over, or set `automatic_options = false`: the answer is then a 405.
+
+Here is the whole list of what the router can say.
+
+| Status | Meaning |
+|---|---|
+| 200 | a route serves the request |
+| 204 | the automatic answer to `OPTIONS`, with `Allow` |
+| 400 | the path cannot be read |
+| 404 | no route has this path |
+| 405 | the path exists, not for this method, with `Allow` |
+
+A trailing slash does not change the route: by default `/books` and `/books/` are the same path, and two routes that
+differ only by that slash are refused as ambiguous. The option `trailing_slash = "strict"` makes them two paths, as
+RFC 3986 has it. In both modes the router never redirects: one path, one answer.
+
+## Build URLs from route names
+
+A client has to be told where things are. If the paths are written in several places, one rename breaks them. Ask the
+router instead: `router:url_for(name, parameters)` builds the path of a named route. The values are percent-encoded, and
+a wildcard keeps its slashes. The last two prints of the script show it: the path of the books of author 2, and the
+cover of book 7.
+
+`url_for` raises an `ArgumentError` for an unknown name, a missing or an unknown parameter, and for a value that no
+request could carry: empty, a NUL byte, or a value that would make the segment `.` or `..`.
+
+For documentation and tools, `router:routes()` lists the declared routes in order and `router:route(name)` finds one by
+name. In an application, the router is `application.router`, and `application.entries` holds the route entries the
+kernel built, which is what the script printed.
+
+## Mistakes found at boot
+
+A route table that the router refuses raises `router.RouteTableError`, a `ConfigurationError`, when the application
+boots, so you never serve with a broken table. Its context says why (`context.reason`), where (`context.index`) and, for
+a conflict, with which other route (`context.other_index`). The reasons:
+
+- `invalid_route`: not a table, no method or path, a bad name.
+- `invalid_method`: not a method token, an empty list, a repeated method.
+- `invalid_template`: a template the grammar refuses (`context.template_reason` says why).
+- `duplicate_name`: two routes with one name.
+- `ambiguous_route`: two routes that serve the same method for the same paths with no winner, for example `/users/{id}`
+  and `/users/{user}`, or `/f/a{x}` and `/f/{y}b`.
+
+`/books/export` and `/books/{id}` are not ambiguous: the literal segment wins. The routes `/f/a{x}` and `/f/b{x}` are
+not either, because no segment can fit both.
+
+## How the path of a request is read
+
+The path a request carries is raw: as the client wrote it. The router decodes each segment on its own, and resolves
+[dot segments](../../reference/glossary.md#http) (`.` and `..`) before it matches, as RFC 3986 asks. This matters
+because a path is where attacks hide.
+
+<!-- example: packages/router/examples/hecate.router.path.lua -->
+```lua
+-- The router reads the raw path of a request: each segment is decoded on its
+-- own and dot segments are resolved first.
+local router = require("hecate.router")
+
+local routes = router.Router({
+  { method = "GET", path = "/files/{name}", name = "file" },
+  { method = "GET", path = "/docs/{topic}/index", name = "index" },
+})
+
+-- An encoded slash is data: it does not split the segment.
+print(routes:match("GET", "/files/reports%2F2026.pdf").parameters.name)
+-- Prints: reports/2026.pdf
+
+-- Dot segments never climb above the root and are resolved before matching.
+print(routes:match("GET", "/docs/x/../y/./index").parameters.topic)
+-- Prints: y
+print(routes:match("GET", "/../../files/a").parameters.name)
+-- Prints: a
+
+-- A path that cannot be read is a 400, not a 404.
+local bad = routes:match("GET", "/files/%zz")
+print(bad.status, bad.reason)
+-- Prints: 400	malformed_percent_encoding
+```
+
+Notice what each line shows.
+
+- `%2F` stays inside its segment: an encoded slash is data, not a separator. A wildcard even refuses a segment whose
+  decoded text holds a `/`, so `..%2F..%2Fsecret` never reaches an action as `../../secret`.
+- Dot segments are resolved, and never climb above the root: `/../../files/a` is `/files/a`. `%2E` is a dot too.
+- Empty segments are kept: `/a//b` does not match `/a/{x}/b`.
+- A path that cannot be read is a 400, not a 404: a malformed percent sequence, an encoded NUL byte, or a path that does
+  not start with `/`.
+
+## Use the router alone
+
+You can use `hecate.router` without the kernel, for a tool or a test. It depends on `hecate.core` only and needs no
+native module. A route is a table with a method (or a list), a path and a name.
 
 <!-- example: packages/router/examples/hecate.router.Router.lua -->
 ```lua
@@ -66,160 +420,47 @@ print(routes:url_for("users.show", { id = "Ada Lovelace" }))
 -- Prints: /users/Ada%20Lovelace
 ```
 
-`match` always returns a `Match`. Its `status` says what to do:
-
-| Status | Meaning | Other fields |
-|---|---|---|
-| 200 | a route serves the request | `route`, `parameters` |
-| 204 | automatic `OPTIONS` | `allow`, `allow_field` |
-| 400 | the path cannot be read | `reason` |
-| 404 | no route has this path | none |
-| 405 | the path exists, not for this method | `allow`, `allow_field` (the `Allow` field, RFC 9110 section 10.2.1) |
-
-## Path templates
-
-Templates are a subset of RFC 6570 level 1. A segment is one of three kinds:
-
-- **Literal.** `/users` is a literal path. Literal segments are case-sensitive and may hold percent-encoded bytes.
-- **Parameter.** `{id}` binds one non-empty segment. Literal text may surround the expression inside a segment:
-  `/files/{name}.json` binds `name` to `data` for `/files/data.json`, and `v{major}` binds `major` to `2` for `/v2`.
-  A segment holds one expression only, so `{a}-{b}` is refused.
-- **Wildcard.** `{path...}`, as the last segment, binds the rest of the path (at least one segment) as one string.
-  The `/` in that string separate the segments. The notation `...` is the router's own; it is not RFC 6570.
-
-### Precedence
-
-When several routes could serve a path, the router prefers, segment by segment:
-
-1. a static segment;
-2. a parameter with literal text around it, the longer text first;
-3. a plain parameter;
-4. a wildcard.
-
-When the preferred branch has no route for the method, the router goes back to a branch of lower precedence.
-
-Two parameters with literal text of the same length, that can match one segment, have no precedence between them.
-`/f/a{x}` and `/f/{y}b` both match `/f/a1b`, so two such routes for one method are refused at boot
-(`ambiguous_route`). `/f/a{x}` and `/f/b{x}` never match the same segment, and are accepted.
-
-### Cost
-
-A static segment costs one table access, whatever the number of routes. The parameters with literal text at one
-position are tried one by one, so their cost grows with their number there. Going back to another branch visits at
-most the part of the tree the path reaches.
-
-## The request path
-
-`http.Request.path` is raw. The router decodes each segment on its own, and resolves
-[dot segments](../../reference/glossary.md#http) (`.` and `..`) before it matches (RFC 3986 sections 2.1 and 5.2.4):
-
-<!-- example: packages/router/examples/hecate.router.path.lua -->
-```lua
--- The router reads the raw path of a request: each segment is decoded on its
--- own and dot segments are resolved first.
-local router = require("hecate.router")
-
-local routes = router.Router({
-  { method = "GET", path = "/files/{name}", name = "file" },
-  { method = "GET", path = "/docs/{topic}/index", name = "index" },
-})
-
--- An encoded slash is data: it does not split the segment.
-print(routes:match("GET", "/files/reports%2F2026.pdf").parameters.name)
--- Prints: reports/2026.pdf
-
--- Dot segments never climb above the root and are resolved before matching.
-print(routes:match("GET", "/docs/x/../y/./index").parameters.topic)
--- Prints: y
-print(routes:match("GET", "/../../files/a").parameters.name)
--- Prints: a
-
--- A path that cannot be read is a 400, not a 404.
-local bad = routes:match("GET", "/files/%zz")
-print(bad.status, bad.reason)
--- Prints: 400	malformed_percent_encoding
-```
-
-- `%2F` stays inside its segment. A wildcard refuses a segment whose decoded text holds a `/`, so `..%2F..%2Fsecret`
-  never reaches an action as `../../secret`.
-- `%2E` is a dot, as RFC 3986 section 6.2.2.2 says. A decoded `.` or `..` is a dot segment. `%252e` is the text `%2e`.
-- Empty segments are kept: `/a//b` does not match `/a/{x}/b`.
-- A malformed percent sequence and an encoded NUL byte give status 400. So does a path that does not start with `/`
-  (`reason` is `not_absolute`).
+Notice the `405` line: `Allow` lists `DELETE, GET, HEAD, OPTIONS` for `/users/42`, and `/users/me` is a literal that
+wins over `{id}` for `GET` but not for `DELETE`, where the router goes back to the parameter.
 
 ## Differences from the standards and from common expectations
 
-The router follows RFC 6570 (templates), RFC 3986 (paths) and RFC 9110 (methods, `Allow`). Where it does not, the gap
-is listed here with its reason. Only security and major performance reasons justify a gap.
+The router follows RFC 6570 (templates), RFC 3986 (paths) and RFC 9110 (methods and `Allow`). Where it does not, the gap
+is listed here with its reason. Only a reason of security or of major performance justifies a gap.
 
-| Gap | What the router does | Reason |
-|---|---|---|
-| RFC 6570 levels 2 to 4 | Only level 1 expressions: no `{+path}`, `{/path*}`, `{?query}`, no modifiers. | Matching a request back to a template is not defined by RFC 6570, and the query is not part of the route (`schema` validates it). Level 1 is what a radix tree can match without ambiguity. |
-| Several expressions in one segment | `{a}-{b}` is refused at boot (`invalid_template`, with `template_reason` `mixed_segment`). | The split of `x-y-z` between `a` and `b` is ambiguous, and a matcher that tries them all costs more than a table access per segment (performance). |
-| Wildcard | `{path...}` is the router's own notation, last segment only, one or more non-empty segments. Under `trailing_slash = "strict"` it does not match a path ending with a slash: `/static/a/` ends with an empty segment, which `/static/{path...}` refuses (404 or 405). | RFC 6570 has no notation to match several segments. The notation is not an RFC 6570 expression. An empty segment is refused for the reason of the row "Empty value". |
-| Empty value | `{id}` never matches an empty segment: `/a//b` does not match `/a/{x}/b`, and `/files/.json` binds `name` to nothing, so it does not match `/files/{name}.json`. | RFC 6570 allows an empty expansion. An empty identifier is not a value users expect a route to bind, and an empty segment is a classic way to confuse path checks (security). |
-| Encoded slash in a wildcard | A wildcard refuses a segment whose decoded text holds `/` (404 or 405). A `{id}` accepts it. | RFC 3986 says `%2F` is data. Accepting it in a wildcard lets `..%2F..%2Fsecret` look like a path a file action then trusts (security, hardening that other frameworks apply to their wildcards too). |
-| Unreadable path | A malformed percent sequence or `%00` gives status 400, not 404. | RFC 3986 section 2.1 makes it malformed. NUL truncates strings in C code and filesystems (security). |
-| `url_for` values | It refuses an empty value, a NUL byte, and a value that forms the dot segment `.` or `..`. | Matching would never read them back, and a dot segment is resolved away by clients and by this router (security). RFC 6570 expansion accepts them. |
-| Invalid UTF-8 | A decoded value is bytes, not checked. | RFC 3986 percent-encodes octets and requires no encoding. Validation belongs to `schema`. |
-| Trailing slash | By default `/a` and `/a/` are the same path (`trailing_slash = "ignore"`). RFC 3986 treats them as different URIs; `trailing_slash = "strict"` follows it. | Not a security or performance reason: it is the behaviour users expect of a router, and the owner's choice of default. The strict policy stays one option away. |
-| Redirect | The router never redirects, for example from `/a/` to `/a`. | One path, one answer, with no second request. A redirect policy is the application's (`kernel`), not the router's. |
+- **RFC 6570 levels 2 to 4.** Only level 1 expressions: no `{+path}`, `{/path*}`, `{?query}`, no modifiers. Matching a
+  request back to a template is not defined by RFC 6570, and the query is not part of a route (the schemas validate it).
+  Level 1 is what a radix tree can match without ambiguity.
+- **Several expressions in one segment.** `{a}-{b}` is refused at boot (`invalid_template`, with `template_reason`
+  `mixed_segment`). The split of `x-y-z` between `a` and `b` is ambiguous, and a matcher that tries every split costs
+  more than a table access per segment.
+- **Wildcard.** `{path...}` is the router's own notation, in the last segment only, for one or more non-empty segments.
+  RFC 6570 has no notation for several segments. Under `trailing_slash = "strict"` it does not match a path that ends
+  with a slash, because that ends with an empty segment.
+- **Empty value.** `{id}` never matches an empty segment. RFC 6570 allows an empty expansion, but an empty identifier is
+  not a value users expect a route to bind, and an empty segment is a classic way to confuse path checks (security).
+- **Encoded slash in a wildcard.** A wildcard refuses a segment whose decoded text holds `/`; `{id}` accepts it. RFC 3986
+  says `%2F` is data. Accepting it in a wildcard would let `..%2F..%2Fsecret` look like a path that a file action then
+  trusts (security).
+- **Unreadable path.** A malformed percent sequence or `%00` gives status 400, not 404. NUL truncates strings in C code
+  and in file systems (security).
+- **`url_for` values.** It refuses an empty value, a NUL byte and a value that forms the dot segment `.` or `..`, which
+  matching would never read back and which clients resolve away (security). RFC 6570 expansion accepts them.
+- **Invalid UTF-8.** A decoded value is bytes, not checked: RFC 3986 percent-encodes octets and requires no encoding.
+  Validation belongs to the schemas.
+- **Trailing slash.** `/a` and `/a/` are the same path by default, though RFC 3986 treats them as two URIs. It is the
+  behaviour users expect of a router, and `strict` is one option away.
+- **Redirect.** The router never redirects, for example from `/a/` to `/a`: one path, one answer, with no second request.
+  A redirect policy belongs to the application.
 
-## Trailing slash, HEAD and OPTIONS
+## Going further
 
-By default `/users` and `/users/` are the same path (`trailing_slash = "ignore"`), whichever form the route
-declares. Two routes that differ only by the slash are therefore ambiguous. `url_for` keeps the form the route
-declares.
-
-With `trailing_slash = "strict"`, `/users` and `/users/` are two different paths, as RFC 3986 has it. In either
-mode, the router never redirects.
-
-The router answers two methods for you:
-
-- `HEAD` is served by the `GET` route, unless you declare a `HEAD` route. `automatic_head = false` turns this off.
-- `OPTIONS` answers status 204 with `Allow`, unless you declare an `OPTIONS` route. `automatic_options = false` turns
-  this off, and the answer is then 405.
-
-The `Allow` of a 405 lists these automatic methods too.
-
-## Mistakes found at boot
-
-`router.Router(routes, options)` compiles the routes once, and the result never changes. `routes` is a list with
-exactly the keys 1..n: a map, or a list with a hole, raises an `ArgumentError`.
-
-A route table the router refuses raises `router.RouteTableError`, a `ConfigurationError`. Its context holds:
-
-- a stable `context.reason`;
-- the position of the route, `context.index`;
-- for conflicts, the other route, `context.other_index`.
-
-| Reason | Cause |
-|---|---|
-| `invalid_route` | not a table, no `method` or `path`, a bad `name` |
-| `invalid_method` | not a token, an empty list, a repeated method |
-| `invalid_template` | a template the grammar refuses (`context.template_reason` says why) |
-| `duplicate_name` | two routes with one name |
-| `ambiguous_route` | two routes that serve the same method for the same paths with no precedence between them, for example `/users/{id}` and `/users/{user}`, or `/f/a{x}` and `/f/{y}b` |
-
-`/users/me` and `/users/{id}` are not ambiguous: the static route has precedence.
-
-## Reverse routing and introspection
-
-`routes:url_for(name, parameters)` builds the path of a named route. Values are strings or integers, and they are
-percent-encoded, for a wildcard too. A wildcard string keeps its `/`.
-
-`url_for` raises an `ArgumentError` for:
-
-- an unknown name;
-- a missing or unknown parameter;
-- a value no request path could carry: empty, a NUL byte, or a value that makes the segment `.` or `..`.
-
-For OpenAPI generation and documentation, the router gives its routes back. `routes:routes()` lists the declared
-routes in order, and `routes:route(name)` finds one by name.
-
-## See also
-
-- [Serve HTTP](serve-http.md)
-- [Filters](filters.md)
-- [The HTTP model](../down-to-the-network/http-model.md)
-- Reference: [`hecate.router`](../../reference/router/index.md)
+- [Serve HTTP](serve-http.md): the next question. The routes are chosen; how does a server start, answer and stop?
+- [Filters](filters.md): wrap routes with authentication and CORS, which the nested and prefixed modules above are ready
+  for.
+- [Build an application with feature modules](../make-it-serious/build-an-application.md): controllers, and how the
+  kernel groups route modules.
+- [Serve and export the contract](../make-it-serious/serve-and-export-the-contract.md): the route table becomes the
+  OpenAPI document.
+- [The HTTP model](../down-to-the-network/http-model.md): what a request and a response are on the wire.
+- Reference: [`hecate.router`](../../reference/router/index.md).

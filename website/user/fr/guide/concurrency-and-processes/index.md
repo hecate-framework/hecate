@@ -8,10 +8,19 @@ source_revision: fe3b69f68372b7c204b43562203dca17fb321953
 
 *Comment fait-il plusieurs choses à la fois, et comment le contrôler ?*
 
-Échéances et annulation, travail qui ne doit pas bloquer, et processus enfants. Lisez d’abord le modèle de concurrence.
+Un service passe l’essentiel de son temps à attendre : un réseau, un disque, une base de données. Cette partie explique
+comment hecate transforme cette attente en travail pour d’autres clients, et comment vous la contrôlez : lancer
+plusieurs choses à la fois, arrêter ce qui est trop lent, écarter un calcul lourd, utiliser plusieurs cœurs.
 
-- [Le modèle de concurrence](concurrency-model.md) : Comment hecate exécute du code concurrent - un réacteur par processus, des coroutines qui se suspendent de façon transparente, la liste exacte des points de suspension, la concurrence structurée avec les portées, l’annulation coopérative et les processus pour plusieurs cœurs.
-- [Concurrence : fork, join, select, échéances, canaux et état partagé](concurrency.md) : Exécuter du travail en concurrence avec hecate.reactor - fork et join, portées, select, échéances, canaux, et un mutex pour protéger l’état partagé entre des points de suspension.
-- [Échéances et annulation sur les flux](deadlines-and-cancellation.md) : Borner les connexions, lectures, écritures et acceptations avec reactor.deadline, et savoir ce que laisse chaque opération annulée.
-- [Déléguer le travail lié au processeur au groupe de fils](offload-cpu-bound-work.md) : Exécuter des fonctions Lua liées au processeur sur le groupe de fils de libuv avec reactor.offload, pour que le réacteur continue de servir les autres calculs.
-- [Lancer des processus enfants et se passer des connexions](run-processes-and-pass-connections.md) : Exécuter des programmes jusqu’à leur terme ou les laisser tourner avec hecate.reactor, dialoguer avec un enfant par un tube de messages et lui passer une connexion ouverte.
+Les cinq pages sont en anglais pour l’instant.
+
+- [Le modèle de concurrence](../../../../user/en/guide/concurrency-and-processes/concurrency-model/) (page en anglais
+  pour l’instant) : ce qu’est un calcul qui attend, une coroutine, le réacteur. À lire en premier.
+- [Faire du travail en même temps](../../../../user/en/guide/concurrency-and-processes/concurrency/) (page en anglais
+  pour l’instant) : fork, join, select, canaux, sémaphore et mutex.
+- [Échéances et annulation](../../../../user/en/guide/concurrency-and-processes/deadlines-and-cancellation/) (page en
+  anglais pour l’instant) : arrêter d’attendre, et ce que laisse chaque opération annulée.
+- [Déléguer le travail lié au processeur](../../../../user/en/guide/concurrency-and-processes/offload-cpu-bound-work/)
+  (page en anglais pour l’instant) : `reactor.offload` et le groupe de fils.
+- [Lancer des processus et se passer des connexions](../../../../user/en/guide/concurrency-and-processes/run-processes-and-pass-connections/)
+  (page en anglais pour l’instant) : `run_process`, `spawn`, tube de messages, passation de connexion.
