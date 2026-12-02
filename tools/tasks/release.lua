@@ -5,7 +5,9 @@
 -- release prepare <X.Y.Z[pre]>: writes `VERSION` and turns `[Unreleased]` into the section of the release.
 -- release sbom [--out=<file>]: the SPDX 2.3 JSON document of the packages of the tree at the version of `VERSION`
 -- (default `.hecate/release/sbom.spdx.json`); signing it is a step of release.yml.
--- `rocks`, `binaries`, `sign` and `packages` are specified in automation.md and still to do.
+-- release rocks [--plan]: the rocks of the tree in publication order (each after its Hecate dependencies, name and
+-- version of the release revision 1). Publishing is an owner gate: only the plan exists, with or without `--plan`.
+-- `binaries`, `sign` and `packages` are specified in automation.md and still to do.
 
 local M = {}
 
@@ -140,14 +142,41 @@ function M.sbom(ctx)
   return { ok = true, problems = {}, data = { version = version, packages = #packages, file = out } }
 end
 
+--- The rocks of the tree in publication order.
+---@param ctx { root: string, args: string[] }
+---@return table
+function M.rocks(ctx)
+  local util = require("lib.util")
+  local sbom = require("lib.sbom")
+  local plan = require("lib.rock_plan")
+  local version = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
+  if not version then return { ok = false, problems = { "VERSION is missing or empty" } } end
+  local packages = {}
+  for _, dir in ipairs(util.list_dir(ctx.root .. "/packages")) do
+    for _, file in ipairs(util.list_dir(ctx.root .. "/packages/" .. dir)) do
+      if file:match("%.rockspec$") then
+        local parsed = sbom.parse_rockspec(read(ctx.root .. "/packages/" .. dir .. "/" .. file) or "")
+        if parsed then packages[#packages + 1] = parsed end
+      end
+    end
+  end
+  if #packages == 0 then return { ok = false, problems = { "no rockspec under packages/" } } end
+  local order, problem = plan.order(packages)
+  if not order then return { ok = false, problems = { problem } } end
+  local rocks = {}
+  for i, name in ipairs(order) do rocks[i] = name .. " " .. version .. "-1" end
+  return { ok = true, problems = {}, data = { version = version, order = order, rocks = rocks } }
+end
+
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
   local sub = ctx.args[1]
   if sub == "prepare" then return M.prepare(ctx) end
   if sub == "sbom" then return M.sbom(ctx) end
+  if sub == "rocks" then return M.rocks(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>]  (rocks, binaries, sign and packages are not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan]  (binaries, sign and packages are not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end

@@ -69,7 +69,7 @@ function T:test_prepare_refuses_a_bad_version_an_empty_unreleased_and_a_version_
 end
 
 function T:test_other_subcommands_are_refused()
-  self:assert_false(task.run({ root = self.root, args = { "rocks" } }).ok)
+  self:assert_false(task.run({ root = self.root, args = { "binaries" } }).ok)
 end
 
 local ROCK = 'package = "hecate-net"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core >= 0.1.0",\n}\n'
@@ -92,6 +92,23 @@ end
 
 function T:test_sbom_without_packages_fails()
   self:assert_false(task.run({ root = self.root, args = { "sbom" } }).ok)
+end
+
+function T:test_rocks_come_after_their_dependencies()
+  write(self.root .. "/packages/net/hecate-net-scm-1.rockspec", ROCK)
+  write(self.root .. "/packages/core/hecate-core-scm-1.rockspec", 'package = "hecate-core"\nversion = "scm-1"\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n')
+  local report = task.run({ root = self.root, args = { "rocks", "--plan" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal("hecate-core", report.data.order[1])
+  self:assert_equal("hecate-net 0.1.0-1", report.data.rocks[2])
+end
+
+function T:test_rocks_refuse_a_dependency_cycle_and_an_empty_tree()
+  self:assert_false(task.run({ root = self.root, args = { "rocks" } }).ok)
+  local plan = require("lib.rock_plan")
+  local order, problem = plan.order({ { name = "a", depends = { "b" } }, { name = "b", depends = { "a" } } })
+  self:assert_nil(order)
+  self:assert_true((problem or ""):find("a, b", 1, true) ~= nil)
 end
 
 return T
