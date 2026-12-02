@@ -46,7 +46,7 @@ local ARCHES = { x86_64 = true, aarch64 = true }
 
 --- The platforms of the first release (owner decision of 2026-11-25), as `release.yml` builds them: the archive of each,
 --- and the Linux packages of the first. macOS is the architecture of the `macos-latest` runner.
-M.RELEASE_TARGETS = { { "linux", "x86_64" }, { "darwin", "aarch64" }, { "windows", "x86_64" } }
+M.RELEASE_TARGETS = { { "linux", "x86_64" }, { "linux", "aarch64" }, { "darwin", "aarch64" }, { "windows", "x86_64" } }
 
 --- The default `--max-glibc`: the glibc of AlmaLinux 8, older than every supported Debian, Ubuntu and RHEL release.
 M.DEFAULT_MAX_GLIBC = "2.28"

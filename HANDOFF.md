@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-02T14:30:00Z
-- last_update: 2026-12-02T12:55:00Z
+- lock_until: 2026-12-02T17:30:00Z
+- last_update: 2026-12-02T16:00:00Z
 
 ## Done
 
@@ -39,6 +39,8 @@
 - Task `release sign <dir>` step 1 (`SHA256SUMS`, tests, automation.md, changelog). Lint, typecheck ok; CI rerun pending.
 
 - Task `release packages <dir>` step 1 (`tools/lib/package_manifests.lua`: Homebrew formula and winget manifests from `SHA256SUMS`, tests, automation.md, changelog).
+
+- Linux aarch64 archive: `RELEASE_TARGETS`, job `build-linux-glibc-arm` (`ubuntu-24.04-arm`, same script, archive only), draft-release expects 8 files; docs, changelog, test. Unverified until CI runs (arm AlmaLinux build never run). Next: arm Alpine/packages (`linux_package` x86_64 only).
 
 ## Next steps
 

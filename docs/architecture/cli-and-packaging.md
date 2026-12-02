@@ -286,7 +286,7 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
 - **Rehearsal.** A pull request that touches the release machinery (`release.yml`, `package-cli`, `build-cli`, the archive
   library, the C host) and `workflow_dispatch` (input `revision`, default `1`) run the same plan, builds (containers included), packaging and
   smoke tests (every distribution), keep the assets as workflow artifacts (seven days) and create no release. The
-  `draft-release` job expects exactly the names listed by `package-cli --list-assets` (7 files and 7 `.sha256`, computed by
+  `draft-release` job expects exactly the names listed by `package-cli --list-assets` (8 files and 8 `.sha256`, computed by
   `plan`) and runs `sha256sum -c` on them all. The pull request
   trigger is how a change to the release is tested before it is merged: GitHub lists a dispatchable workflow only once
   the file is on the default branch (the same holds for `gh workflow run release.yml --ref <branch>`).

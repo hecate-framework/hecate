@@ -6,7 +6,7 @@ name: release
 # publication, so every asset is attached here, at creation). Specification: docs/architecture/cli-and-packaging.md,
 # "Releases".
 #
-# Assets (7 files and 7 `.sha256`): the archives of linux-x86_64, darwin-aarch64 and windows-x86_64, and the Linux
+# Assets (8 files and 8 `.sha256`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64 and windows-x86_64, and the Linux
 # packages installed from a file with the tool of the system: `.deb`, `.rpm`, Arch `.pkg.tar.zst` (all three carry the
 # executable of the archive) and Alpine `.apk` (a static musl executable). The Linux executables are built inside
 # containers (`docker run`, not `container:` on the job: JavaScript actions inside a container are fragile): AlmaLinux 8
@@ -20,8 +20,8 @@ name: release
 # packaging and smoke tests (container builds and installs in the distributions included), with the assets kept as workflow
 # artifacts and no release created.
 #
-# Platforms: the three that `ci.yml` builds, Linux x86_64 only for now. aarch64 Linux (packages: arm64) and Windows runners
-# are to be added later (the asset names already carry the architecture).
+# Platforms: the three that `ci.yml` builds, and Linux aarch64 (archive only, on an arm runner; its packages: arm64, are to
+# be added later) (the asset names already carry the architecture).
 #
 # Images are pinned by tag, not by digest; `fedora:latest` and `archlinux:base` are the only tags those distributions
 # have for their current release (rolling). Digest pins kept up to date by Dependabot's docker ecosystem are a follow-up.
@@ -289,6 +289,51 @@ jobs:
           include-hidden-files: true # the files sit under `.hecate/`, which upload-artifact skips by default
           retention-days: 7
 
+  # Linux aarch64, glibc: the same build as x86_64 on an arm runner, archive only (the packages are x86_64 for now).
+  build-linux-glibc-arm:
+    needs: plan
+    name: build (linux, glibc 2.28, aarch64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      CARGO_INCREMENTAL: "0"
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain-glibc
+          key: toolchain-linux-glibc-almalinux8-aarch64-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Build and package in AlmaLinux 8
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
+            --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
+            --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
+            almalinux:8 sh tools/ci/release-linux-build.sh glibc
+
+      - name: Attest build provenance
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: .hecate/release/dist-glibc/hecate-*.tar.gz
+
+      - name: Upload the archive and its checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hecate-linux-glibc-aarch64
+          path: .hecate/release/dist-glibc/hecate*
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
   # Linux x86_64, musl: built in Alpine 3.20 and linked statically (`build-cli --static`), for the .apk.
   build-linux-musl:
     needs: plan
@@ -488,7 +533,7 @@ jobs:
           retention-days: 7
 
   draft-release:
-    needs: [plan, build, binary-rocks, build-linux-glibc, build-linux-musl, smoke]
+    needs: [plan, build, binary-rocks, build-linux-glibc, build-linux-glibc-arm, build-linux-musl, smoke]
     if: github.event_name == 'push'
     name: draft release
     runs-on: ubuntu-latest
@@ -496,7 +541,7 @@ jobs:
     permissions:
       contents: write
     env:
-      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 7 files and their 7 `.sha256`
+      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 8 files and their 8 `.sha256`
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
@@ -527,7 +572,7 @@ jobs:
         run: |
           set -eo pipefail
           cat > notes.md <<EOF
-          Hecate $TAG: the \`hecate\` executable for Linux, macOS and Windows (archive and sha256 per platform), and for Linux x86_64 the packages \`.deb\`, \`.rpm\`, Arch \`.pkg.tar.zst\` and Alpine \`.apk\` (unsigned: \`apk add --allow-untrusted\`). Linux executables need glibc 2.28 or later (the Alpine package is static).
+          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS and Windows (archive and sha256 per platform), and for Linux x86_64 the packages \`.deb\`, \`.rpm\`, Arch \`.pkg.tar.zst\` and Alpine \`.apk\` (unsigned: \`apk add --allow-untrusted\`). Linux executables need glibc 2.28 or later (the Alpine package is static).
 
           See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) for the changes.
           EOF
