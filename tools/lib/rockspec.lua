@@ -110,6 +110,20 @@ function M.module_version(text)
   return v
 end
 
+--- The text with the `version` field of a top-level module set to `version` (the field `module_version` reads).
+---@param text string
+---@param version string
+---@return string? text  nil when the text has no such field
+function M.set_module_version(text, version)
+  local escaped = version:gsub("%%", "%%%%")
+  local out, n = ("\n" .. text):gsub('(\n  version = ")[^"\n]*(")', "%1" .. escaped .. "%2", 1)
+  if n == 0 then
+    out, n = ("\n" .. text):gsub('(\n[%a_][%w_]*%.version = ")[^"\n]*(")', "%1" .. escaped .. "%2", 1)
+  end
+  if n == 0 then return nil end
+  return out:sub(2)
+end
+
 --- The licence identifier a package rockspec declares (MIT unless the package is listed in `M.exempt`).
 ---@param name string
 ---@return string

@@ -61,6 +61,16 @@ function T:test_prepare_moves_the_unreleased_entries_to_a_dated_section()
   self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
 end
 
+function T:test_prepare_sets_the_version_field_of_the_modules()
+  write(self.root .. "/packages/core/hecate-core-scm-1.rockspec", 'package = "hecate-core"\nversion = "scm-1"\n')
+  write(self.root .. "/packages/core/src/hecate/core/init.lua", 'local core = {\n  version = "0.1.0",\n  other = 1,\n}\nreturn core\n')
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n- `core`: pending.\n")
+  local report = task.run({ root = self.root, args = { "prepare", "0.2.0" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local text = assert(io.open(self.root .. "/packages/core/src/hecate/core/init.lua", "rb")):read("a")
+  self:assert_equal('local core = {\n  version = "0.2.0",\n  other = 1,\n}\nreturn core\n', text)
+end
+
 function T:test_prepare_refuses_a_bad_version_an_empty_unreleased_and_a_version_going_back()
   self:assert_false(task.run({ root = self.root, args = { "prepare", "v1.0" } }).ok)
   self:assert_false(task.run({ root = self.root, args = { "prepare", "0.2.0" }, today = "2026-12-24" }).ok)

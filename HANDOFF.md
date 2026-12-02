@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-02T05:30:00Z
-- last_update: 2026-12-02T03:55:00Z
+- lock_until: 2026-12-02T08:30:00Z
+- last_update: 2026-12-02T06:55:00Z
 
 ## Done
 
@@ -33,6 +33,8 @@
 - `release.yml`: job `sbom` (bootstrap toolchain, `release sbom`, artifact `sbom`), paths extended; automation.md, changelog. Lint, check-links ok; CI rerun pending.
 
 - Task `release rocks [--plan]` step 1 (`tools/lib/rock_plan.lua`, publication order, tests, automation.md, changelog). Lint, typecheck, glossary, links ok; CI rerun pending.
+
+- Task `release prepare` step 2: sets the `version` field of each top-level module (`rockspec.set_module_version`, test, automation.md).
 
 ## Next steps
 

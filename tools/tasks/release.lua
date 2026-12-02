@@ -2,7 +2,8 @@
 -- checks the repository). It runs the static gates that decide whether the tree is releasable, then checks the
 -- changelog: the section of the version in `VERSION` exists and states its Lua line, and `[Unreleased]` is empty.
 -- `Proposed` ADRs are listed (`data.proposed`), they do not fail the task: promoting an ADR is an owner gate.
--- release prepare <X.Y.Z[pre]>: writes `VERSION` and turns `[Unreleased]` into the section of the release.
+-- release prepare <X.Y.Z[pre]>: writes `VERSION`, the `version` field of each top-level module, and turns `[Unreleased]`
+-- into the section of the release.
 -- release sbom [--out=<file>]: the SPDX 2.3 JSON document of the packages of the tree at the version of `VERSION`
 -- (default `.hecate/release/sbom.spdx.json`); signing it is a step of release.yml.
 -- release rocks [--plan]: the rocks of the tree in publication order (each after its Hecate dependencies, name and
@@ -106,7 +107,20 @@ function M.prepare(ctx)
   if not changelog then return { ok = false, problems = { "CHANGELOG.md is missing" } } end
   local updated, problem = M.promote_unreleased(changelog, version, ctx.today or tostring(os.date("!%Y-%m-%d")))
   if not updated then return { ok = false, problems = { problem } } end
-  for _, file in ipairs({ { "/VERSION", version .. "\n" }, { "/CHANGELOG.md", updated } }) do
+  -- The `version` field of each top-level module follows VERSION (`check-versions`).
+  local files = { { "/VERSION", version .. "\n" }, { "/CHANGELOG.md", updated } }
+  local package_kind = require("lib.package_kind")
+  local rockspec = require("lib.rockspec")
+  for _, name in ipairs(package_kind.rocks(ctx.root)) do
+    if not rockspec.version_field_exempt[name] then
+      local rel = name == "hecate" and "/packages/hecate/src/hecate/init.lua"
+        or ("/packages/%s/src/hecate/%s/init.lua"):format(name, (name:gsub("-", "_")))
+      local text = read(ctx.root .. rel)
+      local changed = text and rockspec.set_module_version(text, version)
+      if changed then files[#files + 1] = { rel, changed } end
+    end
+  end
+  for _, file in ipairs(files) do
     local f = assert(io.open(ctx.root .. file[1], "wb"))
     f:write(file[2])
     f:close()
