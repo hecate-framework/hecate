@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-02T11:15:00Z
-- last_update: 2026-12-02T09:45:00Z
+- lock_until: 2026-12-02T11:30:00Z
+- last_update: 2026-12-02T10:15:00Z
 
 ## Done
 
@@ -36,9 +36,11 @@
 
 - Task `release prepare` step 2: sets the `version` field of each top-level module (`rockspec.set_module_version`, test, automation.md).
 
+- Task `release sign <dir>` step 1 (`SHA256SUMS`, tests, automation.md, changelog). Lint, typecheck ok; CI rerun pending.
+
 ## Next steps
 
-1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, `sbom` step 2: Rust crates and vendored C libs, `sign`, `packages`); `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
+1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, `sbom` step 2: Rust crates and vendored C libs, cosign signatures of `sign` (step 2), `packages`); `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
 2. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)

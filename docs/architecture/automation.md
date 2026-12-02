@@ -99,7 +99,7 @@ Status column: `done` = implemented in `tools/`, `now` = workflow exists today, 
 | `release rocks [--plan]` | step 1, done: the rocks of the tree in publication order, each after its Hecate dependencies (`tools/lib/rock_plan.lua`, ties by name, a cycle fails), as `<name> <VERSION>-1` in `data.rocks`; tests in `release_test.lua`. To come: build and publish in that order (idempotent, resumable; publishing is an owner gate, environment `release`) | P3 (step 1 done) |
 | `release binaries` | build CLI executables for 6 targets | P3 |
 | `release sbom [--out=<file>]` | step 1, done: the SPDX 2.3 JSON document of the packages under `packages/` (`tools/lib/sbom.lua`: name, `VERSION`, declared licence, `DEPENDS_ON` between Hecate packages; default `.hecate/release/sbom.spdx.json`; tests in `release_test.lua`). `release.yml` runs it in the job `sbom` (uploaded as workflow artifact `sbom`, unsigned). To come: the Rust crates and vendored C libraries, signing | P3 (step 1 done) |
-| `release sign` | cosign signatures, checksums | P3 |
+| `release sign <dir> [--out=<file>]` | step 1, done: the `SHA256SUMS` file (`sha256sum` format, sorted) of the regular files of a directory of artefacts, itself left out; tests in `release_test.lua`. To come: cosign signatures | P3 (step 1 done) |
 | `release packages` | Homebrew formula (`homebrew-hecate`) and winget manifest | P3 |
 | `split [--package p] [--ref r] [--push]` | split `packages/<name>` into `hecate-framework/hecate-<name>` with deterministic history, inject `.github/mirror-template/`, push branch or tag (ADR 0017, tool choice OQ-17) | P3 |
 | `mirrors ensure` | create missing mirror repositories and apply settings (issues/wiki off, description, topics, homepage) through the GitHub API | P3 |

@@ -82,6 +82,29 @@ function T:test_other_subcommands_are_refused()
   self:assert_false(task.run({ root = self.root, args = { "binaries" } }).ok)
 end
 
+function T:test_sign_writes_sorted_checksums_and_skips_itself()
+  write(self.root .. "/art/b.txt", "abc")
+  write(self.root .. "/art/a.txt", "")
+  write(self.root .. "/art/sub/c.txt", "x")
+  local report = task.run({ root = self.root, args = { "sign", "art" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(2, report.data.files)
+  local f = assert(io.open(self.root .. "/art/SHA256SUMS", "rb"))
+  local text = f:read("a")
+  f:close()
+  self:assert_equal("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  a.txt\n"
+    .. "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  b.txt\n", text)
+  -- a second run does not checksum the checksum file
+  self:assert_equal(2, task.run({ root = self.root, args = { "sign", "art" } }).data.files)
+end
+
+function T:test_sign_needs_a_directory_with_files()
+  self:assert_false(task.run({ root = self.root, args = { "sign" } }).ok)
+  self:assert_false(task.run({ root = self.root, args = { "sign", "missing" } }).ok)
+  util.mkdir(self.root .. "/empty")
+  self:assert_false(task.run({ root = self.root, args = { "sign", "empty" } }).ok)
+end
+
 local ROCK = 'package = "hecate-net"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core >= 0.1.0",\n}\n'
 
 function T:test_sbom_lists_the_packages_and_their_dependencies()

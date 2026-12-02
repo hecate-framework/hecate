@@ -8,7 +8,9 @@
 -- (default `.hecate/release/sbom.spdx.json`); signing it is a step of release.yml.
 -- release rocks [--plan]: the rocks of the tree in publication order (each after its Hecate dependencies, name and
 -- version of the release revision 1). Publishing is an owner gate: only the plan exists, with or without `--plan`.
--- `binaries`, `sign` and `packages` are specified in automation.md and still to do.
+-- release sign <dir> [--out=<file>]: step 1, the checksums: a `SHA256SUMS` file (`sha256sum` format, sorted by name)
+-- of the regular files of <dir> (default output `<dir>/SHA256SUMS`, itself left out). Signatures come later.
+-- `binaries` and `packages` are specified in automation.md and still to do.
 
 local M = {}
 
@@ -182,6 +184,38 @@ function M.rocks(ctx)
   return { ok = true, problems = {}, data = { version = version, order = order, rocks = rocks } }
 end
 
+--- Writes the SHA256SUMS file of a directory of release artefacts.
+---@param ctx { root: string, args: string[] }
+---@return table
+function M.sign(ctx)
+  local util = require("lib.util")
+  local sha256 = require("lib.sha256")
+  local dir, out
+  for i = 2, #ctx.args do
+    local o = ctx.args[i]:match("^%-%-out=(.+)$")
+    if o then out = o else dir = ctx.args[i] end
+  end
+  if not dir then return { ok = false, problems = { "usage: release sign <dir> [--out=<file>]" } } end
+  local abs = dir:match("^/") and dir or (ctx.root .. "/" .. dir)
+  if not util.is_dir(abs) then return { ok = false, problems = { "not a directory: " .. dir } } end
+  local target = out and (out:match("^/") and out or (ctx.root .. "/" .. out)) or (abs .. "/SHA256SUMS")
+  local lines, count = {}, 0
+  for _, name in ipairs(util.list_dir(abs)) do
+    local path = abs .. "/" .. name
+    if path ~= target and not util.is_dir(path) then
+      local data = read(path)
+      if not data then return { ok = false, problems = { "cannot read " .. path } } end
+      lines[#lines + 1] = sha256.hex(data) .. "  " .. name
+      count = count + 1
+    end
+  end
+  if count == 0 then return { ok = false, problems = { "no file to checksum in " .. dir } } end
+  local f = assert(io.open(target, "wb"))
+  f:write(table.concat(lines, "\n"), "\n")
+  f:close()
+  return { ok = true, problems = {}, data = { files = count, file = target } }
+end
+
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
@@ -189,8 +223,9 @@ function M.run(ctx)
   if sub == "prepare" then return M.prepare(ctx) end
   if sub == "sbom" then return M.sbom(ctx) end
   if sub == "rocks" then return M.rocks(ctx) end
+  if sub == "sign" then return M.sign(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan]  (binaries, sign and packages are not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release sign <dir>  (binaries and packages are not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end
