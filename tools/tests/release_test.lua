@@ -144,4 +144,24 @@ function T:test_rocks_refuse_a_dependency_cycle_and_an_empty_tree()
   self:assert_true((problem or ""):find("a, b", 1, true) ~= nil)
 end
 
+function T:test_packages_writes_the_formula_and_manifests_from_the_checksums()
+  local pm = require("lib.package_manifests")
+  local lines = {}
+  for _, a in ipairs({ pm.archive_name("0.1.0-1", "darwin", "aarch64"), pm.archive_name("0.1.0-1", "darwin", "x86_64"),
+    pm.archive_name("0.1.0-1", "linux", "aarch64"), pm.archive_name("0.1.0-1", "linux", "x86_64"),
+    pm.archive_name("0.1.0-1", "windows", "x86_64", "zip") }) do
+    lines[#lines + 1] = ("cd"):rep(32) .. "  " .. a
+  end
+  write(self.root .. "/dist/SHA256SUMS", table.concat(lines, "\n") .. "\n")
+  local report = task.run({ root = self.root, args = { "packages", "dist", "--out=out" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_true(assert(io.open(self.root .. "/out/hecate.rb", "rb")):read("a"):find("class Hecate", 1, true) ~= nil)
+  self:assert_true(util.is_dir(self.root .. "/out/winget"))
+end
+
+function T:test_packages_without_checksums_fails()
+  local report = task.run({ root = self.root, args = { "packages", "dist" } })
+  self:assert_false(report.ok)
+end
+
 return T

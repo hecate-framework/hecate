@@ -10,7 +10,8 @@
 -- version of the release revision 1). Publishing is an owner gate: only the plan exists, with or without `--plan`.
 -- release sign <dir> [--out=<file>]: step 1, the checksums: a `SHA256SUMS` file (`sha256sum` format, sorted by name)
 -- of the regular files of <dir> (default output `<dir>/SHA256SUMS`, itself left out). Signatures come later.
--- `binaries` and `packages` are specified in automation.md and still to do.
+-- release packages <dir> [--out=<dir>]: step 1, the Homebrew formula and winget manifests from `<dir>/SHA256SUMS`.
+-- `binaries` is specified in automation.md and still to do.
 
 local M = {}
 
@@ -216,6 +217,43 @@ function M.sign(ctx)
   return { ok = true, problems = {}, data = { files = count, file = target } }
 end
 
+--- `release packages <dir> [--out=<dir>]`: the Homebrew formula and the winget manifests of the release whose archives
+--- are listed in `<dir>/SHA256SUMS` (written by `release sign`), under `<out>` (default `.hecate/release/packages`).
+---@param ctx { root: string, args: string[] }
+---@return table
+function M.packages(ctx)
+  local util = require("lib.util")
+  local manifests = require("lib.package_manifests")
+  local dir, out
+  for i = 2, #ctx.args do
+    local o = ctx.args[i]:match("^%-%-out=(.+)$")
+    if o then out = o else dir = ctx.args[i] end
+  end
+  if not dir then return { ok = false, problems = { "usage: release packages <dir> [--out=<dir>]" } } end
+  local function abs(p) return p:match("^/") and p or (ctx.root .. "/" .. p) end
+  local sums_text = read(abs(dir) .. "/SHA256SUMS")
+  if not sums_text then return { ok = false, problems = { "no SHA256SUMS in " .. dir .. " (run `release sign` first)" } } end
+  local sums = {}
+  for hex, name in sums_text:gmatch("(%x+)  ([^\n]+)") do sums[name] = hex end
+  local version = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
+  if not version then return { ok = false, problems = { "VERSION is missing or empty" } } end
+  local tag = version .. "-1"
+  local formula, problems = manifests.homebrew_formula(tag, sums)
+  local winget, wproblems = manifests.winget_manifests(tag, sums)
+  for _, p in ipairs(wproblems) do problems[#problems + 1] = p end
+  if not formula or not winget then return { ok = false, problems = problems } end
+  local target = abs(out or ".hecate/release/packages")
+  util.mkdir(target .. "/winget")
+  local function put(path, text)
+    local f = assert(io.open(path, "wb"))
+    f:write(text)
+    f:close()
+  end
+  put(target .. "/hecate.rb", formula)
+  for name, text in pairs(winget) do put(target .. "/winget/" .. name, text) end
+  return { ok = true, problems = {}, data = { dir = target, version = tag } }
+end
+
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
@@ -224,8 +262,9 @@ function M.run(ctx)
   if sub == "sbom" then return M.sbom(ctx) end
   if sub == "rocks" then return M.rocks(ctx) end
   if sub == "sign" then return M.sign(ctx) end
+  if sub == "packages" then return M.packages(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release sign <dir>  (binaries and packages are not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release sign <dir> | release packages <dir>  (binaries is not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end

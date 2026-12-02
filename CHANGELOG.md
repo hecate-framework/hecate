@@ -14,6 +14,7 @@ Each release heading states the supported Lua version.
 - `tools`: `release sbom [--out=<file>]` writes the SPDX 2.3 JSON bill of materials of the packages of the tree (version of `VERSION`, declared licences, dependencies between packages); `release.yml` writes it in a job `sbom` (workflow artifact); signing it stays to do.
 - `tools`: `release rocks [--plan]` lists the rocks of the tree in publication order (each after its Hecate dependencies; a cycle fails); building and publishing in that order stays to do (publishing is an owner gate).
 - `tools`: `release sign <dir>` writes the `SHA256SUMS` checksums of the release artefacts of a directory; the cosign signatures stay to do.
+- `tools`: `release packages <dir>` writes the Homebrew formula and the winget manifests of a release from its `SHA256SUMS`; publishing them stays an owner gate.
 - `tools`: `release prepare <version>` writes `VERSION`, the `version` field of each top-level module and turns `[Unreleased]` into the dated section of the release
 
 - `tools`: `release verify` checks that the tree can be released: the static gates, the changelog section of `VERSION` (Lua line, entries, `[Unreleased]` empty) and the list of `Proposed` ADRs; `release prepare`, `rocks`, `binaries`, `sbom`, `sign` and `packages` follow.
