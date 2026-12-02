@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-02T20:15:00Z
-- last_update: 2026-12-02T18:45:00Z
+- lock_until: 2026-12-02T23:30:00Z
+- last_update: 2026-12-02T21:50:00Z
 
 ## Done
 
@@ -42,9 +42,11 @@
 
 - Linux aarch64 archive: `RELEASE_TARGETS`, job `build-linux-glibc-arm` (`ubuntu-24.04-arm`, same script, archive only), draft-release expects 8 files; docs, changelog, test. CI of bb163b0 all green on 3 platforms (the arm glibc build and the 8-file release rehearsal included). Next: arm Alpine/packages (`linux_package` x86_64 only).
 
+- `cli-e2e.yml` verified: covered by `cli_e2e_test` in `ci.yml` on the three platforms (automation.md says so; no separate workflow). `docker.yml` and `website.yml` exist on main.
+
 ## Next steps
 
-1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, `sbom` step 2: Rust crates and vendored C libs, cosign signatures of `sign` (step 2), push to the tap and winget PR (owner gate)); `docker.yml` arrives with PR 237 (not merged yet), `cli-e2e.yml` and `website.yml` to verify.
+1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, `sbom` step 2: Rust crates and vendored C libs, cosign signatures of `sign` (step 2), push to the tap and winget PR (owner gate)).
 2. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Decisions taken (and where they are recorded)
