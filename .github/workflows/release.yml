@@ -45,6 +45,8 @@ on:
       - "tools/lib/md5.lua"
       - "tools/lib/release_version.lua"
       - "tools/lib/sha256.lua"
+      - "tools/lib/sbom.lua"
+      - "tools/tasks/release.lua"
       - "tools/ci/release-linux-*.sh"
       - "tools/bootstrap/**"
       - "packages/cli/csrc/**"
@@ -446,6 +448,41 @@ jobs:
         with:
           name: rocks-${{ runner.os }}-${{ runner.arch }}
           path: .hecate/release/rocks/*.rock
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+  # The SPDX bill of materials of the packages (`release sbom`); signing and attaching it belong to the publishing stage.
+  sbom:
+    needs: plan
+    name: sbom
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Write the SBOM
+        run: lua tools/run.lua release sbom --out=.hecate/release/sbom.spdx.json
+
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: .hecate/release/sbom.spdx.json
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
