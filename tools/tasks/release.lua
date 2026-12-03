@@ -150,13 +150,28 @@ function M.sbom(ctx)
     end
   end
   if #packages == 0 then return { ok = false, problems = { "no rockspec under packages/" } } end
+  local externals = 0
+  for _, p in ipairs(packages) do
+    p.external = {}
+    local dir = ctx.root .. "/packages/" .. p.name:gsub("^hecate%-", "")
+    for _, c in ipairs(sbom.parse_cargo_lock(read(dir .. "/native/Cargo.lock") or "")) do
+      p.external[#p.external + 1] = { kind = "crate", name = c.name, version = c.version, checksum = c.checksum }
+    end
+    local vendored = sbom.parse_vendored(read(dir .. "/csrc/vendor/VENDORED.md") or "")
+    if vendored then
+      p.external[#p.external + 1] = {
+        kind = "c", name = vendored.name, version = vendored.version, license = vendored.license, upstream = vendored.upstream,
+      }
+    end
+    externals = externals + #p.external
+  end
   local text = sbom.encode({ version = version, date = ctx.today or tostring(os.date("!%Y-%m-%d")), packages = packages })
   local path = ctx.root .. "/" .. out
   util.mkdir(path:match("^(.*)/[^/]*$"))
   local f = assert(io.open(path, "wb"))
   f:write(text)
   f:close()
-  return { ok = true, problems = {}, data = { version = version, packages = #packages, file = out } }
+  return { ok = true, problems = {}, data = { version = version, packages = #packages, externals = externals, file = out } }
 end
 
 --- The rocks of the tree in publication order.

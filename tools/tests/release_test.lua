@@ -123,6 +123,26 @@ function T:test_sbom_lists_the_packages_and_their_dependencies()
   self:assert_true(text:find('"relatedSpdxElement":"SPDXRef-Package-hecate-core"', 1, true) ~= nil)
 end
 
+local LOCK = '# generated\nversion = 4\n\n[[package]]\nname = "autocfg"\nversion = "1.5.1"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"\n\n[[package]]\nname = "hecate_json"\nversion = "0.1.0"\ndependencies = [\n "autocfg",\n]\n'
+local VENDORED = "# Vendored: yyjson\n\n- Upstream: <https://github.com/ibireme/yyjson>\n- Version: 0.10.0 (tag `0.10.0`)\n- License: MIT (see `LICENSE`)\n"
+
+function T:test_sbom_lists_crates_and_vendored_libraries()
+  write(self.root .. "/packages/json/hecate-json-scm-1.rockspec", 'package = "hecate-json"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\n')
+  write(self.root .. "/packages/json/native/Cargo.lock", LOCK)
+  write(self.root .. "/packages/json/csrc/vendor/VENDORED.md", VENDORED)
+  local report = task.run({ root = self.root, args = { "sbom" }, today = "2026-12-01" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(2, report.data.externals)
+  local f = assert(io.open(self.root .. "/" .. report.data.file, "rb"))
+  local text = f:read("a")
+  f:close()
+  self:assert_true(text:find('"referenceLocator":"pkg:cargo/autocfg@1.5.1"', 1, true) ~= nil)
+  self:assert_true(text:find("f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53", 1, true) ~= nil)
+  self:assert_true(text:find('"name":"yyjson"', 1, true) ~= nil)
+  self:assert_true(text:find('"relationshipType":"CONTAINS"', 1, true) ~= nil)
+  self:assert_true(text:find('"name":"hecate_json"', 1, true) == nil, "path crates are not third-party")
+end
+
 function T:test_sbom_without_packages_fails()
   self:assert_false(task.run({ root = self.root, args = { "sbom" } }).ok)
 end
