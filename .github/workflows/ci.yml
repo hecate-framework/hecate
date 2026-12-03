@@ -142,7 +142,7 @@ jobs:
       - name: Documentation checks
         run: |
           set -e
-          for task in check-adr-index check-docs-examples check-examples check-package-structure; do
+          for task in check-adr-index check-docs-examples check-examples check-package-structure check-translations; do
             echo "::group::$task"
             lua tools/run.lua "$task"
             echo "::endgroup::"
@@ -272,12 +272,12 @@ jobs:
       # Native rocks (luv) for the reactor tests; `tools/harness/run_file.lua` puts
       # `.hecate/rocks` on package.path and package.cpath, so no further environment is needed.
       # Pinned: TCP `reuseport` support (OQ-43) and the process/pipe behaviour the tests assert depend on
-      # the luv (and bundled libuv) version; bump it deliberately. 1.53.0-0 is what the Linux job installs today (OQ-1).
+      # the luv (and bundled libuv) version; bump it deliberately. 1.53.0-1 is what the jobs install (OQ-1, OQ-153).
       - name: Install luv
         id: install_luv
         if: steps.rocks.outputs.cache-hit != 'true'
         shell: bash
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # digest: the SHA-256 rock of `hecate.cli.digest` (ADR 0028); its contract test runs here.
       # On Windows it is built from pwsh: under bash, the `link` of Git for Windows (GNU coreutils) comes before the
@@ -556,7 +556,7 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # $PACKAGES is a space-separated list, split on purpose
           set -e
-          for task in check-versions check-rockspecs check-package-structure check-docs-examples check-examples check-licenses check-vendored check-lua-constructs check-boundaries check-glossary check-annotations check-adr-index check-workflows format-check typecheck; do
+          for task in check-versions check-rockspecs check-package-structure check-docs-examples check-examples check-licenses check-vendored check-lua-constructs check-boundaries check-glossary check-annotations check-adr-index check-docker check-workflows format-check typecheck; do
             echo "::group::$task"
             lua tools/run.lua "$task"
             echo "::endgroup::"
@@ -606,6 +606,12 @@ jobs:
             *" kernel "*)
               echo "::group::test examples/hello"
               lua tools/run.lua test examples/hello
+              echo "::endgroup::"
+              # The bookshelf projects of the guide (one directory per stage, `examples/bookshelf-*`) run on the same
+              # condition: a stage added for the guide is tested without editing this file.
+              BOOKSHELF=$(echo examples/bookshelf-*)
+              echo "::group::test $BOOKSHELF"
+              lua tools/run.lua test $BOOKSHELF
               echo "::endgroup::"
               ;;
             *" doc "*)

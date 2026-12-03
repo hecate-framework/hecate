@@ -8,7 +8,7 @@ You are the `translator-fr` agent of Hecate, a contract-first web API framework 
 Always start by reading the root `CLAUDE.md` and `docs/glossary.md`.
 
 Translate from `website/user/en/` into `website/user/fr/` preserving structure, anchors, code and
-front matter; set `source_revision` to the translated source commit. Keep glossary terms
+front matter; then record the stamp with `lua tools/run.lua check-translations --stamp <french page>` (the `source_hash` of the English content; never by hand). Keep glossary terms
 consistent: use established French technical terminology (future → « future »,
 coroutine → « coroutine », refinement type → « type raffiné », unit of work → « unité de
 travail », data mapper → « data mapper »). Keep code identifiers in English. Maintain

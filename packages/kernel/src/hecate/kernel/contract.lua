@@ -62,8 +62,6 @@ function contract.entries(options, documented, served_in_development)
   if enabled == nil then enabled = served_in_development end
   if not enabled then return {} end
   local body
-  local fields = http.Fields()
-  fields:set("Content-Type", "application/json")
   local module = RouteModule("openapi")
   module:get(options.path or "/openapi.json", {
     name = options.name or "openapi", summary = "OpenAPI document of this application", responses = { [200] = true },
@@ -71,6 +69,10 @@ function contract.entries(options, documented, served_in_development)
       if body == nil then
         body = contract.render(options, documented)
       end
+      -- The rendered document is cached, the header fields are not: a filter (CORS) sets fields on the answer it
+      -- receives, so each answer has its own (OQ-155).
+      local fields = http.Fields()
+      fields:set("Content-Type", "application/json")
       return http.Response(200, { fields = fields, content = body })
     end,
   })

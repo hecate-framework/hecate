@@ -20,7 +20,8 @@ local M = {}
 
 ---@class hecate.doc.TopLinkEntry
 ---@field text hecate.doc.Text
----@field link string  path relative to the locale root ("reference/"), or an absolute URL
+---@field link string  path relative to the locale root ("reference/"), an absolute URL, or a path relative to the root of the site that starts with `../` (the sibling site of another audience: `../maintainer/{locale}/index.html`; `{locale}` is the locale of the page)
+---@field audience? string  the audience whose site this link leads to; the link is left out of that site (the `audience` option of `Site`)
 
 ---@class hecate.doc.SidebarItem
 ---@field text? hecate.doc.Text  defaults to the page title
@@ -286,7 +287,10 @@ function M.normalise(raw)
       end
       if not html.is_safe_url(entry.link) then invalid("top_links[" .. index .. "].link", "unsafe URL scheme") end
       check_text("top_links[" .. index .. "].text", entry.text)
-      config.top_links[index] = { text = entry.text, link = entry.link }
+      if entry.audience ~= nil and type(entry.audience) ~= "string" then
+        invalid("top_links[" .. index .. "].audience", "expected a string")
+      end
+      config.top_links[index] = { text = entry.text, link = entry.link, audience = entry.audience }
     end
   end
   if config.edit_link_template and not config.edit_link_template:find("{path}", 1, true) then

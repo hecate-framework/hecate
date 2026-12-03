@@ -1,0 +1,46 @@
+# hecate/runtime, alpine variant: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the system CA certificates, to run applications.
+# Build from the repository root with the version of a published release:
+#   docker build -f docker/runtime/Dockerfile.alpine --build-arg HECATE_VERSION=<X.Y.Z[pre]> .
+# Nothing is compiled here and no rock is installed: the image is the executable of the release, which is the Lua 5.5
+# interpreter and LuaRocks of the project (ADR 0029). The framework rocks are the dependencies of the application,
+# installed by `hecate install` in its own build. The release must exist, so the build fails until it is published.
+# Specification: docs/architecture/versioning-and-distribution.md#docker-images
+
+ARG ALPINE_TAG=3.22
+
+# Stage 1: the executable of the release, for the architecture of the build.
+FROM alpine:${ALPINE_TAG} AS executable
+ARG TARGETARCH
+ARG HECATE_VERSION=0.0.0-dev
+ARG HECATE_REVISION=1
+RUN apk add --no-cache ca-certificates curl
+# The release package of Alpine (static musl build), checksum verified, installed in the final stage.
+# The release version `0.4.2rc1` is `0.4.2_rc1` for apk.
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; esac; \
+    base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
+    apk_version="$(echo "${HECATE_VERSION}" | sed -E 's/(alpha|beta|rc|pre)/_\1/')-r${HECATE_REVISION}"; \
+    asset="hecate-${apk_version}.${arch}.apk"; \
+    mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
+    curl -fsSL -o hecate.apk "${base}/${asset}" && curl -fsSL -o hecate.apk.sha256 "${base}/${asset}.sha256"; \
+    echo "$(cut -d' ' -f1 hecate.apk.sha256)  hecate.apk" | sha256sum -c -
+
+# Stage 2: the image.
+FROM alpine:${ALPINE_TAG}
+ARG LUA_VERSION=5.5
+ARG HECATE_VERSION=0.0.0-dev
+LABEL org.opencontainers.image.title="hecate/runtime" \
+      org.opencontainers.image.description="Runtime image for Hecate applications" \
+      org.opencontainers.image.source="https://github.com/hecate-framework/hecate" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${HECATE_VERSION}" \
+      org.hecate.lua-version="${LUA_VERSION}"
+COPY --from=executable /opt/hecate-bin/hecate.apk /tmp/hecate.apk
+# System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates \
+ && apk add --no-cache --allow-untrusted /tmp/hecate.apk && rm /tmp/hecate.apk \
+ && addgroup -S -g 10001 hecate \
+ && adduser -S -u 10001 -G hecate -h /app -s /sbin/nologin hecate
+WORKDIR /app
+USER hecate
+CMD ["hecate", "version"]

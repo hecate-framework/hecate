@@ -66,7 +66,7 @@ jobs:
 
       - name: Install luv
         if: steps.rocks.outputs.cache-hit != 'true'
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       - name: Download the JSON test corpus
         run: lua tools/run.lua fetch-fixtures json
