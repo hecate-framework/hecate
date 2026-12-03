@@ -23,6 +23,7 @@ local M = {}
 ---@field text string
 ---@field id? string  target page id, when the link points inside the site
 ---@field url? string  absolute URL, for external links
+---@field root_link? string  link relative to the root of the site (starts with `../`, may contain `{locale}`): the site of another audience
 ---@field section? string  top-level section the link belongs to
 
 local DEFAULT_ORDER = 1000
@@ -189,15 +190,20 @@ end
 ---@param pages hecate.doc.PageInfo[]
 ---@param config hecate.doc.SiteConfiguration
 ---@param locale string
+---@param audience? string  the audience of the site being built: the configured links that lead to it are left out
 ---@return hecate.doc.TopLink[]
-function M.top_links(pages, config, locale)
+function M.top_links(pages, config, locale, audience)
   local by_id = {}
   for _, page in ipairs(pages) do by_id[page.id] = page end
   local links = {}
   if config.top_links then
     for _, entry in ipairs(config.top_links) do
       local text = config_module.localise(entry.text, locale, config.default_locale)
-      if entry.link:find("^%a[%w+.%-]*:") then
+      if entry.audience ~= nil and entry.audience == audience then
+        -- the link leads to the site being built
+      elseif entry.link:sub(1, 3) == "../" then
+        links[#links + 1] = { text = text or entry.link, root_link = entry.link }
+      elseif entry.link:find("^%a[%w+.%-]*:") then
         links[#links + 1] = { text = text or entry.link, url = entry.link }
       else
         local path = entry.link:gsub("/+$", "")

@@ -1,7 +1,7 @@
 # Production: the application image that you build `FROM hecate/runtime` (two stages, see the guide), run read-only as the
 # non-root user of the image, with no compiler, no viewer and no source mounted. Secrets and the deployment's settings come
 # from a file outside the repository. TLS and the public port belong to the platform's reverse proxy or load balancer.
-# Replace the image with yours, pinned by tag or digest. Guide: website/user/en/how-to/run-with-docker-compose.md
+# Replace the image with yours, pinned by tag or digest. Guide: website/user/en/guide/ship-it/run-with-docker-compose.md
 #
 #   docker compose -f compose.prod.yaml up -d
 services:
