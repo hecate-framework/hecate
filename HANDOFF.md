@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T11:30:00Z
-- last_update: 2026-12-03T10:00:00Z
+- lock_until: 2026-12-03T14:15:00Z
+- last_update: 2026-12-03T12:45:00Z
 
 ## Done
 
@@ -52,6 +52,10 @@
 
 1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, cosign signatures of `sign` (step 2), push to the tap and winget PR (owner gate)).
 2. Tick the item only when all parts are done (publishing stays an owner gate).
+
+## Doubts and questions for the owner (run of 2026-12-03)
+
+- Everything left in "Next steps" is publication or signing (rocks step 2, cosign, tap, winget) and is an owner gate; the run found nothing it may build without a decision. Please say whether this pull request may be reviewed as it is (item part delivered) or which remaining step to build next.
 
 ## Decisions taken (and where they are recorded)
 
