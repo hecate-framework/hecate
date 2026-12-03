@@ -9,7 +9,7 @@
 global <const> require, type, ipairs, pairs, table, string, tostring, load, utf8, math, io, error
 
 local options_module = require("hecate.doc.internal.options")
-local sandbox = require("hecate.doc.internal.sandbox")
+local sandbox = require("hecate.core.sandbox")
 local text_helpers = require("hecate.doc.internal.text")
 
 local plain, code, fenced = text_helpers.plain, text_helpers.code, text_helpers.fenced
@@ -133,7 +133,7 @@ end
 --- `dependencies`). A rockspec is Lua, but its content is data: the text is refused when, outside strings and comments, it
 --- holds a call (`(`, `:`, or a name followed by a string or a table), a concatenation (`..`, which doubles a string at each
 --- use), a loop, a `goto` or any name that loads code. What remains is a list of assignments of constants and constructors;
---- it is evaluated with an empty environment under the instruction and memory limits of `hecate.doc.internal.sandbox` (which
+--- it is evaluated with an empty environment under the instruction and memory limits of `hecate.core.sandbox` (which
 --- bound runaway work in Lua code, not one call into C: there is none left in the text). The reader is total: it returns
 --- a rock or a problem and never raises.
 ---@param text string

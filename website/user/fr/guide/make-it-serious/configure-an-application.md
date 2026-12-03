@@ -1,7 +1,7 @@
 ---
 description: Donnez à l’étagère des réglages qui changent entre votre portable et un serveur - déclarez les clés avec des schémas, écrivez un fichier par environnement, remplacez une valeur par une variable d’environnement, gardez un mot de passe hors de tout journal, et voyez quelle couche a fourni chaque valeur.
 order: 4
-source_hash: 59e7d33f737c4c42
+source_hash: 43fb60c0fbc56a5f
 ---
 
 # Configurer une application
@@ -205,7 +205,8 @@ de `config/`.
 Trois règles sur les fichiers, chacune évitant un piège :
 
 - Un fichier est évalué dans un environnement vide : il n’a ni `require`, ni `os`, ni `io`. Il décrit des données, et ne
-  peut pas calculer un mot de passe à partir de la machine.
+  peut pas calculer un mot de passe à partir de la machine. Il s’exécute aussi sous une limite sur le travail qu’il peut
+  faire, que seul un fichier qui boucle par erreur atteint : voir [Un fichier lourd à dessein](#un-fichier-lourd-à-dessein).
 - Les tables fusionnent clé par clé, mais **un tableau est remplacé, jamais fusionné**. Si `default.lua` liste trois
   origines autorisées et `production.lua` en liste une, la production en a une. Fusionner des listes est une source de
   surprises que personne ne peut relire.
@@ -590,3 +591,33 @@ d’objets ne se configure que par des fichiers. Le chemin d’un fichier de sec
 être lu est une erreur, jamais ignorée, alors qu’un fichier manquant dans `secrets_directory` signifie simplement
 l’absence de secret. Un fichier de secret est lu en entier, sans limite de taille ni vérification de ses permissions : le
 chemin relève de l’opérateur.
+
+### Un fichier lourd à dessein
+
+Un fichier de configuration s’exécute sous une limite, pour qu’une erreur comme `while true do end` arrête le démarrage
+au lieu de le bloquer. La limite porte sur les **instructions** que le fichier exécute (1 000 000 par défaut) et sur la
+**croissance de la mémoire** pendant son exécution (16 Mio par défaut). Un fichier de quelques centaines de lignes
+demande quelques milliers d’instructions : un fichier normal n’atteint jamais la limite. Un fichier qui l’atteint est
+arrêté, et le démarrage échoue en indiquant la limite en vigueur et le moyen de la changer :
+
+```text
+config.load: config/production.lua: raised an error: instruction limit (instructions = 1000000; if this file is heavy on purpose, raise it with the option `evaluation_limits` of `config.load`)
+```
+
+Si le fichier est vraiment lourd, par exemple un long tableau qu’il construit avec une boucle, relevez la limite là où
+l’application charge sa configuration, dans l’appel à `hecate.load_configuration` (ou à `config.load`) :
+
+```lua
+local configuration = hecate.load_configuration({
+  properties = settings.properties,
+  evaluation_limits = { instructions = 20000000, kilobytes = 64 * 1024 },
+})
+```
+
+Les deux clés sont facultatives, et chacune prend un entier positif. Une clé omise garde sa valeur par défaut. Une valeur
+qui n’est pas un entier positif, ou une clé qui n’est pas l’une des deux, est refusée à l’appel de la fonction.
+
+Deux choses à retenir. Le chiffre de la mémoire est la croissance de tout le tas de Lua pendant l’exécution du fichier,
+déchets non encore collectés compris : un fichier proche de la limite peut passer à un démarrage et échouer à un autre,
+gardez une large marge. Et la limite protège contre les erreurs, pas contre un fichier hostile : un seul appel en C qui
+alloue beaucoup, comme `("x"):rep(1e10)`, ne peut pas être interrompu.
