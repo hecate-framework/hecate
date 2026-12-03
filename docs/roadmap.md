@@ -242,7 +242,7 @@ concurrency test suite passes; benchmark baseline recorded.
 - [x] Documentation: a how-to page "Before going to production" (`website/user/en/how-to/`), a checklist of what to verify before an
       application is deployed: log severity, no secrets in error messages (the logger redacts field names, not free text), what the
       default logger and the access log record (query strings), `logging.redact`, secrets declared in `secrets`, limits, development
-      mode off. Written after the `kernel` item so that it names its real configuration keys. Delivered: [`website/user/en/how-to/before-going-to-production.md`](../website/user/en/how-to/before-going-to-production.md), reviewed against the code by `security-reviewer` and `dx-reviewer`; English only for now (`website/user/fr/how-to` does not yet mirror every page).
+      mode off. Written after the `kernel` item so that it names its real configuration keys. Delivered: [`website/user/en/guide/make-it-serious/before-going-to-production.md`](../website/user/en/guide/make-it-serious/before-going-to-production.md), reviewed against the code by `security-reviewer` and `dx-reviewer`; English only for now (`website/user/fr/how-to` does not yet mirror every page).
 
 - [x] Examples: comment width and output placement (owner request, 2026-11-12). A task `check-examples` (run by the
       `docs-checks` and static-check jobs of `ci.yml`) fails on a line longer than 80 characters that holds a comment
@@ -302,7 +302,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       below 500 (content over the limit, for example) is logged at `warning`. Make the two consistent: log these answers through the same logger,
       with the method, the path without the query and the violation codes, never the values (OQ-111, safe content).
       Choose the severity in line with the guard, test it first, and update
-      `website/user/en/how-to/map-domain-errors-to-problem-details.md` ("The 422 of the inputs", "Where the guard logs").
+      `website/user/en/guide/make-it-serious/map-domain-errors-to-problem-details.md` ("The 422 of the inputs", "Where the guard logs").
 - [x] `openapi`: OpenAPI 3.1 assembly, served endpoint, export, contract diff. **Also (owner answers on OQ-129,
       2026-11-14):** routes are always named explicitly by the user (`kernel` refuses a route without `name`; no
       default name), `operationId` is that name; an optional request body (`content_optional`); a shared HTTP status
@@ -385,7 +385,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       Linux within the cgroup CPU quota of a container when one is set (or documented as a limit); `hecate serve`
       without `--workers` reads `server.workers`; the generated `config/development.lua` and `config/test.lua` set
       `server.workers = 1`. Then update the pages that state today's default of 1: `website/user/en/how-to/
-      {multi-process-deployment, before-going-to-production}.md` and `website/user/en/explanation/multi-process-serving.md`.
+      {multi-process-deployment, before-going-to-production}.md` and `website/user/en/guide/ship-it/multi-process-serving.md`.
       **Also (OQ-121):** `gen-meta`, the LuaLS `---@meta` files generated from schemas, as a `tools/` task and through
       the CLI (file layout, naming and when it runs decided with the item).
       **Also (from the `doc` item, owner decisions of 2026-11-18):** `hecate doc build` (one site per audience, OQ-144; by
@@ -443,7 +443,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] `kernel`, `config`: shipped CORS filter configured by keys (OQ-136, owner direction of 2026-11-15): a global
       filter driven by `cors.*` configuration keys, settable from the environment of a container; tests first
       (preflight, credentials, refused combinations); how-to `filters` and the configuration reference updated.
-- [ ] Website: Diátaxis structure, English source, French locale enabled, MDN-like
+- [x] Website: Diátaxis structure, English source, French locale enabled, MDN-like
       theme, getting-started tutorial, reference generated from annotations, built by
       `hecate doc` (ADR 0012, after OQ-11). Pages may be drafted as Markdown earlier.
       The getting-started tutorial ("Your first API", documentation.md) walks through `examples/hello`, verbatim
@@ -458,7 +458,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `unicode-data`, `doc`, the error codes and the configuration keys), and translate the French mirror of the two
       maintainer pages if the owner wants the maintainer site in French (today it falls back to English).
       **Also carries the French mirror of `http` (Phase 2 item, pull request 52):** translate the six English pages
-      `website/user/en/explanation/http-model.md` and `website/user/en/how-to/{serve-http, stream-http-content, use-the-http-client,
+      `website/user/en/guide/down-to-the-network/http-model.md` and `website/user/en/how-to/{serve-http, stream-http-content, use-the-http-client,
       http-limits-timeouts-and-tls, handle-forms-and-multipart}.md` (terminology in `website/user/fr/glossary-terms.md`: add *origin*,
       *head*, *persistent connection*, *pipelining*, *lease*, *grace period*, *action*), stamp their `source_revision`, and check
       that the generated `http` reference (added to `DEFAULT_PACKAGES`) builds in both locales with `--strict`.
