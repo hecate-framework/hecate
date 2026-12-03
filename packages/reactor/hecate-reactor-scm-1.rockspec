@@ -15,7 +15,6 @@ description = {
 dependencies = {
   "lua >= 5.5, < 5.6",
   "hecate-core",
-  "luv >= 1.53.0, < 1.54",
 }
 
 build = {

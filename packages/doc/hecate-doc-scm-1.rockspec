@@ -40,7 +40,6 @@ build = {
     ["hecate.doc.internal.project_documentation"] = "src/hecate/doc/internal/project_documentation.lua",
     ["hecate.doc.internal.renamed_options"] = "src/hecate/doc/internal/renamed_options.lua",
     ["hecate.doc.internal.safe_write"] = "src/hecate/doc/internal/safe_write.lua",
-    ["hecate.doc.internal.sandbox"] = "src/hecate/doc/internal/sandbox.lua",
     ["hecate.doc.internal.text"] = "src/hecate/doc/internal/text.lua",
     ["hecate.doc.licences"] = "src/hecate/doc/licences.lua",
     ["hecate.doc.luals"] = "src/hecate/doc/luals.lua",

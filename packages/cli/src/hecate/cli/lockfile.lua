@@ -6,7 +6,7 @@ global <const> require, load, type, tostring, ipairs, pairs, table, error, strin
 
 local core = require("hecate.core")
 local schema = require("hecate.schema")
-local sandbox = require("hecate.cli.internal.sandbox")
+local sandbox = require("hecate.core.sandbox")
 local constraint = require("hecate.cli.constraint")
 local lua_text = require("hecate.cli.internal.lua_text")
 

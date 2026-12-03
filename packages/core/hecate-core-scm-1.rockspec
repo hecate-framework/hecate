@@ -30,6 +30,7 @@ build = {
     ["hecate.core.internal.validate"] = "src/hecate/core/internal/validate.lua",
     ["hecate.core.introspection"] = "src/hecate/core/introspection.lua",
     ["hecate.core.problem"] = "src/hecate/core/problem.lua",
+    ["hecate.core.sandbox"] = "src/hecate/core/sandbox.lua",
     ["hecate.core.status"] = "src/hecate/core/status.lua",
     ["hecate.core.trait"] = "src/hecate/core/trait.lua",
     ["hecate.core.value_class"] = "src/hecate/core/value_class.lua",

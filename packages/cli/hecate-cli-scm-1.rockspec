@@ -59,7 +59,6 @@ build = {
     ["hecate.cli.internal.manifest_change"] = "src/hecate/cli/internal/manifest_change.lua",
     ["hecate.cli.internal.project_environment"] = "src/hecate/cli/internal/project_environment.lua",
     ["hecate.cli.internal.project_process"] = "src/hecate/cli/internal/project_process.lua",
-    ["hecate.cli.internal.sandbox"] = "src/hecate/cli/internal/sandbox.lua",
     ["hecate.cli.lockfile"] = "src/hecate/cli/lockfile.lua",
     ["hecate.cli.luarocks"] = "src/hecate/cli/luarocks.lua",
     ["hecate.cli.main"] = "src/hecate/cli/main.lua",
