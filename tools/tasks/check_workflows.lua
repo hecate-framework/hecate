@@ -5,6 +5,12 @@
 -- the setup action `packages/actions/setup/action.yml`, through a scratch workflow that uses it as a local action (actionlint
 -- reads the metadata of a local action and checks the inputs). Needs network access to github.com on first use.
 -- Linux-x64, macOS-arm64 and Windows-x64 only; any other host gets an explicit error (use an `actionlint` on PATH instead).
+-- ShellCheck ignores a `# shellcheck disable=` directive on the first line of a `run:` script as actionlint feeds it,
+-- and a directive further down covers one command only; these notes are intentional in our scripts, so they are
+-- ignored for every workflow: SC2086 (package and option lists are split on purpose), SC2129 (one redirection per
+-- output line keeps `>> "$GITHUB_OUTPUT"` readable), SC2012 (`ls` on plain asset names).
+local IGNORED_NOTES = "shellcheck reported issue in this script: SC(2086|2129|2012):"
+
 local util = require("lib.util")
 
 local VERSION = "1.7.7"
@@ -131,7 +137,7 @@ return {
         if name:match("%.ya?ml$") then files[#files + 1] = util.quote(spec[1] .. "/.github/workflows/" .. name) end
       end
       report[#report + 1] = ("%s: %d files"):format(spec[2], #files)
-      local text, passed = util.capture(("%s -no-color %s 2>&1"):format(command, table.concat(files, " ")))
+      local text, passed = util.capture(("%s -no-color -ignore %s %s 2>&1"):format(command, util.quote(IGNORED_NOTES), table.concat(files, " ")))
       if not passed then problems[#problems + 1] = spec[2] .. ":\n" .. text end
     end
     util.remove_tree(scratch)

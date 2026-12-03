@@ -55,7 +55,6 @@ jobs:
       - name: Affected packages
         id: affected
         run: |
-          # shellcheck disable=SC2086 # $packages is a space-separated list, split on purpose
           set -eo pipefail
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             base="origin/$GITHUB_BASE_REF"
@@ -554,7 +553,6 @@ jobs:
         env:
           PACKAGES: ${{ needs.plan.outputs.packages }}
         run: |
-          # shellcheck disable=SC2086 # $PACKAGES is a space-separated list, split on purpose
           set -e
           for task in check-versions check-rockspecs check-package-structure check-docs-examples check-examples check-licenses check-vendored check-lua-constructs check-boundaries check-glossary check-annotations check-adr-index check-docker check-workflows format-check typecheck; do
             echo "::group::$task"
@@ -593,7 +591,6 @@ jobs:
           # of `doc` is missing: it is built whenever `doc` is affected (an example's docs/ affects `doc`).
           HECATE_REQUIRE_DOC_NATIVE: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && '1' || '' }}
         run: |
-          # shellcheck disable=SC2086 # $PACKAGES is a space-separated list, split on purpose
           set -e
           echo "::group::test"
           lua tools/run.lua test tools $PACKAGES
