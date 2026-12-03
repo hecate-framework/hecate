@@ -67,7 +67,9 @@ reactor.run(function()
   })
   print(export.code, export.signal)
   -- Prints: 0	0
-  print(("stdout: %s | stderr: %s"):format(export.stdout:gsub("\n$", ""), export.stderr:gsub("\n$", "")))
+
+  -- (Windows ends its lines with "\r\n": strip both.)
+  print(("stdout: %s | stderr: %s"):format(export.stdout:gsub("\r?\n$", ""), export.stderr:gsub("\r?\n$", "")))
   -- Prints: stdout: 9780441172719,Dune | stderr: 1 book
 
   -- A program that exits with an error code is not an error of the call: the
