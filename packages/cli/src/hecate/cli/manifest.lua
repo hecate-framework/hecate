@@ -4,7 +4,7 @@ global <const> require, load, type, tostring, ipairs, pairs, table, error, pcall
 
 local core = require("hecate.core")
 local schema = require("hecate.schema")
-local sandbox = require("hecate.cli.internal.sandbox")
+local sandbox = require("hecate.core.sandbox")
 local constraint = require("hecate.cli.constraint")
 
 ---@class hecate.cli.ManifestContract
