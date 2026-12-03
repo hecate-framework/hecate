@@ -4,8 +4,8 @@
 - roadmap_item: `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (workflow validation task with actionlint; French pages)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T15:54:16Z
-- last_update: 2026-12-03T14:24:16Z
+- lock_until: 2026-12-03T20:11:06Z
+- last_update: 2026-12-03T18:41:06Z
 
 ## Done
 
