@@ -141,7 +141,7 @@ jobs:
       - name: Documentation checks
         run: |
           set -e
-          for task in check-adr-index check-docs-examples check-examples check-package-structure; do
+          for task in check-adr-index check-docs-examples check-examples check-package-structure check-translations; do
             echo "::group::$task"
             lua tools/run.lua "$task"
             echo "::endgroup::"
@@ -603,6 +603,12 @@ jobs:
             *" kernel "*)
               echo "::group::test examples/hello"
               lua tools/run.lua test examples/hello
+              echo "::endgroup::"
+              # The bookshelf projects of the guide (one directory per stage, `examples/bookshelf-*`) run on the same
+              # condition: a stage added for the guide is tested without editing this file.
+              BOOKSHELF=$(echo examples/bookshelf-*)
+              echo "::group::test $BOOKSHELF"
+              lua tools/run.lua test $BOOKSHELF
               echo "::endgroup::"
               ;;
             *" doc "*)

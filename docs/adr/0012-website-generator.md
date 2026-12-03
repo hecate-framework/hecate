@@ -4,7 +4,7 @@
 - **Date:** 2026-10-11
 - **Packages:** doc, website, cli
 - **Deciders:** project owner (accepted by the project owner, 2026-10-19)
-- **Amended:** 2026-11-19 by the owner, in place, status unchanged (see "Amendment of 2026-11-19")
+- **Amended:** 2026-11-19 and 2026-12-01 by the owner, in place, status unchanged (see "Amendment of 2026-11-19" and "Amendment of 2026-12-01")
 - **Related:** [documentation.md](../architecture/documentation.md), [ADR 0022](0022-doc-dependencies.md), OQ-11 (resolved: [report](../spikes/OQ-11-doc-tooling.md))
 
 ## Context
@@ -154,3 +154,17 @@ in this ADR; the follow-up questions are OQ-33 to OQ-40.
 
 Website build in CI with `hecate doc`; broken-link check; translation-status report;
 visual review of rendered samples by the owner (done on the first slice, 2026-10-13).
+
+### Amendment of 2026-12-01 by the owner
+
+Amended by the project owner on 2026-12-01, in place; the status stays Accepted. The documentation of the user site
+is no longer split into Tutorials, How-to guides and Explanation (the Diátaxis sections). It is one **Guide** that
+follows the questions a learner asks, in the order they arise, in seven parts: discover, start, make it serious,
+handle real traffic, ship it, concurrency and processes, down to the network. The Reference (generated, plus the
+hand-written pages) and the Glossary stay. A guide page explains the concepts it needs, illustrates them, and solves
+the reader's problem with code that continues one running example. The plan and the page rules are in
+[`docs/plans/user-documentation-rewrite.md`](../plans/user-documentation-rewrite.md). The generator is unchanged: the
+parts are directories of the content tree, ordered by the `order` of their `index.md`.
+
+The pages no longer state which hecate and Lua versions they cover (only one version exists; the documentation will
+be versioned as a whole). The generator keeps its optional `hecate` and `lua` front matter keys.

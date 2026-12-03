@@ -6,7 +6,7 @@
   },
   "workspace": {
     "library": [],
-    "ignoreDir": [".hecate", "spikes", "website", "node_modules"],
+    "ignoreDir": [".hecate", "spikes", "website", "node_modules", "examples/bookshelf-*"],
     "checkThirdParty": false
   },
   "diagnostics": {
