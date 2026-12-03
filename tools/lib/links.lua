@@ -1,12 +1,53 @@
 -- Internal Markdown link checking (pure functions; file access is injected).
 local M = {}
 
---- GitHub-style heading slug.
+--- Lower case of one code point, for the scripts of the site (ASCII, Latin-1 Supplement, Latin Extended-A, Greek and
+--- Cyrillic basic ranges): the generator lowercases every character.
+---@param code integer
+---@return integer
+local function lower_code(code)
+  if code >= 0x41 and code <= 0x5A then return code + 32 end
+  if (code >= 0xC0 and code <= 0xDE and code ~= 0xD7) then return code + 32 end
+  if code >= 0x100 and code <= 0x17F and code ~= 0x130 and code ~= 0x138 and code ~= 0x149 and code ~= 0x178 then
+    if (code >= 0x139 and code <= 0x148) or (code >= 0x179 and code <= 0x17E) then
+      if code % 2 == 1 then return code + 1 end
+      return code
+    end
+    if code % 2 == 0 then return code + 1 end
+    return code
+  end
+  if code == 0x178 then return 0xFF end
+  if code >= 0x391 and code <= 0x3A9 then return code + 32 end
+  if code >= 0x410 and code <= 0x42F then return code + 32 end
+  if code >= 0x400 and code <= 0x40F then return code + 80 end
+  return code
+end
+
+--- Heading slug, as the generator computes it (`slug` in `packages/doc/native/src/lib.rs`): lower case, control
+--- characters dropped, white space (including the no-break spaces) turned into `-`, ASCII punctuation other than `-` and
+--- `_` dropped, letters of any script kept, runs of `-` collapsed, leading and trailing `-` trimmed, `section` when
+--- nothing is left.
 ---@param heading string
 ---@return string
 function M.slug(heading)
-  local s = heading:lower():gsub("`", ""):gsub("[^%w%s_%-]", ""):gsub("%s", "-")
-  return s
+  local out = {}
+  local valid = utf8.len(heading)
+  if not valid then return (heading:lower():gsub("`", ""):gsub("[^%w%s_%-]", ""):gsub("%s", "-")) end
+  for _, code in utf8.codes(heading) do
+    code = lower_code(code)
+    if code < 0x20 or (code >= 0x7F and code <= 0x9F) then
+      -- control character: dropped
+    elseif code == 0x20 or code == 0xA0 or code == 0x202F or code == 0x2009 or code == 0x3000 or (code >= 0x2000 and code <= 0x200A) then
+      out[#out + 1] = "-"
+    elseif code == 0x2D or code == 0x5F or code >= 0x80 then
+      out[#out + 1] = utf8.char(code)
+    elseif (code >= 0x30 and code <= 0x39) or (code >= 0x61 and code <= 0x7A) then
+      out[#out + 1] = string.char(code)
+    end
+  end
+  local slug = table.concat(out):gsub("%-+", "-"):gsub("^%-", ""):gsub("%-$", "")
+  if slug == "" then return "section" end
+  return slug
 end
 
 --- Returns the set of anchors defined by the headings of a Markdown text (a trailing `{#id}`
@@ -66,9 +107,10 @@ function M.is_ungenerated_reference(target, exists)
   local base = target:match("^(website/[^/]+/[^/]+/reference/[^/]+)/")
   if base ~= nil then return not exists(base) end
   -- The generated documents of the maintainer site (`gen-maintainer-docs`, git-ignored).
-  if target:find("^website/maintainer/en/architecture/") or target:find("^website/maintainer/en/adr/")
-    or target:find("^website/maintainer/en/reviews/") or target == "website/maintainer/en/roadmap.md"
-    or target == "website/maintainer/en/open-questions.md" then
+  -- Written for any locale: a translated page links to them, and the site falls back to the English page.
+  local locale_page = target:match("^website/maintainer/[^/]+/(.+)$")
+  if locale_page ~= nil and (locale_page:find("^architecture/") or locale_page:find("^adr/") or locale_page:find("^reviews/")
+    or locale_page == "roadmap.md" or locale_page == "open-questions.md") then
     return not exists(target)
   end
   local page = target:match("^website/[^/]+/[^/]+/reference/([^/]+%.md)$")

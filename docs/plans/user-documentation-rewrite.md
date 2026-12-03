@@ -1,6 +1,6 @@
 # Plan: rewrite the documentation as a learning path
 
-Status: **approved by the owner (2026-12-01), in progress.** Stages A, B and C are done; the pilot is waiting for the owner's review before stage D. The owner's answers
+Status: **approved by the owner (2026-12-01), in progress.** All stages are done (A to F). The owner approved the pilot on 2026-12-02 and asked for the rest. The owner's answers
 are recorded in section 6.
 
 Origin: the owner's review of the website (pull request 240, 2026-12-01). The findings, in short: the home page does
@@ -193,3 +193,9 @@ are the checkpoints.
   of the rewritten and stale pages are removed (fallback to English). Known limits: the scaffold's comments are
   rewrapped to 80 characters in the example (`check-examples`), so the generated files differ from the tutorial only
   there; `hecate install` output is not quoted; contract tests are described as planned.
+- **D. Parts 3 to 7: done.** Every part is written to the page rules; new tested projects `bookshelf-configured`,
+  `-structured`, `-traffic`, `-shipped`, `-concurrent`, `-network`; `typecheck` checks each project in its own workspace.
+- **E. Maintainer site: done**, with the hand-written pages of the reference.
+- **F. French: done.** Every guide page, the reference pages and the maintainer pages are translated against the final
+  English; `check-translations` passes. The titles used as link text between French pages were chosen by different
+  translators: harmonise them when a page is next edited.
