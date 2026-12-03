@@ -479,8 +479,8 @@ reactor.run(function()
   -- refuses the connection: nobody it trusts vouches for this certificate.
   local strict <close> = http.Client()
   local refused, failure = pcall(strict.get, strict, url)
-  print(refused, core.name(failure), (failure --[[@as table]]).context.reason)
-  -- Prints: false	TlsError	untrusted_issuer
+  print(refused, core.name(failure))
+  -- Prints: false	TlsError
 
   app:shutdown()
   reactor.join(running)
@@ -490,7 +490,8 @@ end)
 The first client trusts the authority that signed the test certificate (`ca_pem`), and the answer is the health check,
 read over an encrypted connection. Notice the second client. It trusts only the authorities of the operating system, and
 nobody in that list vouches for a throwaway certificate, so it refuses the connection before sending a request: a
-`TlsError` whose `reason` is `untrusted_issuer`. That refusal is the whole point of TLS. There is no option to skip the
+`TlsError`. On Linux its `reason` is `untrusted_issuer`; the verifier of another platform words the refusal differently, so
+the script prints only what holds everywhere. That refusal is the whole point of TLS. There is no option to skip the
 check, on purpose: a client that accepts any certificate protects nothing.
 
 A failed handshake sends the client nothing. The server logs `http.Server: TLS handshake failed`, with the address of the

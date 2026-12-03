@@ -494,8 +494,8 @@ reactor.run(function()
   -- refuses the connection: nobody it trusts vouches for this certificate.
   local strict <close> = http.Client()
   local refused, failure = pcall(strict.get, strict, url)
-  print(refused, core.name(failure), (failure --[[@as table]]).context.reason)
-  -- Prints: false	TlsError	untrusted_issuer
+  print(refused, core.name(failure))
+  -- Prints: false	TlsError
 
   app:shutdown()
   reactor.join(running)
@@ -505,7 +505,8 @@ end)
 Le premier client fait confiance à l’autorité qui a signé le certificat de test (`ca_pem`), et la réponse est la sonde
 de santé, lue sur une connexion chiffrée. Remarquez le second client. Il ne fait confiance qu’aux autorités du système
 d’exploitation, et personne dans cette liste ne se porte garant d’un certificat jetable, donc il refuse la connexion
-avant d’envoyer une requête : une `TlsError` dont la `reason` est `untrusted_issuer`. Ce refus est tout l’intérêt de
+avant d’envoyer une requête : une `TlsError`. Sous Linux sa `reason` est `untrusted_issuer` ; le vérificateur d’une autre plateforme formule le refus
+autrement, donc le script n’affiche que ce qui vaut partout. Ce refus est tout l’intérêt de
 TLS. Il n’y a pas d’option pour ignorer la vérification, exprès : un client qui accepte n’importe quel certificat ne
 protège rien.
 

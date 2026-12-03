@@ -57,8 +57,8 @@ reactor.run(function()
   -- refuses the connection: nobody it trusts vouches for this certificate.
   local strict <close> = http.Client()
   local refused, failure = pcall(strict.get, strict, url)
-  print(refused, core.name(failure), (failure --[[@as table]]).context.reason)
-  -- Prints: false	TlsError	untrusted_issuer
+  print(refused, core.name(failure))
+  -- Prints: false	TlsError
 
   app:shutdown()
   reactor.join(running)
