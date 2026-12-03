@@ -289,8 +289,12 @@ reactor.run(function()
     -- done
   end
 
+  -- Which client connects first is not specified, so the two answers are
+  -- sorted before they are printed.
   local first, second = reactor.join(readers[1], readers[2])
-  print((first:gsub("\n$", "")), (second:gsub("\n$", "")))
+  local answers = { (first:gsub("\n$", "")), (second:gsub("\n$", "")) }
+  table.sort(answers)
+  print(answers[1], answers[2])
   -- Prints: worker: reader 1 served	worker: reader 2 served
 
   peer:close()
