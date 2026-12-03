@@ -41,7 +41,11 @@ is reviewed with the code (the environment file is the committed layer of one *e
   ([ADR 0009](../adr/0009-project-manifest.md)): no `require`, no `os`, no `io`, no globals. It is trusted code (it is part of
   the project) and runs under the shared guard of `hecate.core.sandbox` (an instruction limit and a limit on memory growth), so
   a file that loops forever ends the boot with a `ConfigurationError`; the guard protects against accidents, not against hostile
-  files (a single call into C, such as `("x"):rep(1e10)`, cannot be interrupted).
+  files (a single call into C, such as `("x"):rep(1e10)`, cannot be interrupted). The defaults are 1,000,000 instructions and
+  16 MiB of memory growth for each file, far above a file of a few hundred lines; the `evaluation_limits` option
+  (`{ instructions = n, kilobytes = n }`, positive integers, each key optional) replaces them for an application whose file is
+  heavy on purpose. The memory figure is the growth of the whole Lua heap during the evaluation, garbage not yet collected
+  included, so a file close to the limit may pass on one boot and fail on another; leave a wide margin.
 - `default.lua` may be absent (it counts as an empty table). `<environment>.lua` may be absent only when the environment was not
   chosen explicitly (below); a missing file for an explicit environment is an error, so that a typo in the name never falls back
   silently.

@@ -241,4 +241,36 @@ function T:test_a_file_that_loops_is_a_configuration_error()
   self:assert_true(tostring(err):find("instruction limit", 1, true) ~= nil, tostring(err))
 end
 
+local HEAVY = "local n = 0 for i = 1, 1000000 do n = n + 1 end return { name = 'heavy' }"
+
+function T:test_evaluation_limits_can_be_raised_for_a_heavy_file()
+  local err = fixture.failure({ files = { ["config/default.lua"] = HEAVY } })
+  self:assert_true(tostring(err):find("instruction limit", 1, true) ~= nil, tostring(err))
+  local configuration = fixture.load({ files = { ["config/default.lua"] = HEAVY },
+    options = { evaluation_limits = { instructions = 100000000 } } })
+  self:assert_equal("heavy", configuration:get("name"))
+end
+
+function T:test_evaluation_limits_can_be_lowered()
+  local source = "local n = 0 for i = 1, 10000 do n = n + 1 end return { name = 'small' }"
+  self:assert_equal("small", fixture.load({ files = { ["config/default.lua"] = source } }):get("name"))
+  local err = fixture.failure({ files = { ["config/default.lua"] = source }, options = { evaluation_limits = { instructions = 5000 } } })
+  self:assert_equal("hecate.core.ConfigurationError", err.code)
+  self:assert_true(tostring(err):find("instruction limit", 1, true) ~= nil, tostring(err))
+end
+
+function T:test_evaluation_limits_that_are_not_valid_are_refused()
+  local function refused(limits, fragment)
+    local err = fixture.failure({ options = { evaluation_limits = limits } })
+    self:assert_equal("hecate.core.ArgumentError", err.code)
+    self:assert_true(tostring(err):find(fragment, 1, true) ~= nil, tostring(err))
+  end
+  refused("many", "evaluation_limits must be a table")
+  refused({ speed = 1 }, "unknown key speed")
+  refused({ instructions = 0 }, "instructions must be a positive integer")
+  refused({ instructions = 1.5 }, "instructions must be a positive integer")
+  refused({ kilobytes = "16" }, "kilobytes must be a positive integer")
+  refused({ kilobytes = -1 }, "kilobytes must be a positive integer")
+end
+
 return T
