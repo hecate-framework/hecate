@@ -550,7 +550,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       the executable. Give `reactor.spawn` a Windows job object with kill-on-close (the `own_group` option has no effect on
       Windows today), make the supervisor of `serve.lua` use it, and delete the `taskkill /T` workaround of
       `tools/tests/cli_e2e_test.lua`. Test on the Windows runner.
-- [ ] `cli`, `test`: the tests of `serve.lua` (`serve_test.lua`) order events with real sleeps of 0.02 to 0.05 seconds, which
+- [x] `cli`, `test`: the tests of `serve.lua` (`serve_test.lua`) order events with real sleeps of 0.02 to 0.05 seconds, which
       can flake on a loaded runner; drive them with the virtual clock of `hecate.test` and with signals and events (a
       `wait_until`), as the testing documentation and ADR 0008 require.
 - [ ] `cli`, `tools`, before the first release: pin the macOS deployment target of `build-cli` (`MACOSX_DEPLOYMENT_TARGET`,
