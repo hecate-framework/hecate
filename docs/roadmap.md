@@ -540,6 +540,9 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       French pages that the pages of the `cli` item link to and that exist in English only (`configure-an-application`,
       `serve-and-export-the-contract`, `multi-process-deployment`, `before-going-to-production`, `theme-tokens`,
       `reference/configuration-keys`): translate them, then replace the plain text of the French `cli` pages by links.
+      Delivered in pull request 251: the task `check-workflows` (actionlint, run in CI) and the French pages (the website rewrite of
+      pull request 240 brought its own French guide, which replaced the five pages and the plain-text links). Remaining: the next
+      paragraph.
       Also (owner, 2026-12-01, OQ-153): `hecate install` compiles the rocks that need it (for example `luv`, a source rock
       built with CMake): the executable carries the Lua headers and the libraries it needs and a C toolchain is the only
       prerequisite; verify it on the three platforms (ADR 0029 left it unchecked) and give a clear error naming the missing

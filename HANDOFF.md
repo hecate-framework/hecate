@@ -19,10 +19,8 @@
 
 ## Next steps
 
-0. Waiting for CI: the 7 shellcheck notes are silenced with `# shellcheck disable=` directives (with reasons) in ci.yml and release.yml; no task change (the earlier idea of `-shellcheck=` was dropped).
-
-1. Check CI of the new `check-workflows` step and of the website.
-2. Then tick the roadmap item, delete HANDOFF.md, mark the PR ready, ask the owner for review.
+1. CI of f47f4d0 is green on the three platforms (macOS re-run after a runner-capacity cancellation).
+2. Remaining part of the roadmap item (OQ-153): `hecate install` compiles the rocks that need it (`luv` via CMake): the executable carries the Lua headers and libraries; verify on three platforms; clear error naming the missing compiler. Start from the `cli` specification and ADR 0029. Then tick the item, delete HANDOFF.md, mark the PR ready, ask the owner for review.
 
 ## Decisions taken (and where they are recorded)
 
