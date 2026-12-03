@@ -1,7 +1,7 @@
 ---
 description: Exécuter un autre programme depuis un processus hecate jusqu’à sa fin ou le garder en vie, lui parler par un tube de messages, lui transférer une connexion ouverte, et connaître les primitives sur lesquelles repose le service multiprocessus - spawn, run_process, Peer, transfert, reuseport et signaux.
 order: 5
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_revision: ff2134a49e893c962e03f46068a000e3475251b4
 ---
 
 # Lancer des processus et transmettre des connexions
