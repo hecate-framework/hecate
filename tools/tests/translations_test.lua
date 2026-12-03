@@ -33,7 +33,7 @@ function T:test_stamping_replaces_the_former_stamp_and_keeps_the_rest()
   local text = "---\ndescription: d\norder: 2\nsource_revision: abc\n---\n# T\n"
   local stamped = translations.stamp(text, "0123")
   self:assert_equal("---\ndescription: d\norder: 2\nsource_hash: 0123\n---\n# T\n", stamped)
-  self:assert_equal(stamped, translations.stamp(stamped, "0123"), "stamping twice changes nothing")
+  self:assert_equal(stamped, translations.stamp(assert(stamped), "0123"), "stamping twice changes nothing")
   self:assert_equal("---\ndescription: d\nsource_hash: 9\n---\nbody", translations.stamp("---\ndescription: d\nsource_hash: 1\n---\nbody", "9"))
   self:assert_nil(translations.stamp("# no front matter\n", "0123"))
 end
