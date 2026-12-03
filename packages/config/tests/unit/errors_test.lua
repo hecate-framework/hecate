@@ -243,6 +243,19 @@ end
 
 local HEAVY = "local n = 0 for i = 1, 1000000 do n = n + 1 end return { name = 'heavy' }"
 
+function T:test_a_file_stopped_by_a_limit_names_the_option_that_raises_it()
+  local err = fixture.failure({ files = { ["config/default.lua"] = "while true do end" } })
+  local text = tostring(err)
+  self:assert_true(text:find("evaluation_limits", 1, true) ~= nil, text)
+  self:assert_true(text:find("1000000", 1, true) ~= nil, "the limit in force is in the message: " .. text)
+  local lowered = fixture.failure({ files = { ["config/default.lua"] = "while true do end" },
+    options = { evaluation_limits = { instructions = 5000 } } })
+  self:assert_true(tostring(lowered):find("5000", 1, true) ~= nil, tostring(lowered))
+  -- An error of the file itself is not about the limits and does not mention them.
+  local plain = fixture.failure({ files = { ["config/default.lua"] = "error('boom', 0)" } })
+  self:assert_nil(tostring(plain):find("evaluation_limits", 1, true))
+end
+
 function T:test_evaluation_limits_can_be_raised_for_a_heavy_file()
   local err = fixture.failure({ files = { ["config/default.lua"] = HEAVY } })
   self:assert_true(tostring(err):find("instruction limit", 1, true) ~= nil, tostring(err))

@@ -256,7 +256,15 @@ local function evaluate(path, text, limits)
   end
   local ok, result = sandbox.run(chunk, limits)
   if not ok then
-    error(configuration_error(("%s: raised an error: %s"):format(path, tostring(result)), { file = path }), 0)
+    local reason = tostring(result)
+    -- A file stopped by the guard is not a mistake of the file alone: say which limit it met and how to raise it.
+    if reason == "instruction limit" or reason == "memory limit" then
+      local key, value = "instructions", (limits and limits.instructions) or sandbox.INSTRUCTIONS
+      if reason == "memory limit" then key, value = "kilobytes", (limits and limits.kilobytes) or sandbox.KILOBYTES end
+      reason = ("%s (%s = %s; if this file is heavy on purpose, raise it with the option `evaluation_limits` of `config.load`)")
+        :format(reason, key, tostring(math.tointeger(value) or value))
+    end
+    error(configuration_error(("%s: raised an error: %s"):format(path, reason), { file = path }), 0)
   end
   if type(result) ~= "table" or getmetatable(result) ~= nil then
     error(configuration_error(("%s: must return a table, got %s"):format(path, type(result)), { file = path }), 0)

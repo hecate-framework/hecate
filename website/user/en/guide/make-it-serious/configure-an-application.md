@@ -197,7 +197,8 @@ word (letters, digits and `_`, starting with a letter), so it cannot point outsi
 Three rules about the files, each one a trap avoided:
 
 - A file is evaluated in an empty environment: it has no `require`, no `os`, no `io`. It describes data, and cannot
-  compute a password from the machine.
+  compute a password from the machine. It also runs under a limit on the work it may do, which only a file that loops
+  by mistake meets: see [A file that is heavy on purpose](#a-file-that-is-heavy-on-purpose).
 - Tables merge key by key, but **an array is replaced, never merged**. If `default.lua` lists three allowed origins and
   `production.lua` lists one, production has one. Merging lists is a source of surprises nobody can read back.
 - A layer cannot remove a key. To turn something off, declare a key that says so.
@@ -567,3 +568,32 @@ any other type. The members of a map and the items of an array cannot be named b
 objects is configured by files only. The path of a secret file named by `<NAME>_FILE` that cannot be read is an error,
 never ignored, while a missing file in `secrets_directory` is simply no secret. A secret file is read whole, with no
 size limit and no check of its permissions: the path is the operator's.
+
+### A file that is heavy on purpose
+
+A configuration file runs under a limit, so that a mistake such as `while true do end` stops the boot instead of hanging
+it. The limit is on the **instructions** the file runs (1,000,000 by default) and on the **growth of memory** while it
+runs (16 MiB by default). A file of a few hundred lines needs a few thousand instructions, so a normal file never meets
+the limit. A file that does is stopped, and the boot fails with the limit in force and the way to change it:
+
+```text
+config.load: config/production.lua: raised an error: instruction limit (instructions = 1000000; if this file is heavy on purpose, raise it with the option `evaluation_limits` of `config.load`)
+```
+
+If the file really is heavy, say a long table that it builds with a loop, raise the limit where the application loads its
+configuration, in the call to `hecate.load_configuration` (or to `config.load`):
+
+```lua
+local configuration = hecate.load_configuration({
+  properties = settings.properties,
+  evaluation_limits = { instructions = 20000000, kilobytes = 64 * 1024 },
+})
+```
+
+Both keys are optional, and each takes a positive integer. A key that you leave out keeps its default. A value that is
+not a positive integer, or a key that is not one of the two, is refused when the function is called.
+
+Two things to keep in mind. The memory figure is the growth of the whole Lua heap while the file runs, garbage that is not
+yet collected included, so a file close to the limit may pass on one boot and fail on another: leave a wide margin. And the
+limit protects against mistakes, not against a hostile file: a single call into C that allocates a lot, such as
+`("x"):rep(1e10)`, cannot be interrupted.
