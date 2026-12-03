@@ -16,10 +16,20 @@ function T:set_up()
   self.root = assert(util.make_temp_dir(".hecate/tmp", "release-test"))
   write(self.root .. "/VERSION", "0.1.0\n")
   write(self.root .. "/CHANGELOG.md", GOOD)
+  write(self.root .. "/website/user/en/reference/compatibility.md", "| Hecate | Lua |\n|---|---|\n| 0.x | 5.5 |\n")
   write(self.root .. "/docs/adr/README.md", "| [0011](0011-x.md) | ORM follows Data Mapper | Proposed |\n| [0001](0001-x.md) | Lua | Accepted |\n")
 end
 
 function T:tear_down() util.remove_tree(self.root) end
+
+function T:test_the_compatibility_page_needs_a_row_naming_the_lua_line()
+  self:assert_equal(0, #task.compatibility_problems("| 0.x | 5.5 |\n", "0.4.2rc1", "5.5"))
+  self:assert_equal(1, #task.compatibility_problems("| 0.x | 5.4 |\n", "0.4.2", "5.5"))
+  self:assert_equal(1, #task.compatibility_problems("| 1.x | 5.5 |\n", "0.4.2", "5.5"))
+  write(self.root .. "/website/user/en/reference/compatibility.md", "nothing\n")
+  local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
+  self:assert_true(not report.ok)
+end
 
 function T:test_a_releasable_tree_passes()
   local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })

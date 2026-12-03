@@ -44,5 +44,6 @@ Hand-written pages:
   JSON Schema keyword it emits, the supported `format` values and the violation codes.
 - [Project documentation](project-documentation.md): the pages generated for a user project, the LuaLS meta files, the theme extension points and `llms.txt`.
 - [Theme tokens](theme-tokens.md): every custom property a project can override (colours in light and dark, highlighting, fonts, radii, spacing, sidebar width) and how to ship its own fonts.
+- [Compatibility](compatibility.md): the Lua lines, platforms and Hecate versions that work together.
 
 The [glossary](glossary.md) defines the vocabulary used everywhere.

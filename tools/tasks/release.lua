@@ -64,6 +64,24 @@ function M.changelog_problems(text, version)
   return problems
 end
 
+--- The problems of the compatibility page (`website/user/en/reference/compatibility.md`) for `version`: a table row
+--- for its major line (`0.x` for `0.4.2rc1`) that names the Lua line the changelog section states.
+---@param text string
+---@param version string
+---@param lua_line string  e.g. `5.5`
+---@return string[] problems
+function M.compatibility_problems(text, version, lua_line)
+  local major = version:match("^(%d+)%.")
+  for line in text:gmatch("[^\r\n]+") do
+    local first, rest = line:match("^|%s*([^|]-)%s*|(.*)$")
+    if first and major and first:match("^" .. major .. "%.[%dx]") then
+      if rest:find(lua_line, 1, true) then return {} end
+      return { ("the compatibility page row of %s does not name Lua %s"):format(first, lua_line) }
+    end
+  end
+  return { ("the compatibility page has no row for the %s.x line"):format(tostring(major)) }
+end
+
 --- The `Proposed` ADRs of an index (`docs/adr/README.md`).
 ---@param text string
 ---@return string[] rows  e.g. `0011 ORM follows Data Mapper + Unit of Work`
@@ -306,6 +324,13 @@ function M.run(ctx)
     problems[#problems + 1] = "CHANGELOG.md is missing"
   else
     for _, p in ipairs(M.changelog_problems(changelog, version)) do problems[#problems + 1] = p end
+  end
+  local matrix = read(ctx.root .. "/website/user/en/reference/compatibility.md")
+  if not matrix then
+    problems[#problems + 1] = "website/user/en/reference/compatibility.md is missing"
+  else
+    local lua_line = (changelog or ""):match("## %[" .. version:gsub("%p", "%%%0") .. "%][^\n]-Lua%s+(%d+%.%d+)") or "5.5"
+    for _, p in ipairs(M.compatibility_problems(matrix, version, lua_line)) do problems[#problems + 1] = p end
   end
   local proposed = M.proposed(read(ctx.root .. "/docs/adr/README.md") or "")
   return { ok = #problems == 0, problems = problems, data = { version = version, proposed = proposed } }

@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T05:40:00Z
-- last_update: 2026-12-03T04:10:00Z
+- lock_until: 2026-12-03T11:30:00Z
+- last_update: 2026-12-03T10:00:00Z
 
 ## Done
 
@@ -45,6 +45,8 @@
 - `cli-e2e.yml` verified: covered by `cli_e2e_test` in `ci.yml` on the three platforms (automation.md says so; no separate workflow). `docker.yml` and `website.yml` exist on main.
 
 - Task `release sbom` step 2 (`sbom.parse_cargo_lock`, `parse_vendored`: Rust crates and vendored C libs as `CONTAINS` packages, tests, automation.md, changelog). Lint, typecheck ok.
+
+- `release verify`: compatibility page (new, English) and its check (`release.compatibility_problems`, tests, automation.md, changelog). French page to translate with the `website` item's tooling when it lands on main.
 
 ## Next steps
 
