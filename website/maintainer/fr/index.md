@@ -1,6 +1,6 @@
 ---
 description: La documentation pour les personnes qui modifient hecate lui-même - comment le projet est organisé, où vivent ses spécifications, ses décisions, sa feuille de route, ses questions ouvertes et ses revues, comment la performance est mesurée, et comment commencer à contribuer.
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: e8ae8be8233b4227
 ---
 
 # hecate pour les mainteneurs

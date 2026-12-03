@@ -1,7 +1,7 @@
 ---
 description: Borner ce qu’un client peut faire retenir à votre serveur avec des limites et des délais, lire chaque valeur par défaut, et servir du HTTPS - ce qu’est un certificat, pourquoi un client lui fait confiance, et comment en donner un à l’étagère à livres.
 order: 1
-source_revision: d0b3fa10cb161c4bba0763af9d8a4e2537c7835f
+source_hash: df1dc548550ed392
 ---
 
 # Définir les limites, les délais et TLS du serveur HTTP

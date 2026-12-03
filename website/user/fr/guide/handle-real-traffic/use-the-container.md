@@ -1,7 +1,7 @@
 ---
 description: Laisser hecate.container construire et câbler les services de la bibliothèque - le client de recherche, son client HTTP, un audit par requête - choisir la durée de vie de chaque instance, faire découvrir les erreurs au démarrage plutôt qu’en production, fermer les services dans l’ordre, et remplacer l’un d’eux par un fake dans un test.
 order: 8
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 598d26ce7cfd09e8
 ---
 
 # Utiliser le conteneur

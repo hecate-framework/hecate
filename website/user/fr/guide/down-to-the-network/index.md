@@ -1,7 +1,7 @@
 ---
 description: Qu’y a-t-il en dessous ? Connexions, datagrammes, TLS, Unicode et modèle objet, expliqués depuis les principes premiers.
 order: 7
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 9c42c2c021365339
 ---
 
 # Jusqu’au réseau

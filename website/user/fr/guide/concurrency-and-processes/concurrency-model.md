@@ -1,7 +1,7 @@
 ---
 description: Ce que signifie pour un calcul d’attendre, ce que sont une coroutine et le réacteur, pourquoi un seul processus peut servir des milliers de clients, et les règles qui rendent le tout sûr - points de suspension, portées, annulation - expliqués depuis zéro, avec des chronologies.
 order: 1
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: f82039ee63d90eb9
 ---
 
 # Le modèle de concurrence

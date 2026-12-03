@@ -1,7 +1,7 @@
 ---
 description: Ce qui arrive à une requête HTTP dans hecate, de la connexion lue par le réacteur à la réponse écrite - filtres, routage, validation, l’action et sérialisation.
 order: 3
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 9b6f9e0d5acb32f6
 ---
 
 # La vie d’une requête

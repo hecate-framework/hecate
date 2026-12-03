@@ -1,7 +1,7 @@
 ---
 description: Voir où les données changent silencieusement entre un texte JSON et une valeur Lua - grands entiers, flottants entiers, null, listes vides - et comment hecate.json garde chacun intact, comment écrire un texte stable, comment lire la position d’une erreur de décodage et borner une entrée hostile.
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: f7ffc8a82cdf28e5
 ---
 
 # Encoder et décoder du JSON

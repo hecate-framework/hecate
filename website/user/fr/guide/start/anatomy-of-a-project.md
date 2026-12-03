@@ -1,7 +1,7 @@
 ---
 description: À quoi sert chaque fichier et chaque dossier d’un projet hecate, comment une requête les traverse, ceux que vous modifiez et ceux que hecate crée pour vous.
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 06177d22dc54827b
 ---
 
 # Anatomie d’un projet

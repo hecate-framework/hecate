@@ -1,7 +1,7 @@
 ---
 description: Donnez à l’étagère des réglages qui changent entre votre portable et un serveur - déclarez les clés avec des schémas, écrivez un fichier par environnement, remplacez une valeur par une variable d’environnement, gardez un mot de passe hors de tout journal, et voyez quelle couche a fourni chaque valeur.
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 59e7d33f737c4c42
 ---
 
 # Configurer une application

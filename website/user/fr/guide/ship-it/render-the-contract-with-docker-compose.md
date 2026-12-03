@@ -1,7 +1,7 @@
 ---
 description: Lire le contrat OpenAPI de l’étagère à livres comme une page web - exécuter l’application et Swagger UI côte à côte avec Docker Compose, et comprendre pourquoi un navigateur ne laisse le visualiseur lire le contrat que grâce à CORS.
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 624372e6d48310c3
 ---
 
 # Rendre le contrat avec Docker Compose

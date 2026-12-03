@@ -1,7 +1,7 @@
 ---
 description: Ouvrir des connexions TLS avec le magasin de confiance du système ou une autorité privée, servir le worker de l’étagère en TLS avec l’acceptation en deux temps, négocier un protocole avec ALPN, exiger des certificats de client, fermer proprement et lire les erreurs TLS.
 order: 6
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 6862ee32a99c8a26
 ---
 
 # Client et serveur TLS

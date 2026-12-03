@@ -1,7 +1,7 @@
 ---
 description: Accepter ce qu’envoie un formulaire de navigateur et ce qu’envoie un envoi de fichier - lire les formulaires urlencoded et les messages multipart dans une action, ranger la couverture d’un livre sous un nom que vous avez choisi, ne jamais croire un nom de fichier ni un type de média affirmé par le client, et connaître chaque limite et chaque refus.
 order: 5
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 4085d41a0f7333e8
 ---
 
 # Traiter les formulaires et le multipart

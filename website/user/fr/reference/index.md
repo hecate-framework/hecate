@@ -2,7 +2,7 @@
 title: Référence
 description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, l’outillage de documentation, les jetons de thème et le glossaire.
 order: 0
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 124800bd379f59cf
 ---
 
 # Référence

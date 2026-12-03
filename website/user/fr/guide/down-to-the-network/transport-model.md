@@ -1,7 +1,7 @@
 ---
 description: Ce qu’est une connexion réseau, comment des octets voyagent entre deux processus, et pourquoi hecate.net suspend une coroutine au lieu de vous rappeler - flux, contre-pression, fermeture partielle, mise en tampon, annulation et raison pour laquelle close ne suspend jamais.
 order: 1
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 2d2b68deb5477ef0
 ---
 
 # Le modèle de transport

@@ -1,7 +1,7 @@
 ---
 description: Les idées clés de hecate, chacune avec un schéma - le contrat, le chemin d’une requête, la concurrence qui se lit comme du code séquentiel, les erreurs comme détails de problème, la configuration, les modules et le conteneur, le modèle objet et les couches de paquets.
 order: 2
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 833a7af12b938bfe
 ---
 
 # Concepts clés

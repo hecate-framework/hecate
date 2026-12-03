@@ -1,7 +1,7 @@
 ---
 description: Faire grandir les routes de la bibliothèque avec des préfixes et une ressource imbriquée, savoir quelle route l’emporte quand plusieurs conviennent, ce que lit un client quand aucune ne convient (404 et 405), comment construire des URL à partir des noms de routes, et quelles erreurs hecate refuse au démarrage.
 order: 1
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 007da0b14e83bddf
 ---
 
 # Acheminer les requêtes

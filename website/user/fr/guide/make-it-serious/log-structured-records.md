@@ -1,7 +1,7 @@
 ---
 description: Faites dire à l’étagère ce qu’elle a fait - écrivez des enregistrements structurés avec hecate.log, choisissez une gravité et une destination, marquez chaque enregistrement d’une requête avec son identifiant, cachez les mots de passe et les jetons par leur nom, et gardez le volume sous contrôle.
 order: 5
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 6904486900980e3a
 ---
 
 # Journaliser des enregistrements structurés

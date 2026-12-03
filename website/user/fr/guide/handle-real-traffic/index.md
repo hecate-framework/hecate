@@ -1,7 +1,7 @@
 ---
 description: Que se passe-t-il quand de vrais clients l’utilisent ?
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 28b9f2ef03585940
 ---
 
 # Encaisser le trafic réel

@@ -1,7 +1,7 @@
 ---
 description: Ce qu’est un message HTTP sur le fil, comment une connexion vit de l’acceptation à la fermeture, où finit un message, et pourquoi chaque limite de hecate.http a la valeur par défaut qu’elle a.
 order: 2
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 286b925385b642c6
 ---
 
 # Le modèle HTTP

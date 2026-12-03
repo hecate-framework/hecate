@@ -1,7 +1,7 @@
 ---
 description: Exporter tout le catalogue comme une réponse diffusée en continu et importer un gros fichier comme un flux lu ligne par ligne, sans garder ni l’un ni l’autre en mémoire - ce que sont un flux et la contre-pression, comment le serveur délimite et borne le contenu, ce qui arrive au contenu qu’une action ne lit pas, et les limites actuelles.
 order: 6
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 1a82c2a479b7c863
 ---
 
 # Diffuser du contenu HTTP

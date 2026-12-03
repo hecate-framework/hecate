@@ -1,7 +1,7 @@
 ---
 description: Comment hecate est construit - des paquets en couches sans dépendance montante, du Lua d’abord et du code natif seulement là où il le faut, la vie d’une requête, et un démarrage qui valide tout avant de servir.
 order: 6
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: bf1c42be42cb6369
 ---
 
 # Architecture et couches

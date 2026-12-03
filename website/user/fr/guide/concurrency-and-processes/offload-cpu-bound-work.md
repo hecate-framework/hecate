@@ -1,7 +1,7 @@
 ---
 description: Garder le réacteur au service des autres clients pendant qu’un long calcul s’exécute - empreinte d’un catalogue sur le groupe de fils de libuv avec reactor.offload, écrire une fonction autonome, savoir quelles valeurs traversent et lesquelles non, traiter ses erreurs et dimensionner le groupe.
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: cf7f04c837b506d5
 ---
 
 # Déléguer le travail lié au processeur

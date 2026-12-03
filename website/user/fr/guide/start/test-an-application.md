@@ -1,7 +1,7 @@
 ---
 description: Tester une application avec hecate.test, écrire des cas de test, démarrer l’application avec des fakes, envoyer des requêtes sans socket, voir quelles routes un test n’a jamais atteintes, et vérifier des propriétés sur des valeurs générées.
 order: 6
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: c84f29a1c1c77f0b
 ---
 
 # Tester une application

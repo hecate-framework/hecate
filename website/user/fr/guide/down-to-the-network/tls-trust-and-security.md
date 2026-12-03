@@ -1,7 +1,7 @@
 ---
 description: Ce que TLS protège et ce qu’il ne protège pas, comment une chaîne de certificats prouve l’identité d’un serveur, pourquoi hecate se fie par défaut au magasin du système d’exploitation, et les protections qui n’ont aucun interrupteur.
 order: 5
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: fbfc092b3ec378c1
 ---
 
 # TLS, confiance et sécurité

@@ -1,7 +1,7 @@
 ---
 description: Chercher un livre auprès de plusieurs services à la fois avec fork et join, prendre la première réponse avec select, faire passer du travail par un canal à quelques workers, limiter ce que voit un service avec un sémaphore, et protéger un état partagé avec un mutex.
 order: 2
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 1a681b0cf27534b5
 ---
 
 # Faire du travail en même temps

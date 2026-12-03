@@ -22,7 +22,7 @@
 
 - consume the `lua-language-server --doc` JSON export (the code reference) and the JSON Schema of an application's configuration (the configuration reference)
 - render Markdown guides (CommonMark + front matter) and generated reference pages with one MDN-like theme (page template in documentation.md)
-- locales with fallback and translation status (`source_revision`)
+- locales with fallback and translation status (`source_hash`)
 - static search index (a script file, loaded with `<script src>`, so that the search works from the file system)
 - versioned documentation per minor release
 - runnable examples for pure-Lua packages if Lua 5.5 builds to WebAssembly (OQ-11)
@@ -297,7 +297,7 @@ default locale with a visible notice. Page ids are compared in NFC through `heca
 override of the label used in navigation, search and `<title>` (OQ-35). Front matter keys: `title`, `description`, `order`
 (sidebar order), `hecate` and `lua` (the "written for" line), `layout: home` with
 `actions: ["Text | page, URL or site-relative link | primary"]`, `outline: false`, `sidebar: false`,
-`last_updated`, `source_revision`, `source` (generated pages: repository path of the Lua file). Callouts are GFM alerts: `> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION] [title]`. Raw HTML
+`last_updated`, `source_hash`, `source` (generated pages: repository path of the Lua file). Callouts are GFM alerts: `> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION] [title]`. Raw HTML
 is not supported (shown as text, comments are dropped). Conventions: OQ-35. Site configuration (`site.lua`):
 `title`, `description`, `base_path`, `site_origin`, `default_locale`, `locales`, `top_links` (an entry's `link` is a page, an absolute URL, or a link relative to the root of the site that starts with `../` and may contain `{locale}`, such as `../maintainer/{locale}/index.html`, the site of another audience; an entry's `audience` leaves it out of the site of that audience), `sidebar`,
 `repository_url`, `logo_path` (a file of `public/`, or `{ light, dark }`, shown as it is and never recoloured; a path without `.`, `..` or hidden segments, and a file missing from `public/` fails the build before anything is written), `favicon_path` (a file of `public/`, `.svg`, `.png` or `.ico`, or `{ light, dark }` announced with `prefers-color-scheme` media queries; same path checks as `logo_path`; default: the Hecate adaptive favicon), `sidebar_marker` (boolean, default false: the accent bar at the left of the current sidebar page is opt-in; otherwise a stronger weight and a tint), `stylesheet_path` (a `.css` file of `public/` loaded after the theme to override its custom properties: colours in light and dark, highlighting, fonts, radii, spacing, sidebar width, with its own `@font-face` for font files of `public/`; OQ-38; the reference page "Theme tokens" lists them), `generate_llms_txt` (boolean, default false: writes `llms.txt` and `llms-full.txt` for the published pages of the default locale, see "llms.txt" below), `edit_link_template`, `source_edit_link_template` (URL templates with `{path}`; the second for generated pages, from their `source`),

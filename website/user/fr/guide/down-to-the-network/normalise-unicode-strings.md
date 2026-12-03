@@ -1,7 +1,7 @@
 ---
 description: Pourquoi deux noms d’auteurs d’apparence identique ne sont pas égaux, ce que sont les points de code et les octets UTF-8, et comment mettre un texte en forme normalisée C ou D avec hecate.unicode pour qu’il se compare, se stocke et serve de clé correctement.
 order: 7
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: cdee5f7192baaede
 ---
 
 # Normaliser des chaînes Unicode

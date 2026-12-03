@@ -1,7 +1,7 @@
 ---
 description: Pourquoi hecate sert les requêtes avec plusieurs processus qui ne partagent rien - un processus utilise un cœur, donc un primaire démarre des workers - comment les workers obtiennent leurs connexions (les deux stratégies d’écoute), comment le primaire leur parle, et ce qui existe aujourd’hui.
 order: 5
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 1cae57b027ecb628
 ---
 
 # Service multiprocessus

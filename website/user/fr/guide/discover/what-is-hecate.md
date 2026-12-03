@@ -1,7 +1,7 @@
 ---
 description: Ce qu’est hecate et le besoin auquel il répond - une seule déclaration d’une route et de ses schémas qui donne la validation, les réponses d’erreur et le contrat OpenAPI - ce qu’il contient, ce qu’il n’est pas, à qui il s’adresse et ce qui fonctionne aujourd’hui.
 order: 1
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: bd93e91262df2391
 ---
 
 # Qu’est-ce que hecate ?

@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: ade56c50f8a7a2d9
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never

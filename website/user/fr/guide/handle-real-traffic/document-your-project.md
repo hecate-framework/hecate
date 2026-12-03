@@ -1,7 +1,7 @@
 ---
 description: Écrire et publier la documentation de votre propre projet avec hecate doc - un site pour les personnes qui appellent votre API et un pour l’équipe qui la maintient, construits à partir de Markdown et de vos annotations, avec le même thème que ce site, sous forme de simples fichiers que vous pouvez héberger n’importe où.
 order: 9
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 00722eef950118a7
 ---
 
 # Documenter votre projet

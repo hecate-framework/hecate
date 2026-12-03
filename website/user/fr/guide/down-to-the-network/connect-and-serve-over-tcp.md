@@ -1,7 +1,7 @@
 ---
 description: Écrire un petit serveur TCP et son client avec hecate.net - un protocole en lignes pour un worker de l’étagère, la boucle d’acceptation, les lignes tamponnées, les limites, les erreurs de connexion et les options de connect et listen.
 order: 3
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: d89d55a3d184cdab
 ---
 
 # Se connecter et servir en TCP

@@ -1,7 +1,7 @@
 ---
 description: Comment un nom devient une adresse (DNS), quand préférer des datagrammes UDP à un flux TCP, et comment servir un socket Unix local ou un tube nommé Windows - avec un notificateur de l’étagère et le même worker sur un socket local.
 order: 4
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: fe71f1f2a934677b
 ---
 
 # UDP, sockets Unix, tubes nommés et DNS

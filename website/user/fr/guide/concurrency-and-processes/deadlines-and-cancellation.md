@@ -1,7 +1,7 @@
 ---
 description: Borner un appel lent avec reactor.deadline, partager une échéance entre plusieurs étapes, comprendre ce que l’annulation fait à un calcul, savoir ce que laissent derrière elles chaque lecture, écriture, connexion et acceptation annulée, et exécuter avec reactor.shield un nettoyage qui doit attendre.
 order: 3
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 71e0be2ae88a397b
 ---
 
 # Échéances et annulation

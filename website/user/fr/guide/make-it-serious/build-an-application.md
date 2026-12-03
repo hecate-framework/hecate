@@ -1,7 +1,7 @@
 ---
 description: Organisez l’étagère qui grandit en modules fonctionnels - un pour le catalogue, un pour les statistiques, un pour la vérification de santé - avec des contrôleurs qui reçoivent leurs services du conteneur, une racine de composition qui liste les modules, et un démarrage qui vérifie tout l’assemblage avant la première requête.
 order: 6
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: c1a1c80e604091d1
 ---
 
 # Construire une application avec des modules fonctionnels

@@ -1,7 +1,7 @@
 ---
 description: Donnez le contrat de l’étagère aux personnes et aux outils qui l’appellent - le document OpenAPI 3.1 construit à partir de vos routes, exporté en ligne de commande ou depuis le code, servi par l’application en développement, vérifié avec le lint et comparé à une version plus ancienne pour repérer un changement incompatible.
 order: 7
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 19908a4b8a799401
 ---
 
 # Servir et exporter le contrat

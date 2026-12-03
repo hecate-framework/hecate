@@ -1,7 +1,7 @@
 ---
 description: Mettre l’étagère à livres sur un serveur Linux sans conteneur - construire une archive de livraison en CI, l’exécuter comme service systemd, changer de version avec un lien symbolique, revenir en arrière, et placer un proxy inverse devant pour TLS.
 order: 2
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 6daf4a9aad84352d
 ---
 
 # Livrer sur un serveur

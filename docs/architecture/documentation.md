@@ -242,8 +242,11 @@ helper's line, so examples print inline. Every phase gate checks both rules on t
 
 - Locales: `en` (source), `fr` (first), more by contribution.
 - `website/user/<locale>/` mirrors `website/user/en/`, and the same for `website/maintainer/`.
-- Each translated page records the source revision it translates (front matter
-  `source_revision`); `check-translations` flags stale pages.
+- Each translated page records the hash of the content of the English page it translates (front matter
+  `source_hash`, the first 16 hexadecimal digits of the SHA-256 of the file with `\n` line ends; owner decision of
+  2026-12-03, OQ-151). The hash does not depend on the history, so a squash merge cannot break it, and a change of an
+  English page is seen before it is committed. `check-translations` flags stale pages; `--stamp <page>` records the
+  hash once the translation matches.
 - Untranslated pages fall back to English with a visible notice.
 
 ## LLM-facing documentation

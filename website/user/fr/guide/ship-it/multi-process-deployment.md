@@ -1,7 +1,7 @@
 ---
 description: Servir l’étagère à livres avec plusieurs processus workers, l’arrêter en douceur sans perdre une requête, remplacer ses workers par du nouveau code sans interruption, et répondre aux sondes de santé d’une plateforme de conteneurs avec une simple route.
 order: 6
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 456d4b8cf2d421ed
 ---
 
 # Déploiement multiprocessus, arrêt en douceur et sondes de santé

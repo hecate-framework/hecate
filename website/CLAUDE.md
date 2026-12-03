@@ -7,7 +7,9 @@ Agents: `docs-writer` (English source), `translator-fr` (French).
   network), then the Reference and the Glossary. Plan and page rules: `docs/plans/user-documentation-rewrite.md`.
   See `OUTLINE.md`.
 - Two trees, one per audience: `user/` and `maintainer/` (OQ-144). In each, `en/` is the source and `fr/` mirrors its tree; each translated page has front matter
-  `source_revision: <commit>` of the English page it translates.
+  `source_hash: <hash>`, the hash of the content of the English page it translates (a content hash, not a commit: a squash
+  merge cannot break it). After translating, run `lua tools/run.lua check-translations --stamp <french page>`; never
+  write the hash by hand and never stamp a page that does not match the English one yet.
 - `*/reference/<package>/**` and the pages `reference/error-codes.md` and `reference/configuration-keys.md` are generated
   (`gen-reference`, `gen-error-codes`, `gen-config-reference`, `hecate doc`) and git-ignored: never edit them by hand.
   The other pages of `reference/` (`index.md`, `glossary.md`, `schema-keywords-and-formats.md`) are hand-written.

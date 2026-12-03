@@ -1,7 +1,7 @@
 ---
 description: Exécuter les benchmarks réseau (écho TCP, HTTP en texte brut, JSON par le noyau), lire leurs chiffres de latence et de débit, et comparer votre arbre de travail à une référence Git.
 order: 7
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: b50540789394a542
 ---
 
 # Mesurer la performance

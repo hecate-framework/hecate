@@ -1,7 +1,7 @@
 ---
 description: Partir d’un répertoire vide, créer un projet avec hecate new, le lancer, l’appeler avec curl, puis transformer l’exemple généré en votre propre API d’étagère de livres et regarder le contrat suivre.
 order: 3
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: a998e89de50be9ce
 ---
 
 # Créer votre premier projet

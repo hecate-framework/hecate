@@ -2,7 +2,7 @@
 description: Un framework d’API web modulaire, fondé sur le contrat, pour Lua 5.5.
 layout: home
 actions: ["Commencer ici | guide/ | primary", "Lire la référence | reference/", "Site des mainteneurs | ../maintainer/{locale}/index.html", "Code source | https://github.com/hecate-framework/hecate"]
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: 9238a19b53d53b1a
 ---
 
 # hecate

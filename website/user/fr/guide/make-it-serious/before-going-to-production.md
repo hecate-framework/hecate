@@ -1,7 +1,7 @@
 ---
 description: Une liste de vérifications à parcourir avant que de vrais utilisateurs atteignent l’étagère - l’environnement, les détails d’erreur, la journalisation et le masquage, les secrets, le journal d’accès, l’écoute et les limites, les workers et l’arrêt - avec un script qui contrôle la configuration de production, et les pages de Livrer qui prolongent chaque point.
 order: 8
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: aa5abf30eb10f1bd
 ---
 
 # Avant la mise en production

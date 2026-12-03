@@ -1,7 +1,7 @@
 ---
 description: Répondez à chaque erreur de l’étagère sous la forme standard des détails de problème de la RFC 9457 - les classes intégrées, les vôtres avec problem.define, renvoyer ou lever un problème, ce qui arrive à une erreur inattendue, des champs d’en-tête en plus, et errors.expose_details.
 order: 3
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: e3d33eb4340568b6
 ---
 
 # Répondre aux erreurs avec des détails de problème

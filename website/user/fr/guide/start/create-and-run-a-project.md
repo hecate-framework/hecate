@@ -2,7 +2,7 @@
 title: Commandes de tous les jours
 description: Les commandes que vous utilisez tous les jours sur un projet hecate - tester, servir avec un observateur, exporter et comparer le contrat, construire la documentation et tenir les dépendances à jour.
 order: 5
-source_revision: 952eac11b10977c3bfb25d13363506bd35b98bf2
+source_hash: bea87a21b52fa049
 ---
 
 # Les commandes que vous utilisez tous les jours
