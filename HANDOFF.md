@@ -4,7 +4,7 @@
 - roadmap_item: `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (workflow validation task with actionlint; French pages)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T20:11:06Z
+- lock_until: 2026-12-03T18:44:07Z
 - last_update: 2026-12-03T18:41:06Z
 
 ## Done
@@ -17,10 +17,11 @@
 
 - CI of the merge failed in `check-workflows` (shellcheck directives not honoured on a script's first line, reproduced locally with shellcheck 0.9.0): directives removed, the task passes `-ignore` for SC2086/SC2129/SC2012. Passes locally.
 
+- Missing-compiler diagnosis in `install_dependencies` (`luarocks.compiler_missing`, test, changelog). Lint, typecheck ok.
+
 ## Next steps
 
-1. CI of f47f4d0 is green on the three platforms (macOS re-run after a runner-capacity cancellation).
-2. Remaining part of the roadmap item (OQ-153): `hecate install` compiles the rocks that need it (`luv` via CMake): the executable carries the Lua headers and libraries; verify on three platforms; clear error naming the missing compiler. Start from the `cli` specification and ADR 0029. Then tick the item, delete HANDOFF.md, mark the PR ready, ask the owner for review.
+1. Verify on the three platforms that a real native rock (`luv`) builds through `hecate install` with the embedded headers (an end to end test in `cli_e2e_test`, CI only: this session has no native build), and that a missing compiler gives the new message. Then tick the item, delete HANDOFF.md, mark the PR ready, ask the owner for review.
 
 ## Decisions taken (and where they are recorded)
 
