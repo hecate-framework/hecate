@@ -33,6 +33,15 @@ Option 2.
   isolated configuration; constraints use LuaRocks syntax unchanged.
 - Libraries published by users still need a rockspec; `hecate package` generates it
   from the manifest.
+- The manifest is evaluated in an empty environment under the shared guard
+  [`hecate.core.sandbox`](../../packages/core/src/hecate/core/sandbox.lua): a limit on the
+  instructions it runs and on the growth of memory, so that a loop or a runaway allocation
+  ends with an error instead of hanging the command. The guard protects against mistakes,
+  not against a hostile file: the manifest is code of the project and runs with its
+  privileges, and one call into C that allocates by itself (`("x"):rep(1e10)`) cannot be
+  interrupted. (Amended in place on 2026-12-03, with the owner's permission, to name the
+  module that `cli`, `doc` and `config` now share; the decision and its status are
+  unchanged.)
 
 ## Verification
 

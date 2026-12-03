@@ -4,8 +4,8 @@
 - roadmap_item: `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (workflow validation task with actionlint; French pages)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T18:44:07Z
-- last_update: 2026-12-03T18:41:06Z
+- lock_until: 2026-12-03T22:16:06Z
+- last_update: 2026-12-03T20:46:06Z
 
 ## Done
 
@@ -18,6 +18,8 @@
 - CI of the merge failed in `check-workflows` (shellcheck directives not honoured on a script's first line, reproduced locally with shellcheck 0.9.0): directives removed, the task passes `-ignore` for SC2086/SC2129/SC2012. Passes locally.
 
 - Missing-compiler diagnosis in `install_dependencies` (`luarocks.compiler_missing`, test, changelog). Lint, typecheck ok.
+
+- Merged main again (CHANGELOG conflict, both sides kept); lint, typecheck, check-changelog, check-links, check-workflows ok. Windows `SupervisorTest...does_not_stall_the_others` failed twice on this PR (flake, not this PR's code; owner notified).
 
 ## Next steps
 
