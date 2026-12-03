@@ -101,6 +101,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           REVISION: ${{ inputs.revision }}
         run: |
+          # shellcheck disable=SC2129 # one redirection per output keeps each line readable
           set -eo pipefail
           if [ "$EVENT" = "push" ]; then
             candidate="$TAG"
@@ -396,6 +397,7 @@ jobs:
       - name: Verify the assets
         working-directory: assets
         run: |
+          # shellcheck disable=SC2012 # asset names are plain file names
           set -eo pipefail
           ls -l
           # Exactly the expected files, no more, no fewer.
