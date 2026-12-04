@@ -4,8 +4,8 @@
 - roadmap_item: `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (workflow validation task with actionlint; French pages)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T22:16:06Z
-- last_update: 2026-12-03T20:46:06Z
+- lock_until: 2026-12-04T02:15:00Z
+- last_update: 2026-12-04T00:45:00Z
 
 ## Done
 
@@ -21,9 +21,11 @@
 
 - Merged main again (CHANGELOG conflict, both sides kept); lint, typecheck, check-changelog, check-links, check-workflows ok. Windows `SupervisorTest...does_not_stall_the_others` failed twice on this PR (flake, not this PR's code; owner notified).
 
+- E2E case for a native rock (`luv`) built by `hecate install` (CI only; unverified locally). Lint ok.
+
 ## Next steps
 
-1. Verify on the three platforms that a real native rock (`luv`) builds through `hecate install` with the embedded headers (an end to end test in `cli_e2e_test`, CI only: this session has no native build), and that a missing compiler gives the new message. Then tick the item, delete HANDOFF.md, mark the PR ready, ask the owner for review.
+1. Read the CI result of the new `cli_e2e_test` case `test_a_native_rock_builds_through_install_with_the_embedded_headers` on the three platforms (this session cannot build native code; it was written blind). Fix it if it fails (manifest edit, `hecate.lock` name). Then tick the item, delete HANDOFF.md, mark the PR ready, ask the owner for review.
 
 ## Decisions taken (and where they are recorded)
 
