@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- test(cli): the tests of `serve.lua` run on the virtual clock of the reactor instead of real sleeps, so the order of events no longer depends on the load of a runner
 - `tools`: the meta-rock `hecate` has no read-only mirror (ADR 0017: it is built from the monorepo): `split`, `mirrors ensure` and `check-mirrors` skip it, so `hecate-hecate` is never created or pushed; the mirror notice says pull requests are disabled on mirrors.
 - `tools`: the workflow `split.yml` updates the read-only mirrors: on a push to `main` it splits the affected packages, on a tag `<version>-<revision>` every package (same tag in every mirror), with `git subtree split` (same SHAs as `splitsh-lite`, OQ-17) and the owner's `MIRROR_APP_ID` and `MIRROR_APP_PRIVATE_KEY` secrets of a GitHub App; without the secrets, and on a pull request touching the split machinery, it only rehearses the split. The forced push of a mirror `main` is recorded as OQ-152.
 - `tools`: the `check-mirrors` task verifies that the `main` and the tags of each mirror equal the split of the monorepo (`--ref`, `--tag`, `--remote-base`, `--engine`) and, with `--settings`, that the repository settings are the expected ones; nothing is changed. The `mirrors ensure` task creates the read-only mirror repositories and applies their settings (ADR 0017), and without `--package` also the Homebrew tap repository `homebrew-hecate` (issues on; the formula itself comes with `release packages`).

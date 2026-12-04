@@ -31,7 +31,8 @@ local function fake_signals()
   }
 end
 
-local function run(fn) return reactor.run(fn) end
+--- The virtual clock jumps to the next timer: the order of the events is deterministic and no test waits for real.
+local function run(fn) return reactor.Reactor({ clock = "virtual" }):run(fn) end
 
 function T:test_the_exit_code_of_the_child_is_the_one_of_this_process()
   self:assert_equal(0, serve.exit_code({ code = 0, signal = 0 }))
