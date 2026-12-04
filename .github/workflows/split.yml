@@ -73,7 +73,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
             base="${{ github.event.before }}"
             git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
-            packages=$(lua tools/run.lua affected --base "$base" | tr '\n' ' ' | sed 's/ *$//')
+            # The task ends with a status line `affected: ok`: a package name never contains a colon.
+            packages=$(lua tools/run.lua affected --base "$base" | { grep -v ':' || true; } | tr '\n' ' ' | sed 's/ *$//')
             echo "affected: ${packages:-none}"
           else
             echo "every package"
