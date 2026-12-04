@@ -535,7 +535,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       delete the private copies; `configuration.md` and ADR 0009 point to it. Before `0.1.0`: a public module of `core`
       is frozen with the API.
       **Delivered:** `hecate.core.sandbox` (`run`, `INSTRUCTIONS`, `KILOBYTES`), the private copies deleted, `config` runs its files under it. ADR 0009 stays Accepted and names the module in its Decision (amended in place, with the owner's permission, 2026-12-03); `configuration.md` and the READMEs point to it too.
-- [ ] `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (owner instruction, 2026-11-25):
+- [x] `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (owner instruction, 2026-11-25):
       a `tools/` task that validates the workflow files (`actionlint`, or the equivalent offered by the CI platform) over
       the files that `hecate generate workflow` writes and over `packages/actions/setup/action.yml`, run in CI (OQ-149 (5)); the
       French pages that the pages of the `cli` item link to and that exist in English only (`configure-an-application`,
