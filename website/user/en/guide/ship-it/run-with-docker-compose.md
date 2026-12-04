@@ -63,7 +63,7 @@ a container cannot be reached. It must listen on `0.0.0.0`, every interface. In 
 In development you do not want to rebuild an image at each edit. Instead, the container runs the build image, your
 project is *mounted* into it (the container sees your folder, not a copy), and `hecate serve --watch` restarts the
 application when a source file changes. The same file also starts Swagger UI, a viewer that draws the contract of the
-API as a web page. This is `docker/compose/compose.dev.yaml` of the Hecate repository. Copy it into your project and
+API as a web page. This is `docker/compose/compose.dev.yaml` of the Hecate repository. Copy it into your project (or run `hecate generate compose`, which writes it with your version of Hecate filled in) and
 replace `<version>`:
 
 <!-- example: docker/compose/compose.dev.yaml -->

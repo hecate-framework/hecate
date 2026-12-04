@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: f0fd2cf91f3b9635
+source_hash: 531dc7d5e06f5b02
 ---
 
 # La commande `hecate`
@@ -112,6 +112,12 @@ luarocks.org.
     saut de ligne est refusée.
   - `--force` écrase un fichier de sortie existant après avoir affiché le diff unifié du contenu existant et du nouveau
     (`unchanged`, et aucune réécriture, quand ils sont égaux ; avec `--json`, le diff est le champ `diff`).
+- **`hecate generate compose [dev|prod] [--output <file>] [--force]`** écrit l’exemple Docker Compose de la
+  documentation, `dev` par défaut, dans `docker-compose.yml`, et rien de plus : il n’est pas adapté au projet. `dev`
+  exécute l’application dans l’image de construction (le tag est la version de Hecate) avec le projet monté et un
+  visualiseur Swagger UI ; `prod` exécute une image que vous construisez `FROM hecate/runtime`. Il conserve un fichier
+  existant sauf avec `--force`, qui affiche d’abord le diff unifié (`unchanged`, rien de réécrit, quand ils sont
+  égaux). Voir [Exécuter une application avec Docker Compose](../guide/ship-it/run-with-docker-compose.md).
 - **`hecate generate workflow <ci|contract|docs-pages> [--provider github] [--doc] [--output <file>] [--force]`** écrit
   un workflow du projet, `.github/workflows/<kind>.yml` par défaut (`docs.yml` pour `docs-pages`). Il conserve un
   fichier existant sauf avec `--force`, qui affiche le diff unifié du fichier existant et du nouveau, puis écrase
