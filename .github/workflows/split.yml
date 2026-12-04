@@ -10,8 +10,10 @@ name: split
 # switching to `splitsh-lite` later (a pinned build with libgit2 1.5.0, cached) rewrites no mirror. Not done yet: it is
 # the only non-trivial build step and is untested here.
 #
-# Secret (repository owner): `MIRRORS_TOKEN`, a token allowed to push to the repositories `hecate-framework/hecate-*`
-# (never the default `GITHUB_TOKEN`, which is limited to this repository). While it is not set the push steps are
+# Secrets (repository owner): `MIRROR_APP_ID` and `MIRROR_APP_PRIVATE_KEY`, of a GitHub App installed on the mirror
+# repositories `hecate-framework/hecate-*` with the permissions Contents and Workflows (read and write; the template
+# injects a workflow file, which needs the second one). A short-lived installation token is minted at each run (never
+# the default `GITHUB_TOKEN`, which is limited to this repository). While the secrets are not set the push steps are
 # skipped and the workflow only verifies that the split works (`split` without `--push`). The mirror `main` is moved
 # by a forced push (OQ-152); a tag is never moved.
 
@@ -41,7 +43,7 @@ jobs:
   split:
     runs-on: ubuntu-latest
     env:
-      HAS_TOKEN: ${{ secrets.MIRRORS_TOKEN != '' }}
+      HAS_TOKEN: ${{ secrets.MIRROR_APP_ID != '' && secrets.MIRROR_APP_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -87,11 +89,24 @@ jobs:
           for p in ${{ steps.plan.outputs.packages }}; do args+=(--package "$p"); done
           lua tools/run.lua split "${args[@]}"
 
+      # The installation token of the App lasts one hour and is revoked when the job ends. `app-id` is the numeric id of
+      # the App (the `client-id` input takes its Client ID instead).
+      - name: Mint the token of the mirrors App
+        id: app
+        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.MIRROR_APP_ID }}
+          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          owner: hecate-framework
+          permission-contents: write
+          permission-workflows: write
+
       # The token is given to git for github.com only and is masked in the logs; it never appears in a URL or an argument.
       - name: Split and push
         if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
         env:
-          MIRRORS_TOKEN: ${{ secrets.MIRRORS_TOKEN }}
+          MIRRORS_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -eo pipefail
           if [ "${{ github.event_name }}" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ -z "${{ steps.plan.outputs.packages }}" ]; then
