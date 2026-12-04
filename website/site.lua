@@ -18,10 +18,12 @@ return {
   },
   -- Sections of OUTLINE.md. A section without any page yet is left out of the navigation.
   top_links = {
-    { text = { en = "Tutorials", fr = "Tutoriels" }, link = "tutorials/" },
-    { text = { en = "How-to guides", fr = "Guides pratiques" }, link = "how-to/" },
+    { text = { en = "Guide", fr = "Guide" }, link = "guide/" },
     { text = { en = "Reference", fr = "Référence" }, link = "reference/" },
-    { text = { en = "Explanation", fr = "Explications" }, link = "explanation/" },
+    -- The two sites link to each other (`../` is relative to the root of the site, `{locale}` is the locale of the page);
+    -- the link to the site being built is left out.
+    { text = { en = "Maintainers", fr = "Mainteneurs" }, link = "../maintainer/{locale}/index.html", audience = "maintainer" },
+    { text = { en = "Users", fr = "Utilisateurs" }, link = "../user/{locale}/index.html", audience = "user" },
     { text = { en = "Community", fr = "Communauté" }, link = "community/" },
   },
   repository_url = "https://github.com/hecate-framework/hecate",

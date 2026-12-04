@@ -1,0 +1,12 @@
+lua_modules/
+.hecate/
+docs/dist/
+docs/maintainer/*/configuration.md
+docs/maintainer/*/third-party-licences.md
+.env
+.env.*
+config/local.lua
+/RELEASE
+/*.tar.gz
+/*.zip
+/*.sha256

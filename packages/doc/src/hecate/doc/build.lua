@@ -7,7 +7,7 @@ local options_module = require("hecate.doc.internal.options")
 local paths = require("hecate.doc.internal.paths")
 local portable = require("hecate.doc.internal.portable_name")
 local safe_write = require("hecate.doc.internal.safe_write")
-local sandbox = require("hecate.doc.internal.sandbox")
+local sandbox = require("hecate.core.sandbox")
 local Site = require("hecate.doc.site")
 
 --- The build entry point: loads the site configuration and builds the static site.
@@ -27,7 +27,7 @@ local M = {}
 
 --- Loads a site configuration file. The file is Lua that returns a table; it runs with an empty environment (no global
 --- function: it cannot read files, load code or start a process) in a coroutine with a limit of instructions and of
---- memory growth (`hecate.doc.internal.sandbox`), so that a loop or a runaway allocation in Lua code ends with an error.
+--- memory growth (`hecate.core.sandbox`), so that a loop or a runaway allocation in Lua code ends with an error.
 --- It is the code of the project, not a sandbox against a hostile file: the methods of strings stay reachable from any
 --- string (`("x"):rep(1e10)`) and no hook can interrupt one call into C.
 ---@param file_system hecate.doc.FileSystem

@@ -13,14 +13,18 @@ local function read(path)
   return s
 end
 
---- Markdown pages under `dir`, except the generated reference and the build output.
-local function pages(dir, rel, out)
+-- The generated pages of a `reference/` directory: one folder per package, and the two generated pages.
+local GENERATED_PAGES = { ["error-codes.md"] = true, ["configuration-keys.md"] = true }
+
+--- Markdown pages under `dir`, except the generated reference and the build output. The hand-written pages of a
+--- `reference/` directory are checked.
+local function pages(dir, rel, out, in_reference)
   for _, name in ipairs(util.list_dir(dir)) do
     local path, r = dir .. "/" .. name, rel .. "/" .. name
     if not SKIP[name] then
       if util.is_dir(path) then
-        if name ~= "reference" then pages(path, r, out) end
-      elseif name:sub(-3) == ".md" then
+        if not in_reference then pages(path, r, out, name == "reference") end
+      elseif name:sub(-3) == ".md" and not (in_reference and GENERATED_PAGES[name]) then
         out[#out + 1] = r
       end
     end

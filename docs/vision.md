@@ -27,7 +27,7 @@ structure with less weight and more throughput.
    the CLI.
 6. **Performance.** Throughput and latency competitive with the fastest dynamic-language
    frameworks, measured continuously.
-7. **Exhaustive documentation.** Tutorials, how-to guides, reference and explanations,
+7. **Exhaustive documentation.** A guide that follows the learner's questions, reference and glossary,
    in several languages.
 
 ## Non-goals (for now)

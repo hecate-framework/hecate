@@ -295,6 +295,37 @@ function T:test_generated_pages_link_to_their_source_file_or_have_no_edit_link()
   self:assert_nil(without:read("o/en/gen/index.html"):find('class="edit-link"', 1, true), "no source pattern, no link")
 end
 
+-- A link that starts with `../` is relative to the root of the site: it leads to the site of another audience
+-- (`../maintainer/{locale}/index.html`). The header link that leads to the site being built is left out.
+function T:test_a_site_relative_link_leads_to_the_site_of_another_audience()
+  local files = {
+    ["en/index.md"] = page("hecate", "x", "layout: home\nactions: [\"Maintainers | ../maintainer/{locale}/index.html\"]\n"),
+    ["en/guide/index.md"] = page("Guide"),
+    ["fr/index.md"] = page("hecate", "x", "layout: home\nactions: [\"Mainteneurs | ../maintainer/{locale}/index.html\"]\n"),
+  }
+  local configuration = {
+    top_links = {
+      { text = "Guide", link = "guide/" },
+      { text = "Maintainers", link = "../maintainer/{locale}/index.html", audience = "maintainer" },
+      { text = "Users", link = "../user/{locale}/index.html", audience = "user" },
+    },
+  }
+  local fs = build(files, configuration, { audience = "user" })
+  local home = fs:read("o/en/index.html")
+  self:assert_true(home:find('<a class="button" href="../../maintainer/en/index.html">Maintainers</a>', 1, true) ~= nil,
+    "the action leads to the sibling site, in the locale of the page")
+  self:assert_true(home:find('href="../../maintainer/en/index.html">Maintainers</a>', 1, true) ~= nil, "the header link too")
+  self:assert_nil(home:find("../user/en/index.html", 1, true), "the link to the site being built is left out")
+  local guide = fs:read("o/en/guide/index.html")
+  self:assert_true(guide:find('href="../../../maintainer/en/index.html"', 1, true) ~= nil,
+    "the header link is relative to the root of the site, whatever the depth of the page")
+  self:assert_true(fs:read("o/fr/index.html"):find('href="../../maintainer/fr/index.html"', 1, true) ~= nil)
+  local other = build(files, configuration, { audience = "maintainer" })
+  self:assert_true(other:read("o/en/guide/index.html"):find('href="../../../user/en/index.html"', 1, true) ~= nil,
+    "the site of the maintainers links to the site of the users")
+  self:assert_nil(other:read("o/en/guide/index.html"):find("../maintainer/en/index.html", 1, true))
+end
+
 -- OQ-146: `audience` puts the name of the tree before the path in the edit link of hand-written pages, as the documentation
 -- of a project does, so that one site configuration serves two trees; the link of a generated page is the repository path.
 function T:test_the_audience_option_prefixes_the_edit_link_of_hand_written_pages_only()

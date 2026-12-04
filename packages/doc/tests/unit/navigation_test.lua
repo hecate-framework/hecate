@@ -121,4 +121,22 @@ function T:test_configured_top_links_are_localised_external_or_skipped_when_empt
   self:assert_equal("reference/glossary", links[3].id)
 end
 
+function T:test_a_link_relative_to_the_site_root_is_kept_and_the_own_audience_is_left_out()
+  local configuration = site_config({
+    top_links = {
+      { text = "Guide", link = "guide/" },
+      { text = "Maintainers", link = "../maintainer/{locale}/index.html", audience = "maintainer" },
+      { text = "Users", link = "../user/{locale}/index.html", audience = "user" },
+    },
+  })
+  local links = navigation.top_links(PAGES, configuration, "en", "user")
+  self:assert_equal(2, #links)
+  self:assert_equal("../maintainer/{locale}/index.html", links[2].root_link)
+  self:assert_nil(links[2].url)
+  self:assert_nil(links[2].id)
+  local own = navigation.top_links(PAGES, configuration, "en", "maintainer")
+  self:assert_equal("../user/{locale}/index.html", own[2].root_link)
+  self:assert_equal(3, #navigation.top_links(PAGES, configuration, "en"), "without an audience every link is kept")
+end
+
 return T

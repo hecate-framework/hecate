@@ -1,0 +1,39 @@
+# Development with the dependencies in an image layer: `docker compose -f
+# compose.dev-layers.yaml up --watch` (Docker Compose 2.22 or later). It is
+# compose.dev.yaml of the Hecate repository, with the `app` service built from
+# Dockerfile.dev instead of installing at each start.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    volumes:
+      # Only the source is mounted: the installed tree stays in the image.
+      - ./src:/app/src
+      - ./config:/app/config
+      - ./main.lua:/app/main.lua
+    command: ["hecate", "serve", "--watch"]
+    environment:
+      HECATE_ENV: development
+      # Inside the container the application listens on every interface.
+      HECATE_HTTP__HOST: 0.0.0.0
+      HECATE_CORS__ENABLED: "true"
+      HECATE_CORS__ALLOWED_ORIGINS: http://localhost:8081
+    ports:
+      - "127.0.0.1:8080:8080"
+    stop_grace_period: 15s
+    develop:
+      watch:
+        # A change of the dependencies rebuilds the image.
+        - action: rebuild
+          path: hecate.lock
+
+  viewer:
+    image: swaggerapi/swagger-ui:v5.18.2
+    environment:
+      URL: http://localhost:8080/openapi.json
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      - app

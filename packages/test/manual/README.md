@@ -111,7 +111,7 @@ machine, 2026-11-15):
 
 ```powershell
 Add-Content -Path .hecate\toolchain\luarocks-config.lua -Value 'cmake_generator = "Ninja"' -Encoding ASCII
-luarocks --tree .hecate\rocks install luv 1.53.0-0
+luarocks --tree .hecate\rocks install luv 1.53.0-1
 ```
 
 This must run in the **x64 Native Tools** window (step 3). "No CMAKE_C_COMPILER could be found" means the window is a

@@ -21,7 +21,7 @@
 ## Responsibilities
 
 - all commands in cli-and-packaging.md
-- manifest evaluation in a sandbox and validation
+- manifest evaluation in a sandbox (`hecate.core.sandbox`) and validation
 - lockfile generation and verification
 - LuaRocks orchestration with isolated configuration
 - toolchain installation per platform

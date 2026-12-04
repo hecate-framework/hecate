@@ -61,6 +61,7 @@ function Site:init(options)
       self.site_configuration.edit_link_template = template:gsub("{path}", function() return options.audience .. "/{path}" end)
     end
   end
+  self._audience = options.audience
   self._guides_dir = (paths.separators(options.guides_dir):gsub("/+$", ""))
   self._fs = options.file_system
   self._last_updated = options.last_updated
@@ -550,10 +551,11 @@ local function context_for(self, locale_code, page)
   local home_url = link(output_path(locale_code, "index"))
 
   local top_links = {}
-  for _, entry in ipairs(navigation.top_links(list, config, locale_code)) do
+  for _, entry in ipairs(navigation.top_links(list, config, locale_code, self._audience)) do
     top_links[#top_links + 1] = {
       text = entry.text,
-      url = entry.id and link(output_path(locale_code, entry.id)) or entry.url,
+      url = entry.id and link(output_path(locale_code, entry.id))
+        or entry.root_link and (root .. (entry.root_link:gsub("{locale}", locale_code))) or entry.url,
       external = entry.url ~= nil or nil,
       current = (page ~= nil and section ~= nil and entry.section == section) or nil,
     }
@@ -648,6 +650,8 @@ local function render_page(self, page)
         if html.is_safe_url(target) == false then
           url = nil
           note(self, ("%s: action link with an unsafe URL scheme %s dropped"):format(page.relative_path, target))
+        elseif target:sub(1, 3) == "../" then
+          url = context.root .. (target:gsub("{locale}", page.locale)) -- the site of another audience
         elseif not target:find("^%a[%w+.%-]*:") then
           local id = file_names.nfc((target:gsub("/+$", "")))
           if self._pages[page.locale][id] then
@@ -691,7 +695,7 @@ end
 
 local function search_documents(self, code)
   local list = self:pages(code)
-  local links = navigation.top_links(infos(list), self.site_configuration, code)
+  local links = navigation.top_links(infos(list), self.site_configuration, code, self._audience)
   local category = {}
   for _, link in ipairs(links) do
     if link.section then category[link.section] = link.text end
@@ -767,7 +771,7 @@ local function llms_sections(self)
     end
     sections[#sections + 1] = { text = text, pages = ordered }
   end
-  for _, link in ipairs(navigation.top_links(list, self.site_configuration, code)) do
+  for _, link in ipairs(navigation.top_links(list, self.site_configuration, code, self._audience)) do
     if link.section then add(link.section, link.text) end
   end
   local others = {}
