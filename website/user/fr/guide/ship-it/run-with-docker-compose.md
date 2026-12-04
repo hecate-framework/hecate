@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: b73d0c88f1503ec5
+source_hash: 610205b3e4d786f0
 ---
 
 # Exécuter une application avec Docker Compose

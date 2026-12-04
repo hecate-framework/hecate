@@ -485,7 +485,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
       provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
-      version filled in, and nothing more: no compose file tailored to the project. (Delivered; the French `reference/cli` page still has to get the `generate compose` entry, with the other French pages.)
+      version filled in, and nothing more: no compose file tailored to the project.
 - [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`
       and the `release *` tasks. **Also (owner request of 2026-12-01):** the Linux executable for aarch64: the same build
