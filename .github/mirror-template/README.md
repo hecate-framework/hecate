@@ -5,6 +5,6 @@ Files in this directory are injected into every read-only mirror
 monorepo itself.
 
 - `READ-ONLY.md`: notice placed at the mirror root.
-- `.github/workflows/close-pull-requests.yml`: closes pull requests opened on a mirror.
+- `.github/workflows/close-pull-requests.yml`: closes a pull request opened on a mirror, a safety net: the owner disables pull requests in the settings of each mirror (`mirrors ensure` does not manage that setting).
 
 `{{package}}`, `{{rock}}` and `{{org}}` are substituted by `split`.
