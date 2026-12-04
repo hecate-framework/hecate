@@ -6,6 +6,27 @@ M.ORG = "hecate-framework"
 M.HOMEPAGE = "https://github.com/hecate-framework/hecate"
 M.BASE_TOPICS = { "hecate", "lua", "read-only-mirror" }
 
+--- Packages that have no mirror: the meta-rock `hecate` is built from the monorepo itself (ADR 0017), so there is no
+--- `hecate-hecate` repository. `split`, `mirrors ensure` and `check-mirrors` all go through this one rule.
+M.UNMIRRORED = { hecate = true }
+
+---@param package string
+---@return boolean
+function M.is_mirrored(package) return not M.UNMIRRORED[package] end
+
+--- Splits a list of package names into those that have a mirror and those that have none (order kept).
+---@param packages string[]
+---@return string[] mirrored
+---@return string[] skipped
+function M.partition(packages)
+  local mirrored, skipped = {}, {}
+  for _, p in ipairs(packages) do
+    local into = M.is_mirrored(p) and mirrored or skipped
+    into[#into + 1] = p
+  end
+  return mirrored, skipped
+end
+
 --- The one-line description of a package: the quotation line of its README, else a generic sentence.
 ---@param readme string?
 ---@param package string

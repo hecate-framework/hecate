@@ -134,7 +134,7 @@ function M.run(ctx)
   end
   if options.settings then
     local api = ctx.api or mirrors_task.gh_api(options.org)
-    local packages = #options.packages > 0 and options.packages or mirrors_task.packages(ctx.root)
+    local packages = #options.packages > 0 and (mirrors.partition(options.packages)) or mirrors_task.packages(ctx.root)
     for _, package in ipairs(packages) do
       local name = split.mirror_name(package)
       local f = io.open(("%s/packages/%s/README.md"):format(ctx.root, package), "rb")

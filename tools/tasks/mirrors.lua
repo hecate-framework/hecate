@@ -74,7 +74,7 @@ function M.packages(root)
     if util.is_dir(root .. "/packages/" .. name) then names[#names + 1] = name end
   end
   table.sort(names)
-  return names
+  return (mirrors.partition(names))
 end
 
 local function readme(root, package)
@@ -116,7 +116,7 @@ function M.run(ctx)
   local options, err = M.parse_args(ctx.args or {})
   if not options then return { ok = false, problems = { err .. "\nusage: mirrors ensure [--package p]... [--org o] [--dry-run]" } } end
   local api = ctx.api or M.gh_api(options.org)
-  local packages = #options.packages > 0 and options.packages or M.packages(ctx.root)
+  local packages = #options.packages > 0 and (mirrors.partition(options.packages)) or M.packages(ctx.root)
   local problems, lines, data = {}, {}, {}
   local targets = {}
   for _, package in ipairs(packages) do

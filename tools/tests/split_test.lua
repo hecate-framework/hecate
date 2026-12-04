@@ -165,6 +165,22 @@ function T:test_every_package_is_split_by_default_and_the_split_is_kept_in_a_loc
   self:assert_equal(report.data.packages[2].commit, sha)
 end
 
+function T:test_the_meta_rock_is_not_split_because_it_has_no_mirror()
+  self:history()
+  self:commit({ ["packages/hecate/one.lua"] = "m\n" }, "feat(hecate): meta")
+  local all = self:split()
+  self:assert_true(all.ok, table.concat(all.problems, "\n"))
+  self:assert_equal(2, #all.data.packages)
+  self:assert_true(all.output:find("hecate", 1, true) ~= nil and all.output:find("no mirror", 1, true) ~= nil)
+  local named = self:split({ "--package", "hecate", "--package", "a" })
+  self:assert_true(named.ok, table.concat(named.problems, "\n"))
+  self:assert_equal(1, #named.data.packages)
+  self:assert_equal("a", named.data.packages[1].package)
+  local only = self:split({ "--package", "hecate" })
+  self:assert_true(only.ok)
+  self:assert_equal(0, #only.data.packages)
+end
+
 function T:test_a_release_tag_names_the_tag_of_every_mirror()
   self:history()
   self:git(self.repo, "tag 0.1.0-1")

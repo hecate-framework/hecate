@@ -50,6 +50,24 @@ function T:test_diff_names_each_difference()
   self:assert_true(topics)
 end
 
+function T:test_the_meta_rock_has_no_mirror()
+  self:assert_false(mirrors.is_mirrored("hecate"))
+  self:assert_true(mirrors.is_mirrored("hecate-router") and mirrors.is_mirrored("core"))
+  local kept, skipped = mirrors.partition({ "core", "hecate", "router" })
+  self:assert_equal(table.concat(kept, ","), "core,router")
+  self:assert_equal(table.concat(skipped, ","), "hecate")
+end
+
+function T:test_ensure_never_creates_hecate_hecate()
+  local api = fake({})
+  local result = task.run({ root = ".hecate/none", api = api, args = { "ensure", "--package", "hecate", "--package", "router" } })
+  self:assert_true(result.ok, table.concat(result.problems, "\n"))
+  self:assert_equal(table.concat(api.calls, ";"):find("hecate-hecate", 1, true), nil)
+  self:assert_equal(api.calls[1], "create hecate-router")
+  local all = task.packages(".")
+  for _, p in ipairs(all) do self:assert_true(p ~= "hecate") end
+end
+
 function T:test_parse_args()
   self:assert_equal(task.parse_args({ "ensure", "--package", "a", "--dry-run" }).packages[1], "a")
   self:assert_nil((task.parse_args({ "other" })))

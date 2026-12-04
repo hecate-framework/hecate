@@ -2,7 +2,8 @@
 -- `<org>/hecate-<name>` (ADR 0017), injects `.github/mirror-template/`, and optionally pushes the result.
 -- Usage: split [--package <p>]... [--ref <r>] [--push] [--engine=auto|splitsh-lite|subtree] [--org=<o>]
 --              [--remote-base=<url>]
---   --package   a package to split (repeatable; default: every directory of `packages/` at the ref)
+--   --package   a package to split (repeatable; default: every directory of `packages/` at the ref). The meta-rock `hecate`
+--               has no mirror (ADR 0017): it is skipped, with a note, whether it is named or not.
 --   --ref       the commit-ish to split (default HEAD). A ref that is a release version (`0.1.0-1`, no `v`, the grammar of
 --               `lib/release_version.lua`) is the tag mode: the result is the tag of that name in each mirror (the same tag in
 --               every mirror). Any other ref is the branch mode: the result is the branch `main` of each mirror.
@@ -24,6 +25,7 @@
 -- The repository must be complete (not shallow). Standard library only, plus `git` (and `git subtree`, or `splitsh-lite`).
 local util = require("lib.util")
 local release_version = require("lib.release_version")
+local mirrors = require("lib.mirrors")
 
 local M = {
   description = "split packages/<name> into the read-only mirror histories (ADR 0017, OQ-17), inject the mirror template, optionally push",
@@ -302,6 +304,8 @@ function M.execute(ctx)
     end
   end
   if #packages == 0 then return fail({ "no package under packages/ at " .. options.ref }) end
+  local skipped
+  packages, skipped = mirrors.partition(packages)
 
   local files, terr = template_files(ctx, commit)
   if not files then return fail({ terr }) end
@@ -310,6 +314,7 @@ function M.execute(ctx)
   local data = { engine = engine, ref = options.ref, source = commit, mode = mode, packages = {} }
   local problems = {}
   local lines = {}
+  for _, name in ipairs(skipped) do lines[#lines + 1] = ("%-16s no mirror (built from the monorepo, ADR 0017)"):format(name) end
   for _, name in ipairs(packages) do
     local entry = { package = name, mirror = M.mirror_name(name), pushed = false, status = "split" }
     data.packages[#data.packages + 1] = entry
