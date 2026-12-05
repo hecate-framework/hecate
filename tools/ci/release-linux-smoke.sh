@@ -44,6 +44,11 @@ case "$format" in
     if [ -f /keys/hecate-release.asc ]; then
       gpg --import /keys/hecate-release.asc
       gpg --verify "$package.sig" "$package"
+      # `pacman -U` checks the `.sig` that sits next to the package: its keyring must trust the key (what a user does once).
+      fingerprint=$(gpg --show-keys --with-colons /keys/hecate-release.asc | awk -F: '/^fpr:/ { print $10; exit }')
+      pacman-key --init
+      pacman-key --add /keys/hecate-release.asc
+      pacman-key --lsign-key "$fingerprint"
     fi
     pacman -U --noconfirm "./$package"
     pacman -Qi hecate

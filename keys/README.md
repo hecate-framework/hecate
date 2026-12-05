@@ -9,4 +9,5 @@ checked by the `sign` job of `release.yml` against the secrets of the environmen
 | `hecate-apk.rsa.pub` | RSA 4096, PEM | the Alpine `.apk` (copy it to `/etc/apk/keys/`) |
 
 The `.deb` is not signed: trust will come from a signed apt repository. Verify an Arch package with
-`gpg --import hecate-release.asc && gpg --verify <package>.sig <package>`, an `.rpm` with `rpm --import hecate-release.asc && rpm --checksig <package>`.
+`gpg --import hecate-release.asc && gpg --verify <package>.sig <package>`; `pacman -U` checks the `.sig` next to the package, so trust the key once with
+`pacman-key --add hecate-release.asc && pacman-key --lsign-key 25146B29262581F0817159776231CD18CE94C4AA`; an `.rpm` with `rpm --import hecate-release.asc && rpm --checksig <package>`.
