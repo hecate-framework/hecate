@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T10:30:00Z
+- last_update: 2026-12-05T11:00:00Z
 
 ## Done
 
@@ -49,6 +49,8 @@
 - `release verify`: compatibility page (new, English) and its check (`release.compatibility_problems`, tests, automation.md, changelog). French page added (2026-12-05).
 
 - Arm Alpine package (owner request of 2026-12-05): `linux_package.asset_name/apk_pkginfo` take the architecture, `package-cli --format=apk --arch=aarch64`, `--list-assets` gives 9 files, job `build-linux-musl-arm` (`ubuntu-24.04-arm`), smoke row `alpine:3.20` on the arm runner, docs, changelog, tests. CI rerun pending.
+
+- Windows arm64 archive (owner request of 2026-12-05): `RELEASE_TARGETS`, matrix `windows-11-arm` in `build`, `msvc-env` arm64 variant, winget arm64 installer, 10 files; docs, changelog, tests. First run of that runner: watch CI (bootstrap, Rust, MSVC arm64 are untested).
 
 ## Next steps
 

@@ -41,6 +41,17 @@ function T:test_winget_writes_three_manifests_with_an_uppercase_digest()
   self:assert_true(files["HecateFramework.Hecate.locale.en-US.yaml"] ~= nil)
 end
 
+function T:test_winget_lists_the_arm64_installer_when_the_release_has_one()
+  local without = assert(pm.winget_manifests(V, sums()))
+  self:assert_true(without["HecateFramework.Hecate.installer.yaml"]:find("Architecture: arm64", 1, true) == nil)
+  local s = sums()
+  s[pm.archive_name(V, "windows", "aarch64", "zip")] = ("cd"):rep(32)
+  local installer = assert(pm.winget_manifests(V, s))["HecateFramework.Hecate.installer.yaml"]
+  self:assert_true(installer:find("Architecture: arm64", 1, true) ~= nil)
+  self:assert_true(installer:find("hecate-0.1.0-1-windows-aarch64.zip", 1, true) ~= nil)
+  self:assert_true(installer:find(("CD"):rep(32), 1, true) ~= nil)
+end
+
 function T:test_winget_without_the_windows_checksum_fails()
   local files, problems = pm.winget_manifests(V, {})
   self:assert_equal(nil, files)

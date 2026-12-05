@@ -6,7 +6,7 @@ name: release
 # publication, so every asset is attached here, at creation). Specification: docs/architecture/cli-and-packaging.md,
 # "Releases".
 #
-# Assets (9 files and 9 `.sha256`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64 and windows-x86_64, and the Linux
+# Assets (10 files and 10 `.sha256`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64, windows-x86_64 and windows-aarch64, and the Linux
 # packages installed from a file with the tool of the system: `.deb`, `.rpm`, Arch `.pkg.tar.zst` (all three carry the
 # executable of the archive) and Alpine `.apk` (a static musl executable). The Linux executables are built inside
 # containers (`docker run`, not `container:` on the job: JavaScript actions inside a container are fragile): AlmaLinux 8
@@ -145,7 +145,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -588,7 +588,7 @@ jobs:
     permissions:
       contents: write
     env:
-      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 9 files and their 9 `.sha256`
+      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 10 files and their 10 `.sha256`
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
@@ -619,7 +619,7 @@ jobs:
         run: |
           set -eo pipefail
           cat > notes.md <<EOF
-          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS and Windows (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Arch \`.pkg.tar.zst\` (x86_64) and Alpine \`.apk\` (x86_64 and aarch64) (unsigned: \`apk add --allow-untrusted\`). Linux executables need glibc 2.28 or later (the Alpine package is static).
+          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS (aarch64) and Windows (x86_64 and aarch64) (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Arch \`.pkg.tar.zst\` (x86_64) and Alpine \`.apk\` (x86_64 and aarch64) (unsigned: \`apk add --allow-untrusted\`). Linux executables need glibc 2.28 or later (the Alpine package is static).
 
           See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) for the changes.
           EOF

@@ -74,6 +74,12 @@ function M.winget_manifests(version, sums)
   local archive = M.archive_name(version, "windows", "x86_64", "zip")
   local sha = sums[archive]
   if not sha then return nil, { "no checksum for " .. archive } end
+  -- The arm64 installer is listed when the release has one (the checksum of its archive is in `SHA256SUMS`).
+  local arm_archive = M.archive_name(version, "windows", "aarch64", "zip")
+  local arm = ""
+  if sums[arm_archive] then
+    arm = "- Architecture: arm64\n  InstallerUrl: " .. M.url(version, arm_archive) .. "\n  InstallerSha256: " .. sums[arm_archive]:upper() .. "\n"
+  end
   local id = "HecateFramework.Hecate"
   local head = "PackageIdentifier: " .. id .. "\nPackageVersion: " .. version .. "\n"
   local tail = "ManifestVersion: 1.6.0\n"
@@ -82,7 +88,7 @@ function M.winget_manifests(version, sums)
     [id .. ".installer.yaml"] = head .. "InstallerType: zip\nNestedInstallerType: portable\n"
       .. "NestedInstallerFiles:\n- RelativeFilePath: hecate.exe\n  PortableCommandAlias: hecate\n"
       .. "Installers:\n- Architecture: x64\n  InstallerUrl: " .. M.url(version, archive) .. "\n  InstallerSha256: "
-      .. sha:upper() .. "\nManifestType: installer\n" .. tail,
+      .. sha:upper() .. "\n" .. arm .. "ManifestType: installer\n" .. tail,
     [id .. ".locale.en-US.yaml"] = head .. "PackageLocale: en-US\nPublisher: Hecate Framework\n"
       .. "PackageName: Hecate\nLicense: MIT\nShortDescription: Contract-first web API framework for Lua 5.5\n"
       .. "ManifestType: defaultLocale\n" .. tail,

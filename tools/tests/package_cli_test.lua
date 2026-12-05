@@ -278,7 +278,7 @@ function T:test_the_assets_of_a_release_are_listed_for_the_workflow()
   local report = task.run({ root = self.root, args = { "--list-assets=1.2.3-1" } })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
   local expected = {
-    "hecate-1.2.3-1-darwin-aarch64.tar.gz", "hecate-1.2.3-1-linux-aarch64.tar.gz", "hecate-1.2.3-1-linux-x86_64.tar.gz", "hecate-1.2.3-1-windows-x86_64.zip",
+    "hecate-1.2.3-1-darwin-aarch64.tar.gz", "hecate-1.2.3-1-linux-aarch64.tar.gz", "hecate-1.2.3-1-linux-x86_64.tar.gz", "hecate-1.2.3-1-windows-aarch64.zip", "hecate-1.2.3-1-windows-x86_64.zip",
     "hecate-1.2.3-1-x86_64.pkg.tar.zst", "hecate-1.2.3-1.x86_64.rpm", "hecate-1.2.3-r1.aarch64.apk", "hecate-1.2.3-r1.x86_64.apk", "hecate_1.2.3-1_amd64.deb",
   }
   local names = {}
@@ -287,7 +287,7 @@ function T:test_the_assets_of_a_release_are_listed_for_the_workflow()
     names[#names + 1] = name .. ".sha256"
   end
   table.sort(names)
-  self:assert_equal(18, #report.data.assets)
+  self:assert_equal(20, #report.data.assets)
   self:assert_equal(table.concat(names, "\n"), report.output)
   self:assert_false(task.run({ root = self.root, args = { "--list-assets=1.2.4-1" } }).ok, "must match VERSION")
 end

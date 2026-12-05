@@ -17,6 +17,7 @@ Each release heading states the supported Lua version.
 - `tools`: `release sign <dir>` writes the `SHA256SUMS` checksums of the release artefacts of a directory; the cosign signatures stay to do.
 - `tools`: `release packages <dir>` writes the Homebrew formula and the winget manifests of a release from its `SHA256SUMS`; publishing them stays an owner gate.
 - `tools`: the release attaches the Linux aarch64 archive (`hecate-<version>-linux-aarch64.tar.gz`, built in AlmaLinux 8 on an arm runner by `release.yml`); the Alpine package for aarch64 (`hecate-<apk version>.aarch64.apk`, static musl, built in Alpine 3.20 on an arm runner and installed in `alpine:3.20` by the smoke job) joins it, the arm64 `.deb`, `.rpm` and Arch packages follow.
+- `tools`: the release attaches the Windows aarch64 archive (`hecate-<version>-windows-aarch64.zip`, built on the `windows-11-arm` runner; the `msvc-env` action picks the arm64 MSVC environment there) and the winget manifest lists its installer.
 - `tools`: `release prepare <version>` writes `VERSION`, the `version` field of each top-level module and turns `[Unreleased]` into the dated section of the release
 
 - `tools`: `release verify` checks that the tree can be released: the static gates, the changelog section of `VERSION` (Lua line, entries, `[Unreleased]` empty) and the list of `Proposed` ADRs; `release prepare`, `rocks`, `binaries`, `sbom`, `sign` and `packages` follow.

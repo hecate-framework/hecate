@@ -278,15 +278,16 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
   ecosystem are a follow-up.
 - **Platforms** for now: the three that `ci.yml` builds and tests (linux-x86_64 from the container builds above on
   `ubuntu-latest`, `macos-latest` darwin-aarch64, `windows-latest` windows-x86_64; os and architecture come from `uname` or the Windows environment,
-  not from a table). aarch64 Linux and Windows are to be added to the matrix when runners are chosen for them; the six
-  targets planned for the P3 release (automation.md) include them.
+  not from a table). Linux aarch64 (archive and `.apk`, `ubuntu-24.04-arm`) and Windows aarch64 (`windows-11-arm`, the same steps as
+  `windows-latest` with the arm64 MSVC environment; the release rehearsal is where it is built, `ci.yml` tests x64 only) are built by
+  `release.yml` too.
 - **Same build as CI** (macOS and Windows; Linux is the container build above). The toolchain steps are those of `ci.yml` (same pins and cache key), then
   `build-cli --strict`, `package-cli` and its smoke test: the archive is extracted and `hecate version` must print the
   expected `X.Y.Z[pre]` (the content of `VERSION`).
 - **Rehearsal.** A pull request that touches the release machinery (`release.yml`, `package-cli`, `build-cli`, the archive
   library, the C host) and `workflow_dispatch` (input `revision`, default `1`) run the same plan, builds (containers included), packaging and
   smoke tests (every distribution), keep the assets as workflow artifacts (seven days) and create no release. The
-  `draft-release` job expects exactly the names listed by `package-cli --list-assets` (9 files and 9 `.sha256`, computed by
+  `draft-release` job expects exactly the names listed by `package-cli --list-assets` (10 files and 10 `.sha256`, computed by
   `plan`) and runs `sha256sum -c` on them all. The pull request
   trigger is how a change to the release is tested before it is merged: GitHub lists a dispatchable workflow only once
   the file is on the default branch (the same holds for `gh workflow run release.yml --ref <branch>`).
