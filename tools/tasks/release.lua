@@ -259,12 +259,13 @@ end
 function M.packages(ctx)
   local util = require("lib.util")
   local manifests = require("lib.package_manifests")
-  local dir, out
+  local dir, out, release_tag
   for i = 2, #ctx.args do
     local o = ctx.args[i]:match("^%-%-out=(.+)$")
-    if o then out = o else dir = ctx.args[i] end
+    local t = ctx.args[i]:match("^%-%-tag=(.+)$")
+    if o then out = o elseif t then release_tag = t else dir = ctx.args[i] end
   end
-  if not dir then return { ok = false, problems = { "usage: release packages <dir> [--out=<dir>]" } } end
+  if not dir then return { ok = false, problems = { "usage: release packages <dir> [--out=<dir>] [--tag=<X.Y.Z[pre]-R>]" } } end
   local function abs(p) return p:match("^/") and p or (ctx.root .. "/" .. p) end
   local sums_text = read(abs(dir) .. "/SHA256SUMS")
   if not sums_text then return { ok = false, problems = { "no SHA256SUMS in " .. dir .. " (run `release sign` first)" } } end
@@ -272,7 +273,7 @@ function M.packages(ctx)
   for hex, name in sums_text:gmatch("(%x+)  ([^\n]+)") do sums[name] = hex end
   local version = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
   if not version then return { ok = false, problems = { "VERSION is missing or empty" } } end
-  local tag = version .. "-1"
+  local tag = release_tag or (version .. "-1")
   local formula, problems = manifests.homebrew_formula(tag, sums)
   local winget, wproblems = manifests.winget_manifests(tag, sums)
   for _, p in ipairs(wproblems) do problems[#problems + 1] = p end
@@ -434,6 +435,99 @@ function M.notes(ctx)
   return { ok = true, problems = {}, data = { file = target } }
 end
 
+--- `release publish-rocks --tag=<X.Y.Z[pre]-R> [--out=<dir>] [--dry-run] [--binary-rocks=<dir>]`: publishes the rocks of the
+--- release on luarocks.org, each after the rocks it depends on (`release rocks`). The rockspec of a release is written under
+--- `<out>` (default `.hecate/release/rockspecs`) from the `scm-1` rockspec of the package: the version of the release, and
+--- `source.tag` the tag of the mirror (`unicode-data`: the version and the tag `v<Unicode version>`, ADR 0032). Every mirror
+--- must already have its tag (`split.yml` pushes them on the tag of the release): nothing is uploaded otherwise. The key is read
+--- by the shell from the environment variable `LUAROCKS_API_KEY`, it never passes through this task. The meta-rock `hecate`
+--- has no mirror and is not published here (OQ-157). With `--binary-rocks=<dir>`, the `.rock` files of that directory (the binary
+--- rocks of `release.yml`) are uploaded after the source rocks (`--binary-only`: only those). `--dry-run` writes the rockspecs and checks the mirrors only.
+---@param ctx { root: string, args: string[], run?: fun(cmd: string): string, boolean }
+---@return table
+function M.publish_rocks(ctx)
+  local util = require("lib.util")
+  local sbom = require("lib.sbom")
+  local plan = require("lib.rock_plan")
+  local rockspec = require("lib.rockspec")
+  local release_version = require("lib.release_version")
+  local opts = {}
+  for i = 2, #ctx.args do
+    local key, value = ctx.args[i]:match("^%-%-([%w-]+)=(.*)$")
+    if key then opts[key] = value elseif ctx.args[i] == "--dry-run" then opts["dry-run"] = true
+    elseif ctx.args[i] == "--binary-only" then opts["binary-only"] = true
+    else return { ok = false, problems = { "publish-rocks: unknown argument " .. ctx.args[i] } } end
+  end
+  if not opts.tag then return { ok = false, problems = { "usage: release publish-rocks --tag=<X.Y.Z[pre]-R> [--out=<dir>] [--dry-run] [--binary-rocks=<dir>]" } } end
+  local base, revision = release_version.parse(opts.tag)
+  if not base then
+    return { ok = false, problems = { "publish-rocks: the tag must be X.Y.Z[pre]-R without a v: " .. opts.tag } }
+  end
+  local function abs(p) return p:match("^/") and p or (ctx.root .. "/" .. p) end
+  local run = ctx.run or util.capture
+  local unicode_version = (read(ctx.root .. "/packages/unicode-data/src/hecate/unicode_data/init.lua") or ""):match('unicode_version%s*=%s*"([%d%.]+)"')
+  local packages, texts = {}, {}
+  for _, dir in ipairs(util.list_dir(ctx.root .. "/packages")) do
+    for _, file in ipairs(util.list_dir(ctx.root .. "/packages/" .. dir)) do
+      if file:match("%.rockspec$") then
+        local text = read(ctx.root .. "/packages/" .. dir .. "/" .. file) or ""
+        local parsed = sbom.parse_rockspec(text)
+        if parsed then packages[#packages + 1] = parsed texts[parsed.name] = text end
+      end
+    end
+  end
+  local order, problem = plan.order(packages)
+  if not order then return { ok = false, problems = { problem } } end
+  local out = abs(opts.out or ".hecate/release/rockspecs")
+  util.mkdir(out)
+  local jobs, skipped = {}, {}
+  for _, name in ipairs(order) do
+    if name == "hecate" then
+      skipped[#skipped + 1] = "hecate (the meta-rock has no mirror to fetch its sources from: OQ-157)"
+    else
+      local version, tag = opts.tag, opts.tag
+      if name == "hecate-unicode-data" then
+        if not unicode_version then return { ok = false, problems = { "no unicode_version in packages/unicode-data" } } end
+        version, tag = unicode_version .. "-" .. revision, "v" .. unicode_version
+      end
+      local text = rockspec.release_text(texts[name], version, tag)
+      if not text then return { ok = false, problems = { name .. ": not an scm-1 rockspec with a source url" } } end
+      local url = text:match('url%s*=%s*"git%+([^"]+)"')
+      local file = ("%s/%s-%s.rockspec"):format(out, name, version)
+      local f = io.open(file, "wb")
+      if not f then return { ok = false, problems = { "cannot write " .. file } } end
+      f:write(text)
+      f:close()
+      jobs[#jobs + 1] = { name = name, file = file, url = url, tag = tag }
+    end
+  end
+  -- Every mirror has its tag, or nothing is uploaded (a half-published release is worse than a late one).
+  local problems = {}
+  for _, job in ipairs(jobs) do
+    local answer, ok = run(("git ls-remote %s %s"):format(util.quote(job.url or ""), util.quote("refs/tags/" .. job.tag)))
+    if not ok or not answer:find("refs/tags/", 1, true) then problems[#problems + 1] = ("%s has no tag %s yet (split.yml pushes it on the tag of the release)"):format(job.url or job.name, job.tag) end
+  end
+  if #problems > 0 then return { ok = false, problems = problems } end
+  local uploaded = {}
+  if not opts["dry-run"] then
+    for _, job in ipairs(opts["binary-only"] and {} or jobs) do
+      local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" %s 2>&1'):format(util.quote(job.file)))
+      if not ok then return { ok = false, problems = { ("luarocks upload %s failed (uploaded before: %s): %s"):format(job.name, table.concat(uploaded, ", "), answer) } } end
+      uploaded[#uploaded + 1] = job.name
+    end
+    if opts["binary-rocks"] then
+      for _, file in ipairs(util.list_dir(abs(opts["binary-rocks"]))) do
+        if file:match("%.rock$") then
+          local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" %s 2>&1'):format(util.quote(abs(opts["binary-rocks"]) .. "/" .. file)))
+          if not ok then return { ok = false, problems = { ("luarocks upload of the binary rock %s failed (source rocks uploaded: %s): %s"):format(file, table.concat(uploaded, ", "), answer) } } end
+          uploaded[#uploaded + 1] = file
+        end
+      end
+    end
+  end
+  return { ok = true, problems = {}, data = { rocks = #jobs, uploaded = uploaded, skipped = skipped, dir = out } }
+end
+
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
@@ -445,8 +539,9 @@ function M.run(ctx)
   if sub == "notes" then return M.notes(ctx) end
   if sub == "packages" then return M.packages(ctx) end
   if sub == "sign-packages" then return M.sign_packages(ctx) end
+  if sub == "publish-rocks" then return M.publish_rocks(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release notes [--out=<file>] | release sign <dir> | release sign-packages <dir> | release packages <dir>  (binaries is not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release notes [--out=<file>] | release sign <dir> | release sign-packages <dir> | release publish-rocks --tag=<X.Y.Z[pre]-R> | release packages <dir> [--tag=<X.Y.Z[pre]-R>]  (binaries is not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end

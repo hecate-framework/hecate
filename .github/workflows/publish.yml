@@ -1,0 +1,152 @@
+name: publish
+
+# The stage after the owner publishes the draft release (OQ-154, OQ-156, owner decision of 2026-12-05): started by
+# `release: published`, so the publication of the draft is the single human gate and nothing here runs before it. Every job
+# that uses a credential runs in the environment `release` (the owner approves it; its deployment rule accepts only the tags
+# `<version>-<revision>`, and a `release` event runs on the tag). To run a job again after a failure, re-run the failed jobs
+# of this run: a `workflow_dispatch` from a branch would be refused by the environment, on purpose.
+#
+#   rocks  publishes the rocks on luarocks.org (`release publish-rocks`): each after its dependencies, with the tag of its
+#          mirror (`split.yml` pushed the tags when the release was tagged: nothing is uploaded until every mirror has its tag),
+#          then the binary rocks of `net` and `json` that `release.yml` built (its workflow artifacts, kept 30 days), in a step that
+#          does not fail the job (OQ-157). Secret: `RELEASE_LUAROCKS_API_KEY`.
+#   tap    writes the Homebrew formula from the `SHA256SUMS` of the release (`release packages`) and pushes it to
+#          `hecate-framework/homebrew-hecate` with the token of the mirrors GitHub App (`MIRROR_APP_CLIENT_ID`,
+#          `MIRROR_APP_PRIVATE_KEY`, permission Contents write on that repository).
+#
+# The Docker images are built, scanned and smoke-tested by `docker.yml`, started by the same event; their push to Docker Hub is
+# not here yet (see the roadmap item "Release automation"). winget is postponed (owner, 2026-12-05).
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  rocks:
+    name: rocks (luarocks.org)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+      LUAROCKS_API_KEY: ${{ secrets.RELEASE_LUAROCKS_API_KEY }}
+    steps:
+      - name: Check the secret
+        run: |
+          if [ -z "$LUAROCKS_API_KEY" ]; then echo "::error::RELEASE_LUAROCKS_API_KEY is not set in the environment release" >&2; exit 1; fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      # The rockspecs of the release are written and the mirrors checked first (`--dry-run`): nothing is uploaded when a
+      # mirror has no tag yet.
+      - name: Check the rocks and the mirrors
+        run: lua tools/run.lua release publish-rocks "--tag=$TAG" --dry-run
+
+      - name: Publish the rocks
+        run: lua tools/run.lua release publish-rocks "--tag=$TAG"
+
+      # The binary rocks are the workflow artifacts of the run of `release.yml` that built this release (30 days).
+      - name: Publish the binary rocks
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$TAG" --event push --status success --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run_id" ]; then echo "::warning::no successful run of release.yml for $TAG: the binary rocks are not published" >&2; exit 1; fi
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --pattern 'rocks-*' --dir rocks-download
+          mkdir -p rocks
+          find rocks-download -name '*.rock' -exec mv -t rocks {} +
+          ls -l rocks
+          lua tools/run.lua release publish-rocks "--tag=$TAG" --binary-rocks=rocks --binary-only
+
+  tap:
+    name: tap (Homebrew)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      # The formula names the archives and their checksums: the `SHA256SUMS` of the release (verified: it is an asset of the
+      # immutable release, with a provenance attestation).
+      - name: Write the formula
+        run: |
+          set -eo pipefail
+          mkdir -p assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir assets
+          lua tools/run.lua release packages assets --out=packages "--tag=$TAG"
+          cat packages/hecate.rb
+
+      - name: Mint the token of the App
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-hecate
+          permission-contents: write
+
+      # The token is given to git for github.com only and is masked in the logs; it never appears in a URL or an argument.
+      - name: Push the formula to the tap
+        env:
+          TAP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -eo pipefail
+          auth=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          git clone "https://github.com/$GITHUB_REPOSITORY_OWNER/homebrew-hecate.git" tap
+          mkdir -p tap/Formula
+          cp packages/hecate.rb tap/Formula/hecate.rb
+          cd tap
+          git add Formula/hecate.rb
+          if git diff --cached --quiet; then echo "the formula is already up to date"; exit 0; fi
+          git config user.name "hecate-release[bot]"
+          git config user.email "hecate-release[bot]@users.noreply.github.com"
+          git commit -m "hecate $TAG"
+          git push origin HEAD

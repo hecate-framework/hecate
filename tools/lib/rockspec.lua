@@ -182,6 +182,26 @@ function M.version_problem(name, version, lockstep, unicode_version)
   return nil
 end
 
+--- The rockspec of a release from the `scm-1` rockspec of a package: `version` becomes the version of the rock and the
+--- `source` table names the `tag` of the mirror to fetch (a rockspec of a release builds the sources of its tag, not the head
+--- of the default branch). Nil when the text is not an `scm-1` rockspec or its source has no `url`.
+---@param text string
+---@param version string   `0.1.0-0`, or `18.0.0-0` for `unicode-data` (ADR 0032)
+---@param tag string   the tag of the mirror
+---@return string?
+function M.release_text(text, version, tag)
+  if not text:find('\nversion%s*=%s*"scm%-1"') then return nil end
+  local source = text:match("\nsource%s*=%s*(%b{})")
+  if not source or not source:find("url%s*=%s*\"[^\"]+\"") then return nil end
+  local patched = source:gsub('(url%s*=%s*"[^"]+",?)', function(url)
+    if not url:find(",$") then url = url .. "," end
+    return url .. '\n  tag = "' .. tag .. '",'
+  end, 1)
+  local start, stop = text:find(source, 1, true)
+  local out = text:sub(1, start - 1) .. patched .. text:sub(stop + 1)
+  return (out:gsub('\nversion%s*=%s*"scm%-1"', '\nversion = "' .. version .. '"', 1))
+end
+
 --- The rockspec of a binary rock (ADR 0021, OQ-41): the source rockspec plus `build.install.lib` for the native
 --- modules built on this platform, and `copy_directories` for the directory holding the licence page of the Rust
 --- crates (`native/LICENSES-rust.md`). Nil when the rockspec has no `build` table or already installs files by hand.

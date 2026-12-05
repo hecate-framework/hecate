@@ -5,6 +5,16 @@ local T = test.Case("RockspecTest")
 local GENERATED = 'package = "hecate-x"\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n\nbuild = {\n  type = "builtin",\n  modules = {},\n}\n'
 local CUSTOM = 'build = {\n  type = "builtin",\n  modules = { ["hecate.x"] = "src/hecate/x/init.lua" },\n  install = { lib = { ["hecate.x.native"] = "native.so" } },\n}\n'
 
+local SOURCE = 'rockspec_format = "3.0"\npackage = "hecate-net"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-net.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n'
+
+function T:test_the_rockspec_of_a_release_names_its_version_and_the_tag_of_its_source()
+  local text = assert(rockspec.release_text(SOURCE, "0.1.0-0", "0.1.0-0"))
+  self:assert_true(text:find('\nversion = "0.1.0-0"\n', 1, true) ~= nil)
+  self:assert_true(text:find('url = "git+https://github.com/hecate-framework/hecate-net.git",\n  tag = "0.1.0-0",\n}', 1, true) ~= nil, text)
+  self:assert_equal(nil, rockspec.release_text('package = "x"\nversion = "0.1.0-1"\n', "0.2.0-0", "0.2.0-0"), "only an scm rockspec")
+  self:assert_equal(nil, rockspec.release_text(SOURCE:gsub("url = [^\n]*\n", ""), "0.1.0-0", "0.1.0-0"), "a source without url")
+end
+
 function T:test_the_default_build_is_kept_when_nothing_was_edited()
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, GENERATED))
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, nil))

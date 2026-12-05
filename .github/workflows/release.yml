@@ -668,7 +668,7 @@ jobs:
           path: .hecate/release/rocks/*.rock
           if-no-files-found: error
           include-hidden-files: true
-          retention-days: 7
+          retention-days: 30 # the owner publishes the draft later: publish.yml takes the binary rocks from this run
 
   # The SPDX bill of materials of the packages (`release sbom`); signing and attaching it belong to the publishing stage.
   sbom:

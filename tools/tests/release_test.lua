@@ -184,6 +184,91 @@ function T:test_sign_packages_signs_the_apk_the_rpm_and_the_arch_package_and_ref
   self:assert_false(task.run({ root = self.root, args = { "sign-packages", "dist" } }).ok, "the keys are required")
 end
 
+local function rock_tree(root)
+  write(root .. "/VERSION", "0.1.0\n")
+  write(root .. "/packages/core/hecate-core-scm-1.rockspec",
+    'rockspec_format = "3.0"\npackage = "hecate-core"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-core.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n')
+  write(root .. "/packages/net/hecate-net-scm-1.rockspec",
+    'rockspec_format = "3.0"\npackage = "hecate-net"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-net.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core",\n}\n')
+  write(root .. "/packages/hecate/hecate-scm-1.rockspec",
+    'rockspec_format = "3.0"\npackage = "hecate"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-net",\n}\n')
+  write(root .. "/packages/unicode-data/hecate-unicode-data-scm-1.rockspec",
+    'rockspec_format = "3.0"\npackage = "hecate-unicode-data"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-unicode-data.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n')
+  write(root .. "/packages/unicode-data/src/hecate/unicode_data/init.lua", 'return { unicode_version = "18.0.0" }\n')
+end
+
+function T:test_publish_rocks_uploads_each_rock_after_its_dependencies_with_the_tag_of_its_mirror()
+  rock_tree(self.root)
+  local commands = {}
+  local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs" },
+    run = function(cmd) commands[#commands + 1] = cmd return "abc\trefs/tags/0.1.0-0", true end })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local uploads = {}
+  for _, command in ipairs(commands) do
+    local file = command:match("^luarocks upload %-%-api%-key=\"%$LUAROCKS_API_KEY\" '([^']+)'")
+    if file then uploads[#uploads + 1] = file:match("[^/]+$") end
+  end
+  self:assert_equal("hecate-core-0.1.0-0.rockspec", uploads[1])
+  self:assert_equal("hecate-unicode-data-18.0.0-0.rockspec", uploads[2], "versioned by the Unicode version (ADR 0032)")
+  self:assert_equal("hecate-net-0.1.0-0.rockspec", uploads[3], "after hecate-core, which it depends on")
+  self:assert_equal(3, #uploads, "the meta-rock has no mirror: OQ-157")
+  self:assert_equal(1, #report.data.skipped)
+  local text = assert(io.open(self.root .. "/rockspecs/hecate-unicode-data-18.0.0-0.rockspec", "rb")):read("a")
+  self:assert_true(text:find('tag = "v18.0.0"', 1, true) ~= nil, "the mirror of unicode-data is tagged v<Unicode version>")
+  self:assert_true(assert(io.open(self.root .. "/rockspecs/hecate-core-0.1.0-0.rockspec", "rb")):read("a"):find('tag = "0.1.0-0"', 1, true) ~= nil)
+  local checked = 0
+  for _, command in ipairs(commands) do if command:find("git ls-remote", 1, true) then checked = checked + 1 end end
+  self:assert_equal(3, checked, "every mirror is asked for its tag first")
+  self:assert_equal(nil, (table.concat(commands, "\n")):find("secret", 1, true))
+end
+
+function T:test_publish_rocks_stops_when_a_mirror_has_no_tag_yet_and_dry_run_uploads_nothing()
+  rock_tree(self.root)
+  local uploads = 0
+  local missing = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs" },
+    run = function(cmd) if cmd:find("luarocks upload", 1, true) then uploads = uploads + 1 end return "", true end })
+  self:assert_false(missing.ok)
+  self:assert_true(missing.problems[1]:find("tag", 1, true) ~= nil, missing.problems[1])
+  self:assert_equal(0, uploads, "nothing is uploaded before every mirror has the tag")
+  local dry = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--dry-run" },
+    run = function(cmd) if cmd:find("luarocks upload", 1, true) then uploads = uploads + 1 end return "abc\trefs/tags/0.1.0-0", true end })
+  self:assert_true(dry.ok, table.concat(dry.problems, "\n"))
+  self:assert_equal(0, uploads)
+  self:assert_false(task.run({ root = self.root, args = { "publish-rocks" } }).ok, "the tag is required")
+  self:assert_false(task.run({ root = self.root, args = { "publish-rocks", "--tag=v0.1.0-0" } }).ok, "no v")
+end
+
+function T:test_publish_rocks_can_upload_only_the_binary_rocks()
+  rock_tree(self.root)
+  write(self.root .. "/binary/hecate-net-0.1.0-0.linux-x86_64.rock", "rock")
+  write(self.root .. "/binary/readme.txt", "x")
+  local uploads = {}
+  local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--binary-rocks=binary", "--binary-only" },
+    run = function(cmd)
+      local file = cmd:match("^luarocks upload [^']*'([^']+)'")
+      if file then uploads[#uploads + 1] = file:match("[^/]+$") end
+      return "abc\trefs/tags/0.1.0-0", true
+    end })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(1, #uploads)
+  self:assert_equal("hecate-net-0.1.0-0.linux-x86_64.rock", uploads[1])
+end
+
+function T:test_packages_takes_the_tag_of_the_release()
+  local pm = require("lib.package_manifests")
+  local lines = {}
+  for _, a in ipairs({ pm.archive_name("0.1.0-0", "darwin", "aarch64"), pm.archive_name("0.1.0-0", "darwin", "x86_64"),
+    pm.archive_name("0.1.0-0", "linux", "aarch64"), pm.archive_name("0.1.0-0", "linux", "x86_64"),
+    pm.archive_name("0.1.0-0", "windows", "x86_64", "zip") }) do
+    lines[#lines + 1] = ("cd"):rep(32) .. "  " .. a
+  end
+  write(self.root .. "/dist/SHA256SUMS", table.concat(lines, "\n") .. "\n")
+  local report = task.run({ root = self.root, args = { "packages", "dist", "--out=out", "--tag=0.1.0-0" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal("0.1.0-0", report.data.version)
+  self:assert_true(assert(io.open(self.root .. "/out/hecate.rb", "rb")):read("a"):find("0.1.0-0", 1, true) ~= nil)
+end
+
 local ROCK = 'package = "hecate-net"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core >= 0.1.0",\n}\n'
 
 function T:test_sbom_lists_the_packages_and_their_dependencies()

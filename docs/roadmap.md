@@ -523,7 +523,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `rocks --plan`, `sign`, `sign-packages`, `packages`), `release.yml` (builds for Linux x86_64 and aarch64, macOS and Windows
       x86_64 and aarch64, the Linux packages signed, the arm Alpine package, binary rocks as workflow artifacts, SBOM, public keys,
       `SHA256SUMS`, grouped notes, draft release), `release-prepare.yml` and `release-tag.yml` (OQ-156), OQ-46 `modules`, the
-      licence page of the binary rocks. **Remaining (to do, in this order):** (1) the post-publish workflow started by
+      licence page of the binary rocks. **Remaining (to do, in this order):** (1) done (`publish.yml`: rocks, tap; OQ-157 to verify on the first publication), the push of the Docker images to Docker Hub still to do: the post-publish workflow started by
       `release: published` (jobs in environment `release`): `release rocks` step 2 (publish in the planned order, sources from the
       mirrors once `split.yml` has pushed the tags; attach the binary rocks to the draft so that they outlive the 7 days of the
       workflow artifacts), the push of the Homebrew formula to the tap, the Docker images; (2) done: the arm64 `.deb` and `.rpm`
