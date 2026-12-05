@@ -20,7 +20,7 @@
 --   compression: Windows has no deterministic compressor to call). The smoke check extracts the archive into a scratch
 --   directory and runs `hecate version`, which must print `Hecate X.Y.Z`. Standard library only (plus `gzip` for the tar).
 --   `--format` other than `archive` (the default) writes a Linux package of the executable instead (`lib/linux_package.lua`):
---   `deb`, `rpm` (needs `rpmbuild`), `archlinux` (needs `zstd`) or `apk`; x86_64 only for now (the `apk` is also built for aarch64). The package also holds the
+--   `deb`, `rpm` (needs `rpmbuild`), `archlinux` (needs `zstd`) or `apk`; x86_64 and aarch64 (the Arch package is x86_64 only). The package also holds the
 --   licence and the completions that the executable itself prints (`hecate completion bash|zsh|fish`, so it must run on
 --   this host). Names: `hecate_<deb version>_amd64.deb`, `hecate-<version>-<release>.x86_64.rpm`,
 --   `hecate-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst`, `hecate-<alpine version>.x86_64.apk`, each with a `.sha256`. These
@@ -104,7 +104,7 @@ function M.release_assets(version)
   local names = {}
   for _, target in ipairs(M.RELEASE_TARGETS) do names[#names + 1] = M.archive_name(version, target[1], target[2]) end
   for _, format in ipairs(linux_package.FORMATS) do names[#names + 1] = linux_package.asset_name(format, versions) end
-  names[#names + 1] = linux_package.asset_name("apk", versions, "aarch64")
+  for _, format in ipairs({ "deb", "rpm", "apk" }) do names[#names + 1] = linux_package.asset_name(format, versions, "aarch64") end
   local count = #names
   for i = 1, count do names[count + i] = names[i] .. ".sha256" end
   -- Without a `.sha256` of their own (the draft job writes `SHA256SUMS` over everything): the detached signature of the Arch
@@ -281,8 +281,8 @@ function M.run(ctx)
     for _, f in ipairs(linux_package.FORMATS) do known = known or f == format end
     if not known then return { ok = false, problems = { ("package-cli: unknown --format %s (archive, %s)"):format(format, table.concat(linux_package.FORMATS, ", ")) } } end
     if os_name ~= "linux" then return { ok = false, problems = { "package-cli: the " .. format .. " package is for Linux (--os=" .. os_name .. ")" } } end
-    if arch ~= linux_package.ARCH and not (format == "apk" and arch == "aarch64") then
-      return { ok = false, problems = { "package-cli: the Linux packages are built for " .. linux_package.ARCH .. " only for now (the apk is also built for aarch64), not " .. arch } }
+    if not linux_package.supports(format, arch) then
+      return { ok = false, problems = { ("package-cli: the %s package is x86_64 only (deb, rpm and apk are also built for aarch64), not %s"):format(format, arch) } }
     end
   end
 

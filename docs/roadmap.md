@@ -526,7 +526,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       licence page of the binary rocks. **Remaining (to do, in this order):** (1) the post-publish workflow started by
       `release: published` (jobs in environment `release`): `release rocks` step 2 (publish in the planned order, sources from the
       mirrors once `split.yml` has pushed the tags; attach the binary rocks to the draft so that they outlive the 7 days of the
-      workflow artifacts), the push of the Homebrew formula to the tap, the Docker images; (2) the arm64 `.deb` and `.rpm`
+      workflow artifacts), the push of the Homebrew formula to the tap, the Docker images; (2) done: the arm64 `.deb` and `.rpm`
       (the Arch package for arm is not planned until someone asks); (3) the Alpine image installs the signed `.apk` with the key
       of `keys/`; winget stays postponed (owner, 2026-12-05). Tick this item when (1) to (3) are done.
 - [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,

@@ -6,7 +6,7 @@ name: release
 # publication, so every asset is attached here, at creation). Specification: docs/architecture/cli-and-packaging.md,
 # "Releases".
 #
-# Assets (10 files and 10 `.sha256`, the signature of the Arch package, the SBOM, the two public keys and `SHA256SUMS`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64, windows-x86_64 and windows-aarch64, and the Linux
+# Assets (12 files and 12 `.sha256`, the signature of the Arch package, the SBOM, the two public keys and `SHA256SUMS`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64, windows-x86_64 and windows-aarch64, and the Linux
 # packages installed from a file with the tool of the system: `.deb`, `.rpm`, Arch `.pkg.tar.zst` (all three carry the
 # executable of the archive) and Alpine `.apk` (a static musl executable). The Linux executables are built inside
 # containers (`docker run`, not `container:` on the job: JavaScript actions inside a container are fragile): AlmaLinux 8
@@ -20,8 +20,8 @@ name: release
 # packaging and smoke tests (container builds and installs in the distributions included), with the assets kept as workflow
 # artifacts and no release created.
 #
-# Platforms: the three that `ci.yml` builds, and Linux aarch64 (the archive, and the static musl `.apk`, on an arm runner;
-# the arm64 `.deb`, `.rpm` and Arch packages are to be added later) (the asset names already carry the architecture).
+# Platforms: the three that `ci.yml` builds, and aarch64 on Linux (the archive, `.deb`, `.rpm` and the static musl `.apk`, on an
+# arm runner; the Arch package is x86_64 only) and on Windows (the asset names already carry the architecture).
 #
 # Images are pinned by tag, not by digest; `fedora:latest` and `archlinux:base` are the only tags those distributions
 # have for their current release (rolling). Digest pins kept up to date by Dependabot's docker ecosystem are a follow-up.
@@ -289,7 +289,7 @@ jobs:
           include-hidden-files: true # the files sit under `.hecate/`, which upload-artifact skips by default
           retention-days: 7
 
-  # Linux aarch64, glibc: the same build as x86_64 on an arm runner, archive only (the packages are x86_64 for now).
+  # Linux aarch64, glibc: the same build as x86_64 on an arm runner, the archive, the `.deb` and the `.rpm` (the Arch package is x86_64 only).
   build-linux-glibc-arm:
     needs: plan
     name: build (linux, glibc 2.28, aarch64)
@@ -323,9 +323,11 @@ jobs:
         if: github.event_name == 'push'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: .hecate/release/dist-glibc/hecate-*.tar.gz
+          subject-path: |
+            .hecate/release/dist-glibc/hecate-*.tar.gz
+            .hecate/release/dist-glibc/hecate_*.deb
 
-      - name: Upload the archive and its checksum
+      - name: Upload the archive, the packages and their checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-glibc-aarch64
@@ -562,6 +564,8 @@ jobs:
           - { image: "fedora:latest", format: rpm }
           - { image: "archlinux:base", format: archlinux }
           - { image: "alpine:3.20", format: apk }
+          - { image: "debian:12", format: deb, runner: ubuntu-24.04-arm }
+          - { image: "almalinux:9", format: rpm, runner: ubuntu-24.04-arm }
           - { image: "alpine:3.20", format: apk, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -712,7 +716,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 10 files and their 10 `.sha256`, a signature, the SBOM and the public keys
+      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 12 files and their 12 `.sha256`, a signature, the SBOM and the public keys
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
@@ -770,7 +774,7 @@ jobs:
         run: |
           set -eo pipefail
           cat > notes.md <<EOF
-          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS (aarch64) and Windows (x86_64 and aarch64) (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Arch \`.pkg.tar.zst\` (x86_64) and Alpine \`.apk\` (x86_64 and aarch64). The \`.apk\` is signed with \`hecate-apk.rsa.pub\` (copy it to \`/etc/apk/keys/\`), the \`.rpm\` and the Arch package (\`.sig\`) with \`hecate-release.asc\`; the \`.deb\` is not signed. \`SHA256SUMS\` lists every file. Linux executables need glibc 2.28 or later (the Alpine package is static).
+          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS (aarch64) and Windows (x86_64 and aarch64) (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Alpine \`.apk\` (x86_64 and aarch64) and Arch \`.pkg.tar.zst\` (x86_64). The \`.apk\` is signed with \`hecate-apk.rsa.pub\` (copy it to \`/etc/apk/keys/\`), the \`.rpm\` and the Arch package (\`.sig\`) with \`hecate-release.asc\`; the \`.deb\` is not signed. \`SHA256SUMS\` lists every file. Linux executables need glibc 2.28 or later (the Alpine package is static).
 
           See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) for the changes, grouped here by kind and package.
 

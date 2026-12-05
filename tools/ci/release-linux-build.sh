@@ -81,10 +81,10 @@ rm -rf "$dist"
 if [ "$flavour" = glibc ]; then
   # The default of --max-glibc is the floor (2.28): a newer symbol version fails the task.
   lua tools/run.lua package-cli "--version=$RELEASE_VERSION" "--exe=$build/hecate" "--out=$dist"
-  case "$(uname -m)" in
-    aarch64|arm64) ls -l "$dist"; exit 0 ;; # the Linux packages are x86_64 only for now: the archive alone
-  esac
-  for format in deb rpm archlinux; do
+  # The Arch package is x86_64 only (arm64 is the separate community port Arch Linux ARM); deb and rpm are built on both.
+  formats="deb rpm archlinux"
+  case "$(uname -m)" in aarch64|arm64) formats="deb rpm" ;; esac
+  for format in $formats; do
     lua tools/run.lua package-cli "--version=$RELEASE_VERSION" "--exe=$build/hecate" "--out=$dist" "--format=$format"
   done
   rpm -qp --info "$dist"/*.rpm

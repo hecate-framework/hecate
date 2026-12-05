@@ -73,7 +73,13 @@ function T:test_asset_names_follow_the_convention()
   self:assert_equal("hecate-0.1.0-r1.x86_64.apk", linux_package.asset_name("apk", final))
   self:assert_equal("hecate-0.4.2_rc1-r3.aarch64.apk", linux_package.asset_name("apk", v, "aarch64"))
   self:assert_equal("hecate-0.4.2_rc1-r3.x86_64.apk", linux_package.asset_name("apk", v, "x86_64"))
-  self:assert_error(function() linux_package.asset_name("deb", v, "aarch64") end, "x86_64 only")
+  self:assert_equal("hecate_0.4.2rc1-3_arm64.deb", linux_package.asset_name("deb", v, "aarch64"))
+  self:assert_equal("hecate-0.4.2rc1-3.aarch64.rpm", linux_package.asset_name("rpm", v, "aarch64"))
+  self:assert_equal("hecate-0.4.2~rc1-3.aarch64.rpm", linux_package.rpmbuild_name(v, "aarch64"))
+  self:assert_error(function() linux_package.asset_name("archlinux", v, "aarch64") end, "x86_64 only")
+  self:assert_true(linux_package.supports("deb", "aarch64") and linux_package.supports("rpm", "aarch64") and linux_package.supports("apk", "aarch64"))
+  self:assert_false(linux_package.supports("archlinux", "aarch64"))
+  self:assert_false(linux_package.supports("deb", "riscv64"))
   self:assert_error(function() linux_package.asset_name("msi", v) end, "unknown format")
 end
 
@@ -142,6 +148,7 @@ function T:test_the_control_file_has_the_fields_dpkg_needs()
     "Section: devel", "Priority: optional", "Homepage: https://github.com/hecate-framework/hecate" }) do
     self:assert_true(("\n" .. control):find("\n" .. line .. "\n", 1, true) ~= nil, line)
   end
+  self:assert_true(linux_package.deb_control(self.versions, 2049, "aarch64"):find("\nArchitecture: arm64\n", 1, true) ~= nil, "arm64 for aarch64")
   self:assert_true(control:find("Maintainer: ", 1, true) ~= nil)
   self:assert_true(control:find("\nDescription: Contract-first web API framework", 1, true) ~= nil)
   self:assert_true(control:find("\n .\n", 1, true) ~= nil, "an empty line of the description is a space and a dot")

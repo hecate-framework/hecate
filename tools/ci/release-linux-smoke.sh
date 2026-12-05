@@ -18,7 +18,8 @@ cd /packages
 
 case "$format" in
   deb)
-    package=$(ls hecate_*.deb)
+    # The package of the architecture of this machine (the artifact holds the amd64 and the arm64 one).
+    package=$(ls hecate_*_"$(dpkg --print-architecture)".deb)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y "./$package"
@@ -27,7 +28,7 @@ case "$format" in
     remove() { apt-get remove -y hecate; }
     ;;
   rpm)
-    package=$(ls hecate-*.rpm)
+    package=$(ls hecate-*."$(uname -m)".rpm)
     if [ -f /keys/hecate-release.asc ]; then
       rpm --import /keys/hecate-release.asc
       # "digests signatures OK": the signature is checked with the imported key ("digests OK" alone is not enough)
