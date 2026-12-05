@@ -251,6 +251,33 @@ function T:test_the_apk_is_two_gzip_streams_and_the_datahash_names_the_second()
   self:assert_equal(nil, names["usr/"].pax["APK-TOOLS.checksum.SHA1"])
 end
 
+function T:test_a_signed_apk_carries_the_signature_of_the_control_stream_in_front()
+  if not (have("gzip --version") and have("openssl version")) then return end
+  local key, pub = self.dir .. "/k.rsa", self.dir .. "/k.rsa.pub"
+  self:assert_true(select(2, util.capture(("openssl genrsa -out %s 2048 2>/dev/null && openssl rsa -in %s -pubout -out %s 2>/dev/null"):format(
+    util.quote(key), util.quote(key), util.quote(pub)))), "key pair")
+  local unsigned = assert(linux_package.apk(self.files, self.versions, { scratch = self.dir }))
+  local control, data = assert(linux_package.apk_streams(unsigned, self.dir))
+  self:assert_equal(unsigned, control .. data)
+  local signed = assert(linux_package.apk_sign(unsigned, key, "hecate-test.rsa.pub", { scratch = self.dir }))
+  self:assert_equal(signed, assert(linux_package.apk_sign(unsigned, key, "hecate-test.rsa.pub", { scratch = self.dir })), "deterministic")
+  self:assert_equal(unsigned, signed:sub(-#unsigned), "the unsigned package follows the signature stream")
+  local signature_gz = signed:sub(1, #signed - #unsigned)
+  local f = assert(io.open(self.dir .. "/sig.tar.gz", "wb"))
+  f:write(signature_gz)
+  f:close()
+  local names = util.capture(("gzip -dc %s | tar -t"):format(util.quote(self.dir .. "/sig.tar.gz")))
+  self:assert_equal(".SIGN.RSA256.hecate-test.rsa.pub", names)
+  -- the signature verifies against the control stream, with the public key
+  util.capture(("gzip -dc %s | tar -xO > %s"):format(util.quote(self.dir .. "/sig.tar.gz"), util.quote(self.dir .. "/sig")))
+  f = assert(io.open(self.dir .. "/control.tar.gz", "wb"))
+  f:write(control)
+  f:close()
+  local verify = util.capture(("openssl dgst -sha256 -verify %s -signature %s %s"):format(util.quote(pub), util.quote(self.dir .. "/sig"), util.quote(self.dir .. "/control.tar.gz")))
+  self:assert_equal("Verified OK", verify)
+  self:assert_equal(nil, linux_package.apk_sign("not an apk", key, "k", { scratch = self.dir }), "refuses what is not an apk")
+end
+
 function T:test_the_rpm_spec_lists_the_files_with_their_modes_and_the_licence()
   local files = linux_package.files("rpm", { executable = "x", license = "l", completions = { bash = "b", zsh = "z", fish = "f" } })
   local spec = linux_package.rpm_spec(self.versions, files)

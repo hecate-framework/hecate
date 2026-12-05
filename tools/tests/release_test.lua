@@ -115,6 +115,52 @@ function T:test_sign_needs_a_directory_with_files()
   self:assert_false(task.run({ root = self.root, args = { "sign", "empty" } }).ok)
 end
 
+function T:test_sign_packages_signs_the_apk_the_rpm_and_the_arch_package_and_refreshes_the_checksums()
+  local linux_package = require("lib.linux_package")
+  local sha256 = require("lib.sha256")
+  if not (select(2, util.capture("gzip --version >/dev/null 2>&1")) and select(2, util.capture("openssl version >/dev/null 2>&1"))) then return end
+  local key = self.root .. "/k.rsa"
+  self:assert_true(select(2, util.capture(("openssl genrsa -out %s 2048 2>/dev/null"):format(util.quote(key)))))
+  local files = linux_package.files("apk", { executable = "x", license = "l", completions = { bash = "b", zsh = "z", fish = "f" } })
+  local apk = assert(linux_package.apk(files, assert(linux_package.versions("0.1.0-1")), { scratch = self.root }))
+  write(self.root .. "/dist/hecate-0.1.0-r1.x86_64.apk", apk)
+  write(self.root .. "/dist/hecate-0.1.0-r1.x86_64.apk.sha256", sha256.hex(apk) .. "  hecate-0.1.0-r1.x86_64.apk\n")
+  write(self.root .. "/dist/hecate-0.1.0-1.x86_64.rpm", "rpm bytes")
+  write(self.root .. "/dist/hecate-0.1.0-1-x86_64.pkg.tar.zst", "arch bytes")
+  write(self.root .. "/dist/hecate_0.1.0-1_amd64.deb", "deb bytes")
+  write(self.root .. "/pass", "secret\n")
+  local commands = {}
+  local report = task.run({ root = self.root, args = { "sign-packages", "dist", "--apk-key=k.rsa", "--apk-key-name=hecate-apk.rsa.pub",
+    "--gpg-key-id=ABCD", "--gpg-passphrase-file=pass", "--gpg-home=gnupg" },
+    run = function(cmd)
+      commands[#commands + 1] = cmd
+      local out = cmd:match("%-%-output '([^']+)'")
+      if out then write(out, "signature") end
+      if cmd:find("rpmsign", 1, true) then write(self.root .. "/dist/hecate-0.1.0-1.x86_64.rpm", "signed rpm bytes") end
+      return "", true
+    end })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local signed = assert(io.open(self.root .. "/dist/hecate-0.1.0-r1.x86_64.apk", "rb")):read("a")
+  self:assert_equal(apk, signed:sub(-#apk))
+  self:assert_true(#signed > #apk)
+  self:assert_equal(sha256.hex(signed) .. "  hecate-0.1.0-r1.x86_64.apk\n", assert(io.open(self.root .. "/dist/hecate-0.1.0-r1.x86_64.apk.sha256", "rb")):read("a"))
+  self:assert_equal("signature", assert(io.open(self.root .. "/dist/hecate-0.1.0-1-x86_64.pkg.tar.zst.sig", "rb")):read("a"))
+  self:assert_equal(2, #commands, "one rpmsign and one gpg")
+  local rpmsign, detach
+  for _, command in ipairs(commands) do
+    if command:find("^rpmsign") then rpmsign = command elseif command:find("^gpg ") then detach = command end
+  end
+  self:assert_true(rpmsign and rpmsign:find("--addsign", 1, true) ~= nil and rpmsign:find("ABCD", 1, true) ~= nil and rpmsign:find("--passphrase-file", 1, true) ~= nil, tostring(rpmsign))
+  self:assert_true(detach and detach:find("--detach-sign", 1, true) ~= nil and detach:find("--local-user 'ABCD'", 1, true) ~= nil, tostring(detach))
+  self:assert_equal(sha256.hex("signed rpm bytes") .. "  hecate-0.1.0-1.x86_64.rpm\n", assert(io.open(self.root .. "/dist/hecate-0.1.0-1.x86_64.rpm.sha256", "rb")):read("a"))
+  self:assert_equal(nil, io.open(self.root .. "/dist/hecate_0.1.0-1_amd64.deb.sig"), "the deb is not signed (no apt repository yet)")
+  -- a failing signer fails the task
+  local failing = task.run({ root = self.root, args = { "sign-packages", "dist", "--apk-key=k.rsa", "--apk-key-name=k", "--gpg-key-id=ABCD" },
+    run = function() return "no secret key", false end })
+  self:assert_false(failing.ok)
+  self:assert_false(task.run({ root = self.root, args = { "sign-packages", "dist" } }).ok, "the keys are required")
+end
+
 local ROCK = 'package = "hecate-net"\nversion = "scm-1"\ndescription = {\n  license = "MIT",\n}\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core >= 0.1.0",\n}\n'
 
 function T:test_sbom_lists_the_packages_and_their_dependencies()

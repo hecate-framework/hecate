@@ -286,8 +286,13 @@ function T:test_the_assets_of_a_release_are_listed_for_the_workflow()
     names[#names + 1] = name
     names[#names + 1] = name .. ".sha256"
   end
+  -- no `.sha256` of their own: the signature of the Arch package, the SBOM and the public keys (`SHA256SUMS` is written
+  -- by the draft job after the check)
+  for _, extra in ipairs({ "hecate-1.2.3-1-x86_64.pkg.tar.zst.sig", "hecate-1.2.3-1.spdx.json", "hecate-release.asc", "hecate-apk.rsa.pub" }) do
+    names[#names + 1] = extra
+  end
   table.sort(names)
-  self:assert_equal(20, #report.data.assets)
+  self:assert_equal(24, #report.data.assets)
   self:assert_equal(table.concat(names, "\n"), report.output)
   self:assert_false(task.run({ root = self.root, args = { "--list-assets=1.2.4-1" } }).ok, "must match VERSION")
 end

@@ -255,8 +255,10 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
   version there); Alpine `X.Y.Z_rcN-rR` (the final release `X.Y.Z-rR`). The deb is an `ar` of `debian-binary`,
   `control.tar.gz` (`control`, `md5sums`) and `data.tar.gz`, with `Depends: libc6 (>= 2.28)`; the Arch package is a zstd tar
   with `.PKGINFO` (no `.MTREE`); the apk is two gzip streams, a control tar with `.PKGINFO` (carrying `datahash`, the
-  sha256 of the data stream) and the data tar. None is signed: a file install checks no repository signature, and the apk
-  needs `apk add --allow-untrusted` until a project key exists.
+  sha256 of the data stream) and the data tar. Signatures (OQ-154, `release sign-packages`, the `sign` job): the apk carries an RSA-SHA256 signature stream
+  (`.SIGN.RSA256.hecate-apk.rsa.pub`; install `keys/hecate-apk.rsa.pub` in `/etc/apk/keys`, then no `--allow-untrusted`), the rpm a GPG signature
+  (`rpm --import hecate-release.asc`), the Arch package a detached `.sig`; the deb is not signed until there is a signed apt
+  repository. The public keys are in `keys/` and attached to every release.
 - **Container builds.** The Linux executables are built inside containers started by `docker run` from the ubuntu runner
   (not `container:` on the job: JavaScript actions inside a container are fragile), by `tools/ci/release-linux-build.sh`,
   which only provisions the container (packages, rustup with the toolchain of `packages/json/native/rust-toolchain.toml`,

@@ -6,7 +6,7 @@ name: release
 # publication, so every asset is attached here, at creation). Specification: docs/architecture/cli-and-packaging.md,
 # "Releases".
 #
-# Assets (10 files and 10 `.sha256`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64, windows-x86_64 and windows-aarch64, and the Linux
+# Assets (10 files and 10 `.sha256`, the signature of the Arch package, the SBOM, the two public keys and `SHA256SUMS`): the archives of linux-x86_64, linux-aarch64, darwin-aarch64, windows-x86_64 and windows-aarch64, and the Linux
 # packages installed from a file with the tool of the system: `.deb`, `.rpm`, Arch `.pkg.tar.zst` (all three carry the
 # executable of the archive) and Alpine `.apk` (a static musl executable). The Linux executables are built inside
 # containers (`docker run`, not `container:` on the job: JavaScript actions inside a container are fragile): AlmaLinux 8
@@ -48,6 +48,7 @@ on:
       - "tools/lib/sbom.lua"
       - "tools/tasks/release.lua"
       - "tools/ci/release-linux-*.sh"
+      - "keys/**"
       - "tools/bootstrap/**"
       - "packages/cli/csrc/**"
       - "packages/json/native/rust-toolchain.toml"
@@ -277,13 +278,12 @@ jobs:
           subject-path: |
             .hecate/release/dist-glibc/hecate-*.tar.gz
             .hecate/release/dist-glibc/hecate_*.deb
-            .hecate/release/dist-glibc/hecate-*.rpm
             .hecate/release/dist-glibc/hecate-*.pkg.tar.zst
 
       - name: Upload the archive, the packages and their checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hecate-linux-glibc-x86_64
+          name: linux-glibc-x86_64
           path: .hecate/release/dist-glibc/hecate*
           if-no-files-found: error
           include-hidden-files: true # the files sit under `.hecate/`, which upload-artifact skips by default
@@ -328,7 +328,7 @@ jobs:
       - name: Upload the archive and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hecate-linux-glibc-aarch64
+          name: linux-glibc-aarch64
           path: .hecate/release/dist-glibc/hecate*
           if-no-files-found: error
           include-hidden-files: true
@@ -365,16 +365,10 @@ jobs:
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
             alpine:3.20 sh tools/ci/release-linux-build.sh musl
 
-      - name: Attest build provenance
-        if: github.event_name == 'push'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: .hecate/release/dist-musl/hecate-*.apk
-
       - name: Upload the package and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hecate-linux-musl-aarch64
+          name: linux-musl-aarch64
           path: .hecate/release/dist-musl/hecate*
           if-no-files-found: error
           include-hidden-files: true
@@ -410,26 +404,148 @@ jobs:
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
             alpine:3.20 sh tools/ci/release-linux-build.sh musl
 
+      - name: Upload the package and its checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-musl-x86_64
+          path: .hecate/release/dist-musl/hecate*
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+  # Signs the Linux packages (OQ-154): the Alpine `.apk` with an RSA key (`apk` checks it with the public key in
+  # /etc/apk/keys), the `.rpm` and a detached `.sig` of the Arch package with a GPG key; the `.deb` stays unsigned until
+  # there is a signed apt repository. On a tag push the job runs in the environment `release` (the owner approves it) and uses
+  # its secrets `RELEASE_APK_SIGNING_KEY`, `RELEASE_GPG_PRIVATE_KEY`, `RELEASE_GPG_PASSPHRASE` and the variable
+  # `RELEASE_GPG_KEY_ID` (the signing subkey); the keys must match the public keys committed under `keys/`, which are
+  # attached to the release. A rehearsal has no access to the secrets and signs with throwaway keys: the smoke jobs then
+  # install the signed packages with the tool of each distribution, which proves the formats. The packages are attested
+  # here, after the signature (the bytes of the `.apk` and the `.rpm` change).
+  sign:
+    needs: [plan, build-linux-glibc, build-linux-glibc-arm, build-linux-musl, build-linux-musl-arm]
+    name: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_APK_SIGNING_KEY: ${{ secrets.RELEASE_APK_SIGNING_KEY }}
+      RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+      RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+      RELEASE_GPG_KEY_ID: ${{ vars.RELEASE_GPG_KEY_ID }}
+      PUSH: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Install rpmsign
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rpm
+
+      - name: Download the unsigned Linux builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-*
+          path: signed
+          merge-multiple: true
+
+      # The keys: those of the environment on a tag, checked against the public keys of the repository, else throwaway ones.
+      - name: Prepare the keys
+        run: |
+          set -eo pipefail
+          umask 077
+          work="$RUNNER_TEMP/signing"
+          mkdir -p "$work/gnupg" signing-keys
+          chmod 700 "$work/gnupg"
+          if [ "$PUSH" = "true" ]; then
+            for name in RELEASE_APK_SIGNING_KEY RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_GPG_KEY_ID; do
+              if [ -z "${!name}" ]; then echo "::error::$name is not set in the environment release" >&2; exit 1; fi
+            done
+            printf '%s\n' "$RELEASE_APK_SIGNING_KEY" > "$work/apk.rsa"
+            printf '%s' "$RELEASE_GPG_PASSPHRASE" > "$work/passphrase"
+            printf '%s\n' "$RELEASE_GPG_PRIVATE_KEY" | gpg --homedir "$work/gnupg" --batch --pinentry-mode loopback --passphrase-file "$work/passphrase" --import
+            key_id="$RELEASE_GPG_KEY_ID"
+            # The secrets must be the keys whose public halves are published.
+            openssl rsa -in "$work/apk.rsa" -pubout 2>/dev/null | diff - keys/hecate-apk.rsa.pub
+            gpg --homedir "$work/gnupg" --show-keys --with-colons --with-fingerprint keys/hecate-release.asc | grep -i "^fpr:::::::::${key_id}:" > /dev/null \
+              || { echo "::error::$key_id is not a key of keys/hecate-release.asc" >&2; exit 1; }
+            cp keys/hecate-apk.rsa.pub keys/hecate-release.asc signing-keys/
+          else
+            openssl genrsa -out "$work/apk.rsa" 2048 2>/dev/null
+            openssl rsa -in "$work/apk.rsa" -pubout -out signing-keys/hecate-apk.rsa.pub 2>/dev/null
+            : > "$work/passphrase"
+            gpg --homedir "$work/gnupg" --batch --passphrase '' --quick-generate-key "Hecate rehearsal <rehearsal@invalid>" rsa3072 sign never
+            key_id=$(gpg --homedir "$work/gnupg" --list-keys --with-colons | awk -F: '/^fpr:/ { print $10; exit }')
+            gpg --homedir "$work/gnupg" --armor --export "$key_id" > signing-keys/hecate-release.asc
+          fi
+          echo "KEY_ID=$key_id" >> "$GITHUB_ENV"
+          echo "SIGNING_DIR=$work" >> "$GITHUB_ENV"
+
+      - name: Sign the packages
+        run: |
+          lua tools/run.lua release sign-packages signed --apk-key="$SIGNING_DIR/apk.rsa" --apk-key-name=hecate-apk.rsa.pub \
+            --gpg-key-id="$KEY_ID" --gpg-passphrase-file="$SIGNING_DIR/passphrase" --gpg-home="$SIGNING_DIR/gnupg"
+          ls -l signed
+
       - name: Attest build provenance
         if: github.event_name == 'push'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: .hecate/release/dist-musl/hecate-*.apk
+          subject-path: |
+            signed/hecate-*.apk
+            signed/hecate-*.rpm
 
-      - name: Upload the package and its checksum
+      - name: Upload the Linux files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hecate-linux-musl-x86_64
-          path: .hecate/release/dist-musl/hecate*
+          name: hecate-linux-signed
+          path: signed/hecate*
           if-no-files-found: error
           include-hidden-files: true
+          retention-days: 7
+
+      # The keys that signed (throwaway ones in a rehearsal): the smoke jobs trust them.
+      - name: Upload the keys that signed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signing-keys
+          path: signing-keys/*
+          if-no-files-found: error
+          retention-days: 1
+
+      # The public keys of the release, attached to it.
+      - name: Upload the public keys of the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hecate-keys
+          path: |
+            keys/hecate-release.asc
+            keys/hecate-apk.rsa.pub
+          if-no-files-found: error
           retention-days: 7
 
   # Each package is installed with the tool of its distribution, in a container of that distribution, and run:
   # `hecate version` must print the version of the VERSION file, `hecate completion bash` must work and the three
   # completion files must exist; then the package is removed.
   smoke:
-    needs: [plan, build-linux-glibc, build-linux-musl, build-linux-musl-arm]
+    needs: [plan, sign]
     name: install (${{ matrix.image }}${{ matrix.runner && ', aarch64' || '' }})
     runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     timeout-minutes: 20
@@ -439,22 +555,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { image: "debian:12", format: deb, artifact: hecate-linux-glibc-x86_64 }
-          - { image: "ubuntu:22.04", format: deb, artifact: hecate-linux-glibc-x86_64 }
-          - { image: "almalinux:9", format: rpm, artifact: hecate-linux-glibc-x86_64 }
+          - { image: "debian:12", format: deb }
+          - { image: "ubuntu:22.04", format: deb }
+          - { image: "almalinux:9", format: rpm }
           # Rolling tags: these distributions publish the current release under `latest` and `base` only.
-          - { image: "fedora:latest", format: rpm, artifact: hecate-linux-glibc-x86_64 }
-          - { image: "archlinux:base", format: archlinux, artifact: hecate-linux-glibc-x86_64 }
-          - { image: "alpine:3.20", format: apk, artifact: hecate-linux-musl-x86_64 }
-          - { image: "alpine:3.20", format: apk, artifact: hecate-linux-musl-aarch64, runner: ubuntu-24.04-arm }
+          - { image: "fedora:latest", format: rpm }
+          - { image: "archlinux:base", format: archlinux }
+          - { image: "alpine:3.20", format: apk }
+          - { image: "alpine:3.20", format: apk, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Download the package
+      - name: Download the signed packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ matrix.artifact }}
+          name: hecate-linux-signed
           path: packages
+
+      - name: Download the keys that signed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signing-keys
+          path: keys
 
       - name: Install and run in ${{ matrix.image }}
         env:
@@ -464,7 +586,7 @@ jobs:
         run: |
           ls -l packages
           docker run --rm \
-            --volume "$GITHUB_WORKSPACE/packages:/packages:ro" --volume "$GITHUB_WORKSPACE/tools/ci:/ci:ro" \
+            --volume "$GITHUB_WORKSPACE/packages:/packages:ro" --volume "$GITHUB_WORKSPACE/keys:/keys:ro" --volume "$GITHUB_WORKSPACE/tools/ci:/ci:ro" \
             --env HECATE_VERSION \
             "$IMAGE" sh /ci/release-linux-smoke.sh "$FORMAT"
 
@@ -568,31 +690,49 @@ jobs:
         run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
 
       - name: Write the SBOM
-        run: lua tools/run.lua release sbom --out=.hecate/release/sbom.spdx.json
+        run: lua tools/run.lua release sbom "--out=.hecate/release/hecate-${{ needs.plan.outputs.version }}.spdx.json"
 
       - name: Upload the SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sbom
-          path: .hecate/release/sbom.spdx.json
+          name: hecate-sbom
+          path: .hecate/release/hecate-*.spdx.json
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
 
   draft-release:
-    needs: [plan, build, binary-rocks, build-linux-glibc, build-linux-glibc-arm, build-linux-musl, build-linux-musl-arm, smoke]
+    needs: [plan, build, binary-rocks, sign, sbom, smoke]
     if: github.event_name == 'push'
     name: draft release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
-      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 10 files and their 10 `.sha256`
+      EXPECTED_ASSETS: ${{ needs.plan.outputs.assets }} # `package-cli --list-assets`: 10 files and their 10 `.sha256`, a signature, the SBOM and the public keys
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
       - name: Download the assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -615,11 +755,22 @@ jobs:
           fi
           sha256sum -c -- *.sha256
 
+      # One checksum file over every asset, and its provenance: the checksums of the SBOM and of the public keys are there too.
+      - name: Write SHA256SUMS
+        run: lua tools/run.lua release sign assets
+
+      - name: Attest build provenance of the checksums and the SBOM
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            assets/SHA256SUMS
+            assets/hecate-*.spdx.json
+
       - name: Create the draft release
         run: |
           set -eo pipefail
           cat > notes.md <<EOF
-          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS (aarch64) and Windows (x86_64 and aarch64) (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Arch \`.pkg.tar.zst\` (x86_64) and Alpine \`.apk\` (x86_64 and aarch64) (unsigned: \`apk add --allow-untrusted\`). Linux executables need glibc 2.28 or later (the Alpine package is static).
+          Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS (aarch64) and Windows (x86_64 and aarch64) (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Arch \`.pkg.tar.zst\` (x86_64) and Alpine \`.apk\` (x86_64 and aarch64). The \`.apk\` is signed with \`hecate-apk.rsa.pub\` (copy it to \`/etc/apk/keys/\`), the \`.rpm\` and the Arch package (\`.sig\`) with \`hecate-release.asc\`; the \`.deb\` is not signed. \`SHA256SUMS\` lists every file. Linux executables need glibc 2.28 or later (the Alpine package is static).
 
           See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) for the changes.
           EOF

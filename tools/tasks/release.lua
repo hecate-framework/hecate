@@ -9,7 +9,8 @@
 -- release rocks [--plan]: the rocks of the tree in publication order (each after its Hecate dependencies, name and
 -- version of the release revision 1). Publishing is an owner gate: only the plan exists, with or without `--plan`.
 -- release sign <dir> [--out=<file>]: step 1, the checksums: a `SHA256SUMS` file (`sha256sum` format, sorted by name)
--- of the regular files of <dir> (default output `<dir>/SHA256SUMS`, itself left out). Signatures come later.
+-- of the regular files of <dir> (default output `<dir>/SHA256SUMS`, itself left out).
+-- release sign-packages <dir> --apk-key=... --apk-key-name=... --gpg-key-id=...: step 2, the signatures of the Linux packages.
 -- release packages <dir> [--out=<dir>]: step 1, the Homebrew formula and winget manifests from `<dir>/SHA256SUMS`.
 -- `binaries` is specified in automation.md and still to do.
 
@@ -287,6 +288,73 @@ function M.packages(ctx)
   return { ok = true, problems = {}, data = { dir = target, version = tag } }
 end
 
+--- `release sign-packages <dir> --apk-key=<pem> --apk-key-name=<name> --gpg-key-id=<id> [--gpg-passphrase-file=<file>]
+--- [--gpg-home=<dir>]`: step 2 of `sign`, the signatures of the Linux packages of the release (OQ-154). The Alpine `.apk` gets
+--- an RSA-SHA256 signature stream (`lib/linux_package.lua`, verified by `apk` with the public key installed under
+--- `<name>`), the `.rpm` a GPG signature (`rpmsign --addsign`), the Arch `.pkg.tar.zst` a detached `.sig`; the `.deb` stays
+--- unsigned until there is a signed apt repository. The `.sha256` of a package that changed is written again.
+---@param ctx { root: string, args: string[], run?: fun(cmd: string): string, boolean }
+---@return table
+function M.sign_packages(ctx)
+  local util = require("lib.util")
+  local sha256 = require("lib.sha256")
+  local linux_package = require("lib.linux_package")
+  local opts, dir = {}, nil
+  for i = 2, #ctx.args do
+    local key, value = ctx.args[i]:match("^%-%-([%w-]+)=(.*)$")
+    if key then opts[key] = value else dir = ctx.args[i] end
+  end
+  local usage = "usage: release sign-packages <dir> --apk-key=<pem> --apk-key-name=<name> --gpg-key-id=<id> [--gpg-passphrase-file=<file>] [--gpg-home=<dir>]"
+  if not (dir and opts["apk-key"] and opts["apk-key-name"] and opts["gpg-key-id"]) then return { ok = false, problems = { usage } } end
+  local function abs(p) return p:match("^/") and p or (ctx.root .. "/" .. p) end
+  local directory = abs(dir)
+  if not util.is_dir(directory) then return { ok = false, problems = { "not a directory: " .. dir } } end
+  local run = ctx.run or util.capture
+  local scratch = ctx.root .. "/.hecate/tmp"
+  util.mkdir(scratch)
+  local function write(path, data)
+    local f = io.open(path, "wb")
+    if not f then return false end
+    f:write(data)
+    f:close()
+    return true
+  end
+  local function checksum(path, name)
+    local data = read(path)
+    return data and write(path .. ".sha256", ("%s  %s\n"):format(sha256.hex(data), name))
+  end
+  local gpg = "--batch --yes --pinentry-mode loopback"
+  if opts["gpg-home"] then gpg = "--homedir " .. util.quote(abs(opts["gpg-home"])) .. " " .. gpg end
+  if opts["gpg-passphrase-file"] then gpg = gpg .. " --passphrase-file " .. util.quote(abs(opts["gpg-passphrase-file"])) end
+  local problems, signed = {}, { apk = 0, rpm = 0, archlinux = 0 }
+  for _, name in ipairs(util.list_dir(directory)) do
+    local path = directory .. "/" .. name
+    if name:match("%.apk$") then
+      local bytes = read(path)
+      local out, err = linux_package.apk_sign(bytes or "", abs(opts["apk-key"]), opts["apk-key-name"], { scratch = scratch })
+      if out and write(path, out) and checksum(path, name) then signed.apk = signed.apk + 1
+      else problems[#problems + 1] = "cannot sign " .. name .. ": " .. tostring(err) end
+    elseif name:match("%.rpm$") then
+      -- `rpmsign` calls gpg itself: the command is the documented `__gpg_sign_cmd` with the loopback pinentry.
+      local sign_cmd = "%{__gpg} gpg --no-verbose --no-armor --no-secmem-warning " .. gpg
+        .. " -u \"%{_gpg_name}\" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}"
+      local command = ("rpmsign --define %s --define %s --addsign %s"):format(util.quote("_gpg_name " .. opts["gpg-key-id"]),
+        util.quote("__gpg_sign_cmd " .. sign_cmd), util.quote(path))
+      local out, ok = run(command)
+      if ok and checksum(path, name) then signed.rpm = signed.rpm + 1
+      else problems[#problems + 1] = "rpmsign failed for " .. name .. ": " .. tostring(out) end
+    elseif name:match("%.pkg%.tar%.zst$") then
+      local command = ("gpg %s --local-user %s --detach-sign --output %s %s"):format(gpg, util.quote(opts["gpg-key-id"]), util.quote(path .. ".sig"), util.quote(path))
+      local out, ok = run(command)
+      if ok and util.exists(path .. ".sig") then signed.archlinux = signed.archlinux + 1
+      else problems[#problems + 1] = "gpg failed for " .. name .. ": " .. tostring(out) end
+    end
+  end
+  if #problems > 0 then return { ok = false, problems = problems } end
+  if signed.apk + signed.rpm + signed.archlinux == 0 then return { ok = false, problems = { "no package to sign in " .. dir } } end
+  return { ok = true, problems = {}, data = signed }
+end
+
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
@@ -296,8 +364,9 @@ function M.run(ctx)
   if sub == "rocks" then return M.rocks(ctx) end
   if sub == "sign" then return M.sign(ctx) end
   if sub == "packages" then return M.packages(ctx) end
+  if sub == "sign-packages" then return M.sign_packages(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release sign <dir> | release packages <dir>  (binaries is not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release sign <dir> | release sign-packages <dir> | release packages <dir>  (binaries is not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end

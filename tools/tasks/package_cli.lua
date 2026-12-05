@@ -107,6 +107,12 @@ function M.release_assets(version)
   names[#names + 1] = linux_package.asset_name("apk", versions, "aarch64")
   local count = #names
   for i = 1, count do names[count + i] = names[i] .. ".sha256" end
+  -- Without a `.sha256` of their own (the draft job writes `SHA256SUMS` over everything): the detached signature of the Arch
+  -- package, the SBOM and the public keys of the signatures (`keys/`).
+  names[#names + 1] = linux_package.asset_name("archlinux", versions) .. ".sig"
+  names[#names + 1] = ("hecate-%s.spdx.json"):format(version)
+  names[#names + 1] = "hecate-release.asc"
+  names[#names + 1] = "hecate-apk.rsa.pub"
   table.sort(names)
   return names
 end

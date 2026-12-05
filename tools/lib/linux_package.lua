@@ -542,6 +542,58 @@ function M.apk(files, versions, options)
   return control_gz .. data_gz
 end
 
+--- Splits an unsigned `.apk` into its control stream and its data stream (two gzip members one after the other): the
+--- second member starts at the first gzip header after which the bytes before it are a complete gzip stream.
+---@param bytes string
+---@param scratch string
+---@return string? control
+---@return string|nil data_or_err
+function M.apk_streams(bytes, scratch)
+  if bytes:sub(1, 3) ~= "\31\139\8" then return nil, "not a gzip stream" end
+  local dir = util.make_temp_dir(scratch, "apk-streams")
+  if not dir then return nil, "cannot create a scratch directory under " .. scratch end
+  local start, split = 4, nil
+  while true do
+    local at = bytes:find("\31\139\8\0", start, true)
+    if not at then break end
+    local ok = write(dir .. "/prefix", bytes:sub(1, at - 1))
+    if ok and select(2, util.capture(("gzip -t %s"):format(util.quote(dir .. "/prefix")))) then split = at break end
+    start = at + 1
+  end
+  util.remove_tree(dir)
+  if not split then return nil, "no second gzip stream: not an unsigned apk" end
+  return bytes:sub(1, split - 1), bytes:sub(split)
+end
+
+--- Signs an unsigned `.apk` (Alpine package format 2): a gzip stream holding one tar entry `.SIGN.RSA256.<key name>`, the
+--- RSA-SHA256 signature of the control stream, goes in front of the control and data streams. `apk` verifies it with the
+--- public key installed as `/etc/apk/keys/<key name>`, so `<key name>` is the file name of that public key
+--- (`hecate-apk.rsa.pub`). Needs `openssl` and `gzip`.
+---@param bytes string   the unsigned package
+---@param key_path string   the RSA private key (PEM)
+---@param key_name string   the file name of the public key
+---@param options tools.PackageOptions
+---@return string? signed
+---@return string? err
+function M.apk_sign(bytes, key_path, key_name, options)
+  local control, rest = M.apk_streams(bytes, options.scratch)
+  if not control then return nil, rest end
+  local dir = util.make_temp_dir(options.scratch, "apk-sign")
+  if not dir then return nil, "cannot create a scratch directory under " .. options.scratch end
+  local signature, err
+  if write(dir .. "/control.tar.gz", control) then
+    local out, success = util.capture(("openssl dgst -sha256 -sign %s -out %s %s"):format(
+      util.quote(key_path), util.quote(dir .. "/sig"), util.quote(dir .. "/control.tar.gz")))
+    if success then signature = read(dir .. "/sig") else err = "openssl failed: " .. out end
+  end
+  util.remove_tree(dir)
+  if not signature then return nil, err or "cannot read the signature" end
+  local stream
+  stream, err = M.gzip(archive.tar({ { name = ".SIGN.RSA256." .. key_name, data = signature, mode = 420 } }, { owner = "root", trailer = false }), options.scratch)
+  if not stream then return nil, err end
+  return stream .. bytes
+end
+
 --- Writes the package of `format`.
 ---@param format string
 ---@param files tools.ArchiveEntry[]
