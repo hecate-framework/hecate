@@ -480,6 +480,15 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
       `split.yml`; Homebrew tap repository (applies OQ-17: `splitsh-lite` pinned, `git subtree split` as fallback, see the [spike](spikes/OQ-17-split-tool.md)).
 - [ ] Publish all rocks to luarocks.org (sources from mirrors).
+- [ ] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
+      for user projects): a proper page in its own section of `website/` where a visitor downloads the `hecate` CLI.
+      It lists the published versions (data from the GitHub releases API, fetched at build time or by the page), detects
+      the visitor's platform (operating system and architecture) and offers the matching archive or package first, while
+      letting them pick another one, shows the checksums and, briefly, how to install, and sends the visitor to the
+      "install hecate" guide once the files are downloaded. First step: a preview built from **fake release data**
+      (a fixture of releases, several versions with a pre-release, every platform), submitted to the owner to judge the
+      look before any real release exists; then the real data source. Depends on the release automation item (asset
+      names, grouped release notes) and on the install guide; French version with the website translation tooling.
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
 - [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:

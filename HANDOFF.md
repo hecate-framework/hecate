@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T11:00:00Z
+- last_update: 2026-12-05T11:30:00Z
 
 ## Done
 
@@ -54,8 +54,9 @@
 
 ## Next steps
 
-1. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, cosign signatures of `sign` (step 2), push to the tap and winget PR (owner gate)).
-2. Tick the item only when all parts are done (publishing stays an owner gate).
+1. OQ-156 recorded (issue #258, linked on this pull request): `release-prepare.yml` and `release-tag.yml` (see the entry), then grouped release notes (`release notes` task) and arm64 `.deb`/`.rpm`, to build after the owner confirms OQ-156 (the owner approved the flow on 2026-12-05).
+2. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, cosign signatures of `sign` (step 2), push to the tap and winget PR (owner gate)).
+3. Tick the item only when all parts are done (publishing stays an owner gate).
 
 ## Doubts and questions for the owner (run of 2026-12-03)
 
