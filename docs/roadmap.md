@@ -489,6 +489,13 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       (a fixture of releases, several versions with a pre-release, every platform), submitted to the owner to judge the
       look before any real release exists; then the real data source. Depends on the release automation item (asset
       names, grouped release notes) and on the install guide; French version with the website translation tooling.
+- [ ] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
+      release automation): a generated page of the Hecate website that lists every dependency used by the framework, with its
+      version and its licence: the Lua rocks that the packages depend on, the Rust crates compiled into the native modules
+      (`packages/*/native/LICENSES-rust.md`, `gen-rust-licences`), the vendored C libraries, and the tooling and fonts of
+      `THIRD_PARTY_NOTICES`. The data comes from files that already exist or are generated (the SBOM of `release sbom`, the
+      licence pages, `deny.toml`), never typed by hand, and a check fails when the page is stale. English source and French
+      translation; for Hecate's own site only, not a feature of `hecate.doc` for user projects.
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
 - [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
