@@ -14,8 +14,8 @@ name: publish
 #          `hecate-framework/homebrew-hecate` with the token of the mirrors GitHub App (`MIRROR_APP_CLIENT_ID`,
 #          `MIRROR_APP_PRIVATE_KEY`, permission Contents write on that repository).
 #
-# The Docker images are built, scanned and smoke-tested by `docker.yml`, started by the same event; their push to Docker Hub is
-# not here yet (see the roadmap item "Release automation"). winget is postponed (owner, 2026-12-05).
+# The Docker images are built, scanned, smoke-tested and pushed to Docker Hub by `docker.yml`, started by the same event (its jobs
+# `push` and `manifest` run in the environment `release` too). winget is postponed (owner, 2026-12-05).
 
 on:
   release:

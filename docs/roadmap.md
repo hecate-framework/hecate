@@ -479,7 +479,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] Meta-rock `hecate` (standard edition): the rockspec depends on the twelve packages of ADR 0005 and the meta-module re-exports the kernel surface.
 - [x] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
       `split.yml`; Homebrew tap repository (applies OQ-17: `splitsh-lite` pinned, `git subtree split` as fallback, see the [spike](spikes/OQ-17-split-tool.md)).
-- [ ] Publish all rocks to luarocks.org (sources from mirrors).
+- [ ] Publish all rocks to luarocks.org (sources from mirrors). The mechanism is built (`publish.yml`, `release publish-rocks`, see the release automation item); the item is ticked when the first release has published the rocks (OQ-157 is verified there).
 - [ ] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
       for user projects): a proper page in its own section of `website/` where a visitor downloads the `hecate` CLI.
       It lists the published versions (data from the GitHub releases API, fetched at build time or by the page), detects
@@ -502,7 +502,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
       provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
       version filled in, and nothing more: no compose file tailored to the project.
-- [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
+- [x] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`
       and the `release *` tasks. **Also (owner request of 2026-12-01):** the Linux executable for aarch64: the same build
       line as x86_64 on an arm AlmaLinux 8 image (glibc 2.28, a native arm runner), packaged as
@@ -519,16 +519,17 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       **Also (OQ-46, owner decision of 2026-11-13):** fill `modules` of every rockspec (Lua sources and native
       modules) and extend `check-rockspecs` to compare `modules` with `src/`.
 
-      **Status (2026-12-05, pull request #247 merged in this state):** done: the `release` tasks (`verify`, `prepare`, `sbom`,
-      `rocks --plan`, `sign`, `sign-packages`, `packages`), `release.yml` (builds for Linux x86_64 and aarch64, macOS and Windows
-      x86_64 and aarch64, the Linux packages signed, the arm Alpine package, binary rocks as workflow artifacts, SBOM, public keys,
-      `SHA256SUMS`, grouped notes, draft release), `release-prepare.yml` and `release-tag.yml` (OQ-156), OQ-46 `modules`, the
-      licence page of the binary rocks. **Remaining (to do, in this order):** (1) done (`publish.yml`: rocks, tap; OQ-157 to verify on the first publication), the push of the Docker images to Docker Hub still to do: the post-publish workflow started by
-      `release: published` (jobs in environment `release`): `release rocks` step 2 (publish in the planned order, sources from the
-      mirrors once `split.yml` has pushed the tags; attach the binary rocks to the draft so that they outlive the 7 days of the
-      workflow artifacts), the push of the Homebrew formula to the tap, the Docker images; (2) done: the arm64 `.deb` and `.rpm`
-      (the Arch package for arm is not planned until someone asks); (3) the Alpine image installs the signed `.apk` with the key
-      of `keys/`; winget stays postponed (owner, 2026-12-05). Tick this item when (1) to (3) are done.
+      **Done (2026-12-05, pull request #247 and the following):** the `release` tasks (`verify`, `prepare`, `sbom`, `rocks --plan`,
+      `sign`, `sign-packages`, `publish-rocks`, `packages`, `notes`), `release.yml` (builds for Linux x86_64 and aarch64, macOS and
+      Windows x86_64 and aarch64; the Linux packages (`.deb`, `.rpm`, Alpine `.apk` for both architectures, Arch for x86_64) signed
+      by the `sign` job (OQ-154); binary rocks, SBOM, public keys, `SHA256SUMS`, grouped notes; draft release), `release-prepare.yml`
+      and `release-tag.yml` (OQ-156), `publish.yml` (rocks on luarocks.org and the Homebrew tap, after the owner publishes the
+      draft), the push of the Docker images to Docker Hub (`docker.yml`, jobs `push` and `manifest`), the Alpine images installing
+      the signed `.apk` with `keys/hecate-apk.rsa.pub`, OQ-46 `modules`, the licence page of the binary rocks. `cli-e2e.yml` is
+      covered by `ci.yml`, `website.yml` exists. **Left to the first release, which verifies it** (these steps need a real release
+      and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
+      binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
+      (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
 - [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has

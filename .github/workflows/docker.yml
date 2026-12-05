@@ -6,7 +6,13 @@ name: docker
 # version) and by hand (`workflow_dispatch`, for a release that exists), for linux/amd64 and linux/arm64 on a native
 # runner of each. A pull request that touches `docker/` runs the static rules only (`check-docker`, also in `ci.yml`).
 # The weekly rebuild for the security updates of the base images comes with the publication.
-# Nothing is pushed to a registry here: publication belongs to `release.yml` (human gate, registries and credentials).
+#
+# Publication (owner decision of 2026-12-05): when a release is published, once every image passed its smoke test and its scan,
+# the jobs `push` (one per architecture, on a native runner) and `manifest` push the images to Docker Hub, in the environment
+# `release` (the owner approves; secret `RELEASE_DOCKERHUB_TOKEN`, variable `RELEASE_DOCKERHUB_USERNAME`, which is also the
+# namespace of the images: `<username>/runtime:<version>-lua5.5-<variant>`). Each architecture is pushed under its own tag
+# (`...-amd64`, `...-arm64`) and `manifest` joins them under the tag of the spec. Nothing is pushed by a pull request or by
+# hand (`workflow_dispatch` only builds).
 
 on:
   pull_request:
@@ -87,3 +93,77 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
             "hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+
+  # One job per architecture (native runners, no emulation): rebuilds the four images of the release and pushes them under a
+  # tag that carries the architecture.
+  push:
+    if: github.event_name == 'release'
+    needs: images
+    name: push (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      REGISTRY: ${{ vars.RELEASE_DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.RELEASE_DOCKERHUB_TOKEN }}
+    steps:
+      - name: Check the credentials
+        run: |
+          if [ -z "$REGISTRY" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::RELEASE_DOCKERHUB_USERNAME and RELEASE_DOCKERHUB_TOKEN must be set in the environment release" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Log in to Docker Hub
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$REGISTRY" --password-stdin
+      - name: Build and push
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eo pipefail
+          export HECATE_VERSION="${TAG%-*}" HECATE_REVISION="${TAG##*-}"
+          for image in runtime build; do
+            for variant in debian alpine; do
+              docker buildx bake -f docker/bake.hcl "$image-$variant" \
+                --set "*.platform=linux/$ARCH" \
+                --set "*.tags=$REGISTRY/$image:$HECATE_VERSION-lua5.5-$variant-$ARCH" --push
+            done
+          done
+
+  # Joins the two architectures of each image under the tag of the spec (`docker buildx imagetools`, no action needed).
+  manifest:
+    if: github.event_name == 'release'
+    needs: push
+    name: manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      REGISTRY: ${{ vars.RELEASE_DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.RELEASE_DOCKERHUB_TOKEN }}
+    steps:
+      - name: Log in to Docker Hub
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$REGISTRY" --password-stdin
+      - name: Create the multi-architecture tags
+        run: |
+          set -eo pipefail
+          version="${TAG%-*}"
+          for image in runtime build; do
+            for variant in debian alpine; do
+              name="$REGISTRY/$image:$version-lua5.5-$variant"
+              docker buildx imagetools create --tag "$name" "$name-amd64" "$name-arm64"
+              docker buildx imagetools inspect "$name"
+            done
+          done
