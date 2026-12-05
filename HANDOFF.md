@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-03T20:44:14Z
+- last_update: 2026-12-05T07:10:00Z
 
 ## Done
 
@@ -46,7 +46,7 @@
 
 - Task `release sbom` step 2 (`sbom.parse_cargo_lock`, `parse_vendored`: Rust crates and vendored C libs as `CONTAINS` packages, tests, automation.md, changelog). Lint, typecheck ok.
 
-- `release verify`: compatibility page (new, English) and its check (`release.compatibility_problems`, tests, automation.md, changelog). French page to translate with the `website` item's tooling when it lands on main.
+- `release verify`: compatibility page (new, English) and its check (`release.compatibility_problems`, tests, automation.md, changelog). French page added (2026-12-05).
 
 ## Next steps
 
