@@ -511,6 +511,17 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 
       **Also (OQ-46, owner decision of 2026-11-13):** fill `modules` of every rockspec (Lua sources and native
       modules) and extend `check-rockspecs` to compare `modules` with `src/`.
+
+      **Status (2026-12-05, pull request #247 merged in this state):** done: the `release` tasks (`verify`, `prepare`, `sbom`,
+      `rocks --plan`, `sign`, `sign-packages`, `packages`), `release.yml` (builds for Linux x86_64 and aarch64, macOS and Windows
+      x86_64 and aarch64, the Linux packages signed, the arm Alpine package, binary rocks as workflow artifacts, SBOM, public keys,
+      `SHA256SUMS`, grouped notes, draft release), `release-prepare.yml` and `release-tag.yml` (OQ-156), OQ-46 `modules`, the
+      licence page of the binary rocks. **Remaining (to do, in this order):** (1) the post-publish workflow started by
+      `release: published` (jobs in environment `release`): `release rocks` step 2 (publish in the planned order, sources from the
+      mirrors once `split.yml` has pushed the tags; attach the binary rocks to the draft so that they outlive the 7 days of the
+      workflow artifacts), the push of the Homebrew formula to the tap, the Docker images; (2) the arm64 `.deb` and `.rpm`
+      (the Arch package for arm is not planned until someone asks); (3) the Alpine image installs the signed `.apk` with the key
+      of `keys/`; winget stays postponed (owner, 2026-12-05). Tick this item when (1) to (3) are done.
 - [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has
