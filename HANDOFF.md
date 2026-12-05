@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T11:30:00Z
+- last_update: 2026-12-05T12:00:00Z
 
 ## Done
 
@@ -54,9 +54,12 @@
 
 ## Next steps
 
-1. OQ-156 recorded (issue #258, linked on this pull request): `release-prepare.yml` and `release-tag.yml` (see the entry), then grouped release notes (`release notes` task) and arm64 `.deb`/`.rpm`, to build after the owner confirms OQ-156 (the owner approved the flow on 2026-12-05).
-2. Other `release *` tasks (`prepare` rockspecs and matrix, `rocks` step 2: build and publish in the planned order, `binaries`, cosign signatures of `sign` (step 2), push to the tap and winget PR (owner gate)).
-3. Tick the item only when all parts are done (publishing stays an owner gate).
+Owner decision of 2026-12-05 (on this pull request): signing and publishing are part of this item now, not owner gates to wait for. The owner created the keys and set the secrets of environment `release` (names in `docs/architecture/automation.md` once written: `RELEASE_APK_SIGNING_KEY`, `RELEASE_APK_KEY_NAME`, `RELEASE_GPG_PRIVATE_KEY`, `RELEASE_GPG_PASSPHRASE`, `RELEASE_GPG_KEY_ID`, `RELEASE_LUAROCKS_API_KEY`, Docker Hub username and token; winget postponed; public keys supplied by the owner). Jobs that use them run in environment `release`.
+
+1. Signing job before `draft-release`: `.apk` (RSA, `lib/linux_package.lua`), `.rpm` and Arch `.sig` (GPG), `SHA256SUMS` and SBOM (cosign keyless); public keys as release assets. Closes OQ-154 once the owner confirms.
+2. Post-publish workflow (`release: published`): `release rocks` step 2 (publish in the planned order, sources from the mirrors once `split.yml` has pushed the tags), tap push, Docker images. Binary rocks attached to the draft.
+3. OQ-156 (issue #258) once the owner confirms: `release-prepare.yml`, `release-tag.yml`; grouped release notes (`release notes` task); arm64 `.deb` and `.rpm`.
+4. Tick the item only when all parts are done.
 
 ## Doubts and questions for the owner (run of 2026-12-03)
 
