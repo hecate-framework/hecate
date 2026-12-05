@@ -56,12 +56,14 @@
 
 - OQ-156 workflows: `release-prepare.yml`, `release-tag.yml`, label `release`, automation.md, changelog. Not runnable before it is on `main` (a `workflow_dispatch` workflow is listed only from the default branch): the first real run is the owner's; the App needs Contents and Pull requests (write) on `hecate`, which the owner granted.
 
+- Task `release notes [--out=<file>]` (`release_notes`: changelog section grouped by kind then package scope; the draft job appends it to the release notes; tests, automation.md, changelog). Lint, typecheck, links ok; CI rerun pending (check the `draft release` job only runs on a tag: `lua tools/run.lua release notes` was not run in the workflow).
+
 ## Next steps
 
 Owner decision of 2026-12-05 (on this pull request): signing and publishing are part of this item now, not owner gates to wait for. The owner created the keys and set the secrets of environment `release` (names in `docs/architecture/automation.md` once written: `RELEASE_APK_SIGNING_KEY`, `RELEASE_APK_KEY_NAME`, `RELEASE_GPG_PRIVATE_KEY`, `RELEASE_GPG_PASSPHRASE`, `RELEASE_GPG_KEY_ID`, `RELEASE_LUAROCKS_API_KEY`, Docker Hub username and token; winget postponed; public keys supplied by the owner). Jobs that use them run in environment `release`.
 
 1. Post-publish workflow (`release: published`): `release rocks` step 2 (publish in the planned order, sources from the mirrors once `split.yml` has pushed the tags), tap push, Docker images. Binary rocks attached to the draft.
-2. Grouped release notes (`release notes` task, in the draft job) and arm64 `.deb` and `.rpm` (OQ-156 is resolved and its workflows are done).
+2. arm64 `.deb` and `.rpm` (OQ-156 is resolved and its workflows are done).
 3. Tick the item only when all parts are done.
 
 ## Doubts and questions for the owner (run of 2026-12-03)

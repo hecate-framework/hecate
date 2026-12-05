@@ -31,6 +31,29 @@ function T:test_the_compatibility_page_needs_a_row_naming_the_lua_line()
   self:assert_true(not report.ok)
 end
 
+function T:test_release_notes_group_the_entries_by_kind_then_by_scope()
+  local text = "# Changelog\n\n## [Unreleased] — Lua 5.5\n\n## [0.2.0] — 2026-12-05 — Lua 5.5\n\n### Added\n\n"
+    .. "- `router`: reverse routing.\n- feat(core): sandbox.\n- `router`: a second one,\n  on two lines.\n\n### Fixed\n\n- fix(kernel): headers.\n\n"
+    .. "## [0.1.0] — 2026-11-01 — Lua 5.5\n\n### Added\n\n- `core`: old.\n"
+  local notes, problem = task.release_notes(text, "0.2.0")
+  notes = assert(notes, problem)
+  self:assert_true(notes:find("### Added\n\n#### core\n\n%- sandbox%.\n\n#### router\n\n%- reverse routing%.\n%- a second one,\n  on two lines%.", 1) ~= nil, notes)
+  self:assert_true(notes:find("### Fixed\n\n#### kernel\n\n%- headers%.") ~= nil, notes)
+  self:assert_true(not notes:find("old", 1, true))
+  local none, missing = task.release_notes(text, "9.9.9")
+  self:assert_true(none == nil and missing ~= nil)
+end
+
+function T:test_the_notes_task_writes_the_file_of_the_version()
+  write(self.root .. "/CHANGELOG.md", "# Changelog\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n### Added\n\n- `core`: first.\n")
+  local report = task.run({ root = self.root, args = { "notes", "--out=notes.md" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local f = assert(io.open(self.root .. "/notes.md", "rb"))
+  local body = f:read("a")
+  f:close()
+  self:assert_true(body:find("#### core", 1, true) ~= nil, body)
+end
+
 function T:test_a_releasable_tree_passes()
   local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))

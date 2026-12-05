@@ -772,8 +772,11 @@ jobs:
           cat > notes.md <<EOF
           Hecate $TAG: the \`hecate\` executable for Linux (x86_64 and aarch64), macOS (aarch64) and Windows (x86_64 and aarch64) (archive and sha256 per platform), and for Linux the packages \`.deb\`, \`.rpm\` and Arch \`.pkg.tar.zst\` (x86_64) and Alpine \`.apk\` (x86_64 and aarch64). The \`.apk\` is signed with \`hecate-apk.rsa.pub\` (copy it to \`/etc/apk/keys/\`), the \`.rpm\` and the Arch package (\`.sig\`) with \`hecate-release.asc\`; the \`.deb\` is not signed. \`SHA256SUMS\` lists every file. Linux executables need glibc 2.28 or later (the Alpine package is static).
 
-          See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) for the changes.
+          See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) for the changes, grouped here by kind and package.
+
           EOF
+          lua tools/run.lua release notes --out=changes.md
+          cat changes.md >> notes.md
           # A version with a pre-release part (0.4.2rc1-1) is marked as a pre-release.
           flags=()
           if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi

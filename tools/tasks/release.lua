@@ -11,6 +11,7 @@
 -- release sign <dir> [--out=<file>]: step 1, the checksums: a `SHA256SUMS` file (`sha256sum` format, sorted by name)
 -- of the regular files of <dir> (default output `<dir>/SHA256SUMS`, itself left out).
 -- release sign-packages <dir> --apk-key=... --apk-key-name=... --gpg-key-id=...: step 2, the signatures of the Linux packages.
+-- release notes [--out=<file>]: the release notes of the version of `VERSION`, grouped by kind and scope.
 -- release packages <dir> [--out=<dir>]: step 1, the Homebrew formula and winget manifests from `<dir>/SHA256SUMS`.
 -- `binaries` is specified in automation.md and still to do.
 
@@ -360,6 +361,79 @@ function M.sign_packages(ctx)
   return { ok = true, problems = {}, data = signed }
 end
 
+--- The grouped release notes of `version`, from its changelog section: for each kind (`### Added`, ...), the entries
+--- grouped by scope (`` `router`: `` or `feat(router):`, the prefix removed), scopes sorted, entries in file order.
+---@param text string
+---@param version string
+---@return string? notes
+---@return string? problem
+function M.release_notes(text, version)
+  local body = text:match("\n## %[" .. version:gsub("%p", "%%%0") .. "%][^\n]*\n(.-)\n## %[") or text:match("\n## %[" .. version:gsub("%p", "%%%0") .. "%][^\n]*\n(.*)$")
+  if not body then return nil, ("CHANGELOG.md has no section [%s]"):format(version) end
+  local kinds, current, entry = {}, nil, nil
+  local function close() entry = nil end
+  for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+    local kind = line:match("^### (.+)$")
+    if kind then
+      current = { name = kind, scopes = {}, order = {} }
+      kinds[#kinds + 1] = current
+      close()
+    elseif current and line:match("^%- ") then
+      local rest = line:sub(3)
+      local scope, message = rest:match("^`([^`]+)`:%s*(.*)$")
+      if not scope then scope, message = rest:match("^%a+%(([^)]+)%):%s*(.*)$") end
+      scope = scope or "general"
+      if not current.scopes[scope] then
+        current.scopes[scope] = {}
+        current.order[#current.order + 1] = scope
+      end
+      entry = { message }
+      table.insert(current.scopes[scope], entry)
+    elseif entry and line:match("^%s+%S") then
+      entry[#entry + 1] = line
+    elseif not line:match("%S") then
+      close()
+    end
+  end
+  local out = {}
+  for _, k in ipairs(kinds) do
+    if #k.order > 0 then
+      table.sort(k.order)
+      out[#out + 1] = "### " .. k.name .. "\n"
+      for _, scope in ipairs(k.order) do
+        out[#out + 1] = "#### " .. scope .. "\n"
+        local lines = {}
+        for _, e in ipairs(k.scopes[scope]) do lines[#lines + 1] = "- " .. table.concat(e, "\n") end
+        out[#out + 1] = table.concat(lines, "\n") .. "\n"
+      end
+    end
+  end
+  if #out == 0 then return nil, ("the section [%s] of CHANGELOG.md has no entry"):format(version) end
+  return table.concat(out, "\n"), nil
+end
+
+--- release notes [--out=<file>]: the grouped notes of the version of `VERSION`, written to `--out` (default
+--- `.hecate/release/notes.md`).
+---@param ctx { root: string, args: string[] }
+---@return table
+function M.notes(ctx)
+  local util = require("lib.util")
+  local out
+  for i = 2, #ctx.args do out = ctx.args[i]:match("^%-%-out=(.+)$") or out end
+  local version = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
+  local changelog = read(ctx.root .. "/CHANGELOG.md")
+  if not version then return { ok = false, problems = { "VERSION is missing or empty" } } end
+  if not changelog then return { ok = false, problems = { "CHANGELOG.md is missing" } } end
+  local notes, problem = M.release_notes(changelog, version)
+  if not notes then return { ok = false, problems = { problem } } end
+  local target = out and (out:match("^/") and out or (ctx.root .. "/" .. out)) or (ctx.root .. "/.hecate/release/notes.md")
+  util.mkdir(target:match("^(.*)/[^/]*$"))
+  local f = assert(io.open(target, "wb"))
+  f:write(notes, "\n")
+  f:close()
+  return { ok = true, problems = {}, data = { file = target } }
+end
+
 ---@param ctx { root: string, args: string[], gates?: table<string, fun(ctx: table): table> }
 ---@return table
 function M.run(ctx)
@@ -368,10 +442,11 @@ function M.run(ctx)
   if sub == "sbom" then return M.sbom(ctx) end
   if sub == "rocks" then return M.rocks(ctx) end
   if sub == "sign" then return M.sign(ctx) end
+  if sub == "notes" then return M.notes(ctx) end
   if sub == "packages" then return M.packages(ctx) end
   if sub == "sign-packages" then return M.sign_packages(ctx) end
   if sub ~= "verify" then
-    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release sign <dir> | release sign-packages <dir> | release packages <dir>  (binaries is not implemented yet)" } }
+    return { ok = false, problems = { "usage: release verify [--skip-gates] | release prepare <X.Y.Z[pre]> | release sbom [--out=<file>] | release rocks [--plan] | release notes [--out=<file>] | release sign <dir> | release sign-packages <dir> | release packages <dir>  (binaries is not implemented yet)" } }
   end
   local skip = false
   for _, a in ipairs(ctx.args) do if a == "--skip-gates" then skip = true end end
