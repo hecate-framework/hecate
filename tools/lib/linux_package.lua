@@ -536,8 +536,8 @@ end
 
 --- The bytes of the `.apk` (Alpine package format 2, unsigned): two gzip streams one after the other, the control tar
 --- (`.PKGINFO`, without the end-of-archive blocks) and the data tar. `.PKGINFO` carries the sha256 of the data stream as
---- `datahash`; each regular file carries its SHA-1 as a pax record. Install with `apk add --allow-untrusted`: there is no
---- signature.
+--- `datahash`; each regular file carries its SHA-1 as a pax record. `apk_sign` adds the signature stream afterwards, so that
+--- the build needs no key.
 ---@param files tools.ArchiveEntry[]
 ---@param versions tools.PackageVersions
 ---@param options tools.PackageOptions

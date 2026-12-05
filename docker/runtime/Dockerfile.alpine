@@ -36,9 +36,12 @@ LABEL org.opencontainers.image.title="hecate/runtime" \
       org.opencontainers.image.version="${HECATE_VERSION}" \
       org.hecate.lua-version="${LUA_VERSION}"
 COPY --from=executable /opt/hecate-bin/hecate.apk /tmp/hecate.apk
+# The public key of the release signatures (keys/ of the repository at the commit that is built), trusted by apk: the package is
+# installed with its signature checked, never with --allow-untrusted (OQ-154).
+COPY keys/hecate-apk.rsa.pub /etc/apk/keys/hecate-apk.rsa.pub
 # System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates \
- && apk add --no-cache --allow-untrusted /tmp/hecate.apk && rm /tmp/hecate.apk \
+ && apk add --no-cache /tmp/hecate.apk && rm /tmp/hecate.apk \
  && addgroup -S -g 10001 hecate \
  && adduser -S -u 10001 -G hecate -h /app -s /sbin/nologin hecate
 WORKDIR /app

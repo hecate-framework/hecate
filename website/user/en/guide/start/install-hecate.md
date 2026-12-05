@@ -24,7 +24,7 @@ answers, [create your first project](your-first-project.md).
 
 Every release has the same assets, on `https://github.com/hecate-framework/hecate/releases`. A release is named
 `<version>-<revision>` with no `v`: `0.1.0-1`. `<version>` is what `hecate version` prints; the revision counts the
-releases of the same version. The assets of release `0.1.0-1` (the Linux packages are for x86_64):
+releases of the same version. The assets of release `0.1.0-1` (the Linux packages are for x86_64, and for aarch64 (arm64) except the Arch package):
 
 | Platform | Asset |
 |---|---|
@@ -35,8 +35,11 @@ releases of the same version. The assets of release `0.1.0-1` (the Linux package
 | Alpine Linux | `hecate-0.1.0-r1.x86_64.apk` |
 | macOS (Apple silicon) | `hecate-0.1.0-1-darwin-aarch64.tar.gz` |
 | Windows (x86_64) | `hecate-0.1.0-1-windows-x86_64.zip` |
+| Windows (arm64) | `hecate-0.1.0-1-windows-aarch64.zip` |
 
-Each asset has a file of the same name with `.sha256` added.
+Each asset has a file of the same name with `.sha256` added. For aarch64, `amd64` becomes `arm64` and `x86_64` becomes
+`aarch64` in the name of a package. The release also holds `SHA256SUMS` (the checksum of every file), the public keys of the
+signatures (`hecate-release.asc`, `hecate-apk.rsa.pub`) and the bill of materials of the release.
 
 ## Verify a download
 
@@ -73,7 +76,8 @@ hecate version
 
 ## Linux packages
 
-The packages install from a file with the tool of the system. There is no repository to add and no key to import. Every
+The packages install from a file with the tool of the system. There is no repository to add. The rpm, the Arch package and the Alpine package are signed (their section tells which key
+to trust), the deb is not. Every
 package puts the same files on the system:
 
 - `/usr/bin/hecate`
@@ -98,12 +102,25 @@ the package with `sudo apt remove hecate`.
 sudo dnf install ./hecate-0.1.0-1.x86_64.rpm
 ```
 
-Remove it with `sudo dnf remove hecate`. The package is not signed: `dnf` does not check a signature for a local file, and
-`rpm -K` reports none.
+Remove it with `sudo dnf remove hecate`. The package is signed with the release key (`hecate-release.asc`, an asset of the
+release). `dnf` does not check the signature of a local file by itself: import the key and check it yourself.
+
+```sh
+sudo rpm --import hecate-release.asc
+rpm --checksig ./hecate-0.1.0-1.x86_64.rpm
+```
+
+The answer must say `digests signatures OK`.
 
 ### Arch Linux
 
+The package comes with a detached signature, `hecate-0.1.0-1-x86_64.pkg.tar.zst.sig`, made with the release key
+(`hecate-release.asc`). Download both files into the same directory and trust the key once; `pacman` then checks the
+signature by itself.
+
 ```sh
+sudo pacman-key --add hecate-release.asc
+sudo pacman-key --lsign-key 25146B29262581F0817159776231CD18CE94C4AA
 sudo pacman -U ./hecate-0.1.0-1-x86_64.pkg.tar.zst
 ```
 
@@ -113,11 +130,12 @@ Remove it with `sudo pacman -R hecate`. Arch has no way to write "before the rel
 ### Alpine Linux
 
 ```sh
-apk add --allow-untrusted ./hecate-0.1.0-r1.x86_64.apk
+sudo cp hecate-apk.rsa.pub /etc/apk/keys/
+apk add ./hecate-0.1.0-r1.x86_64.apk
 ```
 
-The package is not signed, because the project has no signing key yet: that is why `apk` needs `--allow-untrusted`, and why
-you should verify the `.sha256` first. Remove it with `apk del hecate`.
+The package is signed with the release key `hecate-apk.rsa.pub`, an asset of the release: once it is in `/etc/apk/keys/`,
+`apk` checks the signature and needs no `--allow-untrusted`. Remove the package with `apk del hecate`.
 
 The Alpine package holds an executable that is linked statically against musl, so it needs nothing else from the system.
 A static executable cannot load shared libraries: the Lua modules of your project and the native modules built into

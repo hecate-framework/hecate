@@ -274,7 +274,7 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
 - **Smoke tests in real distributions.** After the builds, `tools/ci/release-linux-smoke.sh` installs each package with the
   tool of its distribution in a container and runs it: the deb in `debian:12` and `ubuntu:22.04` (`apt-get install ./f`),
   the rpm in `almalinux:9` and `fedora:latest` (`dnf install ./f`), the Arch package in `archlinux:base` (`pacman -U`), the
-  apk in `alpine:3.20` (`apk add --allow-untrusted`). Each run checks `hecate version` (it must print `Hecate <VERSION>`),
+  apk in `alpine:3.20` (`apk add`, with the signature checked against the key that signed). Each run checks `hecate version` (it must print `Hecate <VERSION>`),
   `hecate completion bash`, the three completion files and the removal. Images are pinned by tag; `fedora:latest` and
   `archlinux:base` are rolling tags (the only ones those distributions have). Digest pins updated by Dependabot's docker
   ecosystem are a follow-up.
