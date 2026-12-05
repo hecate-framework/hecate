@@ -207,7 +207,7 @@ function T:test_publish_rocks_uploads_each_rock_after_its_dependencies_with_the_
   for _, command in ipairs(commands) do
     -- util.quote uses single quotes on POSIX and double quotes on Windows
     local file = command:match("^luarocks upload %-%-api%-key=\"%$LUAROCKS_API_KEY\" ['\"]([^'\"]+)['\"]")
-    if file then uploads[#uploads + 1] = file:match("[^/]+$") end
+    if file then uploads[#uploads + 1] = file:match("[^/\\]+$") end
   end
   self:assert_equal("hecate-core-0.1.0-0.rockspec", uploads[1])
   self:assert_equal("hecate-unicode-data-18.0.0-0.rockspec", uploads[2], "versioned by the Unicode version (ADR 0032)")
@@ -250,7 +250,7 @@ function T:test_publish_rocks_can_upload_only_the_binary_rocks()
   local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--binary-rocks=binary", "--binary-only" },
     run = function(cmd)
       local file = cmd:match("^luarocks upload .*['\"]([^'\"]+)['\"]")  -- the last quoted word: the file
-      if file then uploads[#uploads + 1] = file:match("[^/]+$") commands[#commands + 1] = cmd end
+      if file then uploads[#uploads + 1] = file:match("[^/\\]+$") commands[#commands + 1] = cmd end
       return "abc\trefs/tags/0.1.0-0", true
     end })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
