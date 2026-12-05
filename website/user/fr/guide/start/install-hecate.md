@@ -1,7 +1,7 @@
 ---
 description: Installer l’exécutable hecate à partir d’une livraison - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher de la glibc et les versions préliminaires.
 order: 2
-source_hash: cfffa0ae97561b33
+source_hash: 208cfb5be79daa12
 ---
 
 # Installer hecate
@@ -25,7 +25,7 @@ Le schéma est toute la procédure ; les sections ci-dessous donnent les command
 
 Chaque livraison a les mêmes assets, sur `https://github.com/hecate-framework/hecate/releases`. Une livraison se nomme
 `<version>-<révision>` sans `v` : `0.1.0-1`. `<version>` est ce qu’affiche `hecate version` ; la révision compte les
-livraisons de la même version. Les assets de la livraison `0.1.0-1` (les paquets Linux sont pour x86_64) :
+livraisons de la même version. Les assets de la livraison `0.1.0-1` (les paquets Linux sont pour x86_64, et pour aarch64 (arm64) sauf le paquet Arch) :
 
 | Plateforme | Asset |
 |---|---|
@@ -36,8 +36,11 @@ livraisons de la même version. Les assets de la livraison `0.1.0-1` (les paquet
 | Alpine Linux | `hecate-0.1.0-r1.x86_64.apk` |
 | macOS (Apple silicon) | `hecate-0.1.0-1-darwin-aarch64.tar.gz` |
 | Windows (x86_64) | `hecate-0.1.0-1-windows-x86_64.zip` |
+| Windows (arm64) | `hecate-0.1.0-1-windows-aarch64.zip` |
 
-Chaque asset a un fichier de même nom auquel s’ajoute `.sha256`.
+Chaque asset a un fichier de même nom auquel s’ajoute `.sha256`. Pour aarch64, `amd64` devient `arm64` et `x86_64` devient
+`aarch64` dans le nom d’un paquet. La livraison contient aussi `SHA256SUMS` (la somme de contrôle de chaque fichier), les clés
+publiques des signatures (`hecate-release.asc`, `hecate-apk.rsa.pub`) et la nomenclature de la livraison.
 
 ## Vérifier un téléchargement
 
@@ -74,8 +77,8 @@ hecate version
 
 ## Paquets Linux
 
-Les paquets s’installent à partir d’un fichier avec l’outil du système. Il n’y a pas de dépôt à ajouter ni de clé à
-importer. Chaque paquet met les mêmes fichiers sur le système :
+Les paquets s’installent à partir d’un fichier avec l’outil du système. Il n’y a pas de dépôt à ajouter. Le rpm, le paquet Arch et le
+paquet Alpine sont signés (leur section dit quelle clé accepter), le deb ne l’est pas. Chaque paquet met les mêmes fichiers sur le système :
 
 - `/usr/bin/hecate`
 - les complétions pour bash (`/usr/share/bash-completion/completions/hecate`), zsh (`/usr/share/zsh/site-functions/_hecate`)
@@ -99,12 +102,25 @@ Retirez le paquet avec `sudo apt remove hecate`.
 sudo dnf install ./hecate-0.1.0-1.x86_64.rpm
 ```
 
-Retirez-le avec `sudo dnf remove hecate`. Le paquet n’est pas signé : `dnf` ne vérifie aucune signature pour un fichier
-local, et `rpm -K` n’en signale aucune.
+Retirez-le avec `sudo dnf remove hecate`. Le paquet est signé avec la clé de la version (`hecate-release.asc`, un fichier de
+la livraison). `dnf` ne vérifie pas lui-même la signature d’un fichier local : importez la clé et vérifiez-la vous-même.
+
+```sh
+sudo rpm --import hecate-release.asc
+rpm --checksig ./hecate-0.1.0-1.x86_64.rpm
+```
+
+La réponse doit dire `digests signatures OK`.
 
 ### Arch Linux
 
+Le paquet est accompagné d’une signature détachée, `hecate-0.1.0-1-x86_64.pkg.tar.zst.sig`, faite avec la clé de la
+version (`hecate-release.asc`). Téléchargez les deux fichiers dans le même répertoire et faites confiance à la clé une
+fois : `pacman` vérifie ensuite la signature lui-même.
+
 ```sh
+sudo pacman-key --add hecate-release.asc
+sudo pacman-key --lsign-key 25146B29262581F0817159776231CD18CE94C4AA
 sudo pacman -U ./hecate-0.1.0-1-x86_64.pkg.tar.zst
 ```
 
@@ -115,11 +131,12 @@ d’installer la version finale.
 ### Alpine Linux
 
 ```sh
-apk add --allow-untrusted ./hecate-0.1.0-r1.x86_64.apk
+sudo cp hecate-apk.rsa.pub /etc/apk/keys/
+apk add ./hecate-0.1.0-r1.x86_64.apk
 ```
 
-Le paquet n’est pas signé, parce que le projet n’a pas encore de clé de signature : c’est pourquoi `apk` exige
-`--allow-untrusted`, et pourquoi vous devez d’abord vérifier le `.sha256`. Retirez-le avec `apk del hecate`.
+Le paquet est signé avec la clé de la version `hecate-apk.rsa.pub`, un fichier de la livraison : une fois placée dans
+`/etc/apk/keys/`, `apk` vérifie la signature et n’a pas besoin de `--allow-untrusted`. Retirez le paquet avec `apk del hecate`.
 
 Le paquet Alpine contient un exécutable lié statiquement à musl : il n’a donc besoin de rien d’autre du système. Un
 exécutable statique ne peut pas charger de bibliothèques partagées : les modules Lua de votre projet et les modules

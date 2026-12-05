@@ -20,5 +20,18 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.schema"] = "src/hecate/schema/init.lua",
+    ["hecate.schema.internal.base_types"] = "src/hecate/schema/internal/base_types.lua",
+    ["hecate.schema.internal.classes"] = "src/hecate/schema/internal/classes.lua",
+    ["hecate.schema.internal.emission"] = "src/hecate/schema/internal/emission.lua",
+    ["hecate.schema.internal.formats"] = "src/hecate/schema/internal/formats.lua",
+    ["hecate.schema.internal.json_values"] = "src/hecate/schema/internal/json_values.lua",
+    ["hecate.schema.internal.model"] = "src/hecate/schema/internal/model.lua",
+    ["hecate.schema.internal.tagged_union"] = "src/hecate/schema/internal/tagged_union.lua",
+    ["hecate.schema.internal.validation"] = "src/hecate/schema/internal/validation.lua",
+    ["hecate.schema.pattern"] = "src/hecate/schema/pattern.lua",
+    ["hecate.schema.schema"] = "src/hecate/schema/schema.lua",
+    ["hecate.schema.violation"] = "src/hecate/schema/violation.lua",
+  },
 }

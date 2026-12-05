@@ -5,6 +5,25 @@ local T = test.Case("RockspecTest")
 local GENERATED = 'package = "hecate-x"\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n\nbuild = {\n  type = "builtin",\n  modules = {},\n}\n'
 local CUSTOM = 'build = {\n  type = "builtin",\n  modules = { ["hecate.x"] = "src/hecate/x/init.lua" },\n  install = { lib = { ["hecate.x.native"] = "native.so" } },\n}\n'
 
+local SOURCE = 'rockspec_format = "3.0"\npackage = "hecate-net"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-net.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n'
+
+function T:test_the_rockspec_of_a_release_names_its_version_and_the_tag_of_its_source()
+  local text = assert(rockspec.release_text(SOURCE, "0.1.0-0", "0.1.0-0"))
+  self:assert_true(text:find('\nversion = "0.1.0-0"\n', 1, true) ~= nil)
+  self:assert_true(text:find('url = "git+https://github.com/hecate-framework/hecate-net.git",\n  tag = "0.1.0-0",\n}', 1, true) ~= nil, text)
+  self:assert_equal(nil, rockspec.release_text('package = "x"\nversion = "0.1.0-1"\n', "0.2.0-0", "0.2.0-0"), "only an scm rockspec")
+  self:assert_equal(nil, rockspec.release_text(SOURCE:gsub("url = [^\n]*\n", ""), "0.1.0-0", "0.1.0-0"), "a source without url")
+end
+
+function T:test_the_rockspec_of_a_release_can_prefix_the_module_paths_when_the_source_is_the_monorepo()
+  local meta = 'package = "hecate"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate.git",\n}\n\nbuild = {\n  type = "builtin",\n  modules = {\n    ["hecate"] = "src/hecate/init.lua",\n  },\n}\n'
+  local text = assert(rockspec.release_text(meta, "0.1.0-0", "0.1.0-0", "packages/hecate/"))
+  self:assert_true(text:find('["hecate"] = "packages/hecate/src/hecate/init.lua"', 1, true) ~= nil, text)
+  self:assert_true(text:find('tag = "0.1.0-0"', 1, true) ~= nil)
+  local again = assert(rockspec.release_text(text:gsub('\nversion = "0.1.0%-0"', '\nversion = "scm-1"'), "0.1.0-0", "0.1.0-0", "packages/hecate/"))
+  self:assert_true(again:find("packages/hecate/packages/hecate/", 1, true) == nil, "a path that has the prefix keeps it once")
+end
+
 function T:test_the_default_build_is_kept_when_nothing_was_edited()
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, GENERATED))
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, nil))
@@ -14,7 +33,7 @@ function T:test_a_hand_made_build_survives_regeneration()
   local merged = rockspec.keep_build(GENERATED, 'package = "old"\n\n' .. CUSTOM)
   self:assert_true(merged:find('install = { lib', 1, true) ~= nil)
   self:assert_true(merged:find('package = "hecate-x"', 1, true) ~= nil, "the rest is regenerated")
-  self:assert_nil(merged:find("modules = {},", 1, true))
+  self:assert_nil(merged:find("src/hecate/x/init.lua", 1, true), "modules follow src/, not the old build")
 end
 
 function T:test_the_build_block_is_found_with_nested_braces()
@@ -92,6 +111,28 @@ function T:test_check_versions_compares_the_version_field_with_version_file()
   write("packages/core/src/hecate/core/init.lua", "return {}\n")
   self:assert_false(task.run({ root = root }).ok)
   require("lib.util").remove_tree(root)
+end
+
+local BUILD = 'package = "hecate-x"\n\nbuild = {\n  type = "builtin",\n  modules = {\n    ["hecate.x"] = "src/hecate/x/init.lua",\n  },\n}\n'
+
+function T:test_a_binary_rock_installs_the_built_modules_and_the_licence_page()
+  local text = rockspec.binary_text(BUILD, { ["hecate.x.native"] = "native/hecate_x.so" }, "licences")
+  self:assert_not_nil(text)
+  local build = rockspec.build_block(text or "") or ""
+  self:assert_true(build:find('install = { lib = { ["hecate.x.native"] = "native/hecate_x.so" } }', 1, true) ~= nil)
+  self:assert_true(build:find('copy_directories = { "licences" }', 1, true) ~= nil)
+  self:assert_true(build:find('["hecate.x"] = "src/hecate/x/init.lua"', 1, true) ~= nil, "the Lua modules stay")
+end
+
+function T:test_a_binary_rock_refuses_a_rockspec_that_already_installs()
+  local custom = BUILD:gsub("\n}\n$", '\n  install = { lib = {} },\n}\n')
+  self:assert_nil(rockspec.binary_text(custom, { a = "b.so" }, "licences"))
+end
+
+function T:test_the_licence_page_of_a_native_module_is_required()
+  self:assert_equal(0, #rockspec.licence_page_problems("net", true, true))
+  self:assert_equal(1, #rockspec.licence_page_problems("net", true, false))
+  self:assert_equal(0, #rockspec.licence_page_problems("core", false, false))
 end
 
 return T

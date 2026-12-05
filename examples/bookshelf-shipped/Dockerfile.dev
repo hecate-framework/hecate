@@ -1,7 +1,7 @@
 # The development image: the dependencies are installed in a layer, and the
 # source is mounted over it by compose.dev-layers.yaml. Replace <version>
 # with a published Hecate version.
-FROM hecate/build:<version>-lua5.5-debian
+FROM hecateframework/build:<version>-lua5.5-debian
 WORKDIR /app
 # The manifest and the lockfile alone: this layer is rebuilt only when they
 # change.

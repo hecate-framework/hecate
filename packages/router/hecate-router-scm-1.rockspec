@@ -19,5 +19,12 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.router"] = "src/hecate/router/init.lua",
+    ["hecate.router.errors"] = "src/hecate/router/errors.lua",
+    ["hecate.router.path"] = "src/hecate/router/path.lua",
+    ["hecate.router.router"] = "src/hecate/router/router.lua",
+    ["hecate.router.template"] = "src/hecate/router/template.lua",
+    ["hecate.router.tree"] = "src/hecate/router/tree.lua",
+  },
 }

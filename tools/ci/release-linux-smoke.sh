@@ -5,6 +5,8 @@
 #
 #   docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/tools/ci:/ci:ro" -e HECATE_VERSION=0.1.0 debian:12 sh /ci/release-linux-smoke.sh deb
 #
+# With the public keys that signed the packages mounted at /keys (`hecate-release.asc`, `hecate-apk.rsa.pub`), the signatures
+# are verified too: `rpm --checksig`, `gpg --verify` of the Arch package, and `apk add` without `--allow-untrusted`.
 # The format is deb, rpm, archlinux or apk. HECATE_VERSION is `X.Y.Z[pre]`, the content of the VERSION file: `hecate
 # version` must print `Hecate <HECATE_VERSION> (...)`. Checks: the install, `hecate version`, `hecate completion bash`, the
 # three completion files, and the removal. Exit status 0 when all of that works.
@@ -16,7 +18,8 @@ cd /packages
 
 case "$format" in
   deb)
-    package=$(ls hecate_*.deb)
+    # The package of the architecture of this machine (the artifact holds the amd64 and the arm64 one).
+    package=$(ls hecate_*_"$(dpkg --print-architecture)".deb)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y "./$package"
@@ -25,7 +28,13 @@ case "$format" in
     remove() { apt-get remove -y hecate; }
     ;;
   rpm)
-    package=$(ls hecate-*.rpm)
+    package=$(ls hecate-*."$(uname -m)".rpm)
+    if [ -f /keys/hecate-release.asc ]; then
+      rpm --import /keys/hecate-release.asc
+      # "digests signatures OK": the signature is checked with the imported key ("digests OK" alone is not enough)
+      rpm --checksig "$package" | tee /tmp/checksig
+      grep -q "signatures OK" /tmp/checksig
+    fi
     dnf -y install "./$package"
     rpm -qi hecate
     rpm -ql hecate
@@ -33,15 +42,30 @@ case "$format" in
     ;;
   archlinux)
     package=$(ls hecate-*.pkg.tar.zst)
+    if [ -f /keys/hecate-release.asc ]; then
+      gpg --import /keys/hecate-release.asc
+      gpg --verify "$package.sig" "$package"
+      # `pacman -U` checks the `.sig` that sits next to the package: its keyring must trust the key (what a user does once).
+      fingerprint=$(gpg --show-keys --with-colons /keys/hecate-release.asc | awk -F: '/^fpr:/ { print $10; exit }')
+      pacman-key --init
+      pacman-key --add /keys/hecate-release.asc
+      pacman-key --lsign-key "$fingerprint"
+    fi
     pacman -U --noconfirm "./$package"
     pacman -Qi hecate
     pacman -Ql hecate
     remove() { pacman -R --noconfirm hecate; }
     ;;
   apk)
-    package=$(ls hecate-*.apk)
-    # Unsigned: there is no project key yet.
-    apk add --no-cache --allow-untrusted "./$package"
+    # The package of the architecture of this machine (the artifact holds the x86_64 and the aarch64 one).
+    package=$(ls hecate-*."$(uname -m)".apk)
+    if [ -f /keys/hecate-apk.rsa.pub ]; then
+      # The signature is verified against the key installed as the name it was signed under: no --allow-untrusted.
+      cp /keys/hecate-apk.rsa.pub /etc/apk/keys/hecate-apk.rsa.pub
+      apk add --no-cache "./$package"
+    else
+      apk add --no-cache --allow-untrusted "./$package"
+    fi
     apk info -L hecate
     remove() { apk del hecate; }
     ;;

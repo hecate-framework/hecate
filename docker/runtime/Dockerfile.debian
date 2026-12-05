@@ -1,4 +1,4 @@
-# hecate/runtime, debian variant: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the system CA certificates, to run applications.
+# hecateframework/runtime, debian variant: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the system CA certificates, to run applications.
 # Build from the repository root with the version of a published release:
 #   docker build -f docker/runtime/Dockerfile.debian --build-arg HECATE_VERSION=<X.Y.Z[pre]> .
 # Nothing is compiled here and no rock is installed: the image is the executable of the release, which is the Lua 5.5
@@ -29,7 +29,7 @@ RUN set -eu; \
 FROM debian:${DEBIAN_TAG}
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
-LABEL org.opencontainers.image.title="hecate/runtime" \
+LABEL org.opencontainers.image.title="hecateframework/runtime" \
       org.opencontainers.image.description="Runtime image for Hecate applications" \
       org.opencontainers.image.source="https://github.com/hecate-framework/hecate" \
       org.opencontainers.image.licenses="MIT" \

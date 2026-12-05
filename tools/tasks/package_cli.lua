@@ -20,7 +20,7 @@
 --   compression: Windows has no deterministic compressor to call). The smoke check extracts the archive into a scratch
 --   directory and runs `hecate version`, which must print `Hecate X.Y.Z`. Standard library only (plus `gzip` for the tar).
 --   `--format` other than `archive` (the default) writes a Linux package of the executable instead (`lib/linux_package.lua`):
---   `deb`, `rpm` (needs `rpmbuild`), `archlinux` (needs `zstd`) or `apk`; x86_64 only for now. The package also holds the
+--   `deb`, `rpm` (needs `rpmbuild`), `archlinux` (needs `zstd`) or `apk`; x86_64 and aarch64 (the Arch package is x86_64 only). The package also holds the
 --   licence and the completions that the executable itself prints (`hecate completion bash|zsh|fish`, so it must run on
 --   this host). Names: `hecate_<deb version>_amd64.deb`, `hecate-<version>-<release>.x86_64.rpm`,
 --   `hecate-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst`, `hecate-<alpine version>.x86_64.apk`, each with a `.sha256`. These
@@ -46,7 +46,7 @@ local ARCHES = { x86_64 = true, aarch64 = true }
 
 --- The platforms of the first release (owner decision of 2026-11-25), as `release.yml` builds them: the archive of each,
 --- and the Linux packages of the first. macOS is the architecture of the `macos-latest` runner.
-M.RELEASE_TARGETS = { { "linux", "x86_64" }, { "darwin", "aarch64" }, { "windows", "x86_64" } }
+M.RELEASE_TARGETS = { { "linux", "x86_64" }, { "linux", "aarch64" }, { "darwin", "aarch64" }, { "windows", "x86_64" }, { "windows", "aarch64" } }
 
 --- The default `--max-glibc`: the glibc of AlmaLinux 8, older than every supported Debian, Ubuntu and RHEL release.
 M.DEFAULT_MAX_GLIBC = "2.28"
@@ -104,8 +104,15 @@ function M.release_assets(version)
   local names = {}
   for _, target in ipairs(M.RELEASE_TARGETS) do names[#names + 1] = M.archive_name(version, target[1], target[2]) end
   for _, format in ipairs(linux_package.FORMATS) do names[#names + 1] = linux_package.asset_name(format, versions) end
+  for _, format in ipairs({ "deb", "rpm", "apk" }) do names[#names + 1] = linux_package.asset_name(format, versions, "aarch64") end
   local count = #names
   for i = 1, count do names[count + i] = names[i] .. ".sha256" end
+  -- Without a `.sha256` of their own (the draft job writes `SHA256SUMS` over everything): the detached signature of the Arch
+  -- package, the SBOM and the public keys of the signatures (`keys/`).
+  names[#names + 1] = linux_package.asset_name("archlinux", versions) .. ".sig"
+  names[#names + 1] = ("hecate-%s.spdx.json"):format(version)
+  names[#names + 1] = "hecate-release.asc"
+  names[#names + 1] = "hecate-apk.rsa.pub"
   table.sort(names)
   return names
 end
@@ -187,6 +194,7 @@ end
 ---@class tools.PackageSpec
 ---@field version string
 ---@field format string
+---@field arch? string   `x86_64` (default) or `aarch64` (apk only)
 ---@field exe string
 ---@field binary string
 ---@field out string
@@ -214,9 +222,9 @@ function M.package(ctx, spec)
   local scratch = ctx.root .. "/.hecate/tmp"
   util.mkdir(scratch)
   if not util.mkdir(spec.out) and not util.is_dir(spec.out) then return { ok = false, problems = { "package-cli: cannot create " .. spec.out } } end
-  local bytes, build_err = linux_package.build(spec.format, files, versions, { scratch = scratch })
+  local bytes, build_err = linux_package.build(spec.format, files, versions, { scratch = scratch, arch = spec.arch })
   if not bytes then return { ok = false, problems = { "package-cli: " .. tostring(build_err) } } end
-  local name = linux_package.asset_name(spec.format, versions)
+  local name = linux_package.asset_name(spec.format, versions, spec.arch)
   local path = spec.out .. "/" .. name
   local ok, werr = write(path, bytes)
   if not ok then return { ok = false, problems = { "package-cli: cannot write " .. path .. ": " .. tostring(werr) } } end
@@ -228,7 +236,7 @@ function M.package(ctx, spec)
   table.sort(entries)
   return {
     ok = true, problems = {}, output = ("%s\n%s  %s"):format(path, digest, name),
-    data = { version = spec.version, os = "linux", arch = linux_package.ARCH, format = spec.format, archive = path, checksum = path .. ".sha256",
+    data = { version = spec.version, os = "linux", arch = spec.arch, format = spec.format, archive = path, checksum = path .. ".sha256",
       sha256 = digest, bytes = #bytes, entries = entries, smoke = "skipped", glibc = spec.glibc },
   }
 end
@@ -273,7 +281,9 @@ function M.run(ctx)
     for _, f in ipairs(linux_package.FORMATS) do known = known or f == format end
     if not known then return { ok = false, problems = { ("package-cli: unknown --format %s (archive, %s)"):format(format, table.concat(linux_package.FORMATS, ", ")) } } end
     if os_name ~= "linux" then return { ok = false, problems = { "package-cli: the " .. format .. " package is for Linux (--os=" .. os_name .. ")" } } end
-    if arch ~= linux_package.ARCH then return { ok = false, problems = { "package-cli: the Linux packages are built for " .. linux_package.ARCH .. " only for now (arm64 comes with its runners), not " .. arch } } end
+    if not linux_package.supports(format, arch) then
+      return { ok = false, problems = { ("package-cli: the %s package is x86_64 only (deb, rpm and apk are also built for aarch64), not %s"):format(format, arch) } }
+    end
   end
 
   local exe_name = os_name == "windows" and "hecate.exe" or "hecate"
@@ -288,7 +298,7 @@ function M.run(ctx)
     if not ok then return { ok = false, problems = { "package-cli: " .. message } } end
     glibc = { highest = highest, max = opts["max-glibc"] or M.DEFAULT_MAX_GLIBC, result = message }
   end
-  if format ~= "archive" then return M.package(ctx, { version = version, format = format, exe = exe, binary = binary, out = out_dir, run = run, glibc = glibc }) end
+  if format ~= "archive" then return M.package(ctx, { version = version, format = format, arch = arch, exe = exe, binary = binary, out = out_dir, run = run, glibc = glibc }) end
   local entries = { { name = exe_name, data = binary, mode = 493 } }
   if os_name == "windows" then
     local dll_path = (exe:match("^(.*)/[^/]*$") or ".") .. "/lua55.dll"
