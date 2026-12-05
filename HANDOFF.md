@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T12:00:00Z
+- last_update: 2026-12-05T12:30:00Z
 
 ## Done
 
@@ -58,7 +58,7 @@ Owner decision of 2026-12-05 (on this pull request): signing and publishing are 
 
 1. Signing job before `draft-release`: `.apk` (RSA, `lib/linux_package.lua`), `.rpm` and Arch `.sig` (GPG), `SHA256SUMS` and SBOM (cosign keyless); public keys as release assets. Closes OQ-154 once the owner confirms.
 2. Post-publish workflow (`release: published`): `release rocks` step 2 (publish in the planned order, sources from the mirrors once `split.yml` has pushed the tags), tap push, Docker images. Binary rocks attached to the draft.
-3. OQ-156 (issue #258) once the owner confirms: `release-prepare.yml`, `release-tag.yml`; grouped release notes (`release notes` task); arm64 `.deb` and `.rpm`.
+3. OQ-156 (resolved by the owner, 2026-12-05, option B; issue #258 closed): `release-prepare.yml`, `release-tag.yml`; grouped release notes (`release notes` task); arm64 `.deb` and `.rpm`.
 4. Tick the item only when all parts are done.
 
 ## Doubts and questions for the owner (run of 2026-12-03)
