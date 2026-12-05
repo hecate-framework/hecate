@@ -15,6 +15,15 @@ function T:test_the_rockspec_of_a_release_names_its_version_and_the_tag_of_its_s
   self:assert_equal(nil, rockspec.release_text(SOURCE:gsub("url = [^\n]*\n", ""), "0.1.0-0", "0.1.0-0"), "a source without url")
 end
 
+function T:test_the_rockspec_of_a_release_can_prefix_the_module_paths_when_the_source_is_the_monorepo()
+  local meta = 'package = "hecate"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate.git",\n}\n\nbuild = {\n  type = "builtin",\n  modules = {\n    ["hecate"] = "src/hecate/init.lua",\n  },\n}\n'
+  local text = assert(rockspec.release_text(meta, "0.1.0-0", "0.1.0-0", "packages/hecate/"))
+  self:assert_true(text:find('["hecate"] = "packages/hecate/src/hecate/init.lua"', 1, true) ~= nil, text)
+  self:assert_true(text:find('tag = "0.1.0-0"', 1, true) ~= nil)
+  local again = assert(rockspec.release_text(text:gsub('\nversion = "0.1.0%-0"', '\nversion = "scm-1"'), "0.1.0-0", "0.1.0-0", "packages/hecate/"))
+  self:assert_true(again:find("packages/hecate/packages/hecate/", 1, true) == nil, "a path that has the prefix keeps it once")
+end
+
 function T:test_the_default_build_is_kept_when_nothing_was_edited()
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, GENERATED))
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, nil))

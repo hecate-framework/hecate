@@ -191,7 +191,7 @@ local function rock_tree(root)
   write(root .. "/packages/net/hecate-net-scm-1.rockspec",
     'rockspec_format = "3.0"\npackage = "hecate-net"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-net.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core",\n}\n')
   write(root .. "/packages/hecate/hecate-scm-1.rockspec",
-    'rockspec_format = "3.0"\npackage = "hecate"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-net",\n}\n')
+    'rockspec_format = "3.0"\npackage = "hecate"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-net",\n}\n\nbuild = {\n  type = "builtin",\n  modules = {\n    ["hecate"] = "src/hecate/init.lua",\n  },\n}\n')
   write(root .. "/packages/unicode-data/hecate-unicode-data-scm-1.rockspec",
     'rockspec_format = "3.0"\npackage = "hecate-unicode-data"\nversion = "scm-1"\n\nsource = {\n  url = "git+https://github.com/hecate-framework/hecate-unicode-data.git",\n}\n\ndescription = {\n  license = "MIT",\n}\n\ndependencies = {\n  "lua >= 5.5, < 5.6",\n}\n')
   write(root .. "/packages/unicode-data/src/hecate/unicode_data/init.lua", 'return { unicode_version = "18.0.0" }\n')
@@ -212,14 +212,17 @@ function T:test_publish_rocks_uploads_each_rock_after_its_dependencies_with_the_
   self:assert_equal("hecate-core-0.1.0-0.rockspec", uploads[1])
   self:assert_equal("hecate-unicode-data-18.0.0-0.rockspec", uploads[2], "versioned by the Unicode version (ADR 0032)")
   self:assert_equal("hecate-net-0.1.0-0.rockspec", uploads[3], "after hecate-core, which it depends on")
-  self:assert_equal(3, #uploads, "the meta-rock has no mirror: OQ-157")
-  self:assert_equal(1, #report.data.skipped)
+  self:assert_equal("hecate-0.1.0-0.rockspec", uploads[4], "the meta-rock comes last, built from the monorepo at the tag (OQ-157)")
+  self:assert_equal(4, #uploads)
+  self:assert_equal(0, #report.data.skipped)
+  local meta = assert(io.open(self.root .. "/rockspecs/hecate-0.1.0-0.rockspec", "rb")):read("a")
+  self:assert_true(meta:find('tag = "0.1.0-0"', 1, true) ~= nil and meta:find('"packages/hecate/src/hecate/init.lua"', 1, true) ~= nil, meta)
   local text = assert(io.open(self.root .. "/rockspecs/hecate-unicode-data-18.0.0-0.rockspec", "rb")):read("a")
   self:assert_true(text:find('tag = "v18.0.0"', 1, true) ~= nil, "the mirror of unicode-data is tagged v<Unicode version>")
   self:assert_true(assert(io.open(self.root .. "/rockspecs/hecate-core-0.1.0-0.rockspec", "rb")):read("a"):find('tag = "0.1.0-0"', 1, true) ~= nil)
   local checked = 0
   for _, command in ipairs(commands) do if command:find("git ls-remote", 1, true) then checked = checked + 1 end end
-  self:assert_equal(3, checked, "every mirror is asked for its tag first")
+  self:assert_equal(4, checked, "every source (the mirrors and the monorepo) is asked for its tag first")
   self:assert_equal(nil, (table.concat(commands, "\n")):find("secret", 1, true))
 end
 
@@ -243,16 +246,25 @@ function T:test_publish_rocks_can_upload_only_the_binary_rocks()
   rock_tree(self.root)
   write(self.root .. "/binary/hecate-net-0.1.0-0.linux-x86_64.rock", "rock")
   write(self.root .. "/binary/readme.txt", "x")
-  local uploads = {}
+  local uploads, commands = {}, {}
   local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--binary-rocks=binary", "--binary-only" },
     run = function(cmd)
       local file = cmd:match("^luarocks upload .*['\"]([^'\"]+)['\"]")  -- the last quoted word: the file
-      if file then uploads[#uploads + 1] = file:match("[^/]+$") end
+      if file then uploads[#uploads + 1] = file:match("[^/]+$") commands[#commands + 1] = cmd end
       return "abc\trefs/tags/0.1.0-0", true
     end })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
   self:assert_equal(1, #uploads)
   self:assert_equal("hecate-net-0.1.0-0.linux-x86_64.rock", uploads[1])
+  -- `luarocks upload <rockspec> <rock>`: the rock goes where a source rock goes; the rockspec exists already, hence --force
+  self:assert_true(commands[1]:find("--force", 1, true) ~= nil and commands[1]:find("hecate-net-0.1.0-0.rockspec", 1, true) ~= nil, commands[1])
+  local unknown = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--binary-rocks=binary", "--binary-only" },
+    run = function() return "abc\trefs/tags/0.1.0-0", true end })
+  self:assert_true(unknown.ok)
+  write(self.root .. "/binary/hecate-other-0.1.0-0.linux-x86_64.rock", "rock")
+  local stranger = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--binary-rocks=binary", "--binary-only" },
+    run = function() return "abc\trefs/tags/0.1.0-0", true end })
+  self:assert_false(stranger.ok, "a binary rock without a rockspec of this release is refused")
 end
 
 function T:test_packages_takes_the_tag_of_the_release()

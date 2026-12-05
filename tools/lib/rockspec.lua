@@ -188,8 +188,9 @@ end
 ---@param text string
 ---@param version string   `0.1.0-0`, or `18.0.0-0` for `unicode-data` (ADR 0032)
 ---@param tag string   the tag of the mirror
+---@param prefix? string   put in front of every path of `build.modules` (`packages/hecate/`: the source is the monorepo, whose root is not the package, OQ-157)
 ---@return string?
-function M.release_text(text, version, tag)
+function M.release_text(text, version, tag, prefix)
   if not text:find('\nversion%s*=%s*"scm%-1"') then return nil end
   local source = text:match("\nsource%s*=%s*(%b{})")
   if not source or not source:find("url%s*=%s*\"[^\"]+\"") then return nil end
@@ -199,6 +200,15 @@ function M.release_text(text, version, tag)
   end, 1)
   local start, stop = text:find(source, 1, true)
   local out = text:sub(1, start - 1) .. patched .. text:sub(stop + 1)
+  local build = prefix and M.build_block(out)
+  if build then
+    local moved = build:gsub('(%]%s*=%s*")([^"]+)(")', function(open, path, close)
+      if path:sub(1, #prefix) == prefix then return nil end
+      return open .. prefix .. path .. close
+    end)
+    local b, e = out:find(build, 1, true)
+    out = out:sub(1, b - 1) .. moved .. out:sub(e + 1)
+  end
   return (out:gsub('\nversion%s*=%s*"scm%-1"', '\nversion = "' .. version .. '"', 1))
 end
 

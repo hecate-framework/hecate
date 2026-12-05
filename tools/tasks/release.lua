@@ -441,7 +441,8 @@ end
 --- `source.tag` the tag of the mirror (`unicode-data`: the version and the tag `v<Unicode version>`, ADR 0032). Every mirror
 --- must already have its tag (`split.yml` pushes them on the tag of the release): nothing is uploaded otherwise. The key is read
 --- by the shell from the environment variable `LUAROCKS_API_KEY`, it never passes through this task. The meta-rock `hecate`
---- has no mirror and is not published here (OQ-157). With `--binary-rocks=<dir>`, the `.rock` files of that directory (the binary
+--- has no mirror: its rockspec takes the monorepo at the tag as source, with the paths of its modules prefixed by
+--- `packages/hecate/` (OQ-157, owner decision of 2026-12-05). With `--binary-rocks=<dir>`, the `.rock` files of that directory (the binary
 --- rocks of `release.yml`) are uploaded after the source rocks (`--binary-only`: only those). `--dry-run` writes the rockspecs and checks the mirrors only.
 ---@param ctx { root: string, args: string[], run?: fun(cmd: string): string, boolean }
 ---@return table
@@ -482,15 +483,15 @@ function M.publish_rocks(ctx)
   util.mkdir(out)
   local jobs, skipped = {}, {}
   for _, name in ipairs(order) do
-    if name == "hecate" then
-      skipped[#skipped + 1] = "hecate (the meta-rock has no mirror to fetch its sources from: OQ-157)"
-    else
-      local version, tag = opts.tag, opts.tag
+    do
+      local version, tag, prefix = opts.tag, opts.tag, nil
+      -- The meta-rock has no mirror: its source is the monorepo at the tag, and its modules sit in `packages/hecate/` (OQ-157).
+      if name == "hecate" then prefix = "packages/hecate/" end
       if name == "hecate-unicode-data" then
         if not unicode_version then return { ok = false, problems = { "no unicode_version in packages/unicode-data" } } end
         version, tag = unicode_version .. "-" .. revision, "v" .. unicode_version
       end
-      local text = rockspec.release_text(texts[name], version, tag)
+      local text = rockspec.release_text(texts[name], version, tag, prefix)
       if not text then return { ok = false, problems = { name .. ": not an scm-1 rockspec with a source url" } } end
       local url = text:match('url%s*=%s*"git%+([^"]+)"')
       local file = ("%s/%s-%s.rockspec"):format(out, name, version)
@@ -518,7 +519,15 @@ function M.publish_rocks(ctx)
     if opts["binary-rocks"] then
       for _, file in ipairs(util.list_dir(abs(opts["binary-rocks"]))) do
         if file:match("%.rock$") then
-          local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" %s 2>&1'):format(util.quote(abs(opts["binary-rocks"]) .. "/" .. file)))
+          -- `luarocks upload <rockspec> [<rock>]`: the file after the rockspec is sent to the server as the rock of that
+          -- version (the command names it a source rock, it is not checked); the rockspec is already there from the source
+          -- upload, hence `--force`. The rockspec is the one written above for the package of the file name.
+          local name, version = file:match("^(.-)%-(%d+%.%d+%.%d+[%w]*%-%d+)%.[%w_%-]+%.rock$")
+          local spec = name and ("%s/%s-%s.rockspec"):format(out, name, version)
+          if not (spec and util.exists(spec)) then
+            return { ok = false, problems = { ("the binary rock %s has no rockspec of this release in %s"):format(file, out) } }
+          end
+          local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" --force %s %s 2>&1'):format(util.quote(spec), util.quote(abs(opts["binary-rocks"]) .. "/" .. file)))
           if not ok then return { ok = false, problems = { ("luarocks upload of the binary rock %s failed (source rocks uploaded: %s): %s"):format(file, table.concat(uploaded, ", "), answer) } } end
           uploaded[#uploaded + 1] = file
         end
