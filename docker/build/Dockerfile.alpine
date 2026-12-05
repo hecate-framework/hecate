@@ -1,4 +1,4 @@
-# hecate/build, alpine variant: the runtime plus a C toolchain (compilers, CMake, git), to install the rocks of a project that compile and to build images in several stages.
+# hecateframework/build, alpine variant: the runtime plus a C toolchain (compilers, CMake, git), to install the rocks of a project that compile and to build images in several stages.
 # Build from the repository root with the version of a published release:
 #   docker build -f docker/build/Dockerfile.alpine --build-arg HECATE_VERSION=<X.Y.Z[pre]> .
 # Nothing is compiled here and no rock is installed: the image is the executable of the release, which is the Lua 5.5
@@ -29,7 +29,7 @@ RUN set -eu; \
 FROM alpine:${ALPINE_TAG}
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
-LABEL org.opencontainers.image.title="hecate/build" \
+LABEL org.opencontainers.image.title="hecateframework/build" \
       org.opencontainers.image.description="Build image for Hecate: runtime plus compilers and headers" \
       org.opencontainers.image.source="https://github.com/hecate-framework/hecate" \
       org.opencontainers.image.licenses="MIT" \

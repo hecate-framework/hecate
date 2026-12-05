@@ -82,7 +82,7 @@ jobs:
             --set "*.platform=linux/${{ matrix.arch }}" --load
       - name: Smoke test
         run: |
-          image="hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+          image="hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
           docker run --rm "$image" hecate version | grep -q "${HECATE_VERSION}"
           docker run --rm "$image" id -u | grep -qx 10001
           # The system trust store is present (ADR 0024): the default of hecate.net depends on it.
@@ -92,7 +92,7 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
-            "hecate/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+            "hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
 
   # One job per architecture (native runners, no emulation): rebuilds the four images of the release and pushes them under a
   # tag that carries the architecture.

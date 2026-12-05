@@ -5,9 +5,9 @@ Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, a
 
 | Image | Purpose | Base variants |
 |---|---|---|
-| `hecate/runtime` | run applications: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv), CA certificates, non-root user | `debian` (slim, default), `alpine` |
-| `hecate/build` | build stage: runtime + a C toolchain (compilers, CMake, git), to install the rocks that compile | `debian`, `alpine` |
-| `hecate/dev` | dev containers: build + LuaLS, formatter, debugging tools | `debian` |
+| `hecateframework/runtime` | run applications: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv), CA certificates, non-root user | `debian` (slim, default), `alpine` |
+| `hecateframework/build` | build stage: runtime + a C toolchain (compilers, CMake, git), to install the rocks that compile | `debian`, `alpine` |
+| `hecateframework/dev` | dev containers: build + LuaLS, formatter, debugging tools | `debian` |
 
 Tags: `<version>-lua<lua line>-<variant>` (e.g. `0.3.0-lua5.5-debian`), `<major.minor>`,
 `latest` → debian. Architectures: `linux/amd64`, `linux/arm64`.
@@ -24,4 +24,4 @@ Requirements:
 Layout: `docker/<image>/Dockerfile.<variant>` (`runtime`, `build`; `dev` planned) and `docker/bake.hcl` (buildx bake
 matrix). Build from the repository root: `docker buildx bake -f docker/bake.hcl runtime-debian`.
 
-Compose stack (OQ-135): `docker/compose/` has `compose.dev.yaml` (the build image, reload and Swagger UI reading the contract through the CORS filter, no proxy) and `compose.prod.yaml` (an application image `FROM hecate/runtime`); see the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`.
+Compose stack (OQ-135): `docker/compose/` has `compose.dev.yaml` (the build image, reload and Swagger UI reading the contract through the CORS filter, no proxy) and `compose.prod.yaml` (an application image `FROM hecateframework/runtime`); see the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`.
