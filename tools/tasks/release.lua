@@ -335,16 +335,21 @@ function M.sign_packages(ctx)
       if out and write(path, out) and checksum(path, name) then signed.apk = signed.apk + 1
       else problems[#problems + 1] = "cannot sign " .. name .. ": " .. tostring(err) end
     elseif name:match("%.rpm$") then
-      -- `rpmsign` calls gpg itself: the command is the documented `__gpg_sign_cmd` with the loopback pinentry.
-      local sign_cmd = "%{__gpg} gpg --no-verbose --no-armor --no-secmem-warning " .. gpg
-        .. " -u \"%{_gpg_name}\" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}"
-      local command = ("rpmsign --define %s --define %s --addsign %s"):format(util.quote("_gpg_name " .. opts["gpg-key-id"]),
-        util.quote("__gpg_sign_cmd " .. sign_cmd), util.quote(path))
+      -- `rpmsign` calls gpg itself, with the default `__gpg_sign_cmd`: the key, the home of the keyring and the loopback
+      -- pinentry (so that no terminal is needed) are given through the documented macros.
+      local extra = "--pinentry-mode loopback"
+      if opts["gpg-passphrase-file"] then extra = extra .. " --passphrase-file " .. abs(opts["gpg-passphrase-file"]) end
+      local defines = { "_gpg_name " .. opts["gpg-key-id"], "_gpg_sign_cmd_extra_args " .. extra }
+      if opts["gpg-home"] then defines[#defines + 1] = "_gpg_path " .. abs(opts["gpg-home"]) end
+      local parts = { "rpmsign" }
+      for _, define in ipairs(defines) do parts[#parts + 1] = "--define " .. util.quote(define) end
+      parts[#parts + 1] = "--addsign " .. util.quote(path) .. " 2>&1"
+      local command = table.concat(parts, " ")
       local out, ok = run(command)
       if ok and checksum(path, name) then signed.rpm = signed.rpm + 1
       else problems[#problems + 1] = "rpmsign failed for " .. name .. ": " .. tostring(out) end
     elseif name:match("%.pkg%.tar%.zst$") then
-      local command = ("gpg %s --local-user %s --detach-sign --output %s %s"):format(gpg, util.quote(opts["gpg-key-id"]), util.quote(path .. ".sig"), util.quote(path))
+      local command = ("gpg %s --local-user %s --detach-sign --output %s %s 2>&1"):format(gpg, util.quote(opts["gpg-key-id"]), util.quote(path .. ".sig"), util.quote(path))
       local out, ok = run(command)
       if ok and util.exists(path .. ".sig") then signed.archlinux = signed.archlinux + 1
       else problems[#problems + 1] = "gpg failed for " .. name .. ": " .. tostring(out) end
