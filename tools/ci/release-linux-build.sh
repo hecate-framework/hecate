@@ -54,7 +54,9 @@ echo "::endgroup::"
 
 echo "::group::Rust toolchain"
 if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+  # The download is retried: a reset by the server (seen on 2026-12-05) must not fail a release build.
+  curl --proto '=https' --tlsv1.2 -sSf --retry 5 --retry-delay 5 --retry-all-errors https://sh.rustup.rs -o "$root/.hecate/rustup-init.sh"
+  sh "$root/.hecate/rustup-init.sh" -y --profile minimal --default-toolchain none
 fi
 . "$HOME/.cargo/env"
 # The toolchain pinned by rust-toolchain.toml, which cargo would not pick up from the repository root.
