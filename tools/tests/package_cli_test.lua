@@ -249,6 +249,15 @@ function T:test_every_package_format_has_its_asset_name()
   end
 end
 
+function T:test_the_apk_is_also_built_for_aarch64()
+  local _, have_gzip = util.capture("gzip --version")
+  if not have_gzip then return end
+  local report = self:package({ "--os=linux", "--arch=aarch64", "--format=apk", "--max-glibc=none" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(self.root .. "/out/hecate-1.2.3-r1.aarch64.apk", report.data.archive)
+  self:assert_equal("aarch64", report.data.arch)
+end
+
 function T:test_a_package_needs_linux_x86_64_a_known_format_and_a_working_completion()
   local arm = self:package({ "--os=linux", "--arch=aarch64", "--format=deb" })
   self:assert_false(arm.ok)
@@ -270,7 +279,7 @@ function T:test_the_assets_of_a_release_are_listed_for_the_workflow()
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
   local expected = {
     "hecate-1.2.3-1-darwin-aarch64.tar.gz", "hecate-1.2.3-1-linux-aarch64.tar.gz", "hecate-1.2.3-1-linux-x86_64.tar.gz", "hecate-1.2.3-1-windows-x86_64.zip",
-    "hecate-1.2.3-1-x86_64.pkg.tar.zst", "hecate-1.2.3-1.x86_64.rpm", "hecate-1.2.3-r1.x86_64.apk", "hecate_1.2.3-1_amd64.deb",
+    "hecate-1.2.3-1-x86_64.pkg.tar.zst", "hecate-1.2.3-1.x86_64.rpm", "hecate-1.2.3-r1.aarch64.apk", "hecate-1.2.3-r1.x86_64.apk", "hecate_1.2.3-1_amd64.deb",
   }
   local names = {}
   for _, name in ipairs(expected) do
@@ -278,7 +287,7 @@ function T:test_the_assets_of_a_release_are_listed_for_the_workflow()
     names[#names + 1] = name .. ".sha256"
   end
   table.sort(names)
-  self:assert_equal(16, #report.data.assets)
+  self:assert_equal(18, #report.data.assets)
   self:assert_equal(table.concat(names, "\n"), report.output)
   self:assert_false(task.run({ root = self.root, args = { "--list-assets=1.2.4-1" } }).ok, "must match VERSION")
 end

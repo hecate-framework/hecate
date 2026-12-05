@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T07:10:00Z
+- last_update: 2026-12-05T10:30:00Z
 
 ## Done
 
@@ -47,6 +47,8 @@
 - Task `release sbom` step 2 (`sbom.parse_cargo_lock`, `parse_vendored`: Rust crates and vendored C libs as `CONTAINS` packages, tests, automation.md, changelog). Lint, typecheck ok.
 
 - `release verify`: compatibility page (new, English) and its check (`release.compatibility_problems`, tests, automation.md, changelog). French page added (2026-12-05).
+
+- Arm Alpine package (owner request of 2026-12-05): `linux_package.asset_name/apk_pkginfo` take the architecture, `package-cli --format=apk --arch=aarch64`, `--list-assets` gives 9 files, job `build-linux-musl-arm` (`ubuntu-24.04-arm`), smoke row `alpine:3.20` on the arm runner, docs, changelog, tests. CI rerun pending.
 
 ## Next steps
 

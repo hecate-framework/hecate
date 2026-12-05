@@ -71,6 +71,9 @@ function T:test_asset_names_follow_the_convention()
   self:assert_equal("hecate-0.1.0-1.x86_64.rpm", linux_package.asset_name("rpm", final))
   self:assert_equal("hecate-0.1.0-1-x86_64.pkg.tar.zst", linux_package.asset_name("archlinux", final))
   self:assert_equal("hecate-0.1.0-r1.x86_64.apk", linux_package.asset_name("apk", final))
+  self:assert_equal("hecate-0.4.2_rc1-r3.aarch64.apk", linux_package.asset_name("apk", v, "aarch64"))
+  self:assert_equal("hecate-0.4.2_rc1-r3.x86_64.apk", linux_package.asset_name("apk", v, "x86_64"))
+  self:assert_error(function() linux_package.asset_name("deb", v, "aarch64") end, "x86_64 only")
   self:assert_error(function() linux_package.asset_name("msi", v) end, "unknown format")
 end
 
@@ -213,6 +216,7 @@ function T:test_the_apk_is_two_gzip_streams_and_the_datahash_names_the_second()
   for _, line in ipairs({ "pkgname = hecate", "pkgver = 0.4.2_rc1-r3", "arch = x86_64", "license = MIT", "datahash = abc123", "size = 99" }) do
     self:assert_true(info:find(line .. "\n", 1, true) ~= nil, line)
   end
+  self:assert_true(linux_package.apk_pkginfo(self.versions, 99, "abc123", "aarch64"):find("arch = aarch64\n", 1, true) ~= nil)
   if not have("gzip --version") then return end
   local package = assert(linux_package.apk(self.files, self.versions, { scratch = self.dir }))
   self:assert_true(package == assert(linux_package.apk(self.files, self.versions, { scratch = self.dir })), "deterministic")

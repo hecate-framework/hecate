@@ -491,7 +491,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       and the `release *` tasks. **Also (owner request of 2026-12-01):** the Linux executable for aarch64: the same build
       line as x86_64 on an arm AlmaLinux 8 image (glibc 2.28, a native arm runner), packaged as
       `hecate-<version>-linux-aarch64.tar.gz` with its `.sha256`, and the arm Alpine package (static musl), so that the
-      arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only.
+      arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only (done for the `.apk`: `--format=apk --arch=aarch64`, job `build-linux-musl-arm`; the arm64 `.deb`, `.rpm` and Arch packages stay x86_64).
       **Also (owner, 2026-12-01, OQ-154):** the Linux packages are signed (`.apk`, `.deb`, `.rpm`, Arch), and the images keep
       installing the packages (the Alpine image installs the `.apk`, with the project key once it exists).
 
