@@ -157,7 +157,7 @@ function T:test_sign_packages_signs_the_apk_the_rpm_and_the_arch_package_and_ref
     "--gpg-key-id=ABCD", "--gpg-passphrase-file=pass", "--gpg-home=gnupg" },
     run = function(cmd)
       commands[#commands + 1] = cmd
-      local out = cmd:match("%-%-output '([^']+)'")
+      local out = cmd:match("%-%-output ['\"]([^'\"]+)['\"]")
       if out then write(out, "signature") end
       if cmd:find("rpmsign", 1, true) then write(self.root .. "/dist/hecate-0.1.0-1.x86_64.rpm", "signed rpm bytes") end
       return "", true
@@ -174,7 +174,7 @@ function T:test_sign_packages_signs_the_apk_the_rpm_and_the_arch_package_and_ref
     if command:find("^rpmsign") then rpmsign = command elseif command:find("^gpg ") then detach = command end
   end
   self:assert_true(rpmsign and rpmsign:find("--addsign", 1, true) ~= nil and rpmsign:find("ABCD", 1, true) ~= nil and rpmsign:find("--passphrase-file", 1, true) ~= nil, tostring(rpmsign))
-  self:assert_true(detach and detach:find("--detach-sign", 1, true) ~= nil and detach:find("--local-user 'ABCD'", 1, true) ~= nil, tostring(detach))
+  self:assert_true(detach and detach:find("--detach-sign", 1, true) ~= nil and detach:find("--local-user ", 1, true) ~= nil and detach:find("ABCD", 1, true) ~= nil, tostring(detach))
   self:assert_equal(sha256.hex("signed rpm bytes") .. "  hecate-0.1.0-1.x86_64.rpm\n", assert(io.open(self.root .. "/dist/hecate-0.1.0-1.x86_64.rpm.sha256", "rb")):read("a"))
   self:assert_equal(nil, io.open(self.root .. "/dist/hecate_0.1.0-1_amd64.deb.sig"), "the deb is not signed (no apt repository yet)")
   -- a failing signer fails the task
@@ -205,7 +205,8 @@ function T:test_publish_rocks_uploads_each_rock_after_its_dependencies_with_the_
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
   local uploads = {}
   for _, command in ipairs(commands) do
-    local file = command:match("^luarocks upload %-%-api%-key=\"%$LUAROCKS_API_KEY\" '([^']+)'")
+    -- util.quote uses single quotes on POSIX and double quotes on Windows
+    local file = command:match("^luarocks upload %-%-api%-key=\"%$LUAROCKS_API_KEY\" ['\"]([^'\"]+)['\"]")
     if file then uploads[#uploads + 1] = file:match("[^/]+$") end
   end
   self:assert_equal("hecate-core-0.1.0-0.rockspec", uploads[1])
@@ -245,7 +246,7 @@ function T:test_publish_rocks_can_upload_only_the_binary_rocks()
   local uploads = {}
   local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs", "--binary-rocks=binary", "--binary-only" },
     run = function(cmd)
-      local file = cmd:match("^luarocks upload [^']*'([^']+)'")
+      local file = cmd:match("^luarocks upload .*['\"]([^'\"]+)['\"]")  -- the last quoted word: the file
       if file then uploads[#uploads + 1] = file:match("[^/]+$") end
       return "abc\trefs/tags/0.1.0-0", true
     end })
