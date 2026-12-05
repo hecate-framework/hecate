@@ -7,7 +7,7 @@ name: release-prepare
 # `release`. Merge it: `release-tag.yml` then pushes the tag, `release.yml` builds the draft release, and the owner
 # publishes it. Nothing is merged, tagged or published here.
 #
-# The branch and the pull request are made with the token of the mirrors GitHub App (`MIRROR_APP_ID`, `MIRROR_APP_PRIVATE_KEY`;
+# The branch and the pull request are made with the token of the mirrors GitHub App (`MIRROR_APP_CLIENT_ID`, `MIRROR_APP_PRIVATE_KEY`;
 # permissions Contents and Pull requests, write), never the default `GITHUB_TOKEN`: what that token opens starts no workflow,
 # so the checks of the pull request would never run.
 
@@ -57,7 +57,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          app-id: ${{ secrets.MIRROR_APP_ID }}
+          client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
           private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
