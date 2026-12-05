@@ -5,7 +5,7 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T14:00:00Z
+- last_update: 2026-12-05T15:00:00Z
 
 ## Done
 
@@ -54,12 +54,14 @@
 
 - Signing (OQ-154, owner keys of 2026-12-05, public keys in `keys/`): `linux_package.apk_streams/apk_sign`, task `release sign-packages` (apk RSA-SHA256 stream, `rpmsign`, Arch `.sig`; tests), job `sign` (environment `release` on a tag, throwaway keys in a rehearsal), smoke jobs install the signed packages and verify, draft job attaches `keys/`, the SBOM and `SHA256SUMS` (+ attestation of both); `list-assets` has 24 names. GitHub attestations (Sigstore, no new action) replace cosign: no new third-party dependency. First CI run of this: watch it (`environment: ''` on a pull request, rpmsign, apk verification with the throwaway key).
 
+- OQ-156 workflows: `release-prepare.yml`, `release-tag.yml`, label `release`, automation.md, changelog. Not runnable before it is on `main` (a `workflow_dispatch` workflow is listed only from the default branch): the first real run is the owner's; the App needs Contents and Pull requests (write) on `hecate`, which the owner granted.
+
 ## Next steps
 
 Owner decision of 2026-12-05 (on this pull request): signing and publishing are part of this item now, not owner gates to wait for. The owner created the keys and set the secrets of environment `release` (names in `docs/architecture/automation.md` once written: `RELEASE_APK_SIGNING_KEY`, `RELEASE_APK_KEY_NAME`, `RELEASE_GPG_PRIVATE_KEY`, `RELEASE_GPG_PASSPHRASE`, `RELEASE_GPG_KEY_ID`, `RELEASE_LUAROCKS_API_KEY`, Docker Hub username and token; winget postponed; public keys supplied by the owner). Jobs that use them run in environment `release`.
 
 1. Post-publish workflow (`release: published`): `release rocks` step 2 (publish in the planned order, sources from the mirrors once `split.yml` has pushed the tags), tap push, Docker images. Binary rocks attached to the draft.
-2. OQ-156 (resolved by the owner, 2026-12-05, option B; issue #258 closed): `release-prepare.yml`, `release-tag.yml`; grouped release notes (`release notes` task); arm64 `.deb` and `.rpm`.
+2. Grouped release notes (`release notes` task, in the draft job) and arm64 `.deb` and `.rpm` (OQ-156 is resolved and its workflows are done).
 3. Tick the item only when all parts are done.
 
 ## Doubts and questions for the owner (run of 2026-12-03)

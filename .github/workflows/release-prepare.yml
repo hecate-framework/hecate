@@ -1,0 +1,112 @@
+name: release-prepare
+
+# Step 1 of a release (OQ-156, owner decision of 2026-12-05): run this workflow by hand from the Actions tab with the version
+# (`0.1.0`, `0.4.2rc1`: no `v`, no revision) and the revision (default `0`, the `-R` of the tag `0.1.0-0`). It runs
+# `release prepare` (writes `VERSION`, the `version` field of each module, turns `[Unreleased]` of the changelog into the section
+# of the release) and `release verify`, then opens a pull request from the branch `release/<version>-<revision>` labelled
+# `release`. Merge it: `release-tag.yml` then pushes the tag, `release.yml` builds the draft release, and the owner
+# publishes it. Nothing is merged, tagged or published here.
+#
+# The branch and the pull request are made with the token of the mirrors GitHub App (`MIRROR_APP_ID`, `MIRROR_APP_PRIVATE_KEY`;
+# permissions Contents and Pull requests, write), never the default `GITHUB_TOKEN`: what that token opens starts no workflow,
+# so the checks of the pull request would never run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the release: X.Y.Z or X.Y.Zrc1 (no v, no revision)"
+        required: true
+        type: string
+      revision:
+        description: "Revision, the -R of the tag (0.1.0-0)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-prepare
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    # The release is prepared from the tip of main, nothing else.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      REVISION: ${{ inputs.revision }}
+    steps:
+      - name: Check the inputs
+        run: |
+          set -eo pipefail
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((alpha|beta|rc|pre)[0-9]+)?$'; then
+            echo "::error::the version must be X.Y.Z or X.Y.Z followed by alpha, beta, rc or pre and a number (no v, no revision): $VERSION" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$REVISION" | grep -Eq '^[0-9]+$'; then
+            echo "::error::the revision must be a number: $REVISION" >&2
+            exit 1
+          fi
+
+      - name: Mint the token of the App
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.MIRROR_APP_ID }}
+          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare and verify the release
+        run: |
+          lua tools/run.lua release prepare "$VERSION"
+          lua tools/run.lua release verify
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -eo pipefail
+          branch="release/$VERSION-$REVISION"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "::error::the branch $branch already exists: close its pull request and delete it first" >&2
+            exit 1
+          fi
+          git config user.name "hecate-release[bot]"
+          git config user.email "hecate-release[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "chore(release): $VERSION"
+          git push origin "$branch"
+          gh label create release --color 0E8A16 --description "Release preparation pull request" 2>/dev/null || true
+          cat > "$RUNNER_TEMP/body.md" <<BODY
+          Release $VERSION, revision $REVISION: \`VERSION\`, the \`version\` field of each module and the changelog section of the release (\`lua tools/run.lua release prepare $VERSION\`), checked by \`release verify\`.
+
+          Merging this pull request makes \`release-tag.yml\` push the tag \`$VERSION-$REVISION\`; \`release.yml\` then builds the draft release, which you review and publish.
+          BODY
+          gh pr create --base main --head "$branch" --title "chore(release): $VERSION" --body-file "$RUNNER_TEMP/body.md" --label release
