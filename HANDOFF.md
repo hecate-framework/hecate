@@ -4,8 +4,8 @@
 - roadmap_item: Release automation: release.yml, docker.yml, cli-e2e.yml, website.yml and the release tasks (OQ-46 modules, LICENSES-rust in binary rocks, binary rock per platform)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-03T22:14:14Z
-- last_update: 2026-12-05T15:00:00Z
+- lock_until: 2026-12-05T14:10:57Z
+- last_update: 2026-12-05T12:40:57Z
 
 ## Done
 
