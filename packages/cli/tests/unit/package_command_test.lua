@@ -1,4 +1,5 @@
 local test = require("harness.test")
+local reactor = require("hecate.reactor")
 local app = require("hecate.cli.app")
 local package_command = require("hecate.cli.commands.package")
 local T = test.Case("CliPackageCommandTest")
@@ -114,6 +115,68 @@ function T:test_secret_looking_files_of_config_stay_out_of_the_archive()
   end
   -- Options come before the members, which GNU tar requires for `--exclude` to apply.
   self:assert_true(args:find("--exclude=config/.env*", 1, true) < args:find(" RELEASE ", 1, true))
+end
+
+--- End to end with the real file system and the real `tar` (the digest is the only stub: its native rock is tested apart),
+--- in a directory whose name holds a space and, where the test's own Lua can create it, non-ASCII characters.
+function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_characters()
+  local windows = package.config:sub(1, 1) == "\\"
+  local base = os.tmpname()
+  os.remove(base)
+  local project = base .. (windows and " shop dir" or " shop dir caf\xC3\xA9-\xE6\x9D\x8E")
+  local function mkdir(path) os.execute((windows and "mkdir " or "mkdir -p ") .. '"' .. path .. '"' .. (windows and " >NUL 2>&1" or "")) end
+  local function put(path, text)
+    local file = assert(io.open(path, "wb"))
+    file:write(text)
+    file:close()
+  end
+  mkdir(project .. "/src")
+  mkdir(project .. "/config")
+  mkdir(project .. "/lua_modules")
+  put(project .. "/hecate.project.lua", MANIFEST)
+  put(project .. "/hecate.lock", "return {}\n")
+  put(project .. "/main.lua", "return 1\n")
+  put(project .. "/src/app.lua", "return 2\n")
+  put(project .. "/config/default.lua", "return {}\n")
+  put(project .. "/config/production.env", "TOKEN=secret\n")
+  put(project .. "/config/db_secret.lua", "return 'x'\n")
+  put(project .. "/lua_modules/m.lua", "return 3\n")
+  local root = os.getenv("SystemRoot") or "C:\\Windows"
+  local tar = windows and (root .. "\\System32\\tar.exe") or "tar"
+  local archive = project .. (windows and "/out.zip" or "/out.tar.gz")
+  local out, err = {}, {}
+  local command = setmetatable({ run = function(context)
+    return package_command.execute(context, {
+      fs = {
+        read = function(path) if not reactor.fs.stat(path) then return nil end return (reactor.fs.read_file(path)) end,
+        exists = function(path) return reactor.fs.stat(path) ~= nil end,
+        write = function(path, text) reactor.fs.write_file(path, text) end,
+        remove = function(path) reactor.fs.remove(path) end,
+      },
+      run = function(task) return reactor.run(task) end,
+      run_process = function(program, args, options) return reactor.run_process(program, args, options) end,
+      sha256_file = function() return string.rep("cd", 32) end,
+      tar = tar,
+      windows = windows,
+    })
+  end }, { __index = package_command })
+  local code = app.run({ "package", "--output=" .. archive }, {
+    commands = { command },
+    runtime = { hecate_version = "0.1.0", lua_version = "5.5.1", platform = windows and "windows-x86_64" or "linux-x86_64", project_dir = project },
+    write = function(text) out[#out + 1] = text end,
+    write_error = function(text) err[#err + 1] = text end,
+  })
+  self:assert_equal(0, code, table.concat(err, "\n"))
+  local handle = assert(io.popen('"' .. tar .. '" -tf "' .. archive .. '" 2>&1'))
+  local listing = handle:read("a")
+  handle:close()
+  for _, member in ipairs({ "RELEASE", "src/app.lua", "config/default.lua", "lua_modules/m.lua", "hecate.lock" }) do
+    self:assert_true(listing:find(member, 1, true) ~= nil, member .. " in\n" .. listing)
+  end
+  self:assert_true(listing:find("production.env", 1, true) == nil, listing)
+  self:assert_true(listing:find("db_secret", 1, true) == nil, listing)
+  self:assert_true(reactor.run(function() return reactor.fs.stat(project .. "/RELEASE") end) == nil, "RELEASE must be removed")
+  os.execute((windows and 'rmdir /s /q "' or 'rm -rf "') .. project .. '"')
 end
 
 return T
