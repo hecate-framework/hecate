@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): `hecate.test.examples`, the runner of the `-- Prints:` blocks of code examples (`run`, `compare`, `check`), ported from the bootstrap harness
 - feat(test): runner option `leaks`: a test that leaves a libuv handle open fails; `hecate.test.main` turns it on with `HECATE_TEST_LEAKS`
 - feat(test): `hecate.test.main`, the command-line entry point of the framework: `main.run(arguments, options)` runs files and directories, prints TAP, honours `HECATE_TEST_TIMEOUT` and returns the exit status (0, 1 or 2)
 - feat(test): runner option `timeout` (seconds on the reactor clock): a test that exceeds it fails and the run goes on

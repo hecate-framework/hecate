@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T21:15:18Z
-- last_update: 2026-12-06T20:45:18Z
+- lock_until: 2026-12-06T21:21:44Z
+- last_update: 2026-12-06T20:51:44Z
 
 ## Done
+
+- Step 5: `hecate.test.examples` (port of `tools/harness/examples.lua` with its comment lexer, tests ported to `examples_runner_test.lua`). The lexer `comment_lines` now exists twice (here and `tools/lib/examples.lua`, used by `check-examples`): tools may not require packages (`tools/CLAUDE.md`), so decide when the harness is deleted (let `check-examples` require the package, or keep both).
 
 - Step 4: runner option `leaks` (libuv handles, `Reactor.open_handles`), `HECATE_TEST_LEAKS` in the entry point, tests first.
 
@@ -19,7 +21,7 @@
 
 ## Next steps
 
-1. Tests first, then the coverage thresholds, the examples runner and the command-line entry point; finally switch tasks `test`, `coverage`, `leaks` to it.
+1. Tests first, then the coverage thresholds (task `coverage` still reads the harness hits) and the no-reactor case field; then repoint the examples tests to `hecate.test.examples`; finally switch tasks `test`, `coverage`, `leaks` to it.
 2. Step 2: case field that runs a case's tests outside a reactor.
 3. Then items (2) to (5) of the roadmap item, package by package in layer order.
 
