@@ -103,7 +103,6 @@ jobs:
           ulimit -n 65536 || true
           # Two cores: the server and the load generator on disjoint CPUs when the runner has them.
           set +e
-          # shellcheck disable=SC2086 # LOAD holds several options
           lua tools/run.lua bench "$SCENARIO" --compare="$base" --rounds=7 $LOAD \
             --duration=5 --warmup=2 --lua="$(command -v lua)" > benchmark.txt 2>&1
           status=$?
