@@ -1,4 +1,4 @@
--- gen-third-party-page: the page "Third-party dependencies" of the maintainer site, from files that already exist
+-- gen-third-party-page: the page "Third-party dependencies" of the maintainer documentation site, from files that already exist
 -- (rockspecs, `packages/*/native/LICENSES-rust.md`, `packages/*/csrc/vendor/VENDORED.md`, `THIRD_PARTY_NOTICES`;
 -- tools/lib/third_party.lua). Nothing is typed by hand.
 -- Usage: gen-third-party-page [--check] [--out path]   (default website/maintainer/en/third-party-dependencies.md)

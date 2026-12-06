@@ -1,4 +1,4 @@
--- The page "Third-party dependencies" of the maintainer site (gen-third-party-page): parsers of the files that already
+-- The page "Third-party dependencies" of the maintainer documentation site (gen-third-party-page): parsers of the files that already
 -- hold the data, and the renderer. Nothing is typed by hand: the Lua rocks come from the rockspecs, the Rust crates from
 -- the generated `LICENSES-rust.md` of each native module, the vendored C libraries from `VENDORED.md`, and the tooling
 -- and fonts from `THIRD_PARTY_NOTICES`.
@@ -99,8 +99,8 @@ end
 function M.render(data)
   local out = {
     "---",
-    'description: "Every third-party dependency of hecate with its version and licence: Lua rocks, Rust crates, vendored C libraries, fonts and tooling."',
-    "order: 20",
+    'description: "Every third-party dependency of hecate with its version and licence: Lua rocks, Rust crates, vendored C libraries, fonts and data."',
+    "order: 8",
     "---",
     "",
     M.MARKER,
@@ -109,9 +109,11 @@ function M.render(data)
     "",
     "*What does hecate depend on that it did not write, and under which licence?*",
     "",
-    "This page is generated from files of the repository, never typed by hand: the rockspecs of the packages, the licence",
-    "pages of the Rust native modules (`packages/*/native/LICENSES-rust.md`), the `VENDORED.md` of each vendored C library",
-    "and `THIRD_PARTY_NOTICES`. A check fails when it is out of date. hecate itself is MIT licensed.",
+    "hecate itself is MIT licensed. This page lists everything else it uses.",
+    "",
+    "It is generated, never typed by hand. The sources are the rockspecs, the generated `LICENSES-rust.md` of the Rust native",
+    "modules (`packages/*/native/LICENSES-rust.md`), the `VENDORED.md` of each vendored C library and `THIRD_PARTY_NOTICES`.",
+    "`lua tools/run.lua gen-third-party-page --check` fails when the page is out of date.",
     "",
     "## Lua rocks",
     "",
@@ -143,12 +145,19 @@ function M.render(data)
       function(l) return l.upstream and ("<" .. l.upstream .. ">") or "" end,
     })) do out[#out + 1] = line end
   end
+  if #data.crates > 0 then
+    out[#out + 1] = ""
+    out[#out + 1] = "## Rust crates"
+    out[#out + 1] = ""
+    out[#out + 1] = "The crates compiled into each native module. \"Relied on\" is the licence hecate takes when a crate offers a choice:"
+    out[#out + 1] = "the first alternative that the allow list of `deny.toml` accepts, else the first permissive one; the rule is stated in the"
+    out[#out + 1] = "header of each `LICENSES-rust.md`, which also reproduces the licence texts."
+  end
   for _, module in ipairs(data.crates) do
     out[#out + 1] = ""
-    out[#out + 1] = ("## Rust crates of `%s`"):format(module.module)
+    out[#out + 1] = ("### Crates of `%s`"):format(module.module)
     out[#out + 1] = ""
-    out[#out + 1] = ("%d crates compiled into the native module, or run at compile time. \"Relied on\" is the licence hecate"):format(#module.crates)
-    out[#out + 1] = "relies on when a crate offers a choice."
+    out[#out + 1] = ("%d crates, compiled into the native module or run at compile time (procedural macros that build it)."):format(#module.crates)
     out[#out + 1] = ""
     out[#out + 1] = "| Crate | Version | Declared licence | Relied on |"
     out[#out + 1] = "|---|---|---|---|"
@@ -160,7 +169,7 @@ function M.render(data)
     })) do out[#out + 1] = line end
   end
   out[#out + 1] = ""
-  out[#out + 1] = "## Fonts, tooling and other material"
+  out[#out + 1] = "## Fonts, icons, data and other material"
   out[#out + 1] = ""
   out[#out + 1] = "| Item | Licence | Location |"
   out[#out + 1] = "|---|---|---|"
