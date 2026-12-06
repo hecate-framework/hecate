@@ -515,4 +515,31 @@ function T:test_a_malformed_filter_pattern_is_refused_when_the_runner_is_made()
   self:assert_error(function() hecate_test.Runner({ filter = "%" }) end, { class = core.ArgumentError })
 end
 
+function T:test_a_test_that_exceeds_the_timeout_fails_and_the_others_still_run()
+  local C = hecate_test.Case("C")
+  function C:test_slow() reactor.sleep(5) end
+  function C:test_fast() self:assert_true(true) end
+  local started = os.time()
+  local summary = run({ C }, { timeout = 0.05 })
+  self:assert_true(os.time() - started < 4)
+  local by_name = statuses(summary)
+  self:assert_equal("failed", by_name["C.test_slow"])
+  self:assert_equal("passed", by_name["C.test_fast"])
+  self:assert_match("timeout of 0.05 s", summary.results[2].message)
+end
+
+function T:test_a_test_within_the_timeout_passes()
+  local C = hecate_test.Case("C")
+  function C:test_quick() reactor.sleep(0.001) end
+  self:assert_true(run({ C }, { timeout = 5 }).ok)
+end
+
+function T:test_the_timeout_must_be_a_positive_finite_number()
+  ---@type any[]
+  local values = { "1", 0, -1, math.huge, 0 / 0 }
+  for _, bad in ipairs(values) do
+    self:assert_error(function() hecate_test.Runner({ timeout = bad }) end, { class = core.ArgumentError })
+  end
+end
+
 return require("hecate.core").finalise(T)

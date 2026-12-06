@@ -4,16 +4,18 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T20:20:00Z
-- last_update: 2026-12-06T20:11:06Z
+- lock_until: 2026-12-06T21:07:05Z
+- last_update: 2026-12-06T20:37:05Z
 
 ## Done
+
+- Step 2: runner option `timeout` (`Runner`, tests first, README, changelog). Environment note: `lua tools/run.lua test test` needs `eval "$(luarocks path)"` and `build-native json`, else 9 unrelated problems.
 
 - Step 1 (inventory, no code): `hecate.test` already has line coverage with LCOV (`LineCoverage`, runner option `coverage`), `run_parallel`, discovery and `parse_arguments`. Missing: a per-test timeout (`HECATE_TEST_TIMEOUT`; no `timeout` in `packages/test/src`), the env switch of the leak check (`HECATE_TEST_LEAKS`; `Runner` detects leaks but the task `leaks` still drives the harness), the coverage thresholds, the examples runner (`tools/harness/examples.lua`, `-- Prints:` blocks), a command-line entry point, the no-reactor case field. Tasks `test`, `coverage`, `leaks` still call `tools/harness/run_file.lua`.
 
 ## Next steps
 
-1. Tests first, then the per-test timeout in `Runner` (`HECATE_TEST_TIMEOUT` honoured by the entry point), then the coverage thresholds, the examples runner and the command-line entry point; finally switch tasks `test`, `coverage`, `leaks` to it.
+1. Tests first, then `HECATE_TEST_TIMEOUT` honoured by the entry point, then the coverage thresholds, the examples runner and the command-line entry point; finally switch tasks `test`, `coverage`, `leaks` to it.
 2. Step 2: case field that runs a case's tests outside a reactor.
 3. Then items (2) to (5) of the roadmap item, package by package in layer order.
 
