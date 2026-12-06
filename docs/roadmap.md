@@ -576,12 +576,12 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       built with CMake): the executable carries the Lua headers and the libraries it needs and a C toolchain is the only
       prerequisite; verify it on the three platforms (ADR 0029 left it unchecked) and give a clear error naming the missing
       compiler.
-- [ ] `cli`, `reactor`: stop the whole tree on Windows (found by the cross-platform review of the `cli` item): `kill` is
+- [x] `cli`, `reactor`: stop the whole tree on Windows (found by the cross-platform review of the `cli` item): `kill` is
       `TerminateProcess`, so stopping `hecate serve` or `hecate run` leaves the application process running, holding its port and
       the executable. Give `reactor.spawn` a Windows job object with kill-on-close (the `own_group` option has no effect on
       Windows today), make the supervisor of `serve.lua` use it, and delete the `taskkill /T` workaround of
       `tools/tests/cli_e2e_test.lua`. Test on the Windows runner.
-      **Owner decision (2026-12-06, OQ-158 option b):** `Process:kill` runs `taskkill /T /F` on Windows (implemented; tick when the Windows job is green). The job object stays a later option; the `taskkill` of `cli_e2e_test.lua` stays, since it ends a supervisor from outside.
+      **Owner decision (2026-12-06, OQ-158 option b):** `Process:kill` runs `taskkill /T /F` on Windows (implemented, Windows job green). The job object stays a later option; the `taskkill` of `cli_e2e_test.lua` stays, since it ends a supervisor from outside.
 - [x] `cli`, `test`: the tests of `serve.lua` (`serve_test.lua`) order events with real sleeps of 0.02 to 0.05 seconds, which
       can flake on a loaded runner; drive them with the virtual clock of `hecate.test` and with signals and events (a
       `wait_until`), as the testing documentation and ADR 0008 require.
