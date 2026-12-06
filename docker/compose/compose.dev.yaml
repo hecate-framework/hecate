@@ -9,7 +9,7 @@
 #   http://localhost:8080/   the application
 services:
   app:
-    image: hecate/build:<version>-lua5.5-debian
+    image: hecateframework/build:<version>-lua5.5-debian
     working_dir: /app
     volumes:
       - .:/app

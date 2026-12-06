@@ -34,6 +34,10 @@ return {
         else
           local deps = { '"lua >= 5.5, < 5.6"' }
           for _, dep in ipairs(rockspec.readme_dependencies(row)) do deps[#deps + 1] = rockspec.dependency_string(dep) end
+          local files = {}
+          local prefix = pkgs .. "/" .. name .. "/"
+          for _, f in ipairs(util.walk(prefix .. "src", ".lua")) do files[#files + 1] = (f:gsub("\\", "/"):sub(#prefix + 1)) end
+          local modules = rockspec.modules_block(files)
           local rock = name == "hecate" and "hecate" or "hecate-" .. name
           local spec = ([[
 rockspec_format = "3.0"
@@ -56,9 +60,9 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = %s,
 }
-]]):format(rock, rock, (summary:gsub('"', '\\"')), rockspec.license(name), table.concat(deps, ",\n  "))
+]]):format(rock, rock, (summary:gsub('"', '\\"')), rockspec.license(name), table.concat(deps, ",\n  "), modules)
           local path = pkgs .. "/" .. name .. "/" .. rock .. "-scm-1.rockspec"
           local existing = util.exists(path) and read(path) or nil
           write(path, rockspec.keep_build(spec, existing))

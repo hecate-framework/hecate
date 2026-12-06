@@ -242,8 +242,8 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
   the names that the setup action (`packages/actions/setup`) downloads. The archive is deterministic (`package-cli`:
   sorted entries, fixed time and owner; the Windows zip holds stored entries). On a tag, each archive also gets a build
   provenance attestation (`actions/attest-build-provenance`; `gh attestation verify <archive> --repo <owner/repo>`).
-- **Linux packages** (owner decision of 2026-11-25), attached to the same draft, each with its `.sha256`, x86_64 only for
-  now (arm64 comes with its runners): packages that a user installs from a file with the tool of the system, with no
+- **Linux packages** (owner decision of 2026-11-25), attached to the same draft, each with its `.sha256`, for x86_64 and aarch64
+  (`hecate_<version>_arm64.deb`, `hecate-<version>.aarch64.rpm`, `hecate-<apk version>.aarch64.apk` built on an arm runner; the Arch package is x86_64 only: arm64 is the separate community port Arch Linux ARM, to be added if someone asks): packages that a user installs from a file with the tool of the system, with no
   repository, account or certificate. `package-cli --format=deb|rpm|archlinux|apk` writes them (`tools/lib/linux_package.lua`,
   one metadata table for every format; entries sorted, time 1980-01-01, owner 0; `gzip` and `zstd` compress, `rpmbuild`
   writes the rpm from a generated spec). Content of each: `/usr/bin/hecate` (0755), the licence (`/usr/share/doc/hecate/copyright`
@@ -256,8 +256,10 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
   version there); Alpine `X.Y.Z_rcN-rR` (the final release `X.Y.Z-rR`). The deb is an `ar` of `debian-binary`,
   `control.tar.gz` (`control`, `md5sums`) and `data.tar.gz`, with `Depends: libc6 (>= 2.28)`; the Arch package is a zstd tar
   with `.PKGINFO` (no `.MTREE`); the apk is two gzip streams, a control tar with `.PKGINFO` (carrying `datahash`, the
-  sha256 of the data stream) and the data tar. None is signed: a file install checks no repository signature, and the apk
-  needs `apk add --allow-untrusted` until a project key exists.
+  sha256 of the data stream) and the data tar. Signatures (OQ-154, `release sign-packages`, the `sign` job): the apk carries an RSA-SHA256 signature stream
+  (`.SIGN.RSA256.hecate-apk.rsa.pub`; install `keys/hecate-apk.rsa.pub` in `/etc/apk/keys`, then no `--allow-untrusted`), the rpm a GPG signature
+  (`rpm --import hecate-release.asc`), the Arch package a detached `.sig`; the deb is not signed until there is a signed apt
+  repository. The public keys are in `keys/` and attached to every release.
 - **Container builds.** The Linux executables are built inside containers started by `docker run` from the ubuntu runner
   (not `container:` on the job: JavaScript actions inside a container are fragile), by `tools/ci/release-linux-build.sh`,
   which only provisions the container (packages, rustup with the toolchain of `packages/json/native/rust-toolchain.toml`,
@@ -273,21 +275,22 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a G
 - **Smoke tests in real distributions.** After the builds, `tools/ci/release-linux-smoke.sh` installs each package with the
   tool of its distribution in a container and runs it: the deb in `debian:12` and `ubuntu:22.04` (`apt-get install ./f`),
   the rpm in `almalinux:9` and `fedora:latest` (`dnf install ./f`), the Arch package in `archlinux:base` (`pacman -U`), the
-  apk in `alpine:3.20` (`apk add --allow-untrusted`). Each run checks `hecate version` (it must print `Hecate <VERSION>`),
+  apk in `alpine:3.20` (`apk add`, with the signature checked against the key that signed). Each run checks `hecate version` (it must print `Hecate <VERSION>`),
   `hecate completion bash`, the three completion files and the removal. Images are pinned by tag; `fedora:latest` and
   `archlinux:base` are rolling tags (the only ones those distributions have). Digest pins updated by Dependabot's docker
   ecosystem are a follow-up.
 - **Platforms** for now: the three that `ci.yml` builds and tests (linux-x86_64 from the container builds above on
   `ubuntu-latest`, `macos-latest` darwin-aarch64, `windows-latest` windows-x86_64; os and architecture come from `uname` or the Windows environment,
-  not from a table). aarch64 Linux and Windows are to be added to the matrix when runners are chosen for them; the six
-  targets planned for the P3 release (automation.md) include them.
+  not from a table). Linux aarch64 (archive and `.apk`, `ubuntu-24.04-arm`) and Windows aarch64 (`windows-11-arm`, the same steps as
+  `windows-latest` with the arm64 MSVC environment; the release rehearsal is where it is built, `ci.yml` tests x64 only) are built by
+  `release.yml` too.
 - **Same build as CI** (macOS and Windows; Linux is the container build above). The toolchain steps are those of `ci.yml` (same pins and cache key), then
   `build-cli --strict`, `package-cli` and its smoke test: the archive is extracted and `hecate version` must print the
   expected `X.Y.Z[pre]` (the content of `VERSION`).
 - **Rehearsal.** A pull request that touches the release machinery (`release.yml`, `package-cli`, `build-cli`, the archive
   library, the C host) and `workflow_dispatch` (input `revision`, default `1`) run the same plan, builds (containers included), packaging and
   smoke tests (every distribution), keep the assets as workflow artifacts (seven days) and create no release. The
-  `draft-release` job expects exactly the names listed by `package-cli --list-assets` (7 files and 7 `.sha256`, computed by
+  `draft-release` job expects exactly the names listed by `package-cli --list-assets` (12 files and 12 `.sha256`, computed by
   `plan`) and runs `sha256sum -c` on them all. The pull request
   trigger is how a change to the release is tested before it is merged: GitHub lists a dispatchable workflow only once
   the file is on the default branch (the same holds for `gh workflow run release.yml --ref <branch>`).
