@@ -1,7 +1,7 @@
 -- `hecate generate compose [dev|prod] [--output <file>] [--force]`: writes the Docker Compose example of the documentation
 -- (`docker/compose/`, the guide "Run with Docker Compose") into `docker-compose.yml`, with the Hecate version filled in
 -- and nothing more: no file tailored to the project. `dev` (the default) runs the application in the build image with the
--- project mounted and a Swagger UI viewer; `prod` runs an application image that you build `FROM hecate/runtime`. An existing
+-- project mounted and a Swagger UI viewer; `prod` runs an application image that you build `FROM hecateframework/runtime`. An existing
 -- file is kept unless `--force`, which prints the unified diff of the existing and the new file, then overwrites (nothing is
 -- rewritten when they are equal).
 global <const> require, tostring

@@ -31,7 +31,7 @@ function T:test_dev_is_the_default_and_names_the_version_of_hecate()
   self:assert_equal(0, code)
   local text = written["docker-compose.yml"]
   self:assert_true(text ~= nil)
-  self:assert_true(text:find("image: hecate/build:0.4.2-lua5.5-debian", 1, true) ~= nil, text)
+  self:assert_true(text:find("image: hecateframework/build:0.4.2-lua5.5-debian", 1, true) ~= nil, text)
   self:assert_true(text:find("<version>", 1, true) == nil and text:find("@", 1, true) == nil, text)
   self:assert_true(text:find("swaggerapi/swagger-ui", 1, true) ~= nil)
 end
@@ -41,7 +41,7 @@ function T:test_prod_is_the_read_only_example()
   self:assert_equal(0, code)
   local text = written["compose.prod.yaml"]
   self:assert_true(text:find("read_only: true", 1, true) ~= nil, text)
-  self:assert_true(text:find("hecate/build", 1, true) == nil)
+  self:assert_true(text:find("hecateframework/build", 1, true) == nil)
 end
 
 function T:test_an_unknown_kind_and_extra_arguments_are_usage_errors()

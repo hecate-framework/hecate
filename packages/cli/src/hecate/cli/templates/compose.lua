@@ -21,7 +21,7 @@ local DEV = [=[
 #   http://localhost:8080/   the application
 services:
   app:
-    image: hecate/build:@VERSION@-lua5.5-debian
+    image: hecateframework/build:@VERSION@-lua5.5-debian
     working_dir: /app
     volumes:
       - .:/app
@@ -53,7 +53,7 @@ volumes:
 ]=]
 
 local PROD = [=[
-# Production: the application image that you build `FROM hecate/runtime` (two stages, see the guide), run read-only as the
+# Production: the application image that you build `FROM hecateframework/runtime` (two stages, see the guide), run read-only as the
 # non-root user of the image, with no compiler, no viewer and no source mounted. Secrets and the deployment's settings come
 # from a file outside the repository. TLS and the public port belong to the platform's reverse proxy or load balancer.
 # Replace the image with yours, pinned by tag or digest. Guide: website/user/en/guide/ship-it/run-with-docker-compose.md
