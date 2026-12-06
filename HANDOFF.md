@@ -4,13 +4,15 @@
 - roadmap_item: `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates; regenerate the monorepo website.yml with it (docs/roadmap.md, Phase 3)
 - status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T16:01:20Z
-- last_update: 2026-12-06T14:31:20Z
+- lock_until: 2026-12-06T19:58:33Z
+- last_update: 2026-12-06T18:28:33Z
 
 ## Done
 
 - Claimed the item (branch and draft pull request 267).
 - `release` kind: tests first, template, command, docs (architecture, reference cli.md, README), CHANGELOG, OQ-158 (issue 268). Typecheck, lint and check-workflows pass locally. Local note: `test cli` shows 5 environment failures (digest rock, json native not built), not related.
+
+- Fixed markdownlint MD056: OQ-158 row lacked its Blocks cell.
 
 ## Next steps
 
