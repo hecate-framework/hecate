@@ -23,7 +23,7 @@
 
 ## Doubts and questions for the owner
 
-- No rockspec declares luv (or any non-hecate rock), so the Lua rocks section says there are none. luv is a runtime dependency of the reactor per ADR 0002; should the page list it (and where does it come from: `build_cli.lua` pins it)?
+- The `luv >= 1.53.0, < 1.54` dependency of `hecate-reactor` (OQ-153, commit 53874ea) was dropped by the regeneration of rockspecs in 8a9be42: `gen-rockspecs` rebuilds `dependencies` from the README row, which only knows `hecate-*` rocks. A released `hecate-reactor` would not declare luv. Not fixed in this pull request (out of scope); the owner is told. Once it is declared again, the Lua rocks section of the page lists it by itself.
 
 ## Commands to re-run
 
