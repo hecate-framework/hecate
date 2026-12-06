@@ -29,6 +29,7 @@ jobs:
       packages: ${{ steps.affected.outputs.packages }}
       json_native: ${{ steps.affected.outputs.json_native }}
       http_native: ${{ steps.affected.outputs.http_native }}
+      doc_native: ${{ steps.affected.outputs.doc_native }}
       net_native: ${{ steps.affected.outputs.net_native }}
       code_changed: ${{ steps.changes.outputs.code_changed }}
     steps:
@@ -75,6 +76,11 @@ jobs:
           http_native=$(lua tools/run.lua needs http $packages | head -n 1)
           echo "http native module needed: $http_native"
           echo "http_native=$http_native" >> "$GITHUB_OUTPUT"
+          # The documentation native module (ADR 0022) is built when `doc`, a package that depends on it, or `cli` (its
+          # end-to-end tests build the documentation of a project) is affected.
+          doc_native=$(lua tools/run.lua needs doc $packages | head -n 1)
+          echo "documentation native module needed: $doc_native"
+          echo "doc_native=$doc_native" >> "$GITHUB_OUTPUT"
           # hecate.http serves HTTPS through the TLS module of net (and its tests need it): built whenever net, or a
           # package that depends on it, is affected.
           net_native=$(lua tools/run.lua needs net $packages | head -n 1)
@@ -330,7 +336,7 @@ jobs:
       # The shipped module and the `--spec` variant of the CommonMark tests (never installed: it stays in target/spec).
       - name: Cache native module doc (shipped and spec variants)
         id: nc_doc
-        if: contains(format(' {0} ', needs.plan.outputs.packages), ' doc ')
+        if: needs.plan.outputs.doc_native == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
@@ -341,7 +347,7 @@ jobs:
       # Cargo registry and target directories: only worth restoring when a Rust module has to be built.
       - name: Cache native build
         id: cargo
-        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && steps.nc_doc.outputs.cache-hit != 'true')
+        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
@@ -374,7 +380,7 @@ jobs:
       # Markdown and highlighting of `doc` (comrak, syntect; ADR 0022): the tests of `doc` and of the
       # website build need the module, so it is built whenever `doc` is affected.
       - name: Build the documentation native module (Linux, macOS)
-        if: runner.os != 'Windows' && contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && steps.nc_doc.outputs.cache-hit != 'true'
+        if: runner.os != 'Windows' && needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true'
         run: |
           (cd packages/doc/native && rustup toolchain install)
           lua tools/run.lua build-native doc
@@ -418,7 +424,7 @@ jobs:
           Add-Content -Path $env:GITHUB_ENV -Value "HECATE_CLI_EXE=$exe"
 
       - name: Download the specification examples (Markdown)
-        if: contains(format(' {0} ', needs.plan.outputs.packages), ' doc ')
+        if: needs.plan.outputs.doc_native == 'true'
         shell: bash
         run: lua tools/run.lua fetch-fixtures doc
 
@@ -486,7 +492,7 @@ jobs:
           lua tools/run.lua build-native http
 
       - name: Build the documentation native module (Windows)
-        if: runner.os == 'Windows' && contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && steps.nc_doc.outputs.cache-hit != 'true'
+        if: runner.os == 'Windows' && needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           Push-Location packages/doc/native
