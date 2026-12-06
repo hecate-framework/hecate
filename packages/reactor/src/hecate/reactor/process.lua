@@ -264,19 +264,46 @@ function Process:wait()
   return { code = self._result.code, signal = self._result.signal }
 end
 
+--- How a whole tree of processes is ended where the operating system has no process group to
+--- signal (Windows: `TerminateProcess` ends one process only, OQ-158). `enabled`, `program` and
+--- `arguments` are replaceable by the tests only.
+---@class hecate.reactor.TreeKill
+---@field enabled boolean
+---@field program string
+---@field arguments fun(pid: integer): string[]
+local tree_kill = {
+  enabled = IS_WINDOWS,
+  program = "taskkill",
+  arguments = function(pid) return { "/T", "/F", "/PID", tostring(math.tointeger(pid)) } end,
+}
+
+local ENDING_SIGNALS = { sigterm = true, sigkill = true, sigint = true, [2] = true, [9] = true, [15] = true }
+
+--- Returns whether a signal ends the process (the default, `SIGTERM`, does).
+---@param signal? string|integer
+---@return boolean
+local function ends_process(signal)
+  if signal == nil then return true end
+  if type(signal) == "string" then return ENDING_SIGNALS[signal:lower()] == true end
+  return ENDING_SIGNALS[signal] == true
+end
+
 --- Sends a signal to the child (default `"sigterm"`; `"sigkill"` cannot be caught). Does nothing for
 --- a child that already exited, and treats a child that vanished meanwhile (`ESRCH`) as success.
 --- Does not suspend. This is a signal operation, not the cancellation mechanism: cancelling the
 --- coroutine that waits (`reactor.scope`, `reactor.deadline`) leaves the child running.
 ---
 --- Windows supports only `SIGTERM`, `SIGKILL`, `SIGINT` and `0` (does the process exist?); the
---- first three end the process at once, with no chance to clean up, and any other signal fails
+--- first three end the process at once, with no chance to clean up, and end the processes it
+--- started too (`taskkill /T /F`, then the plain kill as a fallback; there is no cover when this
+--- process itself dies, OQ-158), and any other signal fails
 --- with `ENOSYS`.
 ---
 --- Raises `hecate.reactor.IoError` when the signal is not valid or cannot be delivered.
 ---@param signal? string|integer  signal name (`"sigterm"`) or number, default `"sigterm"`
 function Process:kill(signal)
   if self._result ~= nil or self._handle:is_closing() then return end
+  if tree_kill.enabled and ends_process(signal) and self:_kill_tree(signal) then return end
   -- luv raises a Lua error for an unknown signal name: report it like libuv's EINVAL.
   local called, ok, err = pcall(self._handle.kill, self._handle, signal or "sigterm")
   if not called then uv_call.fail("reactor.Process.kill", "kill", "EINVAL: invalid signal (" .. tostring(ok) .. ")") end
@@ -284,6 +311,23 @@ function Process:kill(signal)
     if tostring(err):match("^ESRCH") then return end
     uv_call.fail("reactor.Process.kill", "kill", tostring(err))
   end
+end
+
+--- Ends the child and what it started with the platform command, then makes sure the child itself
+--- is ended by the plain signal. Returns false when the command cannot be started (the caller then
+--- signals the child only). Does not suspend.
+---@param signal? string|integer
+---@return boolean started
+---@private
+function Process:_kill_tree(signal)
+  local started
+  started = uv["spawn"](tree_kill.program, { args = tree_kill.arguments(self.pid), stdio = {} }, function()
+    if started and not started:is_closing() then started:close() end
+    if self._result == nil and not self._handle:is_closing() then
+      pcall(self._handle.kill, self._handle, signal or "sigterm")
+    end
+  end)
+  return started ~= nil
 end
 
 --- Returns whether the child is still running.
@@ -402,6 +446,8 @@ end
 
 ---@diagnostic disable-next-line: assign-type-mismatch  -- class constructor exported as its class
 M.Process = Process
+--- Replaceable by the tests only.
+M._tree_kill = tree_kill
 
 --- Returns whether `spawn` and `run_process` can start a child here (libuv provides process
 --- creation on Linux, macOS and Windows; only the presence of the primitive is checked, nothing

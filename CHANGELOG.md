@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- fix(reactor): on Windows `Process:kill` (`SIGTERM`, `SIGKILL`, `SIGINT`) ends the processes the child started too, with `taskkill /T /F` and the plain kill as a fallback, so stopping `hecate serve` or `hecate run` no longer leaves the application holding its port (OQ-158, option b; no cover when the supervisor itself dies)
 - feat(cli): `hecate generate workflow release`: on a pushed tag, builds the `hecate package` archives on Linux, macOS and Windows and drafts a GitHub Release holding them and their checksums (a draft for the project to complete; no rock is published)
 - feat(tools): task `gen-third-party-page` generates the page "Third-party dependencies" of the maintainer site (`website/maintainer/en/third-party-dependencies.md`) from the rockspecs, the licence pages of the Rust native modules, the `VENDORED.md` files and `THIRD_PARTY_NOTICES`, and `--check` (run by `ci.yml`) fails when the page is stale.
 - feat(website): download page of the Hecate website (`/user/download/<locale>/`, English and French): tabs for Linux, macOS and Windows, the Linux distribution choice, the file recommended for the visitor's system and the checksum of every file, built by the task `gen-download-page` from the GitHub releases (`--from-github`; `--fixture` builds a preview from fake data) with the theme of the documentation site, and a "Download" link in the top navigation
