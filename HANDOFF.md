@@ -4,10 +4,12 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T22:05:07Z
-- last_update: 2026-12-06T20:35:07Z
+- lock_until: 2026-12-06T22:23:27Z
+- last_update: 2026-12-06T20:53:27Z
 
 ## Done
+
+- Step 7: reproducible property test of the lock round trip. Step 8: `cli_bundle_test` fails instead of returning early in CI (not exercised locally: a Lua to link exists here).
 
 - Step 6: `generate systemd` warns (stderr and a unit comment) when no `--user` is given. No invented default user: a default account would be a decision for the owner.
 
@@ -24,7 +26,7 @@
 ## Next steps
 
 1. The native rock check.
-2. Then the end to end tests (real `git show`, `hecate package`, spaces and non-ASCII directories), the CI strictness of `cli_bundle_test`.
+2. Then the end to end tests (real `git show`, `hecate package`, spaces and non-ASCII directories).
 3. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
 
 ## Decisions taken (and where they are recorded)

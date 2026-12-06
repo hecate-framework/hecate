@@ -15,6 +15,7 @@ Each release heading states the supported Lua version.
 - fix(cli): `hecate package` leaves secret-looking files of `config/` (`.env*`, `*.env`, `*secret*`, `*.pem`, `*.key`) out of the archive.
 - feat(cli): the unit of `hecate generate systemd` adds `RestrictSUIDSGID`, `LockPersonality`, `ProtectKernelTunables` and `ProtectControlGroups`.
 - feat(cli): `hecate generate systemd` without `--user` warns on stderr and in a comment of the unit that the service runs as root.
+- test(cli): `cli_bundle_test` no longer returns early in CI when there is no Lua to link: the build must succeed there.
 - fix(cli): `hecate contract diff` runs `git show --end-of-options <ref>:<file>`, and `hecate run` passes a script whose path starts with `-` as `./<path>`, so neither is read as an option.
 - test(cli): negative cases and reproducible property tests for `constraint` (order, operators, malformed and odd text) and `manifest_edit` (set and remove round trip, hostile names and constraints, text that is not a manifest).
 - feat(cli): `hecate generate workflow release`: on a pushed tag, builds the `hecate package` archives on Linux, macOS and Windows and drafts a GitHub Release holding them and their checksums (a draft for the project to complete; no rock is published)
