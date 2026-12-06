@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- fix(ci): a change that affects `cli` builds the native modules of `http` and `doc` and runs the `doc` tests too: the end-to-end tests of the executable serve a project and generate its declarations, and a run that built only the `json` module passed or failed according to a stale `.hecate/rocks` cache.
 - feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
 - feat(cli): `hecate install` names the missing C compiler (or CMake) when LuaRocks fails to build a native rock such as `luv`, with how to install one per platform (`luarocks.compiler_missing`; OQ-153). The headers of the embedded Lua were already unpacked into `LUA_INCDIR`.
 - feat(tools): task `check-workflows` validates the workflow files with the pinned `actionlint` (sha256 checked, installed into `spikes/actionlint/`): the files of `.github/workflows/`, the workflows that `hecate generate workflow` writes and the setup action (as a local action); run by `ci.yml` on Linux (OQ-149 (5)). The task ignores the ShellCheck notes SC2086, SC2129 and SC2012, intentional in our scripts (a `# shellcheck disable=` directive on the first line of a script is not honoured as actionlint feeds it) and the runner label `windows-11-arm`, unknown to the pinned actionlint.
