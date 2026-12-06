@@ -105,6 +105,12 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
     refused.
   - `--force` overwrites an existing output file after printing the unified diff of the existing and the new content
     (`unchanged`, and no rewrite, when they are equal; with `--json` the diff is the `diff` field).
+- **`hecate generate compose [dev|prod] [--output <file>] [--force]`** writes the Docker Compose example of the
+  documentation, `dev` by default, into `docker-compose.yml`, and nothing more: it is not tailored to the project. `dev`
+  runs the application in the build image (the tag is the version of Hecate) with the project mounted and a Swagger UI
+  viewer; `prod` runs an image that you build `FROM hecateframework/runtime`. It keeps an existing file unless `--force`, which
+  prints the unified diff first (`unchanged`, nothing rewritten, when equal). See
+  [Run with Docker Compose](../guide/ship-it/run-with-docker-compose.md).
 - **`hecate generate workflow <ci|contract|docs-pages> [--provider github] [--doc] [--output <file>] [--force]`** writes a
   workflow of the project, `.github/workflows/<kind>.yml` by default (`docs.yml` for `docs-pages`). It keeps an existing
   file unless `--force`, which prints the unified diff of the existing and the new file, then overwrites (identical

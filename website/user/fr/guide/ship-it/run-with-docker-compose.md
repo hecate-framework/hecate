@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: f9ee21b40e67c091
+source_hash: 664a083758b18f22
 ---
 
 # Exécuter une application avec Docker Compose
@@ -70,7 +70,7 @@ En développement, vous ne voulez pas reconstruire une image à chaque modificat
 l’image de construction, votre projet y est *monté* (le conteneur voit votre dossier, pas une copie), et
 `hecate serve --watch` redémarre l’application quand un fichier source change. Le même fichier démarre aussi Swagger UI,
 un visualiseur qui dessine le contrat de l’API comme une page web. C’est le `docker/compose/compose.dev.yaml` du dépôt
-de hecate. Copiez-le dans votre projet et remplacez `<version>` :
+de hecate. Copiez-le dans votre projet (ou lancez `hecate generate compose`, qui l’écrit avec votre version de Hecate déjà renseignée) et remplacez `<version>` :
 
 <!-- example: docker/compose/compose.dev.yaml -->
 ```yaml

@@ -498,7 +498,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       translation; for Hecate's own site only, not a feature of `hecate.doc` for user projects.
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
-- [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
+- [x] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
       provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
       version filled in, and nothing more: no compose file tailored to the project.
