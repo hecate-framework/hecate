@@ -6,6 +6,16 @@ local T = test.Case("CliResolutionTest")
 
 local function fake_sha(data) return string.rep(string.format("%02x", #data % 256), 32) end
 
+--- A fake that depends on every byte (the one above sees lengths only, which hides a change of content that keeps the length).
+local function mixed_sha(data)
+  local a, b = 7, 13
+  for index = 1, #data do
+    a = (a * 31 + data:byte(index)) % 4294967291
+    b = (b * 131 + data:byte(index) * index) % 4294967279
+  end
+  return string.rep(string.format("%08x%08x", a, b), 4)
+end
+
 local PURE = [[
 package = "hecate-core"
 version = "0.1.0-1"
@@ -171,6 +181,51 @@ function T:test_pure_rocks_are_checked_by_their_files_and_native_ones_by_their_r
   self:assert_equal("rockspec", lock.rocks.luv.checksum_of)             -- native: the digest is ignored
   self:assert_equal(fake_sha(LUV), lock.rocks.luv.sha256)
   self:assert_equal("rockspec", lock.rocks["hecate-kernel"].checksum_of) -- no digest given
+end
+
+function T:test_the_portable_digest_leaves_the_compiled_libraries_out()
+  local function digest(files, portable)
+    return resolution.installed_files_digest({ manifest_text = MANIFEST, read_file = files_of(files), portable = portable, sha256 = mixed_sha })
+  end
+  local changed = {}
+  for k, v in pairs(FILES) do changed[k] = v end
+  changed["lib/x.so"] = "another build of the same source"
+  self:assert_equal(digest(FILES, true), digest(changed, true))     -- the build differs per platform
+  self:assert_true(digest(FILES, false) ~= digest(changed, false))  -- the full digest sees it
+  changed["lua/top.lua"] = "TOP, edited"
+  self:assert_true(digest(FILES, true) ~= digest(changed, true))    -- the Lua files and the scripts are still covered
+  self:assert_nil(resolution.installed_files_digest({ manifest_text = 'rock_manifest = { lib = { ["x.so"] = "x" } }', read_file = files_of({ ["lib/x.so"] = "SO" }), portable = true, sha256 = mixed_sha }))
+end
+
+function T:test_native_rocks_with_lua_files_are_checked_by_their_portable_files_and_their_rockspec()
+  local data = input()
+  data.sha256 = mixed_sha
+  data.portable_digests = { luv = string.rep("3", 64), ["hecate-core"] = string.rep("4", 64) }
+  local lock = resolution.build_lockfile(data)
+  self:assert_equal("portable_files", lock.rocks.luv.checksum_of)
+  self:assert_true(lock.rocks.luv.sha256 ~= mixed_sha(LUV))
+  self:assert_equal("rockspec", lock.rocks["hecate-test"].checksum_of)  -- native, no Lua file to cover
+  self:assert_equal("rockspec", lock.rocks["hecate-core"].checksum_of)  -- pure rocks use `files_digests`, never the portable one
+
+  local function current()
+    local list = {}
+    for name, text in pairs(data.rockspecs) do list[name] = { rockspec = text } end
+    list.luv.portable_digest = string.rep("3", 64)
+    return list
+  end
+  self:assert_equal(0, #resolution.verify(lock, current(), mixed_sha))
+  local changed_files = current()
+  changed_files.luv.portable_digest = string.rep("5", 64)
+  local problems = resolution.verify(lock, changed_files, mixed_sha)
+  self:assert_equal(1, #problems)
+  self:assert_true(problems[1]:find("portable files or its rockspec differ", 1, true) ~= nil, problems[1])
+  self:assert_true(problems[1]:find("compiled", 1, true) ~= nil, problems[1])
+  local changed_rockspec = current()
+  changed_rockspec.luv.rockspec = LUV .. "-- tampered\n"
+  self:assert_equal(1, #resolution.verify(lock, changed_rockspec, mixed_sha))
+  local no_digest = current()
+  no_digest.luv.portable_digest = nil
+  self:assert_equal(1, #resolution.verify(lock, no_digest, mixed_sha))
 end
 
 function T:test_verify_compares_what_is_installed_with_the_lock()

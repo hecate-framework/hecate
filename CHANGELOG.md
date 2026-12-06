@@ -18,6 +18,7 @@ Each release heading states the supported Lua version.
 - test(cli): `cli_bundle_test` no longer returns early in CI when there is no Lua to link: the build must succeed there.
 - test(cli): an end to end test of `hecate package` with the real file system and `tar`, in a directory with a space and non-ASCII characters; `runner_test` and `completion_shells_test` use the running interpreter.
 - test(cli): `hecate contract diff <ref>` is tested against a real git repository in a directory with a space.
+- fix(cli): a native rock is checked by its rockspec and its platform-independent files (Lua modules and scripts) when it has some (`checksum_of = "portable_files"` in `hecate.lock`); the compiled libraries stay uncovered. A lock written before keeps working.
 - fix(cli): `hecate contract diff` runs `git show --end-of-options <ref>:<file>`, and `hecate run` passes a script whose path starts with `-` as `./<path>`, so neither is read as an option.
 - test(cli): negative cases and reproducible property tests for `constraint` (order, operators, malformed and odd text) and `manifest_edit` (set and remove round trip, hostile names and constraints, text that is not a manifest).
 - feat(cli): `hecate generate workflow release`: on a pushed tag, builds the `hecate package` archives on Linux, macOS and Windows and drafts a GitHub Release holding them and their checksums (a draft for the project to complete; no rock is published)

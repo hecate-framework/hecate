@@ -68,7 +68,7 @@ local function read_installed(options, pins)
     if category == "lib" then return join(options.tree, "lib/lua/" .. line) end
     return join(options.tree, "bin")
   end
-  local rockspecs, digests = {}, {}
+  local rockspecs, digests, portable = {}, {}, {}
   for name, version in pairs(pins) do
     local directory = rock_directory(name, version)
     local text = options.fs.read(join(directory, name .. "-" .. version .. ".rockspec"))
@@ -76,14 +76,12 @@ local function read_installed(options, pins)
     rockspecs[name] = text
     local manifest_text = options.fs.read(join(directory, "rock_manifest"))
     if manifest_text ~= nil then
-      digests[name] = resolution.installed_files_digest({
-        manifest_text = manifest_text,
-        sha256 = options.sha256,
-        read_file = function(category, path) return options.fs.read(join(deployed(category), path)) end,
-      })
+      local function read_file(category, path) return options.fs.read(join(deployed(category), path)) end
+      digests[name] = resolution.installed_files_digest({ manifest_text = manifest_text, sha256 = options.sha256, read_file = read_file })
+      portable[name] = resolution.installed_files_digest({ manifest_text = manifest_text, sha256 = options.sha256, read_file = read_file, portable = true })
     end
   end
-  return rockspecs, digests
+  return rockspecs, digests, portable
 end
 
 --- Installs the dependencies of the manifest into the tree and writes (or, with `frozen`, verifies) `hecate.lock`.
@@ -152,11 +150,11 @@ function M.install(options)
   local lock_source = options.fs.read(join(options.work_dir, "luarocks.lock"))
   if lock_source == nil then fail("luarocks wrote no luarocks.lock in " .. options.work_dir) end
   local pins = luarocks.parse_lock(lock_source --[[@as string]])
-  local rockspecs, digests = read_installed(options, pins)
+  local rockspecs, digests, portable = read_installed(options, pins)
 
   if existing then
     local current = {}
-    for name in pairs(pins) do current[name] = { rockspec = rockspecs[name], files_digest = digests[name] } end
+    for name in pairs(pins) do current[name] = { rockspec = rockspecs[name], files_digest = digests[name], portable_digest = portable[name] } end
     local problems = resolution.verify(existing, current, options.sha256)
     if #problems > 0 then fail("the installed rocks do not match hecate.lock:\n  " .. table.concat(problems, "\n  "), { problems = problems }) end
     return { lock = existing, lock_text = options.lock_text --[[@as string]], installed = #installed }
@@ -167,6 +165,7 @@ function M.install(options)
     pins = pins,
     rockspecs = rockspecs,
     files_digests = digests,
+    portable_digests = portable,
     lua = options.lua,
     luarocks = options.luarocks_version,
     sha256 = options.sha256,

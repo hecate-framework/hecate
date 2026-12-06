@@ -90,6 +90,12 @@ version, source URL, checksum (SHA-256), dependency edges, and whether it is a
 development dependency; plus the Lua version, LuaRocks version and platform-independent
 flag for native rocks.
 
+What the checksum covers (`checksum_of`): for a pure-Lua rock, the files it installed (`files`); for a native rock,
+whose compiled libraries differ per platform, the installed rockspec together with the platform-independent files it
+installed, the Lua modules and scripts but not the compiled libraries (`portable_files`), or the rockspec alone
+(`rockspec`) when the rock installed no such file. The compiled libraries of a native rock are not covered: building
+them is not reproducible byte for byte, and LuaRocks keeps no source archive to compare with.
+
 ## LuaRocks integration
 
 Verified in [spike OQ-2](../spikes/OQ-2.md) with LuaRocks 3.13 on Lua 5.5. The CLI

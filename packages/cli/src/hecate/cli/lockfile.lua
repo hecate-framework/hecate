@@ -17,7 +17,7 @@ local FORMAT = 1
 ---@field version string  exact LuaRocks version, for example "0.3.1-1"
 ---@field source string  where the rock was fetched from
 ---@field sha256 string  64 lowercase hexadecimal characters
----@field checksum_of "files"|"rockspec"  what `sha256` covers: the installed files of a pure-Lua rock, the installed rockspec otherwise
+---@field checksum_of "files"|"portable_files"|"rockspec"  what `sha256` covers: the installed files of a pure-Lua rock; for a native rock the installed rockspec and its platform-independent files (`portable_files`: Lua modules and scripts, not the compiled libraries) or, when it has none, the rockspec alone
 ---@field dependencies string[]  names of the rocks it depends on, sorted
 ---@field development boolean  true when only development dependencies need it
 ---@field native boolean  true when it compiles C code, so the build differs per platform
@@ -51,7 +51,7 @@ M.schema = schema.object({
     version = version_text,
     source = source_text,
     sha256 = schema.string({ min_length = 64, max_length = 64, pattern = "^%x+$" }),
-    checksum_of = schema.enumeration({ "files", "rockspec" }),
+    checksum_of = schema.enumeration({ "files", "portable_files", "rockspec" }),
     dependencies = schema.array(name_text, { unique_items = true }),
     development = schema.boolean(),
     native = schema.boolean(),

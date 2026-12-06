@@ -164,4 +164,12 @@ function T:test_generated_locks_round_trip_and_serialise_identically()
   end
 end
 
+function T:test_the_portable_files_checksum_is_accepted_and_an_unknown_kind_is_not()
+  local lock = sample()
+  lock.rocks.luv.checksum_of = "portable_files"
+  self:assert_equal("portable_files", lockfile.parse(lockfile.serialize(lock)).rocks.luv.checksum_of)
+  lock.rocks.luv.checksum_of = "everything"
+  rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+end
+
 return T
