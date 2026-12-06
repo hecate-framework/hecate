@@ -53,6 +53,9 @@
     var title = document.createElement("p");
     title.textContent = "Recommended for " + NAMES[state.os] + (found.arch ? " (" + found.arch + ")" : "") + ":";
     box.appendChild(title);
+    var pick = document.createElement("div");
+    pick.className = "pick";
+    box.appendChild(pick);
     var kind = state.kind;
     if (state.os === "linux") {
       var select = document.createElement("select"), prompt = document.createElement("option");
@@ -64,7 +67,7 @@
         select.appendChild(option);
       });
       select.addEventListener("change", function () { state.kind = select.value || null; recommend(); });
-      box.appendChild(select);
+      pick.appendChild(select);
       if (!kind) return;
     } else {
       kind = "archive";
@@ -77,8 +80,10 @@
     digest.appendChild(document.createTextNode("SHA-256: "));
     var code = document.createElement("code"); code.className = "sha"; code.textContent = row.querySelector(".sha").textContent;
     digest.appendChild(code);
+    
+    pick.appendChild(button);
     if (note) { var n = document.createElement("p"); n.textContent = note; box.appendChild(n); }
-    box.appendChild(button); box.appendChild(digest);
+    box.appendChild(digest);
   }
 
   function select(os) {

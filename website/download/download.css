@@ -24,4 +24,5 @@
 details.release { margin: var(--space-2) 0; padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); }
 details.release summary { cursor: pointer; font-weight: 500; }
 details.prerelease summary { color: var(--ink-muted); }
-.recommended .button { margin-bottom: var(--space-4); }
+.recommended .pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
+.recommended .pick select { margin: 0; }
