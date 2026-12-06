@@ -78,7 +78,7 @@ end
 
 function T:test_special_characters_in_strings_are_escaped()
   local lock = sample()
-  lock.rocks.luv.source = 'https://x.test/a"b\\c\n\1'
+  lock.rocks.luv.source = 'https://x.test/a"b\\c'
   local back = lockfile.parse(lockfile.serialize(lock))
   self:assert_equal(lock.rocks.luv.source, back.rocks.luv.source)
 end
@@ -111,6 +111,24 @@ function T:test_outdated_detects_what_install_frozen_must_refuse()
   local not_dev = sample()
   not_dev.rocks["hecate-test"].development = false
   self:assert_true(lockfile.outdated(not_dev, manifest)[1]:find("only needed for development", 1, true) ~= nil)
+end
+
+function T:test_untrusted_text_in_names_versions_and_sources_is_refused()
+  for _, name in ipairs({ "Bad Name", "a\nb", "../etc", "-x", "a;rm" }) do
+    local lock = sample()
+    lock.rocks[name] = rock()
+    rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+  end
+  for _, version in ipairs({ "1.0\n", "1.0 -1", "$(x)", "1.0\0" }) do
+    local lock = sample()
+    lock.rocks["hecate-core"].version = version
+    rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+  end
+  for _, source in ipairs({ "https://x/\nrm -rf", "a\0b", "https://x/\27[31m" }) do
+    local lock = sample()
+    lock.rocks["hecate-core"].source = source
+    rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+  end
 end
 
 return T

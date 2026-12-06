@@ -34,6 +34,13 @@ local M = { FORMAT = FORMAT }
 
 local text = schema.string({ min_length = 1, max_length = 4096 })
 
+-- Lock text is untrusted (it comes from a repository): names, versions and sources end up in command lines, log
+-- lines and terminal output, so control characters, spaces and shell metacharacters are refused.
+local NAME_PATTERN = "^[%w][%w%._%-]*$"
+local name_text = schema.string({ min_length = 1, max_length = 214, pattern = NAME_PATTERN })
+local version_text = schema.string({ min_length = 1, max_length = 128, pattern = "^[%w][%w%._%+%-]*$" })
+local source_text = schema.string({ min_length = 1, max_length = 4096, pattern = "^[^%c%s]+$" })
+
 --- The schema of a lockfile. Every key not declared here is refused.
 ---@type hecate.schema.Schema
 M.schema = schema.object({
@@ -41,11 +48,11 @@ M.schema = schema.object({
   lua = schema.string({ min_length = 1, max_length = 32, pattern = "^%d+%.%d+[%w%.%-]*$" }),
   luarocks = schema.string({ min_length = 1, max_length = 32, pattern = "^%d+%.%d+[%w%.%-]*$" }),
   rocks = schema.map(schema.object({
-    version = text,
-    source = text,
+    version = version_text,
+    source = source_text,
     sha256 = schema.string({ min_length = 64, max_length = 64, pattern = "^%x+$" }),
     checksum_of = schema.enumeration({ "files", "rockspec" }),
-    dependencies = schema.array(text, { unique_items = true }),
+    dependencies = schema.array(name_text, { unique_items = true }),
     development = schema.boolean(),
     native = schema.boolean(),
   })),
@@ -71,6 +78,9 @@ function M.validate(value, path)
     for _, violation in ipairs(violations --[[@as hecate.schema.Violation[] ]]) do lines[#lines + 1] = "  " .. tostring(violation) end
   else
     for name, rock in pairs(value.rocks) do
+      if type(name) ~= "string" or #name > 214 or not name:find(NAME_PATTERN) then
+        lines[#lines + 1] = "  /rocks: " .. string.format("%q", tostring(name)) .. " is not a rock name"
+      end
       if rock.sha256 ~= rock.sha256:lower() then lines[#lines + 1] = "  /rocks/" .. name .. "/sha256: must be lowercase hexadecimal" end
       for _, dependency in ipairs(rock.dependencies) do
         if value.rocks[dependency] == nil then
