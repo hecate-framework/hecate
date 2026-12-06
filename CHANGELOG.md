@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- fix(cli): `hecate contract diff` runs `git show --end-of-options <ref>:<file>`, and `hecate run` passes a script whose path starts with `-` as `./<path>`, so neither is read as an option.
 - test(cli): negative cases and reproducible property tests for `constraint` (order, operators, malformed and odd text) and `manifest_edit` (set and remove round trip, hostile names and constraints, text that is not a manifest).
 - feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
 - fix(tools): `needs` counts the packages that the end-to-end tests of `cli` run (`kernel`, `http`, `doc`, `test`, `openapi`, `migration`), and the documentation native module of `ci.yml` is built when `needs doc` says so: a pull request that changes only `cli` no longer fails `cli_e2e_test` for missing native modules

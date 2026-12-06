@@ -120,6 +120,13 @@ function T:test_a_script_stays_inside_the_project()
   for _, bad in ipairs({ "", "/etc/x", "\\x", "C:/x", "../x", "a/../../x" }) do self:assert_false(run_command.inside_project(bad), bad) end
 end
 
+function T:test_a_script_that_starts_with_a_dash_is_not_taken_for_an_option_of_the_interpreter()
+  local files = { ["/work/app/hecate.project.lua"] = 'return { name = "app", scripts = { odd = "-e.lua" } }', ["/work/app/-e.lua"] = "-- odd" }
+  local calls, dependencies = setup(files)
+  self:assert_equal(0, (run({ "run", "odd", "--", "x" }, dependencies)))
+  self:assert_equal("./-e.lua,x", table.concat(calls.spawned[1].args, ","))
+end
+
 function T:test_the_executable_runs_a_script_in_interpreter_mode()
   local calls, dependencies = setup(PROJECT)
   dependencies.interpreter_arguments = { "--lua" }

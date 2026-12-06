@@ -217,12 +217,12 @@ function T:test_diff_with_a_ref_compares_the_committed_contract_with_the_applica
   self:assert_true(out:find("BREAKING%s+property_removed%s+GET /x: before %-> after") ~= nil, out)
   self:assert_true(err:find("origin/main:openapi.json against the application now", 1, true) ~= nil, err)
   self:assert_equal("git", calls[1].program)
-  self:assert_equal("show,origin/main:openapi.json", table.concat(calls[1].args, ","))
+  self:assert_equal("show,--end-of-options,origin/main:openapi.json", table.concat(calls[1].args, ","))
   self:assert_equal("/work/app", calls[1].options.cwd)
   self:assert_equal("lua", calls[2].program)
   local same_calls, same = ref_setup({ code = 0, stdout = "same", stderr = "" }, "same")
   self:assert_equal(0, (run_diff({ "contract", "diff", "v1.0", "--file=docs/openapi.json" }, same)))
-  self:assert_equal("show,v1.0:docs/openapi.json", table.concat(same_calls[1].args, ","))
+  self:assert_equal("show,--end-of-options,v1.0:docs/openapi.json", table.concat(same_calls[1].args, ","))
 end
 
 function T:test_a_ref_that_cannot_be_used_is_refused_before_git_runs()

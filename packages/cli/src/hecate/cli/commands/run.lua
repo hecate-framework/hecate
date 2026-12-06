@@ -98,7 +98,8 @@ function command.execute(context, dependencies)
       error(core.ConfigurationError({ message = script .. " not found in the project" }), 0)
     end
 
-    local arguments = { script }
+    -- A script whose name starts with `-` would be read as an option of the interpreter.
+    local arguments = { script:sub(1, 1) == "-" and ("./" .. script) or script }
     for index = 2, #positionals do arguments[#arguments + 1] = positionals[index] end
     local names = { "sigint", "sigterm" }
     local signals = reactor.watch_signals(table.unpack(names))

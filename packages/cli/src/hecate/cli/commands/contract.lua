@@ -90,7 +90,7 @@ local function diff_against_ref(context, dependencies)
   end
   local project = (context.runtime.project_dir or "."):gsub("/+$", "")
   local old_text, new_text = dependencies.run(function()
-    local shown = dependencies.run_process("git", { "show", ref .. ":" .. file }, { cwd = project })
+    local shown = dependencies.run_process("git", { "show", "--end-of-options", ref .. ":" .. file }, { cwd = project })
     if shown.code ~= 0 then
       error(core.ConfigurationError({
         message = file .. " cannot be read at '" .. ref .. "': commit the contract of that version with `hecate contract export --output=" .. file
