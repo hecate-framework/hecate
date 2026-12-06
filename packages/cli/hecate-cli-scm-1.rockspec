@@ -32,6 +32,7 @@ build = {
     ["hecate.cli.commands.contract"] = "src/hecate/cli/commands/contract.lua",
     ["hecate.cli.commands.doc"] = "src/hecate/cli/commands/doc.lua",
     ["hecate.cli.commands.doctor"] = "src/hecate/cli/commands/doctor.lua",
+    ["hecate.cli.commands.generate_compose"] = "src/hecate/cli/commands/generate_compose.lua",
     ["hecate.cli.commands.generate_meta"] = "src/hecate/cli/commands/generate_meta.lua",
     ["hecate.cli.commands.generate_systemd"] = "src/hecate/cli/commands/generate_systemd.lua",
     ["hecate.cli.commands.generate_workflow"] = "src/hecate/cli/commands/generate_workflow.lua",
@@ -69,6 +70,7 @@ build = {
     ["hecate.cli.runner"] = "src/hecate/cli/runner.lua",
     ["hecate.cli.serve"] = "src/hecate/cli/serve.lua",
     ["hecate.cli.templates"] = "src/hecate/cli/templates/init.lua",
+    ["hecate.cli.templates.compose"] = "src/hecate/cli/templates/compose.lua",
     ["hecate.cli.templates.workflows"] = "src/hecate/cli/templates/workflows.lua",
   },
 }

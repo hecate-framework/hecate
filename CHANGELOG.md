@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
 - fix(tools): `needs` counts the packages that the end-to-end tests of `cli` run (`kernel`, `http`, `doc`, `test`, `openapi`, `migration`), and the documentation native module of `ci.yml` is built when `needs doc` says so: a pull request that changes only `cli` no longer fails `cli_e2e_test` for missing native modules
 - test(cli): the tests of `serve.lua` run on the virtual clock of the reactor instead of real sleeps, so the order of events no longer depends on the load of a runner
 - fix(kernel): the worker fixture of the supervisor tests retries the read of its mode file after claiming it. On a Windows runner the read failed or came back empty, no mode was parsed, and the worker that held the "mute" flag ran healthy, so the test of a worker that stops reading its message pipe saw all six requests answered (3 expected, 6 got); a mode that still cannot be read now ends the worker with an error. The test also checks that a worker took the mode and, when it fails, reports the outcome of each of the first six requests and the supervisor events.
