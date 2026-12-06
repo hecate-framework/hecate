@@ -5,10 +5,12 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - owner: session `01Mdjhq5UAXbGzzb5ZR5zTra`, the owner asked (2026-12-06) to lock this pull request for this run: no other relay run continues it.
-- lock_until: 2026-12-07T00:03:19Z
-- last_update: 2026-12-06T22:33:19Z
+- lock_until: 2026-12-07T00:13:12Z
+- last_update: 2026-12-06T22:43:12Z
 
 ## Done
+
+- Review pass (security, cross-platform and test reviewers) fixed: control characters escaped in every lock message; `hecate package` now lists `config/` and passes `tar` explicit members (no `--exclude`, which also hit `src/config` and vendored rocks); Windows temp dirs, cleanup on failure, no vacuous git test in CI; git 2.24 documented. Not done: C1 control characters in a lock source (low); case-folding is by file name only.
 
 - Recorded OQ-159 (symlink check, needs the owner), OQ-160 (native libraries), OQ-161 (the two unexplained CI failures) with mirror issues 274 to 276; the roadmap item is ticked with those deferrals named.
 

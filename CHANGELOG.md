@@ -11,8 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
-- fix(cli): untrusted lock text is checked more strictly: `hecate.lock` rock names, versions and sources, and the pins of `luarocks.lock`, refuse control characters, spaces and odd characters.
-- fix(cli): `hecate package` leaves secret-looking files of `config/` (`.env*`, `*.env`, `*secret*`, `*.pem`, `*.key`) out of the archive.
+- fix(cli): untrusted lock text is checked more strictly: `hecate.lock` rock names, versions and sources, and the pins of `luarocks.lock`, refuse control characters, spaces and odd characters, and the messages that quote the lock write control characters as `\ddd`.
+- fix(cli): `hecate package` leaves secret-looking files of `config/` (`.env*`, `*.env`, `*secret*`, `*password*`, `*credential*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, SSH key names, `.netrc`, compared without case) and symbolic links out of the archive: it lists `config/` and gives `tar` the files it keeps, with no tar pattern, so nothing outside `config/` is filtered.
 - feat(cli): the unit of `hecate generate systemd` adds `RestrictSUIDSGID`, `LockPersonality`, `ProtectKernelTunables` and `ProtectControlGroups`.
 - feat(cli): `hecate generate systemd` without `--user` warns on stderr and in a comment of the unit that the service runs as root.
 - test(cli): `cli_bundle_test` no longer returns early in CI when there is no Lua to link: the build must succeed there.

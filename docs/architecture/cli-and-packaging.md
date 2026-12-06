@@ -310,7 +310,7 @@ Without Docker, a release is a folder that a server can run (owner agreement of 
 
 1. CI builds the release on the OS and architecture of the server: `hecate install --frozen`, then `hecate package`,
    an archive `<name>-<version>-<os>-<arch>.tar.gz` (a `.zip` on Windows) with `hecate.project.lua`, `hecate.lock`,
-   `main.lua`, `src/`, `config/` (the layers, never secrets) and `lua_modules/`, a `RELEASE` file (project version,
+   `main.lua`, `src/`, `config/` (the layers, never secrets: files whose name looks like a secret are left out) and `lua_modules/`, a `RELEASE` file (project version,
    Hecate version, Lua release, platform) and a `.sha256` next to it. Tests, `.git`, `.hecate/` and `docs/dist` stay out.
 2. The server has the `hecate` executable and a unit made by `hecate generate systemd`; secrets and the environment
    come from an `EnvironmentFile` outside the release (`HECATE_*`, `HECATE_ENV=production`).

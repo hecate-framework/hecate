@@ -267,6 +267,8 @@ function T:test_diff_with_a_ref_reads_the_contract_from_a_real_git_repository()
   local windows = package.config:sub(1, 1) == "\\"
   local project = os.tmpname()
   os.remove(project)
+  -- On Windows `os.tmpname()` names a file at the root of the drive, where an unprivileged user cannot write.
+  if windows then project = (os.getenv("TEMP") or ".") .. project end
   project = project .. " app dir"
   local function shell(command) return os.execute(command) end
   local quoted = '"' .. project .. '"'
@@ -282,43 +284,48 @@ function T:test_diff_with_a_ref_reads_the_contract_from_a_real_git_repository()
   local ready = shell(git .. "init -q" .. quiet) and shell(git .. "add openapi.json" .. quiet) and shell(git .. 'commit -q -m contract' .. quiet)
   if not ready then
     shell((windows and "rmdir /s /q " or "rm -rf ") .. quoted)
-    return -- no usable git here
+    -- Without git the test proves nothing: tolerated on a machine that has none, never in CI, where git is always there.
+    if os.getenv("GITHUB_ACTIONS") ~= nil or (os.getenv("CI") or "") ~= "" then error("git could not create a repository here", 0) end
+    return
   end
-  local dependencies = {
-    read = function(path) -- called inside `run`: no nested reactor, so a plain read
-      local handle = io.open(path, "rb")
-      if handle == nil then return nil end
-      local content = handle:read("a")
-      handle:close()
-      return content
-    end,
-    write = function() end,
-    run = function(task) return reactor.run(task) end,
-    run_process = function(program, args, options)
-      if program == "git" then return reactor.run_process(program, args, options) end
-      return { code = 0, stdout = "now", stderr = "" }
-    end,
-    interpreter = "lua",
-    decode = function(text) return { name = text } end,
-    diff = function(old, new) return { { kind = "x", breaking = false, path = "GET /x", message = old.name .. " -> " .. new.name } } end,
-  }
-  local out, err = {}, {}
-  local wrapped = setmetatable({ run = function(context) return contract.diff(context, dependencies) end }, { __index = contract.commands[2] })
-  local runtime_here = { hecate_version = "0.1.0", lua_version = "5.5.1", platform = "linux-x86_64", project_dir = project, lua_interpreter = "lua" }
-  local function diff(ref)
-    out, err = {}, {}
-    return app.run({ "contract", "diff", ref }, { commands = { wrapped }, runtime = runtime_here,
-      write = function(text) out[#out + 1] = text end, write_error = function(text) err[#err + 1] = text end })
-  end
-  local code = diff("HEAD")
-  local text = table.concat(out, "\n") .. table.concat(err, "\n")
-  self:assert_true(text:find("committed -> now", 1, true) ~= nil, text)
-  -- A ref that git does not know is an error that names the file and the ref, not a crash.
-  local missing = diff("no-such-ref")
-  self:assert_equal(1, missing, table.concat(err, "\n"))
-  self:assert_true(table.concat(err, "\n"):find("no-such-ref", 1, true) ~= nil)
+  local ok, failure = pcall(function()
+    local dependencies = {
+      read = function(path) -- called inside `run`: no nested reactor, so a plain read
+        local handle = io.open(path, "rb")
+        if handle == nil then return nil end
+        local content = handle:read("a")
+        handle:close()
+        return content
+      end,
+      write = function() end,
+      run = function(task) return reactor.run(task) end,
+      run_process = function(program, args, options)
+        if program == "git" then return reactor.run_process(program, args, options) end
+        return { code = 0, stdout = "now", stderr = "" }
+      end,
+      interpreter = "lua",
+      decode = function(text) return { name = text } end,
+      diff = function(old, new) return { { kind = "x", breaking = false, path = "GET /x", message = old.name .. " -> " .. new.name } } end,
+    }
+    local out, err = {}, {}
+    local wrapped = setmetatable({ run = function(context) return contract.diff(context, dependencies) end }, { __index = contract.commands[2] })
+    local runtime_here = { hecate_version = "0.1.0", lua_version = "5.5.1", platform = "linux-x86_64", project_dir = project, lua_interpreter = "lua" }
+    local function diff(ref)
+      out, err = {}, {}
+      return app.run({ "contract", "diff", ref }, { commands = { wrapped }, runtime = runtime_here,
+        write = function(text) out[#out + 1] = text end, write_error = function(text) err[#err + 1] = text end })
+    end
+    local code = diff("HEAD")
+    local text = table.concat(out, "\n") .. table.concat(err, "\n")
+    self:assert_equal(0, code, text) -- the fake diff reports a change that is not breaking
+    self:assert_true(text:find("committed -> now", 1, true) ~= nil, text)
+    -- A ref that git does not know is an error that names the file and the ref, not a crash.
+    local missing = diff("no-such-ref")
+    self:assert_equal(1, missing, table.concat(err, "\n"))
+    self:assert_true(table.concat(err, "\n"):find("no-such-ref", 1, true) ~= nil)
+  end)
   shell((windows and "rmdir /s /q " or "rm -rf ") .. quoted)
-  self:assert_true(code == 0 or code == 1, tostring(code))
+  if not ok then error(failure, 0) end
 end
 
 return T

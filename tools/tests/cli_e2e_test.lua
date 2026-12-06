@@ -87,7 +87,7 @@ local function with_project(self, body, subdirectory)
   local base = root
   if subdirectory then
     base = root .. "/" .. subdirectory
-    util.mkdir(base)
+    assert(util.mkdir(base), "cannot create the directory " .. base)
   end
   with_cleanup(root, function()
     local function run(command, directory) return util.capture(in_directory(directory or base, exe, command)) end
@@ -189,9 +189,6 @@ function T:test_a_new_project_exports_lints_and_generates()
   end)
 end
 
---- A native rock builds through `hecate install` with the headers embedded in the executable (no system Lua headers needed).
---- Needs the network (LuaRocks downloads `luv`) and a C compiler and CMake; CI has both on the three platforms. Set
---- `HECATE_E2E_NO_NATIVE_BUILD=1` to skip it where they are missing.
 --- The project lives in a directory whose name holds a space and, off Windows (the Lua of this test cannot name such a
 --- directory there; the executable's own test of non-ASCII paths covers it), non-ASCII characters.
 function T:test_a_project_in_a_directory_with_a_space_and_non_ascii_characters_works()
@@ -212,6 +209,9 @@ function T:test_a_project_in_a_directory_with_a_space_and_non_ascii_characters_w
   end, name)
 end
 
+--- A native rock builds through `hecate install` with the headers embedded in the executable (no system Lua headers needed).
+--- Needs the network (LuaRocks downloads `luv`) and a C compiler and CMake; CI has both on the three platforms. Set
+--- `HECATE_E2E_NO_NATIVE_BUILD=1` to skip it where they are missing.
 function T:test_a_native_rock_builds_through_install_with_the_embedded_headers()
   if os.getenv("HECATE_E2E_NO_NATIVE_BUILD") == "1" then return end
   local exe = built()

@@ -172,4 +172,27 @@ function T:test_the_portable_files_checksum_is_accepted_and_an_unknown_kind_is_n
   rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
 end
 
+function T:test_a_control_character_of_the_lock_never_reaches_the_message()
+  local function message_of(lock)
+    local err = self:assert_error(function() lockfile.validate(lock) end)
+    return tostring((err --[[@as hecate.core.Error]].message))
+  end
+  local by_key = sample()
+  by_key.rocks["a\27[31mX"] = rock()
+  local by_dependency = sample()
+  by_dependency.rocks["hecate-core"].dependencies = { "b\27[2J" }
+  local by_missing = sample()
+  by_missing.rocks["hecate-core"].dependencies = { "ghost\27]0;x\7" }
+  -- The key is part of the pointer of another violation of the same rock: `/rocks/<key>/version`.
+  local key_in_pointer = sample()
+  key_in_pointer.rocks["a\27[31mX"] = rock({ version = "bad version" })
+  local dependency_of_odd_key = sample()
+  dependency_of_odd_key.rocks["hecate-core"].dependencies = { "b\27[2J", "b\27[2J" }
+  for _, lock in ipairs({ by_key, by_dependency, by_missing, key_in_pointer, dependency_of_odd_key }) do
+    local message = message_of(lock)
+    local flat = message:gsub("\n", " ")
+    self:assert_nil(flat:find("%c"), "a control character in: " .. flat:gsub("%c", "?"))
+  end
+end
+
 return T

@@ -14,15 +14,34 @@ local LOCK = "hecate.lock"
 local CONTENT = { MANIFEST, LOCK, "main.lua", "src", "config", "lua_modules" }
 local REQUIRED = { [MANIFEST] = true, [LOCK] = true, ["main.lua"] = true, src = true }
 
---- `config/` holds the layers, never secrets (cli-and-packaging.md): files that look like secrets stay out of the archive.
---- Both GNU tar and bsdtar read these wildcard patterns; they come before the members, where GNU tar needs them.
-local EXCLUDED = { "--exclude=config/.env*", "--exclude=config/*.env", "--exclude=config/*secret*", "--exclude=config/*.pem", "--exclude=config/*.key" }
+--- `config/` holds the layers, never secrets (cli-and-packaging.md): the files of `config/` that look like secrets stay
+--- out of the archive. The command lists the directory and gives `tar` the files it keeps, one by one, so no tar
+--- pattern is involved (GNU tar and bsdtar match patterns differently, and a pattern also hits files elsewhere in the
+--- tree). A denylist of names, compared without case: it narrows the mistake, it does not replace not committing secrets.
+local SECRET_SUFFIXES = { ".env", ".pem", ".key", ".p12", ".pfx", ".jks" }
+local SECRET_PARTS = { "secret", "password", "credential" }
+local SECRET_NAMES = { id_rsa = true, id_dsa = true, id_ecdsa = true, id_ed25519 = true, [".netrc"] = true }
+
+---@param name string  a file name
+---@return boolean
+local function looks_secret(name)
+  local lowered = name:lower()
+  if lowered:sub(1, 4) == ".env" or SECRET_NAMES[lowered] then return true end
+  for _, suffix in ipairs(SECRET_SUFFIXES) do
+    if lowered:sub(-#suffix) == suffix then return true end
+  end
+  for _, part in ipairs(SECRET_PARTS) do
+    if lowered:find(part, 1, true) then return true end
+  end
+  return false
+end
 
 ---@class hecate.cli.PackageFileSystem  what the command does inside `run` (the reactor): the file system calls suspend
 ---@field read fun(path: string): string?
 ---@field exists fun(path: string): boolean
 ---@field write fun(path: string, text: string)
 ---@field remove fun(path: string)
+---@field list fun(path: string): { name: string, type: string }[]  the entries of a directory
 
 ---@class hecate.cli.PackageDependencies
 ---@field fs hecate.cli.PackageFileSystem
@@ -45,6 +64,28 @@ local function release_text(manifest, runtime)
     "platform = " .. runtime.platform,
     "",
   }, "\n")
+end
+
+--- The files of `directory` (a path in the project, relative to it) that go into the archive: regular files whose name
+--- does not look like a secret, found recursively; symbolic links and special files are left out. Sorted.
+---@param fs hecate.cli.PackageFileSystem
+---@param project string
+---@param directory string  relative, for example `config`
+---@param out string[]
+local function collect(fs, project, directory, out)
+  local entries = fs.list(project .. "/" .. directory)
+  table.sort(entries, function(a, b) return a.name < b.name end)
+  for _, entry in ipairs(entries) do
+    local relative = directory .. "/" .. entry.name
+    if entry.type == "directory" then collect(fs, project, relative, out)
+    elseif entry.type == "file" then
+      if not looks_secret(entry.name) then out[#out + 1] = relative end
+    elseif entry.type ~= "link" and entry.type ~= "socket" and entry.type ~= "fifo" and entry.type ~= "char" and entry.type ~= "block" then
+      -- Some file systems report no type: leaving the entry out silently could drop a layer of the configuration.
+      error(core.ConfigurationError({ message = "hecate package: the file system does not say what " .. relative .. " is (type '"
+        .. tostring(entry.type) .. "'): move it out of config/ or pass the archive to another tool", context = { path = relative } }), 0)
+    end
+  end
 end
 
 --- The `package` command.
@@ -89,7 +130,9 @@ function command.execute(context, dependencies)
     end
     local content = {}
     for _, name in ipairs(CONTENT) do
-      if dependencies.fs.exists(project .. "/" .. name) then content[#content + 1] = name
+      if name == "config" and dependencies.fs.exists(project .. "/config") then
+        collect(dependencies.fs, project, "config", content)
+      elseif dependencies.fs.exists(project .. "/" .. name) then content[#content + 1] = name
       elseif REQUIRED[name] then
         local advice = name == LOCK and "run `hecate install` and commit hecate.lock" or "the project must have it"
         context.print_error("hecate package: " .. name .. " not found in the project: " .. advice)
@@ -103,7 +146,6 @@ function command.execute(context, dependencies)
     -- RELEASE is written next to the content for the archive, and removed after it.
     dependencies.fs.write(project .. "/RELEASE", release_text(manifest, context.runtime))
     local arguments = { dependencies.windows and "-a" or "-z", "-c", "-f", output }
-    for _, pattern in ipairs(EXCLUDED) do arguments[#arguments + 1] = pattern end
     for _, word in ipairs({ "-C", project, "RELEASE" }) do arguments[#arguments + 1] = word end
     for _, name in ipairs(content) do arguments[#arguments + 1] = name end
     local result = dependencies.run_process(dependencies.tar, arguments, { cwd = project, env = { COPYFILE_DISABLE = "1" } }) -- macOS: no `._*` AppleDouble files in the archive
@@ -146,6 +188,7 @@ function command.run(context)
       exists = function(path) return reactor.fs.stat(path) ~= nil end,
       write = function(path, text) reactor.fs.write_file(path, text) end,
       remove = function(path) reactor.fs.remove(path) end,
+      list = function(path) return reactor.fs.list(path) end,
     },
     run = function(task) return reactor.run(task) end,
     run_process = function(program, args, options) return reactor.run_process(program, args, options) end,

@@ -58,6 +58,14 @@ M.schema = schema.object({
   })),
 })
 
+--- The text with its control characters written as `\ddd`: the lock is untrusted, and a name or a value that reaches a
+--- message must not drive the terminal of whoever reads it. Line breaks that the messages add themselves are kept.
+---@param value any
+---@return string
+local function printable(value)
+  return (tostring(value):gsub("%c", function(char) return string.format("\\%03d", char:byte()) end))
+end
+
 local function fail(message, path, context)
   context = context or {}
   context.path = path
@@ -75,16 +83,16 @@ function M.validate(value, path)
   local lines = {}
   local ok, violations = M.schema:validate(value)
   if not ok then
-    for _, violation in ipairs(violations --[[@as hecate.schema.Violation[] ]]) do lines[#lines + 1] = "  " .. tostring(violation) end
+    for _, violation in ipairs(violations --[[@as hecate.schema.Violation[] ]]) do lines[#lines + 1] = "  " .. printable(violation) end
   else
     for name, rock in pairs(value.rocks) do
       if type(name) ~= "string" or #name > 214 or not name:find(NAME_PATTERN) then
-        lines[#lines + 1] = "  /rocks: " .. string.format("%q", tostring(name)) .. " is not a rock name"
+        lines[#lines + 1] = "  /rocks: " .. printable(string.format("%q", tostring(name))) .. " is not a rock name"
       end
-      if rock.sha256 ~= rock.sha256:lower() then lines[#lines + 1] = "  /rocks/" .. name .. "/sha256: must be lowercase hexadecimal" end
+      if rock.sha256 ~= rock.sha256:lower() then lines[#lines + 1] = "  /rocks/" .. printable(name) .. "/sha256: must be lowercase hexadecimal" end
       for _, dependency in ipairs(rock.dependencies) do
         if value.rocks[dependency] == nil then
-          lines[#lines + 1] = "  /rocks/" .. name .. "/dependencies: '" .. dependency .. "' is not in the lockfile"
+          lines[#lines + 1] = "  /rocks/" .. printable(name) .. "/dependencies: '" .. printable(dependency) .. "' is not in the lockfile"
         end
       end
     end
