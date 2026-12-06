@@ -22,7 +22,7 @@ flowchart TD
 The picture is the whole procedure; the sections below give the exact commands for each platform. Once `hecate version`
 answers, [create your first project](your-first-project.md).
 
-Every release has the same assets, on `https://github.com/hecate-framework/hecate/releases`. A release is named
+The [download page](../../../../download/en/) lists the published versions, suggests the file for your system and shows the checksums. Every release has the same assets, on `https://github.com/hecate-framework/hecate/releases`. A release is named
 `<version>-<revision>` with no `v`: `0.1.0-1`. `<version>` is what `hecate version` prints; the revision counts the
 releases of the same version. The assets of release `0.1.0-1` (the Linux packages are for x86_64, and for aarch64 (arm64) except the Arch package):
 

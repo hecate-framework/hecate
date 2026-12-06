@@ -1,6 +1,6 @@
 ---
 description: La documentation pour les personnes qui modifient hecate lui-même - comment le projet est organisé, où vivent ses spécifications, ses décisions, sa feuille de route, ses questions ouvertes et ses revues, comment la performance est mesurée, et comment commencer à contribuer.
-source_hash: e8ae8be8233b4227
+source_hash: 95ce34b813823c35
 ---
 
 # hecate pour les mainteneurs
@@ -64,6 +64,7 @@ Deux pages sont écrites à la main :
 - [Architecture et couches](explanation/architecture-and-layers.md), la vue d’ensemble ci-dessus.
 - [Mesurer la performance](how-to/measure-performance.md) : comment les benchmarks sont exécutés, lus et comparés à une
   base.
+- [Dépendances tierces](third-party-dependencies.md) : ce que hecate utilise sans l’avoir écrit, avec la version et la licence de chaque élément. La page est générée à partir des rockspecs et des fichiers de licences.
 
 ## Comment commencer à contribuer
 
@@ -76,7 +77,7 @@ documents vers lesquels il renvoie.
    `future` et non `promise`, `fork` et `join` et non `spawn` et `all`.
 2. **Respectez les règles.** Le code est en Lua 5.5 uniquement, sans aucune globale implicite, et en anglais partout dans
    le dépôt. Un paquet ne dépend que de paquets d’une couche inférieure. Aucune dépendance tierce n’est ajoutée sans
-   ADR. Chaque API publique porte des annotations LuaLS, qui alimentent la référence générée.
+   ADR (voir la [liste](third-party-dependencies.md)). Chaque API publique porte des annotations LuaLS, qui alimentent la référence générée.
 3. **Choisissez un élément.** Prenez le prochain élément non coché de la feuille de route, ou celui qu’on vous a donné.
    Lisez sa spécification, le README du paquet et les ADR qu’ils citent. Si l’élément exige une décision qui manque,
    consignez-la d’abord : un nouvel ADR au statut `Proposed`, ou une entrée dans les questions ouvertes.

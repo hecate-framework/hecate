@@ -151,6 +151,13 @@ jobs:
           # `/` redirects to the user site.
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=user/en/"><link rel="canonical" href="user/en/"><title>hecate</title><a href="user/en/">hecate</a>\n' > website/dist/index.html
 
+      # The download page lists the releases published on GitHub (curl and jq are on the runner); with no release yet
+      # it says so. It sits next to the user site: `/user/download/<locale>/`.
+      - name: Build the download page
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: lua tools/run.lua gen-download-page --from-github --out website/dist/user/download
+
       - name: Check that the reference was generated
         run: |
           for package in core reactor net json log http router schema openapi container config kernel test hecate unicode unicode-data doc; do
