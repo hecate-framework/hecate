@@ -37,6 +37,13 @@ function T:test_render_fixture()
   self:assert_true(html:find("releases/download/0.1.1-1/hecate-0.1.1-1-windows-x86_64.zip", 1, true) ~= nil)
   self:assert_true(html:find("SHA256SUMS", 1, true) == nil, "checksum files are not rows")
 end
+function T:test_assets_are_grouped_by_operating_system()
+  local html = page.render(dofile("website/download/fixture-releases.lua"))
+  local linux = html:find('<section class="panel" data-os="linux">', 1, true)
+  local macos = html:find('<section class="panel" data-os="macos">', 1, true)
+  local windows = html:find('<section class="panel" data-os="windows">', 1, true)
+  self:assert_true(linux and macos and windows and linux < macos and macos < windows)
+end
 function T:test_render_escapes_and_handles_no_release()
   self:assert_true(page.render({}):find("No release has been published yet", 1, true) ~= nil)
   local html = page.render({ { name = "<x>", assets = {} } })

@@ -64,18 +64,32 @@ local function size_text(bytes)
   return ("%.1f MB"):format(bytes / (1024 * 1024))
 end
 
+M.OS_LABELS = { linux = "Linux", macos = "macOS", windows = "Windows" }
+
+-- One section per operating system (a heading and a table), so that the script can turn them into tabs and
+-- a reader without it still finds the assets grouped.
 local function render_release(release, out)
   local base = ("%s/releases/download/%s/"):format(M.REPOSITORY, release.name)
-  out[#out + 1] = ('<table class="assets"><thead><tr><th>Platform</th><th>Architecture</th><th>File</th><th>Size</th>'
-    .. "<th>SHA-256</th></tr></thead><tbody>")
-  for _, row in ipairs(M.rows(release)) do
-    local a, p = row.asset, row.platform
-    out[#out + 1] = ('<tr data-os="%s" data-arch="%s" data-kind="%s"><td>%s</td><td>%s</td>'
-      .. '<td><a href="%s%s">%s</a></td><td>%s</td><td><code class="sha">%s</code></td></tr>'):format(
-      esc(p.os), esc(p.arch), esc(p.kind), esc(p.label), esc(p.arch), esc(base), esc(a.name), esc(a.name),
-      size_text(a.size), esc(a.sha256 or ""))
+  local rows = M.rows(release)
+  for _, os_name in ipairs({ "linux", "macos", "windows" }) do
+    local first = true
+    for _, row in ipairs(rows) do
+      local a, p = row.asset, row.platform
+      if p.os == os_name then
+        if first then
+          out[#out + 1] = ('<section class="panel" data-os="%s"><h3>%s</h3>'):format(os_name, M.OS_LABELS[os_name])
+          out[#out + 1] = ('<table class="assets"><thead><tr><th>Package</th><th>Architecture</th><th>File</th>'
+            .. "<th>Size</th><th>SHA-256</th></tr></thead><tbody>")
+          first = false
+        end
+        out[#out + 1] = ('<tr data-os="%s" data-arch="%s" data-kind="%s"><td>%s</td><td>%s</td>'
+          .. '<td><a href="%s%s">%s</a></td><td>%s</td><td><code class="sha">%s</code></td></tr>'):format(
+          esc(p.os), esc(p.arch), esc(p.kind), esc(p.label), esc(p.arch), esc(base), esc(a.name), esc(a.name),
+          size_text(a.size), esc(a.sha256 or ""))
+      end
+    end
+    if not first then out[#out + 1] = "</tbody></table></section>" end
   end
-  out[#out + 1] = "</tbody></table>"
 end
 
 --- The latest stable release: the first of the list (newest first) that is not a pre-release.
@@ -107,7 +121,9 @@ function M.render(releases, preview)
   if stable then
     out[#out + 1] = ('<h2 id="latest">Latest release: <span class="version">%s</span></h2>'):format(esc(stable.name))
     if stable.date then out[#out + 1] = ('<p class="date">Published %s.</p>'):format(esc(stable.date)) end
+    out[#out + 1] = '<div id="latest-assets">'
     render_release(stable, out)
+    out[#out + 1] = "</div>"
   else
     out[#out + 1] = "<p>No release has been published yet.</p>"
   end

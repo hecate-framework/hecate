@@ -18,3 +18,9 @@ details.release { border: 1px solid var(--line); border-radius: .4rem; padding: 
 details.prerelease summary { color: var(--muted); }
 @media (max-width: 40rem) { .assets thead { display: none; } .assets td { display: block; border: 0; } .assets tr { display: block; border-bottom: 1px solid var(--line); padding: .5rem 0; } }
 .preview { background: #fff3cd; color: #5c4400; border: 1px solid #e0c36a; padding: .5rem .75rem; border-radius: .4rem; }
+.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin: 1rem 0 .5rem; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font: inherit; padding: .5rem 1rem; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.js #latest-assets .panel h3 { display: none; }
+.recommended select { font: inherit; padding: .4rem .6rem; margin: 0 0 .75rem; max-width: 100%; }
+.panel[hidden] { display: none; }

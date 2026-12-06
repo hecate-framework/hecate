@@ -13,6 +13,8 @@
 
 - Step 2 (preview): `tools/lib/download_page.lua` (classify assets, render static HTML), task `gen-download-page --fixture`, `website/download/{download.css,download.js,fixture-releases.lua}`, test `tools/tests/download_page_test.lua`. Preview screenshot: `docs/reviews/download-page-preview.png` (FAKE data, banner on the page; delete the screenshot before review). Typecheck and lint pass.
 
+- Step 3 (owner feedback): per-OS tabs (Linux, macOS, Windows; sections without script), Linux distribution dropdown (deb, rpm, Arch, Alpine, Other = archive) before any Linux recommendation. Screenshots `docs/reviews/download-page-preview*.png` (delete before review).
+
 ## Next steps
 
 1. **Waiting for the owner to judge the preview** (screenshot above; `lua tools/run.lua gen-download-page --fixture --out spikes/download-preview`).
