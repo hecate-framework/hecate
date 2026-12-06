@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: df38dcba4c502240
+source_hash: c563a06df463cdeb
 ---
 
 # La commande `hecate`
@@ -136,8 +136,7 @@ luarocks.org.
 
   - `release` s’exécute quand un tag est poussé : sous Linux, macOS et Windows, il lance `hecate install --frozen`,
     `hecate test` et `hecate package`, puis un dernier job crée une GitHub Release **en brouillon** contenant chaque
-    archive et son `.sha256`, que vous relisez et publiez. Il ne publie aucune rock dans un registre (il n’y a pas encore
-    de `hecate publish`).
+    archive et son `.sha256`, que vous relisez et publiez. C’est un brouillon : complétez-le pour votre propre livraison.
 
   Voir [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
 

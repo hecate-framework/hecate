@@ -128,7 +128,7 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 
   - `release` runs when a tag is pushed: on Linux, macOS and Windows it runs `hecate install --frozen`, `hecate test` and
     `hecate package`, then a last job creates a **draft** GitHub Release holding every archive and its `.sha256`, which you
-    review and publish. It publishes no rock to a registry (there is no `hecate publish` yet).
+    review and publish. It is a draft: complete it for your own delivery.
 
   See [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
 

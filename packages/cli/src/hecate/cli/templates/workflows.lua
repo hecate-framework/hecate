@@ -235,8 +235,8 @@ M["docs-pages"] = M.docs_pages
 
 --- The `release` workflow: on a pushed tag, builds the release archive of the project on Linux, macOS and Windows (locked
 --- rocks, tests, then `hecate package`) and creates a **draft** GitHub Release that holds every archive and its `.sha256`;
---- the owner reviews and publishes the draft. Only the job that creates the release may write to the repository. The
---- publication of rocks is not generated (`hecate publish` does not exist yet, OQ-158).
+--- the owner reviews and publishes the draft. Only the job that creates the release may write to the repository. It is a
+--- draft for the project to complete, not a publication of rocks.
 ---@param parameters hecate.cli.WorkflowParameters
 ---@return string text
 function M.release(parameters)
