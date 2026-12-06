@@ -18,5 +18,10 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.unicode_data"] = "src/hecate/unicode_data/init.lua",
+    ["hecate.unicode_data.combining_class"] = "src/hecate/unicode_data/combining_class.lua",
+    ["hecate.unicode_data.composition"] = "src/hecate/unicode_data/composition.lua",
+    ["hecate.unicode_data.decomposition"] = "src/hecate/unicode_data/decomposition.lua",
+  },
 }

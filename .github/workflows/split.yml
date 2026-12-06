@@ -10,7 +10,7 @@ name: split
 # switching to `splitsh-lite` later (a pinned build with libgit2 1.5.0, cached) rewrites no mirror. Not done yet: it is
 # the only non-trivial build step and is untested here.
 #
-# Secrets (repository owner): `MIRROR_APP_ID` and `MIRROR_APP_PRIVATE_KEY`, of a GitHub App installed on the mirror
+# Secrets (repository owner): `MIRROR_APP_CLIENT_ID` and `MIRROR_APP_PRIVATE_KEY`, of a GitHub App installed on the mirror
 # repositories `hecate-framework/hecate-*` with the permissions Contents and Workflows (read and write; the template
 # injects a workflow file, which needs the second one). A short-lived installation token is minted at each run (never
 # the default `GITHUB_TOKEN`, which is limited to this repository). While the secrets are not set the push steps are
@@ -43,7 +43,7 @@ jobs:
   split:
     runs-on: ubuntu-latest
     env:
-      HAS_TOKEN: ${{ secrets.MIRROR_APP_ID != '' && secrets.MIRROR_APP_PRIVATE_KEY != '' }}
+      HAS_TOKEN: ${{ secrets.MIRROR_APP_CLIENT_ID != '' && secrets.MIRROR_APP_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -73,7 +73,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
             base="${{ github.event.before }}"
             git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
-            packages=$(lua tools/run.lua affected --base "$base" | tr '\n' ' ' | sed 's/ *$//')
+            # The task ends with a status line `affected: ok`: a package name never contains a colon.
+            packages=$(lua tools/run.lua affected --base "$base" | { grep -v ':' || true; } | tr '\n' ' ' | sed 's/ *$//')
             echo "affected: ${packages:-none}"
           else
             echo "every package"
@@ -89,14 +90,14 @@ jobs:
           for p in ${{ steps.plan.outputs.packages }}; do args+=(--package "$p"); done
           lua tools/run.lua split "${args[@]}"
 
-      # The installation token of the App lasts one hour and is revoked when the job ends. `app-id` is the numeric id of
-      # the App (the `client-id` input takes its Client ID instead).
+      # The installation token of the App lasts one hour and is revoked when the job ends. `client-id` is the Client ID of
+      # the App (`Iv...`, on its settings page), not its numeric App ID.
       - name: Mint the token of the mirrors App
         id: app
         if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          app-id: ${{ secrets.MIRROR_APP_ID }}
+          client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
           private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
           owner: hecate-framework
           permission-contents: write

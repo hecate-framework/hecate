@@ -30,5 +30,7 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate"] = "src/hecate/init.lua",
+  },
 }

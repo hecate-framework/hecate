@@ -8,9 +8,67 @@ function M.build_block(text)
   return text:match("\nbuild = (%b{})")
 end
 
---- Puts the `build` table of an existing rockspec into a generated one: the generator writes the default build
---- (`builtin`, no modules), and a package that ships native modules declares its own (`build.install.lib`, OQ-41),
---- which a regeneration must not erase.
+--- Module name of a source file under `src/` (`src/hecate/core/init.lua` is `hecate.core`), or nil.
+---@param path string  path relative to the package, `/` separated
+---@return string?
+function M.module_name(path)
+  local rest = path:match("^src/(.+)%.lua$")
+  if not rest then return nil end
+  rest = rest:gsub("/init$", "")
+  return (rest:gsub("/", "."))
+end
+
+--- The `modules` table of a builtin build: every Lua file of `src/`, sorted by module name.
+---@param files string[]  paths relative to the package
+---@return string
+function M.modules_block(files)
+  local entries = {}
+  for _, file in ipairs(files) do
+    local name = M.module_name(file)
+    if name then entries[#entries + 1] = { name = name, file = file } end
+  end
+  if #entries == 0 then return "{}" end
+  table.sort(entries, function(a, b) return a.name < b.name end)
+  local lines = {}
+  for _, e in ipairs(entries) do lines[#lines + 1] = ('    ["%s"] = "%s",'):format(e.name, e.file) end
+  return "{\n" .. table.concat(lines, "\n") .. "\n  }"
+end
+
+--- Problems of the `modules` of a rockspec compared with the files of `src/`.
+---@param rock string
+---@param text string
+---@param files string[]
+---@return string[]
+function M.module_problems(rock, text, files)
+  local problems = {}
+  local build = M.build_block(text)
+  local block = build and build:match("modules%s*=%s*(%b{})") or "{}"
+  local declared = {}
+  for name, file in block:gmatch('%["([^"]+)"%]%s*=%s*"([^"]+)"') do declared[name] = file end
+  local expected = {}
+  for _, file in ipairs(files) do
+    local name = M.module_name(file)
+    if name then expected[name] = file end
+  end
+  for name, file in pairs(expected) do
+    if declared[name] == nil then
+      problems[#problems + 1] = ("%s: module %s (%s) is missing from build.modules"):format(rock, name, file)
+    elseif declared[name] ~= file then
+      problems[#problems + 1] = ("%s: module %s is %s, expected %s"):format(rock, name, declared[name], file)
+    end
+  end
+  for name in pairs(declared) do
+    if expected[name] == nil then
+      problems[#problems + 1] = ("%s: build.modules lists %s, which has no file under src/"):format(rock, name)
+    end
+  end
+  table.sort(problems)
+  return problems
+end
+
+--- Puts the hand-made part of the `build` table of an existing rockspec into a generated one: a package that ships
+--- native modules declares `build.install` (OQ-41), which a regeneration must not erase. `modules` is always the
+--- generated one, since it follows `src/`.
 ---@param generated string
 ---@param existing string?  the rockspec on disk, if any
 ---@return string
@@ -19,9 +77,17 @@ function M.keep_build(generated, existing)
   if not kept then return generated end
   local default = M.build_block(generated)
   if not default or default == kept then return generated end
+  local modules = default:match("modules%s*=%s*(%b{})")
+  local old = kept:match("modules%s*=%s*(%b{})")
+  local merged = kept
+  if modules and old then
+    local a, b = kept:find("modules%s*=%s*" .. old:gsub("%p", "%%%0"))
+    merged = kept:sub(1, a - 1) .. "modules = " .. modules .. kept:sub(b + 1)
+  end
+  if merged == default then return generated end
   local first, last = generated:find("\nbuild = " .. default:gsub("%p", "%%%0"))
   if not first then return generated end
-  return generated:sub(1, first - 1) .. "\nbuild = " .. kept .. generated:sub(last + 1)
+  return generated:sub(1, first - 1) .. "\nbuild = " .. merged .. generated:sub(last + 1)
 end
 
 --- Packages released outside the lockstep version of ADR 0005, with the licence they declare. The rock version of
@@ -42,6 +108,20 @@ M.version_field_exempt = { ["unicode-data"] = true }
 function M.module_version(text)
   local v = ("\n" .. text):match('\n  version = "([^"\n]*)"') or ("\n" .. text):match('\n[%a_][%w_]*%.version = "([^"\n]*)"')
   return v
+end
+
+--- The text with the `version` field of a top-level module set to `version` (the field `module_version` reads).
+---@param text string
+---@param version string
+---@return string? text  nil when the text has no such field
+function M.set_module_version(text, version)
+  local escaped = version:gsub("%%", "%%%%")
+  local out, n = ("\n" .. text):gsub('(\n  version = ")[^"\n]*(")', "%1" .. escaped .. "%2", 1)
+  if n == 0 then
+    out, n = ("\n" .. text):gsub('(\n[%a_][%w_]*%.version = ")[^"\n]*(")', "%1" .. escaped .. "%2", 1)
+  end
+  if n == 0 then return nil end
+  return out:sub(2)
 end
 
 --- The licence identifier a package rockspec declares (MIT unless the package is listed in `M.exempt`).
@@ -100,6 +180,70 @@ function M.version_problem(name, version, lockstep, unicode_version)
       M.exempt[name] and "the Unicode version, ADR 0032" or "VERSION, ADR 0005")
   end
   return nil
+end
+
+--- The rockspec of a release from the `scm-1` rockspec of a package: `version` becomes the version of the rock and the
+--- `source` table names the `tag` of the mirror to fetch (a rockspec of a release builds the sources of its tag, not the head
+--- of the default branch). Nil when the text is not an `scm-1` rockspec or its source has no `url`.
+---@param text string
+---@param version string   `0.1.0-0`, or `18.0.0-0` for `unicode-data` (ADR 0032)
+---@param tag string   the tag of the mirror
+---@param prefix? string   put in front of every path of `build.modules` (`packages/hecate/`: the source is the monorepo, whose root is not the package, OQ-157)
+---@return string?
+function M.release_text(text, version, tag, prefix)
+  if not text:find('\nversion%s*=%s*"scm%-1"') then return nil end
+  local source = text:match("\nsource%s*=%s*(%b{})")
+  if not source or not source:find("url%s*=%s*\"[^\"]+\"") then return nil end
+  local patched = source:gsub('(url%s*=%s*"[^"]+",?)', function(url)
+    if not url:find(",$") then url = url .. "," end
+    return url .. '\n  tag = "' .. tag .. '",'
+  end, 1)
+  local start, stop = text:find(source, 1, true)
+  local out = text:sub(1, start - 1) .. patched .. text:sub(stop + 1)
+  local build = prefix and M.build_block(out)
+  if build then
+    local moved = build:gsub('(%]%s*=%s*")([^"]+)(")', function(open, path, close)
+      if path:sub(1, #prefix) == prefix then return nil end
+      return open .. prefix .. path .. close
+    end)
+    local b, e = out:find(build, 1, true)
+    out = out:sub(1, b - 1) .. moved .. out:sub(e + 1)
+  end
+  return (out:gsub('\nversion%s*=%s*"scm%-1"', '\nversion = "' .. version .. '"', 1))
+end
+
+--- The rockspec of a binary rock (ADR 0021, OQ-41): the source rockspec plus `build.install.lib` for the native
+--- modules built on this platform, and `copy_directories` for the directory holding the licence page of the Rust
+--- crates (`native/LICENSES-rust.md`). Nil when the rockspec has no `build` table or already installs files by hand.
+---@param text string
+---@param libs table<string, string>  module name -> built file, relative to the rock's source directory
+---@param licences string  directory (relative to the source directory) that holds the licence page
+---@return string?
+function M.binary_text(text, libs, licences)
+  local build = M.build_block(text)
+  if not build or build:find("install%s*=") or build:find("copy_directories%s*=") then return nil end
+  local names = {}
+  for name in pairs(libs) do names[#names + 1] = name end
+  table.sort(names)
+  local entries = {}
+  for _, name in ipairs(names) do entries[#entries + 1] = ('["%s"] = "%s"'):format(name, libs[name]) end
+  local extra = ('  install = { lib = { %s } },\n  copy_directories = { "%s" },\n'):format(table.concat(entries, ", "), licences)
+  local patched = build:gsub("}$", function() return extra .. "}" end)
+  local start, stop = text:find(build, 1, true)
+  return text:sub(1, start - 1) .. patched .. text:sub(stop + 1)
+end
+
+--- Problems of the licence page of a package that compiles Rust crates into its binary: the page must exist
+--- (owner request of 2026-11-18). A package without a Rust module has none to check.
+---@param name string
+---@param has_rust boolean  the package has `native/Cargo.toml`
+---@param has_page boolean  `native/LICENSES-rust.md` exists
+---@return string[]
+function M.licence_page_problems(name, has_rust, has_page)
+  if has_rust and not has_page then
+    return { ("hecate-%s: native/LICENSES-rust.md is missing: run gen-rust-licences (the binary rock ships it)"):format(name) }
+  end
+  return {}
 end
 
 return M

@@ -2,7 +2,7 @@
 title: Référence
 description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, l’outillage de documentation, les jetons de thème et le glossaire.
 order: 0
-source_hash: 124800bd379f59cf
+source_hash: 47c9e3f74e9a795d
 ---
 
 # Référence
@@ -102,6 +102,7 @@ Pages écrites à la main :
   sombre, coloration syntaxique, polices, rayons, espacements, largeur de la barre latérale) et comment fournir ses
   propres polices.
 - [Glossaire](glossary.md) : le vocabulaire utilisé partout dans la documentation et dans le code.
+- [Compatibilité](compatibility.md) : les lignes de Lua, les plateformes et les versions de hecate qui fonctionnent ensemble.
 
 ## Pour aller plus loin
 

@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: b73d0c88f1503ec5
+source_hash: f9ee21b40e67c091
 ---
 
 # Exécuter une application avec Docker Compose
@@ -36,9 +36,9 @@ production, elle en a un.
 
 hecate publie deux images, et chacune fait un seul travail.
 
-- **`hecate/build`** contient l’exécutable `hecate` et une chaîne d’outils C (compilateurs, CMake, git). Elle construit.
+- **`hecateframework/build`** contient l’exécutable `hecate` et une chaîne d’outils C (compilateurs, CMake, git). Elle construit.
   Certaines dépendances d’un projet contiennent du code C, et `hecate install` les compile ici.
-- **`hecate/runtime`** contient l’exécutable `hecate` et les certificats de CA du système (le magasin de confiance dont
+- **`hecateframework/runtime`** contient l’exécutable `hecate` et les certificats de CA du système (le magasin de confiance dont
   les clients TLS ont besoin), et s’exécute sous un utilisateur sans privilèges. Elle n’a pas de compilateur, donc elle
   est petite, et un attaquant qui y entre ne trouve aucun outil. Elle exécute.
 
@@ -52,8 +52,8 @@ dernière étape devient l’image que vous livrez.
 
 ```mermaid
 flowchart TD
-    B["hecate/build<br/>exécutable + compilateur"] -->|"hecate install --frozen"| T["votre projet<br/>+ lua_modules"]
-    T -->|"copié dans"| R["hecate/runtime<br/>exécutable seul"]
+    B["hecateframework/build<br/>exécutable + compilateur"] -->|"hecate install --frozen"| T["votre projet<br/>+ lua_modules"]
+    T -->|"copié dans"| R["hecateframework/runtime<br/>exécutable seul"]
     R --> I["votre image<br/>registry.example.com/bookshelf"]
     I --> C["conteneur"]
 ```
@@ -85,7 +85,7 @@ de hecate. Copiez-le dans votre projet et remplacez `<version>` :
 #   http://localhost:8080/   the application
 services:
   app:
-    image: hecate/build:<version>-lua5.5-debian
+    image: hecateframework/build:<version>-lua5.5-debian
     working_dir: /app
     volumes:
       - .:/app
@@ -152,7 +152,7 @@ verrou change. Voici le `Dockerfile.dev` du projet :
 # The development image: the dependencies are installed in a layer, and the
 # source is mounted over it by compose.dev-layers.yaml. Replace <version>
 # with a published Hecate version.
-FROM hecate/build:<version>-lua5.5-debian
+FROM hecateframework/build:<version>-lua5.5-debian
 WORKDIR /app
 # The manifest and the lockfile alone: this layer is rebuilt only when they
 # change.
@@ -223,7 +223,7 @@ un registre, et le serveur l’exécute. Voici le `Dockerfile` du projet :
 
 # Stage 1: the build image has a C toolchain, so that `hecate install` can
 # compile the rocks that need it.
-FROM hecate/build:<version>-lua5.5-debian AS build
+FROM hecateframework/build:<version>-lua5.5-debian AS build
 WORKDIR /app
 COPY --chown=hecate . .
 # Exactly what hecate.lock records, nothing newer.
@@ -231,7 +231,7 @@ RUN hecate install --frozen
 
 # Stage 2: the runtime image has the `hecate` executable and the CA
 # certificates, and no compiler. It runs as the user `hecate`, not as root.
-FROM hecate/runtime:<version>-lua5.5-debian
+FROM hecateframework/runtime:<version>-lua5.5-debian
 COPY --from=build --chown=hecate /app /app
 # Inside a container the application listens on every interface; the
 # platform decides who reaches the port.
@@ -258,7 +258,7 @@ Le serveur l’exécute avec le `docker/compose/compose.prod.yaml` du dépôt de
 
 <!-- example: docker/compose/compose.prod.yaml -->
 ```yaml
-# Production: the application image that you build `FROM hecate/runtime` (two stages, see the guide), run read-only as the
+# Production: the application image that you build `FROM hecateframework/runtime` (two stages, see the guide), run read-only as the
 # non-root user of the image, with no compiler, no viewer and no source mounted. Secrets and the deployment's settings come
 # from a file outside the repository. TLS and the public port belong to the platform's reverse proxy or load balancer.
 # Replace the image with yours, pinned by tag or digest. Guide: website/user/en/guide/ship-it/run-with-docker-compose.md

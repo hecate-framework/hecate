@@ -19,5 +19,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.json"] = "src/hecate/json/init.lua",
+    ["hecate.json.errors"] = "src/hecate/json/errors.lua",
+    ["hecate.json.internal.backend"] = "src/hecate/json/internal/backend.lua",
+    ["hecate.json.internal.markers"] = "src/hecate/json/internal/markers.lua",
+    ["hecate.json.internal.position"] = "src/hecate/json/internal/position.lua",
+  },
 }

@@ -20,5 +20,22 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.net"] = "src/hecate/net/init.lua",
+    ["hecate.net.buffered_reader"] = "src/hecate/net/buffered_reader.lua",
+    ["hecate.net.buffered_writer"] = "src/hecate/net/buffered_writer.lua",
+    ["hecate.net.dns"] = "src/hecate/net/dns.lua",
+    ["hecate.net.errors"] = "src/hecate/net/errors.lua",
+    ["hecate.net.pipe"] = "src/hecate/net/pipe.lua",
+    ["hecate.net.pipe_listener"] = "src/hecate/net/pipe_listener.lua",
+    ["hecate.net.pipe_stream"] = "src/hecate/net/pipe_stream.lua",
+    ["hecate.net.stream"] = "src/hecate/net/stream.lua",
+    ["hecate.net.tcp"] = "src/hecate/net/tcp.lua",
+    ["hecate.net.tcp_listener"] = "src/hecate/net/tcp_listener.lua",
+    ["hecate.net.tcp_stream"] = "src/hecate/net/tcp_stream.lua",
+    ["hecate.net.tls"] = "src/hecate/net/tls.lua",
+    ["hecate.net.tls_stream"] = "src/hecate/net/tls_stream.lua",
+    ["hecate.net.udp"] = "src/hecate/net/udp.lua",
+    ["hecate.net.udp_socket"] = "src/hecate/net/udp_socket.lua",
+  },
 }

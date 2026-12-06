@@ -88,6 +88,7 @@ Hand-written pages:
 - [Theme tokens](theme-tokens.md): every custom property a project can override (colours in light and dark,
   highlighting, fonts, radii, spacing, sidebar width) and how to ship its own fonts.
 - [Glossary](glossary.md): the vocabulary used everywhere in the documentation and in the code.
+- [Compatibility](compatibility.md): the Lua lines, platforms and Hecate versions that work together.
 
 ## Going further
 

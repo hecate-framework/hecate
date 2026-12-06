@@ -1,0 +1,70 @@
+name: release-tag
+
+# Step 2 of a release (OQ-156): when the pull request of `release-prepare.yml` (branch `release/<version>-<revision>`, label
+# `release`) is merged into `main`, pushes the tag `<version>-<revision>` on the merge commit. `release.yml` runs on that
+# tag. The tag is pushed with the token of the mirrors GitHub App (permission Contents, write): a tag pushed with the default
+# `GITHUB_TOKEN` starts no workflow. Nothing else triggers it: the pull request must come from this repository, be merged,
+# target `main`, carry the label and have a branch name of the exact form; `VERSION` at the merge commit must equal the version
+# of the tag. A tag is never moved: if it exists the job fails.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: >-
+      github.event.pull_request.merged == true
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && startsWith(github.event.pull_request.head.ref, 'release/')
+      && contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - name: Check the branch name
+        run: |
+          set -eo pipefail
+          tag="${HEAD_REF#release/}"
+          if ! printf '%s' "$tag" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((alpha|beta|rc|pre)[0-9]+)?-[0-9]+$'; then
+            echo "::error::$HEAD_REF is not release/<version>-<revision>" >&2
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      - name: Check VERSION at the merge commit
+        run: |
+          set -eo pipefail
+          if [ "$(tr -d '[:space:]' < VERSION)" != "${TAG%-*}" ]; then
+            echo "::error::VERSION ($(cat VERSION)) is not the version of the tag $TAG" >&2
+            exit 1
+          fi
+
+      - name: Mint the token of the App
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Push the tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -eo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$MERGE_SHA"
+          echo "Tag $TAG pushed on $MERGE_SHA: release.yml builds the draft release."
