@@ -9,6 +9,7 @@ local M = {}
 ---@param args string[]
 ---@return {target: string?, seconds: integer, build: string?, prebuilt: string?}?
 function M.parse(args)
+  ---@type {target: string?, seconds: integer, build: string?, prebuilt: string?}
   local options = { seconds = 60 }
   local i = 1
   while i <= #args do
@@ -21,7 +22,7 @@ function M.parse(args)
     elseif a == "--build" or a == "--prebuilt" then
       local dir = args[i + 1]
       if not dir or dir == "" or dir:sub(1, 2) == "--" then return nil end
-      options[a:sub(3)] = dir
+      if a == "--build" then options.build = dir else options.prebuilt = dir end
       i = i + 1
     elseif not options.target and a:sub(1, 2) ~= "--" then
       options.target = a
