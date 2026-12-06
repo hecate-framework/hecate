@@ -184,37 +184,6 @@ function T:test_a_deaf_worker_is_killed_after_the_grace_period_and_a_margin()
   end)
 end
 
-function T:test_a_worker_that_stops_reading_its_message_pipe_does_not_stall_the_others()
-  if not can_run_workers() then return end
-  set_flag("mute") -- the first process reports ready, then never reads its message pipe again
-  local memory = log.MemorySink()
-  local answered, unanswered = 0, 0
-  reactor.run(function()
-    local sup = new_supervisor({ count = 2, endpoint = { host = "127.0.0.1", port = 0, backlog = 3 },
-      logger = log.Logger({ sinks = { memory } }), env = { HECATE_TEST_FLAG = flag_path } })
-    reactor.scope(function(scope)
-      local running = scope:fork(sup.run, sup)
-      wait_until(function() return sup:ready_count() == 2 end)
-      local port = sup:local_address().port
-      local function request(seconds)
-        local ok, content = pcall(reactor.deadline, seconds, get, port)
-        return ok and type(content) == "string"
-      end
-      -- The rotation alternates until the mute worker holds its backlog (3) of connections it never acknowledged;
-      -- those clients get no answer.
-      for _ = 1, 6 do
-        if request(0.5) then answered = answered + 1 else unanswered = unanswered + 1 end
-      end
-      -- From then on it is skipped: every connection goes to the other worker, and is served.
-      for i = 1, 10 do self:assert_true(request(5), "request " .. i .. " is answered") end
-      sup:stop(0.2)
-      running:value()
-    end)
-  end)
-  self:assert_equal(3, answered)
-  self:assert_equal(3, unanswered)
-end
-
 --- The codes of the records in `memory`, in order, for a failure message.
 local function event_codes(memory)
   local codes = {}
@@ -227,6 +196,53 @@ local function count_events(memory, code)
   local count = 0
   for _, event in ipairs(workers.events(memory)) do if event.code == code then count = count + 1 end end
   return count
+end
+
+--- Whether the flag file of `set_flag` is still there (no process has taken the mode yet).
+local function flag_pending()
+  local handle = io.open(flag_path, "r")
+  if handle == nil then return false end
+  handle:close()
+  return true
+end
+
+function T:test_a_worker_that_stops_reading_its_message_pipe_does_not_stall_the_others()
+  if not can_run_workers() then return end
+  set_flag("mute") -- the first process reports ready, then never reads its message pipe again
+  local memory = log.MemorySink()
+  local answered, unanswered, outcomes = 0, 0, {}
+  reactor.run(function()
+    local sup = new_supervisor({ count = 2, endpoint = { host = "127.0.0.1", port = 0, backlog = 3 },
+      logger = log.Logger({ sinks = { memory } }), env = { HECATE_TEST_FLAG = flag_path } })
+    reactor.scope(function(scope)
+      local running = scope:fork(sup.run, sup)
+      wait_until(function() return sup:ready_count() == 2 end)
+      -- The test means nothing when no worker is mute: both workers are ready, so one of them has taken the mode.
+      self:assert_false(flag_pending(), "a worker took the mute mode (the flag file is gone once both are ready)")
+      local port = sup:local_address().port
+      local function request(seconds)
+        local ok, content, reason = pcall(reactor.deadline, seconds, get, port)
+        if not ok then return false, "deadline: " .. tostring(content) end
+        if type(content) == "string" then return true, content end
+        return false, reason
+      end
+      -- The rotation alternates until the mute worker holds its backlog (3) of connections it never acknowledged;
+      -- those clients get no answer.
+      for i = 1, 6 do
+        local ok, detail = request(0.5)
+        outcomes[#outcomes + 1] = ("%d:%s"):format(i, ok and ("served by " .. tostring(detail)) or ("no answer (" .. tostring(detail) .. ")"))
+        if ok then answered = answered + 1 else unanswered = unanswered + 1 end
+      end
+      -- From then on it is skipped: every connection goes to the other worker, and is served.
+      for i = 1, 10 do self:assert_true(request(5), "request " .. i .. " is answered") end
+      sup:stop(0.2)
+      running:value()
+    end)
+  end)
+  -- What happened, for the day this fails on a platform that cannot be reproduced locally.
+  local report = ("first six requests: %s; events: %s"):format(table.concat(outcomes, ", "), event_codes(memory))
+  self:assert_equal(3, answered, report)
+  self:assert_equal(3, unanswered, report)
 end
 
 function T:test_the_primary_pauses_accepting_while_every_worker_is_saturated_and_resumes_when_one_frees_up()

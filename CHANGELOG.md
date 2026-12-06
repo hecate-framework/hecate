@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- test(kernel): the supervisor test of a worker that stops reading its message pipe checks that a worker took the mute mode (the flag file is gone once both workers are ready) and reports, when it fails, the outcome of each of the first six requests (served by which worker, or why no answer) and the supervisor events: a Windows-only failure (3 answers expected, 6 got) that cannot be reproduced on Linux can then be diagnosed from the CI log.
 - `tools`: `fuzz --build <dir>` compiles every fuzz target into a directory and `fuzz <target> --prebuilt <dir>` fuzzes one from its binary; `native.yml` and `nightly.yml` build the targets once (`fuzz-build`) and fuzz each in its own parallel job, with its own crash artefact.
 - `tools`: `release verify` checks the compatibility page (`website/user/en/reference/compatibility.md`, new) for a row naming the Lua line of the release.
 - `tools`: `release sbom [--out=<file>]` writes the SPDX 2.3 JSON bill of materials of the packages of the tree (version of `VERSION`, declared licences, dependencies between packages); `release.yml` writes it in a job `sbom` (workflow artifact); it also lists the third-party Rust crates (from each `native/Cargo.lock`, with checksum and `pkg:cargo` reference) and the vendored C libraries (from `VENDORED.md`) that each package contains; signing it stays to do.
