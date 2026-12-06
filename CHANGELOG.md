@@ -11,7 +11,6 @@ Each release heading states the supported Lua version.
 
 ### Added
 
-- fix(ci): a change that affects `cli` builds the native modules of `http` and `doc` and runs the `doc` tests too: the end-to-end tests of the executable serve a project and generate its declarations, and a run that built only the `json` module passed or failed according to a stale `.hecate/rocks` cache.
 - feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
 - fix(kernel): the worker fixture of the supervisor tests retries the read of its mode file after claiming it. On a Windows runner the read failed or came back empty, no mode was parsed, and the worker that held the "mute" flag ran healthy, so the test of a worker that stops reading its message pipe saw all six requests answered (3 expected, 6 got); a mode that still cannot be read now ends the worker with an error. The test also checks that a worker took the mode and, when it fails, reports the outcome of each of the first six requests and the supervisor events.
 - feat(cli): `hecate install` names the missing C compiler (or CMake) when LuaRocks fails to build a native rock such as `luv`, with how to install one per platform (`luarocks.compiler_missing`; OQ-153). The headers of the embedded Lua were already unpacked into `LUA_INCDIR`.

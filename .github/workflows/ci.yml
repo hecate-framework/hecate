@@ -62,15 +62,8 @@ jobs:
             base="${{ github.event.before }}"
             git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
           fi
-          list=$(lua tools/run.lua affected --base "$base")
-          echo "affected: $(echo "$list" | tr '\n' ' ' | sed 's/ *$//')"
-          # The end-to-end tests of the executable (tools/tests/cli_e2e_test.lua) create a project, serve it and generate
-          # its declarations: they run the native modules of http and doc, which a change to cli alone would not build
-          # (the dependency graph has no edge from cli to them). `doc` is therefore affected whenever `cli` is, and the
-          # http native module is built as well (below).
-          if grep -qx cli <<<"$list" && ! grep -qx doc <<<"$list"; then list="$list"$'\n'doc; fi
-          packages=$(echo "$list" | tr '\n' ' ' | sed 's/ *$//')
-          echo "packages: ${packages:-none}"
+          packages=$(lua tools/run.lua affected --base "$base" | tr '\n' ' ' | sed 's/ *$//')
+          echo "affected: ${packages:-none}"
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           # hecate.json has no pure-Lua fallback (OQ-53): its native modules are built whenever json, or a package that
           # depends on it, is affected.
@@ -80,7 +73,6 @@ jobs:
           # hecate.http parses with the llhttp binding (ADR 0019, no Lua parser): built whenever http, or a package that
           # depends on it, is affected.
           http_native=$(lua tools/run.lua needs http $packages | head -n 1)
-          case " $packages " in *" cli "*) http_native=true ;; esac
           echo "http native module needed: $http_native"
           echo "http_native=$http_native" >> "$GITHUB_OUTPUT"
           # hecate.http serves HTTPS through the TLS module of net (and its tests need it): built whenever net, or a
