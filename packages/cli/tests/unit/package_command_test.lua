@@ -124,7 +124,9 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
   local base = os.tmpname()
   os.remove(base)
   local project = base .. (windows and " shop dir" or " shop dir caf\xC3\xA9-\xE6\x9D\x8E")
-  local function mkdir(path) os.execute((windows and "mkdir " or "mkdir -p ") .. '"' .. path .. '"' .. (windows and " >NUL 2>&1" or "")) end
+  -- `cmd.exe` builtins refuse `/` in paths; the same builtin on Unix takes the path as it is.
+  local function native(path) return windows and (path:gsub("/", "\\")) or path end
+  local function mkdir(path) os.execute((windows and "mkdir " or "mkdir -p ") .. '"' .. native(path) .. '"' .. (windows and " >NUL 2>&1" or "")) end
   local function put(path, text)
     local file = assert(io.open(path, "wb"))
     file:write(text)
@@ -167,7 +169,9 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
     write_error = function(text) err[#err + 1] = text end,
   })
   self:assert_equal(0, code, table.concat(err, "\n"))
-  local handle = assert(io.popen('"' .. tar .. '" -tf "' .. archive .. '" 2>&1'))
+  -- `cmd.exe /c` strips the first and the last quote of a line that starts with one: the whole command gets a pair of its own.
+  local listing_command = '"' .. tar .. '" -tf "' .. archive .. '" 2>&1'
+  local handle = assert(io.popen(windows and ('"' .. listing_command .. '"') or listing_command))
   local listing = handle:read("a")
   handle:close()
   for _, member in ipairs({ "RELEASE", "src/app.lua", "config/default.lua", "lua_modules/m.lua", "hecate.lock" }) do
@@ -176,7 +180,7 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
   self:assert_true(listing:find("production.env", 1, true) == nil, listing)
   self:assert_true(listing:find("db_secret", 1, true) == nil, listing)
   self:assert_true(reactor.run(function() return reactor.fs.stat(project .. "/RELEASE") end) == nil, "RELEASE must be removed")
-  os.execute((windows and 'rmdir /s /q "' or 'rm -rf "') .. project .. '"')
+  os.execute((windows and 'rmdir /s /q "' or 'rm -rf "') .. native(project) .. '"')
 end
 
 return T
