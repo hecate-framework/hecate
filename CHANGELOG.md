@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): `hecate.test.main`, the command-line entry point of the framework: `main.run(arguments, options)` runs files and directories, prints TAP, honours `HECATE_TEST_TIMEOUT` and returns the exit status (0, 1 or 2)
 - feat(test): runner option `timeout` (seconds on the reactor clock): a test that exceeds it fails and the run goes on
 - feat(cli): `hecate generate workflow release`: on a pushed tag, builds the `hecate package` archives on Linux, macOS and Windows and drafts a GitHub Release holding them and their checksums (a draft for the project to complete; no rock is published)
 - feat(tools): task `gen-third-party-page` generates the page "Third-party dependencies" of the maintainer site (`website/maintainer/en/third-party-dependencies.md`) from the rockspecs, the licence pages of the Rust native modules, the `VENDORED.md` files and `THIRD_PARTY_NOTICES`, and `--check` (run by `ci.yml`) fails when the page is stale.

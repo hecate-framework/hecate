@@ -1,0 +1,77 @@
+-- Command-line entry point: runs the test files named on the command line and returns the exit status. It is what
+-- the repository's tasks (`test`, `coverage`, `leaks`) call for one file, and what a script can wrap in `os.exit`.
+global <const> require, type, ipairs, pcall, tonumber, tostring, io, table, math
+
+local core = require("hecate.core")
+
+--- Options of `main.run`.
+---@class hecate.test.MainOptions
+---@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_TIMEOUT`); default: none
+---@field write? fun(text: string)  receives the TAP output (default `io.stdout:write`)
+---@field write_error? fun(text: string)  receives the diagnostics (default `io.stderr:write`)
+
+--- The command-line entry point of the test framework.
+---@class hecate.test.main
+local M = {}
+
+local DEFAULT_TIMEOUT = 120
+
+--- Runs the tests named by `arguments` and returns the exit status: 0 when every test passed, 1 when a test failed, a file
+--- did not load or nothing ran for lack of a file, 2 for a usage error.
+---
+--- Arguments are those of `hecate.test.parse_arguments` (`--filter`, `--case`, `--tag`, `--exclude-tag`, then files and
+--- directories). `HECATE_TEST_TIMEOUT` (seconds, default 120) bounds each test.
+---@param arguments string[]
+---@param options? hecate.test.MainOptions
+---@return integer exit_code
+function M.run(arguments, options)
+  options = options or {}
+  local environment = options.environment or {}
+  local write = options.write or function(text) io.stdout:write(text) end
+  local write_error = options.write_error or function(text) io.stderr:write(text) end
+  local test = require("hecate.test")
+  local reactor = require("hecate.reactor")
+
+  local parsed_ok, parsed = pcall(test.parse_arguments, arguments)
+  if not parsed_ok then
+    write_error((type(parsed) == "table" and (parsed --[[@as hecate.core.Error]]).message or tostring(parsed)) .. "\n")
+    return 2
+  end
+  if #parsed.paths == 0 then
+    write_error("test: no test file or directory given\n")
+    return 2
+  end
+  local timeout = DEFAULT_TIMEOUT
+  if environment.HECATE_TEST_TIMEOUT ~= nil then
+    timeout = tonumber(environment.HECATE_TEST_TIMEOUT) or 0
+    if not (timeout > 0 and timeout < math.huge) then
+      write_error("test: HECATE_TEST_TIMEOUT must be a positive number of seconds, got '"
+        .. tostring(environment.HECATE_TEST_TIMEOUT) .. "'\n")
+      return 2
+    end
+  end
+
+  -- Discovery suspends (it reads the file system): it runs in a reactor; the runner opens one per test, so it runs outside.
+  local cases, problems = reactor.run(function()
+    local loaded, failed = {}, {}
+    for _, path in ipairs(parsed.paths) do
+      local files = path:match("%.lua$") and { path } or test.discover(path)
+      for _, file in ipairs(files) do
+        local ok, case = pcall(test.load, file)
+        if ok then loaded[#loaded + 1] = case
+        else failed[#failed + 1] = type(case) == "table" and (case --[[@as hecate.core.Error]]).message or tostring(case) end
+      end
+    end
+    return loaded, failed
+  end)
+  for _, message in ipairs(problems) do write_error("test: " .. message .. "\n") end
+
+  local runner_options = parsed.options
+  runner_options.reporter = test.TapReporter({ write = write })
+  runner_options.timeout = timeout
+  local summary = test.Runner(runner_options):run(cases)
+  if summary.empty and #problems == 0 then write_error("test: no test matches the selection\n") end
+  return (summary.exit_code ~= 0 or #problems > 0) and 1 or 0
+end
+
+return M
