@@ -581,7 +581,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [ ] `cli`, `test`: the tests of `serve.lua` (`serve_test.lua`) order events with real sleeps of 0.02 to 0.05 seconds, which
       can flake on a loaded runner; drive them with the virtual clock of `hecate.test` and with signals and events (a
       `wait_until`), as the testing documentation and ADR 0008 require.
-- [ ] `cli`, `tools`, before the first release: pin the macOS deployment target of `build-cli` (`MACOSX_DEPLOYMENT_TARGET`,
+- [x] `cli`, `tools`, before the first release: pin the macOS deployment target of `build-cli` (`MACOSX_DEPLOYMENT_TARGET`,
       architectures) so that a binary built on a recent runner runs on older macOS; resolve the path of the executable with
       `realpath` when it was found through `PATH` (bare `argv[0]`), and match the `.lua` extension of a script argument
       case-insensitively on Windows and macOS.

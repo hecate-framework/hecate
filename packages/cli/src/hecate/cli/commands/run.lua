@@ -48,12 +48,14 @@ end
 --- path. Returns nil and a message when it is neither.
 ---@param manifest hecate.cli.Manifest
 ---@param target string
+---@param platform? string  `<os>-<architecture>`; the `.lua` extension ignores case on `windows` and `darwin`
 ---@return string? path
 ---@return string? message
-function command.resolve(manifest, target)
+function command.resolve(manifest, target, platform)
   local declared = (manifest.scripts or {})[target]
   if declared then return declared end
-  if target:match("%.lua$") then return target end
+  local ignore_case = platform ~= nil and (platform:match("^windows") ~= nil or platform:match("^darwin") ~= nil)
+  if target:match("%.lua$") or (ignore_case and target:lower():match("%.lua$")) then return target end
   local names = {}
   for name in pairs(manifest.scripts or {}) do names[#names + 1] = name end
   table.sort(names)
@@ -87,7 +89,7 @@ function command.execute(context, dependencies)
       error(core.ConfigurationError({ message = MANIFEST .. " not found in the current directory: run `hecate new <name>` to create a project" }), 0)
     end
     local manifest = manifest_module.parse(text)
-    local script, message = command.resolve(manifest, positionals[1])
+    local script, message = command.resolve(manifest, positionals[1], context.runtime.platform)
     if not script then error(core.ConfigurationError({ message = message }), 0) end
     if not command.inside_project(script) then
       error(core.ConfigurationError({ message = "'" .. script .. "' leaves the project: a script is a relative path inside the project directory" }), 0)
