@@ -12,6 +12,7 @@ Each release heading states the supported Lua version.
 ### Added
 
 - feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
+- `tools`: `fuzz --build <dir>` compiles every fuzz target into a directory and `fuzz <target> --prebuilt <dir>` fuzzes one from its binary; `native.yml` and `nightly.yml` build the targets once (`fuzz-build`) and fuzz each in its own parallel job, with its own crash artefact.
 - `tools`: `release verify` checks the compatibility page (`website/user/en/reference/compatibility.md`, new) for a row naming the Lua line of the release.
 - `tools`: `release sbom [--out=<file>]` writes the SPDX 2.3 JSON bill of materials of the packages of the tree (version of `VERSION`, declared licences, dependencies between packages); `release.yml` writes it in a job `sbom` (workflow artifact); it also lists the third-party Rust crates (from each `native/Cargo.lock`, with checksum and `pkg:cargo` reference) and the vendored C libraries (from `VENDORED.md`) that each package contains; signing it stays to do.
 - `tools`: `release rocks [--plan]` lists the rocks of the tree in publication order (each after its Hecate dependencies; a cycle fails); building and publishing in that order stays to do (publishing is an owner gate).
