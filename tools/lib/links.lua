@@ -145,6 +145,14 @@ function M.cross_tree_target(from, href)
   return "website/" .. table.concat(parts, "/")
 end
 
+--- Whether a link between the two trees points at the download page, which `gen-download-page` writes next to the user
+--- site (`website/<tree>/download/<locale>/`) and which is not in the checkout.
+---@param target string  repository-relative path returned by `cross_tree_target`
+---@return boolean
+function M.is_download_page(target)
+  return target:match("^website/%a+/download/") ~= nil
+end
+
 --- The single pages of the reference that are generated and git-ignored (gen-error-codes, gen-config-reference).
 ---@type table<string, boolean>
 M.GENERATED_PAGES = { ["error-codes.md"] = true, ["configuration-keys.md"] = true }

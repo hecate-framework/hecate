@@ -480,7 +480,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
       `split.yml`; Homebrew tap repository (applies OQ-17: `splitsh-lite` pinned, `git subtree split` as fallback, see the [spike](spikes/OQ-17-split-tool.md)).
 - [ ] Publish all rocks to luarocks.org (sources from mirrors). The mechanism is built (`publish.yml`, `release publish-rocks`, see the release automation item); the item is ticked when the first release has published the rocks (OQ-157 is verified there).
-- [ ] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
+- [x] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
       for user projects): a proper page in its own section of `website/` where a visitor downloads the `hecate` CLI.
       It lists the published versions (data from the GitHub releases API, fetched at build time or by the page), detects
       the visitor's platform (operating system and architecture) and offers the matching archive or package first, while
@@ -489,7 +489,8 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       (a fixture of releases, several versions with a pre-release, every platform), submitted to the owner to judge the
       look before any real release exists; then the real data source. Depends on the release automation item (asset
       names, grouped release notes) and on the install guide; French version with the website translation tooling.
-- [ ] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
+      **Delivered (pull request #265):** the task `gen-download-page` (`tools/lib/download_page.lua`, `website/download/`) writes `download/<locale>/index.html` (English and French) next to the user site, with the theme of `hecate.doc`; Linux, macOS and Windows tabs, a Linux distribution choice (other = archive), the recommendation by a small script (the page is complete without it), the checksums from the `digest` of the release assets; `--from-github` in `website.yml`, `--fixture` for the preview; "Download" entry in `top_links`. A page built by this task is not a Markdown page of `hecate.doc` (safe mode drops scripts), so it is not part of the search index or the navigation tree.
+- [x] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
       release automation): a generated page of the Hecate website that lists every dependency used by the framework, with its
       version and its licence: the Lua rocks that the packages depend on, the Rust crates compiled into the native modules
       (`packages/*/native/LICENSES-rust.md`, `gen-rust-licences`), the vendored C libraries, and the tooling and fonts of

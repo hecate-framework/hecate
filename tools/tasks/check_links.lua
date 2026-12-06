@@ -50,7 +50,9 @@ return {
         local at = ("%s:%d"):format(rel, l.line)
         local function exists(path) return util.exists(ctx.root .. "/" .. path) end
         local cross = links.cross_tree_target(rel, l.path)
-        if cross ~= nil then
+        if cross ~= nil and links.is_download_page(cross) then
+          -- The download page is written by `gen-download-page`, next to the site: not in the checkout.
+        elseif cross ~= nil then
           -- A link from one site of the website to the other, written as the URL the browser reads.
           local file = exists(cross .. ".md") and cross .. ".md" or (exists(cross .. "/index.md") and cross .. "/index.md")
           if not file then
