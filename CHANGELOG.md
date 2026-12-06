@@ -14,6 +14,7 @@ Each release heading states the supported Lua version.
 - fix(cli): untrusted lock text is checked more strictly: `hecate.lock` rock names, versions and sources, and the pins of `luarocks.lock`, refuse control characters, spaces and odd characters.
 - fix(cli): `hecate package` leaves secret-looking files of `config/` (`.env*`, `*.env`, `*secret*`, `*.pem`, `*.key`) out of the archive.
 - feat(cli): the unit of `hecate generate systemd` adds `RestrictSUIDSGID`, `LockPersonality`, `ProtectKernelTunables` and `ProtectControlGroups`.
+- feat(cli): `hecate generate systemd` without `--user` warns on stderr and in a comment of the unit that the service runs as root.
 - fix(cli): `hecate contract diff` runs `git show --end-of-options <ref>:<file>`, and `hecate run` passes a script whose path starts with `-` as `./<path>`, so neither is read as an option.
 - test(cli): negative cases and reproducible property tests for `constraint` (order, operators, malformed and odd text) and `manifest_edit` (set and remove round trip, hostile names and constraints, text that is not a manifest).
 - feat(tools): task `gen-third-party-page` generates the page "Third-party dependencies" of the maintainer site (`website/maintainer/en/third-party-dependencies.md`) from the rockspecs, the licence pages of the Rust native modules, the `VENDORED.md` files and `THIRD_PARTY_NOTICES`, and `--check` (run by `ci.yml`) fails when the page is stale.

@@ -54,6 +54,16 @@ function T:test_the_unit_restricts_what_the_service_can_change_on_the_host()
   self:assert_true(out:find("ProtectHome=", 1, true) == nil)
 end
 
+function T:test_without_a_user_the_unit_and_the_command_warn_that_the_service_runs_as_root()
+  local code, out, err = run({ "generate", "systemd" })
+  self:assert_equal(0, code)
+  self:assert_true(out:find("runs as root", 1, true) ~= nil, out)
+  self:assert_true(err:find("--user", 1, true) ~= nil, err)
+  local _, with_user, err_with_user = run({ "generate", "systemd", "--user=shop" })
+  self:assert_true(with_user:find("runs as root", 1, true) == nil, with_user)
+  self:assert_equal("", err_with_user)
+end
+
 function T:test_user_workers_and_executable_are_written()
   local _, out = run({ "generate", "systemd", "--user=hecate", "--workers=4", "--executable=/opt/hecate/bin/hecate" })
   self:assert_true(out:find("User=hecate", 1, true) ~= nil, out)

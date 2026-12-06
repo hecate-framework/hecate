@@ -64,7 +64,8 @@ local function unit_text(options)
     "RestartSec=2",
     "Environment=HECATE_ENV=production",
   }
-  if options.user then lines[#lines + 1] = "User=" .. options.user end
+  if options.user then lines[#lines + 1] = "User=" .. options.user
+  else lines[#lines + 1] = "# No --user was given: the service runs as root. Regenerate with --user <name> (a non-root account)." end
   if options.environment_file then lines[#lines + 1] = "EnvironmentFile=" .. path_value(options.environment_file) end
   for _, line in ipairs({ "NoNewPrivileges=true", "PrivateTmp=true", "RestrictSUIDSGID=true", "LockPersonality=true",
     "ProtectKernelTunables=true", "ProtectControlGroups=true", "", "[Install]", "WantedBy=multi-user.target", "" }) do
@@ -139,6 +140,9 @@ function command.execute(context, dependencies)
   if workers ~= nil and not tostring(workers):match("^%d+$") and workers ~= "auto" then
     context.print_error("hecate generate systemd: --workers takes a whole number of at least 1, or auto (got '" .. tostring(workers) .. "')")
     return 2
+  end
+  if user == nil then
+    context.print_error("hecate generate systemd: no --user given, so the service runs as root; pass --user <name> for a non-root account")
   end
   local unit = unit_text({
     name = manifest.name, directory = directory, executable = executable,

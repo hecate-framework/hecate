@@ -4,10 +4,12 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T21:36:16Z
-- last_update: 2026-12-06T20:06:16Z
+- lock_until: 2026-12-06T22:05:07Z
+- last_update: 2026-12-06T20:35:07Z
 
 ## Done
+
+- Step 6: `generate systemd` warns (stderr and a unit comment) when no `--user` is given. No invented default user: a default account would be a decision for the owner.
 
 - Step 5: `generate systemd` adds RestrictSUIDSGID, LockPersonality, ProtectKernelTunables, ProtectControlGroups; ProtectSystem/ProtectHome deliberately left out (the service writes in its directory), tests first.
 
