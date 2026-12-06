@@ -11,7 +11,11 @@ return {
     if not target then return { ok = false, problems = { "usage: needs <package> [packages...]" } } end
     local names = {}
     for i = 2, #ctx.args do names[#names + 1] = ctx.args[i] end
-    local answer = affected.needs(names, target, deps.graph(ctx.root))
+    -- The end-to-end tests of `cli` run the framework in a project: its natives are needed when only `cli` changes.
+    local graph = affected.with_edges(deps.graph(ctx.root), {
+      cli = { "kernel", "http", "doc", "test", "openapi", "migration" },
+    })
+    local answer = affected.needs(names, target, graph)
     return { ok = true, problems = {}, data = answer, output = tostring(answer) }
   end,
 }
