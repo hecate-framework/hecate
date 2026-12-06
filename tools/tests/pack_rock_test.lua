@@ -1,0 +1,83 @@
+local test = require("harness.test")
+local util = require("lib.util")
+local task = require("tasks.pack_rock")
+local T = test.Case("PackRockTest")
+
+local ROCKSPEC = 'rockspec_format = "3.0"\npackage = "hecate-net"\nversion = "scm-1"\n\nbuild = {\n  type = "builtin",\n  modules = {\n    ["hecate.net"] = "src/hecate/net/init.lua",\n  },\n}\n'
+
+local function write(path, data)
+  util.mkdir(path:match("^(.*)/[^/]*$"))
+  local f = assert(io.open(path, "wb"))
+  f:write(data)
+  f:close()
+end
+local function read(path)
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  local d = f:read("a")
+  f:close()
+  return d
+end
+
+function T:set_up()
+  local root = assert(util.make_temp_dir(".hecate/tmp", "pack-rock-test"))
+  self.root = root
+  write(root .. "/VERSION", "1.2.3\n")
+  write(root .. "/LICENSE", "MIT License\n")
+  write(root .. "/packages/net/hecate-net-scm-1.rockspec", ROCKSPEC)
+  write(root .. "/packages/net/src/hecate/net/init.lua", "return {}\n")
+  write(root .. "/packages/net/native/Cargo.toml", "[package]\n")
+  write(root .. "/packages/net/native/LICENSES-rust.md", "licences of the crates\n")
+  local ext = util.is_windows() and "dll" or "so"
+  write(("%s/.hecate/rocks/lib/lua/%s/hecate/net/tls_native.%s"):format(root, _VERSION:match("%d+%.%d+"), ext), "binary")
+  self.commands = {}
+  -- LuaRocks is faked: it writes the `.rock` file a real run would.
+  self.run = function(cmd)
+    self.commands[#self.commands + 1] = cmd
+    write(root .. "/.hecate/release/rock/net/hecate-net-1.2.3-1.test.rock", "rock")
+    return "packed", true
+  end
+end
+
+function T:tear_down() util.remove_tree(self.root) end
+
+function T:test_it_stages_the_rock_and_packs_it()
+  local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(1, #self.commands)
+  self:assert_true(self.commands[1]:find("luarocks make --pack-binary-rock --deps-mode none", 1, true) ~= nil)
+  local stage = self.root .. "/.hecate/release/rock/net"
+  local spec = read(stage .. "/hecate-net-1.2.3-1.rockspec") or ""
+  self:assert_true(spec:find('version = "1.2.3-1"', 1, true) ~= nil)
+  self:assert_true(spec:find('["hecate.net.tls_native"] = "native/tls_native.', 1, true) ~= nil)
+  self:assert_equal("licences of the crates\n", read(stage .. "/licences/LICENSES-rust.md"))
+  self:assert_equal("MIT License\n", read(stage .. "/licences/LICENSE"))
+  self:assert_equal("return {}\n", read(stage .. "/src/hecate/net/init.lua"))
+  self:assert_equal("rock", read(self.root .. "/.hecate/release/rocks/hecate-net-1.2.3-1.test.rock"))
+end
+
+function T:test_a_version_that_differs_from_the_version_file_is_refused()
+  local report = task.run({ root = self.root, args = { "net", "--no-build", "--version=9.9.9-1" }, run = self.run })
+  self:assert_false(report.ok)
+  self:assert_equal(0, #self.commands)
+end
+
+function T:test_a_package_without_native_module_is_refused()
+  local report = task.run({ root = self.root, args = { "core", "--no-build" }, run = self.run })
+  self:assert_false(report.ok)
+end
+
+function T:test_a_missing_licence_page_is_refused()
+  os.remove(self.root .. "/packages/net/native/LICENSES-rust.md")
+  local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
+  self:assert_false(report.ok)
+  self:assert_true(report.problems[1]:find("LICENSES-rust.md", 1, true) ~= nil)
+end
+
+function T:test_a_missing_built_module_is_refused()
+  util.remove_tree(self.root .. "/.hecate/rocks")
+  local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
+  self:assert_false(report.ok)
+end
+
+return T

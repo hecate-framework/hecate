@@ -54,7 +54,16 @@ echo "::endgroup::"
 
 echo "::group::Rust toolchain"
 if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+  # The download is retried: a reset by the server (seen on 2026-12-05) must not fail a release build.
+  # A loop and not `curl --retry-all-errors`: the curl of AlmaLinux 8 (7.61) does not know that option.
+  mkdir -p "$root/.hecate"
+  attempt=1
+  until curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$root/.hecate/rustup-init.sh"; do
+    if [ "$attempt" -ge 5 ]; then echo "cannot download rustup" >&2; exit 1; fi
+    attempt=$((attempt + 1))
+    sleep 5
+  done
+  sh "$root/.hecate/rustup-init.sh" -y --profile minimal --default-toolchain none
 fi
 . "$HOME/.cargo/env"
 # The toolchain pinned by rust-toolchain.toml, which cargo would not pick up from the repository root.
@@ -81,7 +90,10 @@ rm -rf "$dist"
 if [ "$flavour" = glibc ]; then
   # The default of --max-glibc is the floor (2.28): a newer symbol version fails the task.
   lua tools/run.lua package-cli "--version=$RELEASE_VERSION" "--exe=$build/hecate" "--out=$dist"
-  for format in deb rpm archlinux; do
+  # The Arch package is x86_64 only (arm64 is the separate community port Arch Linux ARM); deb and rpm are built on both.
+  formats="deb rpm archlinux"
+  case "$(uname -m)" in aarch64|arm64) formats="deb rpm" ;; esac
+  for format in $formats; do
     lua tools/run.lua package-cli "--version=$RELEASE_VERSION" "--exe=$build/hecate" "--out=$dist" "--format=$format"
   done
   rpm -qp --info "$dist"/*.rpm

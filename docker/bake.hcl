@@ -5,7 +5,7 @@
 variable "HECATE_VERSION" { default = "0.0.0-dev" }
 variable "HECATE_REVISION" { default = "1" }
 variable "LUA_LINE" { default = "5.5" }
-variable "REGISTRY" { default = "hecate" }
+variable "REGISTRY" { default = "hecateframework" }
 
 group "default" {
   targets = ["runtime", "build"]

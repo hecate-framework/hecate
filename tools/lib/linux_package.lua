@@ -27,8 +27,27 @@ local M = {}
 --- The formats `package-cli --format` knows besides the default archive.
 M.FORMATS = { "deb", "rpm", "archlinux", "apk" }
 
---- The only architecture packaged for now (arm64 comes with its runners).
+--- The architecture of every package format.
 M.ARCH = "x86_64"
+
+--- The architectures of each format: `x86_64` and `aarch64` (arm64) for `.deb`, `.rpm` and `.apk` (the Alpine package is a
+--- static musl executable); the Arch package is x86_64 only (arm64 is the separate community port Arch Linux ARM, not planned
+--- until someone asks).
+M.ARCHES = { deb = { "x86_64", "aarch64" }, rpm = { "x86_64", "aarch64" }, apk = { "x86_64", "aarch64" }, archlinux = { "x86_64" } }
+
+--- The name of an architecture in a deb (`Architecture:` and the file name).
+M.DEB_ARCH = { x86_64 = "amd64", aarch64 = "arm64" }
+
+--- Whether `format` is built for `arch` (`x86_64` or `aarch64`).
+---@param format string
+---@param arch string
+---@return boolean
+function M.supports(format, arch)
+  for _, a in ipairs(M.ARCHES[format] or {}) do
+    if a == arch then return true end
+  end
+  return false
+end
 
 --- What every format says about the package (the single source).
 M.METADATA = {
@@ -83,9 +102,10 @@ end
 
 --- The name of the file that `rpmbuild` writes (the version of the metadata, with its tilde).
 ---@param versions tools.PackageVersions
+---@param arch? string   `x86_64` (default) or `aarch64`
 ---@return string
-function M.rpmbuild_name(versions)
-  return ("hecate-%s-%s.x86_64.rpm"):format(versions.rpm_version, versions.rpm_release)
+function M.rpmbuild_name(versions, arch)
+  return ("hecate-%s-%s.%s.rpm"):format(versions.rpm_version, versions.rpm_release, arch or M.ARCH)
 end
 
 --- The name of the asset of `format` for a release. The file names of the deb and the rpm do not carry the tilde of their
@@ -93,12 +113,15 @@ end
 --- break the `.sha256` files; the version of the package is in its metadata, not in its file name.
 ---@param format string   deb, rpm, archlinux or apk
 ---@param versions tools.PackageVersions
+---@param arch? string   `x86_64` (default) or `aarch64` (not for the Arch package)
 ---@return string
-function M.asset_name(format, versions)
-  if format == "deb" then return ("hecate_%s%s-%s_amd64.deb"):format(versions.numeric, versions.prerelease, versions.revision) end
-  if format == "rpm" then return ("hecate-%s%s-%s.x86_64.rpm"):format(versions.numeric, versions.prerelease, versions.rpm_release) end
+function M.asset_name(format, versions, arch)
+  arch = arch or M.ARCH
+  if M.ARCHES[format] and not M.supports(format, arch) then error("linux_package: the " .. tostring(format) .. " package is x86_64 only, not " .. arch, 2) end
+  if format == "deb" then return ("hecate_%s%s-%s_%s.deb"):format(versions.numeric, versions.prerelease, versions.revision, M.DEB_ARCH[arch]) end
+  if format == "rpm" then return ("hecate-%s%s-%s.%s.rpm"):format(versions.numeric, versions.prerelease, versions.rpm_release, arch) end
   if format == "archlinux" then return ("hecate-%s-%s-x86_64.pkg.tar.zst"):format(versions.arch_version, versions.arch_release) end
-  if format == "apk" then return ("hecate-%s.x86_64.apk"):format(versions.apk) end
+  if format == "apk" then return ("hecate-%s.%s.apk"):format(versions.apk, arch) end
   error("linux_package: unknown format " .. tostring(format), 2)
 end
 
@@ -302,13 +325,14 @@ end
 --- The `control` file of the deb.
 ---@param versions tools.PackageVersions
 ---@param size integer   installed size in bytes
+---@param arch? string   `x86_64` (default) or `aarch64`
 ---@return string
-function M.deb_control(versions, size)
+function M.deb_control(versions, size, arch)
   local m = M.METADATA
   return table.concat({
     "Package: " .. m.name,
     "Version: " .. versions.deb,
-    "Architecture: amd64",
+    "Architecture: " .. M.DEB_ARCH[arch or M.ARCH],
     "Maintainer: " .. m.maintainer,
     "Installed-Size: " .. ((size + 1023) // 1024),
     "Depends: libc6 (>= " .. m.glibc .. ")",
@@ -334,6 +358,7 @@ end
 
 ---@class tools.PackageOptions
 ---@field scratch string   a directory for the scratch files (`.hecate/tmp`)
+---@field arch? string   `x86_64` (default) or `aarch64` (not for the Arch package)
 
 --- The bytes of the `.deb`: an `ar` archive of `debian-binary`, `control.tar.gz` and `data.tar.gz`.
 ---@param files tools.ArchiveEntry[]
@@ -344,7 +369,7 @@ end
 function M.deb(files, versions, options)
   local control_tar = archive.tar({
     { name = "./", dir = true, mode = 493, data = "" },
-    { name = "./control", data = M.deb_control(versions, installed_size(files)), mode = 420 },
+    { name = "./control", data = M.deb_control(versions, installed_size(files), options.arch), mode = 420 },
     { name = "./md5sums", data = M.deb_md5sums(files), mode = 420 },
   }, { owner = "root" })
   local data_tar = archive.tar(tree_entries(files, "./", true), { owner = "root" })
@@ -426,7 +451,7 @@ function M.rpm(files, versions, options)
   local spec = top .. "/hecate.spec"
   if staged and write(spec, M.rpm_spec(versions, files)) then
     local out, ok = util.capture(table.concat({
-      "SOURCE_DATE_EPOCH=" .. archive.MTIME, "rpmbuild -bb --quiet --target " .. M.ARCH,
+      "SOURCE_DATE_EPOCH=" .. archive.MTIME, "rpmbuild -bb --quiet --target " .. (options.arch or M.ARCH),
       "--define " .. util.quote("_topdir " .. top), "--define " .. util.quote("_rpmdir " .. top .. "/RPMS"),
       "--define " .. util.quote("hecate_staging " .. staging),
       "--define 'source_date_epoch_from_changelog 0' --define 'use_source_date_epoch_as_buildtime 1'",
@@ -434,8 +459,8 @@ function M.rpm(files, versions, options)
       util.quote(spec), "2>&1",
     }, " "))
     if ok then
-      result = read(("%s/RPMS/%s/%s"):format(top, M.ARCH, M.rpmbuild_name(versions)))
-      if not result then err = "rpmbuild did not write " .. M.rpmbuild_name(versions) .. ":\n" .. out end
+      result = read(("%s/RPMS/%s/%s"):format(top, options.arch or M.ARCH, M.rpmbuild_name(versions, options.arch)))
+      if not result then err = "rpmbuild did not write " .. M.rpmbuild_name(versions, options.arch) .. ":\n" .. out end
     else
       err = "rpmbuild failed:\n" .. out
     end
@@ -489,8 +514,9 @@ end
 ---@param versions tools.PackageVersions
 ---@param size integer   installed size in bytes
 ---@param datahash string   sha256 (hexadecimal) of the gzip stream of the data
+---@param arch? string   `x86_64` (default) or `aarch64`
 ---@return string
-function M.apk_pkginfo(versions, size, datahash)
+function M.apk_pkginfo(versions, size, datahash, arch)
   local m = M.METADATA
   return table.concat({
     "# Generated by tools/lib/linux_package.lua",
@@ -501,7 +527,7 @@ function M.apk_pkginfo(versions, size, datahash)
     "builddate = " .. archive.MTIME,
     "packager = " .. m.maintainer,
     "size = " .. size,
-    "arch = x86_64",
+    "arch = " .. (arch or M.ARCH),
     "origin = " .. m.name,
     "license = " .. m.license,
     "datahash = " .. datahash,
@@ -510,8 +536,8 @@ end
 
 --- The bytes of the `.apk` (Alpine package format 2, unsigned): two gzip streams one after the other, the control tar
 --- (`.PKGINFO`, without the end-of-archive blocks) and the data tar. `.PKGINFO` carries the sha256 of the data stream as
---- `datahash`; each regular file carries its SHA-1 as a pax record. Install with `apk add --allow-untrusted`: there is no
---- signature.
+--- `datahash`; each regular file carries its SHA-1 as a pax record. `apk_sign` adds the signature stream afterwards, so that
+--- the build needs no key.
 ---@param files tools.ArchiveEntry[]
 ---@param versions tools.PackageVersions
 ---@param options tools.PackageOptions
@@ -526,11 +552,63 @@ function M.apk(files, versions, options)
   end
   local data_gz, err = M.gzip(archive.tar(entries, { owner = "root" }), options.scratch)
   if not data_gz then return nil, err end
-  local info = M.apk_pkginfo(versions, installed_size(files), sha256.hex(data_gz))
+  local info = M.apk_pkginfo(versions, installed_size(files), sha256.hex(data_gz), options.arch)
   local control_gz
   control_gz, err = M.gzip(archive.tar({ { name = ".PKGINFO", data = info, mode = 420 } }, { owner = "root", trailer = false }), options.scratch)
   if not control_gz then return nil, err end
   return control_gz .. data_gz
+end
+
+--- Splits an unsigned `.apk` into its control stream and its data stream (two gzip members one after the other): the
+--- second member starts at the first gzip header after which the bytes before it are a complete gzip stream.
+---@param bytes string
+---@param scratch string
+---@return string? control
+---@return string|nil data_or_err
+function M.apk_streams(bytes, scratch)
+  if bytes:sub(1, 3) ~= "\31\139\8" then return nil, "not a gzip stream" end
+  local dir = util.make_temp_dir(scratch, "apk-streams")
+  if not dir then return nil, "cannot create a scratch directory under " .. scratch end
+  local start, split = 4, nil
+  while true do
+    local at = bytes:find("\31\139\8\0", start, true)
+    if not at then break end
+    local ok = write(dir .. "/prefix", bytes:sub(1, at - 1))
+    if ok and select(2, util.capture(("gzip -t %s"):format(util.quote(dir .. "/prefix")))) then split = at break end
+    start = at + 1
+  end
+  util.remove_tree(dir)
+  if not split then return nil, "no second gzip stream: not an unsigned apk" end
+  return bytes:sub(1, split - 1), bytes:sub(split)
+end
+
+--- Signs an unsigned `.apk` (Alpine package format 2): a gzip stream holding one tar entry `.SIGN.RSA256.<key name>`, the
+--- RSA-SHA256 signature of the control stream, goes in front of the control and data streams. `apk` verifies it with the
+--- public key installed as `/etc/apk/keys/<key name>`, so `<key name>` is the file name of that public key
+--- (`hecate-apk.rsa.pub`). Needs `openssl` and `gzip`.
+---@param bytes string   the unsigned package
+---@param key_path string   the RSA private key (PEM)
+---@param key_name string   the file name of the public key
+---@param options tools.PackageOptions
+---@return string? signed
+---@return string? err
+function M.apk_sign(bytes, key_path, key_name, options)
+  local control, rest = M.apk_streams(bytes, options.scratch)
+  if not control then return nil, rest end
+  local dir = util.make_temp_dir(options.scratch, "apk-sign")
+  if not dir then return nil, "cannot create a scratch directory under " .. options.scratch end
+  local signature, err
+  if write(dir .. "/control.tar.gz", control) then
+    local out, success = util.capture(("openssl dgst -sha256 -sign %s -out %s %s"):format(
+      util.quote(key_path), util.quote(dir .. "/sig"), util.quote(dir .. "/control.tar.gz")))
+    if success then signature = read(dir .. "/sig") else err = "openssl failed: " .. out end
+  end
+  util.remove_tree(dir)
+  if not signature then return nil, err or "cannot read the signature" end
+  local stream
+  stream, err = M.gzip(archive.tar({ { name = ".SIGN.RSA256." .. key_name, data = signature, mode = 420 } }, { owner = "root", trailer = false }), options.scratch)
+  if not stream then return nil, err end
+  return stream .. bytes
 end
 
 --- Writes the package of `format`.

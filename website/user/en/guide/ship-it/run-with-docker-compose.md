@@ -32,9 +32,9 @@ development the bookshelf has two services: your application, and a viewer for i
 
 Hecate publishes two images, and each does one job.
 
-- **`hecate/build`** holds the `hecate` executable and a C toolchain (compilers, CMake, git). It builds. Some
+- **`hecateframework/build`** holds the `hecate` executable and a C toolchain (compilers, CMake, git). It builds. Some
   dependencies of a project contain C code, and `hecate install` compiles them here.
-- **`hecate/runtime`** holds the `hecate` executable and the system CA certificates (the trust store that TLS clients
+- **`hecateframework/runtime`** holds the `hecate` executable and the system CA certificates (the trust store that TLS clients
   need), and runs as a user without privileges. It has no compiler, so it is small, and an attacker who enters it finds
   no tools. It runs.
 
@@ -47,8 +47,8 @@ then starts again from the runtime image and copies the result in. Only the last
 
 ```mermaid
 flowchart TD
-    B["hecate/build<br/>executable + compiler"] -->|"hecate install --frozen"| T["your project<br/>+ lua_modules"]
-    T -->|"copied into"| R["hecate/runtime<br/>executable only"]
+    B["hecateframework/build<br/>executable + compiler"] -->|"hecate install --frozen"| T["your project<br/>+ lua_modules"]
+    T -->|"copied into"| R["hecateframework/runtime<br/>executable only"]
     R --> I["your image<br/>registry.example.com/bookshelf"]
     I --> C["container"]
 ```
@@ -79,7 +79,7 @@ replace `<version>`:
 #   http://localhost:8080/   the application
 services:
   app:
-    image: hecate/build:<version>-lua5.5-debian
+    image: hecateframework/build:<version>-lua5.5-debian
     working_dir: /app
     volumes:
       - .:/app
@@ -143,7 +143,7 @@ so the install is redone only when the lock file changes. This is `Dockerfile.de
 # The development image: the dependencies are installed in a layer, and the
 # source is mounted over it by compose.dev-layers.yaml. Replace <version>
 # with a published Hecate version.
-FROM hecate/build:<version>-lua5.5-debian
+FROM hecateframework/build:<version>-lua5.5-debian
 WORKDIR /app
 # The manifest and the lockfile alone: this layer is rebuilt only when they
 # change.
@@ -213,7 +213,7 @@ and the server runs it. This is the `Dockerfile` of the project:
 
 # Stage 1: the build image has a C toolchain, so that `hecate install` can
 # compile the rocks that need it.
-FROM hecate/build:<version>-lua5.5-debian AS build
+FROM hecateframework/build:<version>-lua5.5-debian AS build
 WORKDIR /app
 COPY --chown=hecate . .
 # Exactly what hecate.lock records, nothing newer.
@@ -221,7 +221,7 @@ RUN hecate install --frozen
 
 # Stage 2: the runtime image has the `hecate` executable and the CA
 # certificates, and no compiler. It runs as the user `hecate`, not as root.
-FROM hecate/runtime:<version>-lua5.5-debian
+FROM hecateframework/runtime:<version>-lua5.5-debian
 COPY --from=build --chown=hecate /app /app
 # Inside a container the application listens on every interface; the
 # platform decides who reaches the port.
@@ -248,7 +248,7 @@ that holds the settings of this deployment, and replace the image with yours:
 
 <!-- example: docker/compose/compose.prod.yaml -->
 ```yaml
-# Production: the application image that you build `FROM hecate/runtime` (two stages, see the guide), run read-only as the
+# Production: the application image that you build `FROM hecateframework/runtime` (two stages, see the guide), run read-only as the
 # non-root user of the image, with no compiler, no viewer and no source mounted. Secrets and the deployment's settings come
 # from a file outside the repository. TLS and the public port belong to the platform's reverse proxy or load balancer.
 # Replace the image with yours, pinned by tag or digest. Guide: website/user/en/guide/ship-it/run-with-docker-compose.md
