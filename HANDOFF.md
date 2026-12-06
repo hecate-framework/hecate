@@ -3,21 +3,22 @@
 
 - roadmap_item: Third-party dependencies page of the documentation website (owner request of 2026-12-05)
 - status: in-progress
-- lock_until: 2026-12-06T15:34:44Z
-- last_update: 2026-12-06T14:04:44Z
+- lock_until: 2026-12-06T16:00:45Z
+- last_update: 2026-12-06T14:30:45Z
 
 ## Done
 
 - Claimed the item (branch and draft pull request 264).
 - Task `gen-third-party-page` (tools/lib/third_party.lua, tools/tasks/gen_third_party_page.lua, tools/tests/third_party_test.lua), English page `website/maintainer/en/third-party-dependencies.md` generated and committed, `--check` added to the `gen-* --check` loop of ci.yml, catalogue (automation.md), CHANGELOG and OUTLINE updated. Merged main (it had moved on: pull request 255 merged).
+- French page `website/maintainer/fr/third-party-dependencies.md` translated and stamped; main merged again (pull request 266: luv is back in the rockspec) and the page regenerated with luv.
 
 ## Next steps
 
-1. French translation of the page with `translator-fr`, then `check-translations --stamp`.
-2. Decide with the owner: rocks table is empty (no third-party Lua rock is declared; luv is not in the rockspecs, see doubts).
-3. Reviewers (`terminology-reviewer`, `docs-writer`), tick the roadmap item, delete HANDOFF.md, ready for review once CI is green on three platforms.
+1. Reviewers (`terminology-reviewer`, `docs-writer`), tick the roadmap item, delete HANDOFF.md, ready for review once CI is green on three platforms.
 
 ## Decisions taken (and where they are recorded)
+
+- Known consequence: the French page carries the hash of the whole English page, so a change of the generated English page (a crate version) fails `check-translations` until the French page is re-stamped. Cheapest remedy if it hurts: have `gen-third-party-page` write the French page too.
 
 - The page is committed (not git-ignored) so that a stale page fails `--check` and the translation has a stable source; in the maintainer tree (work on Hecate itself).
 
