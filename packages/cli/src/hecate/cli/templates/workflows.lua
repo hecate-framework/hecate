@@ -1,5 +1,5 @@
 -- The workflow templates of `hecate generate workflow` and `hecate new --ci github` (cli-and-packaging.md, "Generated
--- workflows"). `ci`, `contract` and `docs-pages` exist; `release` is still to do. A workflow calls only `hecate` commands, installs the executable with the setup
+-- workflows"). `ci`, `contract`, `docs-pages` and `release` exist. A workflow calls only `hecate` commands, installs the executable with the setup
 -- action of the project and pins every third-party action by commit SHA (the tag in a comment).
 global <const> require, table, ipairs, type, error, tostring
 

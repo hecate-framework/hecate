@@ -4,8 +4,8 @@
 - roadmap_item: `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates; regenerate the monorepo website.yml with it (docs/roadmap.md, Phase 3)
 - status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T19:58:33Z
-- last_update: 2026-12-06T18:28:33Z
+- lock_until: 2026-12-06T20:01:31Z
+- last_update: 2026-12-06T18:31:31Z
 
 ## Done
 
@@ -14,10 +14,12 @@
 
 - Fixed markdownlint MD056: OQ-158 row lacked its Blocks cell.
 
+- Security review of `release`: no must-fix; fixed stale headers. Open minors (tag glob `**`, no tag/version check, no attestation, no concurrency group) recorded below.
+
 ## Next steps
 
 1. Wait for CI on the three platforms (also validates `check-workflows` on the generated file).
-2. Reviewers: `api-reviewer`, `security-reviewer`, `cross-platform-reviewer` on the `release` kind.
+2. Decide the minors of the security review: narrow the tag trigger, note provenance gap in OQ-158.
 3. Monorepo `website.yml`: it has custom steps (wasm, download page), so assess whether `generate workflow docs-pages` can replace it; if not, record why in the roadmap and tick.
 4. Then tick the roadmap item, delete HANDOFF.md, ready for review.
 
