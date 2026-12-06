@@ -563,12 +563,15 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       delete the private copies; `configuration.md` and ADR 0009 point to it. Before `0.1.0`: a public module of `core`
       is frozen with the API.
       **Delivered:** `hecate.core.sandbox` (`run`, `INSTRUCTIONS`, `KILOBYTES`), the private copies deleted, `config` runs its files under it. ADR 0009 stays Accepted and names the module in its Decision (amended in place, with the owner's permission, 2026-12-03); `configuration.md` and the READMEs point to it too.
-- [ ] `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (owner instruction, 2026-11-25):
+- [x] `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (owner instruction, 2026-11-25):
       a `tools/` task that validates the workflow files (`actionlint`, or the equivalent offered by the CI platform) over
       the files that `hecate generate workflow` writes and over `packages/actions/setup/action.yml`, run in CI (OQ-149 (5)); the
       French pages that the pages of the `cli` item link to and that exist in English only (`configure-an-application`,
       `serve-and-export-the-contract`, `multi-process-deployment`, `before-going-to-production`, `theme-tokens`,
       `reference/configuration-keys`): translate them, then replace the plain text of the French `cli` pages by links.
+      Delivered in pull request 251: the task `check-workflows` (actionlint, run in CI) and the French pages (the website rewrite of
+      pull request 240 brought its own French guide, which replaced the five pages and the plain-text links). Remaining: the next
+      paragraph.
       Also (owner, 2026-12-01, OQ-153): `hecate install` compiles the rocks that need it (for example `luv`, a source rock
       built with CMake): the executable carries the Lua headers and the libraries it needs and a C toolchain is the only
       prerequisite; verify it on the three platforms (ADR 0029 left it unchecked) and give a clear error naming the missing

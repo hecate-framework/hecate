@@ -93,6 +93,35 @@ function T:test_a_failed_install_reports_what_luarocks_said()
   self:assert_true(tostring((err --[[@as hecate.core.Error]]).message):find("no results matching query", 1, true) ~= nil)
 end
 
+function T:test_a_missing_c_compiler_is_named_with_the_way_to_install_one()
+  local cases = {
+    "Error: Failed installing dependency: luv\nbuild failed: cmake: command not found",
+    "gcc: command not found\nError: Build error: Failed compiling object src/luv.c",
+    "'cc' is not recognized as an internal or external command",
+    "CMake Error: CMAKE_C_COMPILER not set, after EnableLanguage",
+    "No CMAKE_C_COMPILER could be found.",
+    "Error: Could not find a C compiler (cl.exe)",
+  }
+  for _, stderr in ipairs(cases) do
+    local runner = fake(function(args)
+      if args[3] == "install" then return { code = 1, stdout = "", stderr = stderr } end
+      return { code = 0, stdout = "", stderr = "" }
+    end)
+    local err = self:assert_error(function() new(runner):install_dependencies("r", { "luv" }) end) --[[@as hecate.core.Error]]
+    local message = tostring(err.message)
+    self:assert_true(message:find("needs a C compiler", 1, true) ~= nil, message)
+    self:assert_true(message:find("luv", 1, true) ~= nil, message)
+    self:assert_true(message:find(stderr, 1, true) ~= nil, "keeps what luarocks said")
+    self:assert_true(err.context.compiler_missing == true)
+  end
+  local plain = fake(function(args)
+    if args[3] == "install" then return { code = 1, stdout = "", stderr = "Error: no results matching query" } end
+    return { code = 0, stdout = "", stderr = "" }
+  end)
+  local err = self:assert_error(function() new(plain):install_dependencies("r", { "ghost" }) end) --[[@as hecate.core.Error]]
+  self:assert_true(tostring(err.message):find("C compiler", 1, true) == nil)
+end
+
 function T:test_pin_runs_in_the_work_directory_and_a_failure_is_an_error()
   local runner, calls = fake(function() return { code = 0, stdout = "", stderr = "" } end)
   new(runner):pin(".hecate/project.rockspec", ".hecate")
