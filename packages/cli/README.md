@@ -26,7 +26,7 @@
 - LuaRocks orchestration with isolated configuration
 - toolchain installation per platform
 - project templates
-- workflow generation (`hecate generate workflow ci|contract|docs-pages|release`), including publication of the documentation to GitHub Pages
+- workflow generation (`hecate generate workflow ci|contract|docs-pages|release`; release drafts a GitHub Release with the archives), including publication of the documentation to GitHub Pages
 - `--json` output for every command
 
 ## Non-goals

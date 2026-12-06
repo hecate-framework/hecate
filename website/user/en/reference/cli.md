@@ -111,10 +111,10 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   viewer; `prod` runs an image that you build `FROM hecateframework/runtime`. It keeps an existing file unless `--force`, which
   prints the unified diff first (`unchanged`, nothing rewritten, when equal). See
   [Run with Docker Compose](../guide/ship-it/run-with-docker-compose.md).
-- **`hecate generate workflow <ci|contract|docs-pages> [--provider github] [--doc] [--output <file>] [--force]`** writes a
+- **`hecate generate workflow <ci|contract|docs-pages|release> [--provider github] [--doc] [--output <file>] [--force]`** writes a
   workflow of the project, `.github/workflows/<kind>.yml` by default (`docs.yml` for `docs-pages`). It keeps an existing
   file unless `--force`, which prints the unified diff of the existing and the new file, then overwrites (identical
-  content: `unchanged`, nothing rewritten; with `--json` the diff is the `diff` field). The three kinds:
+  content: `unchanged`, nothing rewritten; with `--json` the diff is the `diff` field). The four kinds:
   - `ci` runs on every push and pull request, on Linux, macOS and Windows: checkout, the setup action of hecate
     (`hecate-framework/hecate-actions/setup`, `version` in the form `X.Y.Z-R`, for example `0.4.0-1`, or `0.4.2rc1-1` for
     a pre-release), `hecate install --frozen`, `hecate test`, then `hecate contract export` and `hecate contract lint`
@@ -126,8 +126,11 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
     publishes `docs/dist` to GitHub Pages. Set the source of Pages to "GitHub Actions"; the site has relative links, so
     it needs no base path.
 
-  The `release` kind of the specification is not implemented yet. See
-  [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
+  - `release` runs when a tag is pushed: on Linux, macOS and Windows it runs `hecate install --frozen`, `hecate test` and
+    `hecate package`, then a last job creates a **draft** GitHub Release holding every archive and its `.sha256`, which you
+    review and publish. It publishes no rock to a registry (there is no `hecate publish` yet).
+
+  See [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
 
 ## The manifest
 

@@ -2,23 +2,26 @@
 # Handoff
 
 - roadmap_item: `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates; regenerate the monorepo website.yml with it (docs/roadmap.md, Phase 3)
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T15:57:09Z
-- last_update: 2026-12-06T14:27:09Z
+- lock_until: 2026-12-06T16:01:20Z
+- last_update: 2026-12-06T14:31:20Z
 
 ## Done
 
-- Claimed the item (branch and draft pull request).
+- Claimed the item (branch and draft pull request 267).
+- `release` kind: tests first, template, command, docs (architecture, reference cli.md, README), CHANGELOG, OQ-158 (issue 268). Typecheck, lint and check-workflows pass locally. Local note: `test cli` shows 5 environment failures (digest rock, json native not built), not related.
 
 ## Next steps
 
-1. Tests first, then the `release` kind in `templates/workflows.lua` and `generate_workflow.lua` (tag push, matrix build, `hecate package`, draft GitHub Release with archives and `.sha256`).
-2. Record OQ: the spec says `release` = package and publish rocks, but `hecate publish` does not exist; conservative default = release archive only.
-3. Docs (cli-and-packaging.md, README, website how-to), CHANGELOG, roadmap, review with `api-reviewer`/`security-reviewer`.
-4. The monorepo `website.yml` has custom steps (wasm, download page); assess whether it can be regenerated, else record why.
+1. Wait for CI on the three platforms (also validates `check-workflows` on the generated file).
+2. Reviewers: `api-reviewer`, `security-reviewer`, `cross-platform-reviewer` on the `release` kind.
+3. Monorepo `website.yml`: it has custom steps (wasm, download page), so assess whether `generate workflow docs-pages` can replace it; if not, record why in the roadmap and tick.
+4. Then tick the roadmap item, delete HANDOFF.md, ready for review.
 
 ## Decisions taken (and where they are recorded)
+
+- `release` = archives plus draft GitHub Release only; rock publication deferred (OQ-158).
 
 ## Doubts and questions for the owner
 

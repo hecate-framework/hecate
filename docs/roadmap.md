@@ -496,7 +496,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `THIRD_PARTY_NOTICES`. The data comes from files that already exist or are generated (the SBOM of `release sbom`, the
       licence pages, `deny.toml`), never typed by hand, and a check fails when the page is stale. English source and French
       translation; for Hecate's own site only, not a feature of `hecate.doc` for user projects.
-- [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
+- [ ] `hecate generate workflow` (ci, contract, docs-pages, release done; the `release` kind drafts a GitHub Release with the archives, no rock publication until `hecate publish`, OQ-158) and its templates;
       regenerate the monorepo's `website.yml` with it.
 - [x] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
