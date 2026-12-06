@@ -18,7 +18,7 @@
 -- What is produced, deterministically (a function of the ref, the org and the engine-independent split only):
 --   1. the history of `packages/<name>` rewritten at the root (what the engine does: author, committer and dates are kept);
 --   2. one more commit on top whose tree adds the files of `.github/mirror-template/` of the ref (its own `README.md`
---      excepted) with `{{package}}`, `{{rock}}` and `{{org}}` substituted, author and committer `Hecate Mirror`, and
+--      excepted) with `{{package}}`, `{{rock}}` and `{{org}}` substituted, author and committer `hecate-mirrors[bot]`, and
 --      the date of the split tip. The mirror's tip is that commit, so a mirror's `main` moves by a forced push (the
 --      parent of the tip changes at every new split); the tags are never moved: a tag that exists in the mirror at another
 --      commit is a failure, except for `unicode-data`, whose tag (the Unicode version) is kept as it is.
@@ -34,7 +34,8 @@ local M = {
 local windows = util.is_windows()
 
 M.DEFAULT_ORG = "hecate-framework"
-M.MIRROR_IDENTITY = { name = "Hecate Mirror", email = "mirror@hecate-framework.invalid" }
+-- The GitHub App that pushes the mirrors: its noreply address makes GitHub show the icon of the App next to the commit.
+M.MIRROR_IDENTITY = { name = "hecate-mirrors[bot]", email = "364794788+hecate-mirrors[bot]@users.noreply.github.com" }
 M.TEMPLATE_DIR = ".github/mirror-template"
 M.UNICODE_PACKAGE = "unicode-data"
 
