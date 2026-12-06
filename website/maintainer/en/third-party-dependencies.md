@@ -15,7 +15,9 @@ and `THIRD_PARTY_NOTICES`. A check fails when it is out of date. hecate itself i
 
 ## Lua rocks
 
-The 31 rocks of hecate depend on Lua 5.5 and on each other only; none requires a Lua rock of a third party.
+| Rock | Required by | Constraint |
+|---|---|---|
+| `luv` | `hecate-reactor` | `>= 1.53.0, < 1.54` |
 
 ## Vendored C libraries
 
