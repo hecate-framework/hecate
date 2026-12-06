@@ -131,4 +131,37 @@ function T:test_untrusted_text_in_names_versions_and_sources_is_refused()
   end
 end
 
+--- A small deterministic generator (a linear congruential sequence): the same locks on every run and platform.
+local function sequence(seed)
+  local state = seed
+  return function(n) state = (state * 1103515245 + 12345) % 2147483648; return state % n + 1 end
+end
+
+function T:test_generated_locks_round_trip_and_serialise_identically()
+  local words = { "core", "kernel", "luv", "http-x", "a.b", "z_9", "A1", "lua-cjson" }
+  for seed = 1, 60 do
+    local pick = sequence(seed)
+    local lock = { format = 1, lua = "5.5." .. pick(9), luarocks = "3." .. pick(20) .. ".0", rocks = {} }
+    local names = {}
+    for index = 1, pick(6) do
+      local name = words[pick(#words)] .. "-" .. index
+      names[#names + 1] = name
+      local dependencies = {}
+      for earlier = 1, index - 1 do
+        if pick(2) == 1 then dependencies[#dependencies + 1] = names[earlier] end
+      end
+      lock.rocks[name] = rock({ version = pick(9) .. "." .. pick(9) .. "-" .. pick(3), dependencies = dependencies,
+        development = pick(2) == 1, native = pick(2) == 1, checksum_of = pick(2) == 1 and "files" or "rockspec",
+        sha256 = string.rep(("0123456789abcdef"):sub(pick(16), pick(16)) == "" and "a" or "b", 64) })
+    end
+    local text = lockfile.serialize(lock)
+    local back = lockfile.parse(text)
+    self:assert_equal(text, lockfile.serialize(back), "seed " .. seed)
+    for name, value in pairs(lock.rocks) do
+      self:assert_equal(value.version, back.rocks[name].version, "seed " .. seed)
+      self:assert_equal(#value.dependencies, #back.rocks[name].dependencies, "seed " .. seed)
+    end
+  end
+end
+
 return T
