@@ -34,6 +34,7 @@ return {
         else
           local deps = { '"lua >= 5.5, < 5.6"' }
           for _, dep in ipairs(rockspec.readme_dependencies(row)) do deps[#deps + 1] = rockspec.dependency_string(dep) end
+          for _, dep in ipairs(rockspec.external_dependencies(name)) do deps[#deps + 1] = ('"%s"'):format(dep) end
           local files = {}
           local prefix = pkgs .. "/" .. name .. "/"
           for _, f in ipairs(util.walk(prefix .. "src", ".lua")) do files[#files + 1] = (f:gsub("\\", "/"):sub(#prefix + 1)) end
