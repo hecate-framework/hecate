@@ -129,6 +129,31 @@ end
 ---@return string
 function M.license(name) return M.exempt[name] and M.exempt[name].license or "MIT" end
 
+--- Dependencies on rocks that are not ours, by package. The README "Depends on" cell only names `hecate-*` rocks, so
+--- `gen-rockspecs` takes these from here and `check-rockspecs` fails when a rockspec lacks one. `luv` is a runtime
+--- dependency of the reactor (ADR 0002, OQ-153); without it a published `hecate-reactor` installs and fails at
+--- `require "luv"`.
+---@type table<string, string[]>
+M.external = { reactor = { "luv >= 1.53.0, < 1.54" } }
+
+--- The external dependency strings of a package (`M.external`).
+---@param name string
+---@return string[]
+function M.external_dependencies(name) return M.external[name] or {} end
+
+--- The external dependencies of a package that a rockspec text does not declare.
+---@param name string
+---@param text string
+---@return string[]
+function M.missing_external(name, text)
+  local block = text:match("\ndependencies%s*=%s*(%b{})") or ""
+  local missing = {}
+  for _, dependency in ipairs(M.external_dependencies(name)) do
+    if not block:find('"' .. dependency .. '"', 1, true) then missing[#missing + 1] = dependency end
+  end
+  return missing
+end
+
 --- The dependencies of a package from the "Depends on" cell of its README: `{ name, minimum? }`. A dependency
 --- written `[`unicode-data`](../unicode-data) (>= 18.0.0)` carries a minimum version.
 ---@param cell string

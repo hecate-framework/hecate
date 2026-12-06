@@ -40,6 +40,9 @@ return {
         if license ~= rockspec.license(name) then
           problems[#problems + 1] = ("%s: license is %s, expected %s"):format(rock, tostring(license), rockspec.license(name))
         end
+        for _, dependency in ipairs(rockspec.missing_external(name, text)) do
+          problems[#problems + 1] = ("%s: dependency \"%s\" is missing (run gen-rockspecs; see rockspec.external)"):format(rock, dependency)
+        end
         for dep in text:gmatch('"(hecate[%w-]*)[^"]*"') do
           if not known[dep] then problems[#problems + 1] = ("%s: unknown dependency %s"):format(rock, dep) end
         end
