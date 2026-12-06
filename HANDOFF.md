@@ -5,10 +5,12 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - owner: session `01Mdjhq5UAXbGzzb5ZR5zTra`, the owner asked (2026-12-06) to lock this pull request for this run: no other relay run continues it.
-- lock_until: 2026-12-06T23:49:07Z
-- last_update: 2026-12-06T22:19:07Z
+- lock_until: 2026-12-06T23:59:50Z
+- last_update: 2026-12-06T22:29:50Z
 
 ## Done
+
+- End to end test of `test`, `doctor`, `contract`, `generate systemd` in a directory with a space and non-ASCII characters (space only on Windows: the test's own Lua cannot name the directory; the bundle test covers non-ASCII there).
 
 - Native rock check: `checksum_of = "portable_files"` (rockspec + Lua modules and scripts of a native rock, compiled libraries excluded), additive in the lock format; tests first. Compiled libraries stay uncovered (recorded in the known limitations).
 
@@ -36,8 +38,7 @@
 
 ## Next steps
 
-1. The end to end tests left: other commands in directories with a space and non-ASCII characters.
-2. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
+1. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
 
 ## Decisions taken (and where they are recorded)
 
