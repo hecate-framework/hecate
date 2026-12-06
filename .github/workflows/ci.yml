@@ -62,16 +62,15 @@ jobs:
             base="${{ github.event.before }}"
             git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
           fi
-          packages=$(lua tools/run.lua affected --base "$base" | tr '\n' ' ' | sed 's/ *$//')
-          echo "affected: ${packages:-none}"
+          list=$(lua tools/run.lua affected --base "$base")
+          echo "affected: $(echo "$list" | tr '\n' ' ' | sed 's/ *$//')"
           # The end-to-end tests of the executable (tools/tests/cli_e2e_test.lua) create a project, serve it and generate
           # its declarations: they run the native modules of http and doc, which a change to cli alone would not build
           # (the dependency graph has no edge from cli to them). `doc` is therefore affected whenever `cli` is, and the
           # http native module is built as well (below).
-          case " $packages " in
-            *" cli "*) case " $packages " in *" doc "*) ;; *) packages="$packages doc" ;; esac ;;
-          esac
-          packages=$(echo $packages)
+          if grep -qx cli <<<"$list" && ! grep -qx doc <<<"$list"; then list="$list"$'\n'doc; fi
+          packages=$(echo "$list" | tr '\n' ' ' | sed 's/ *$//')
+          echo "packages: ${packages:-none}"
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           # hecate.json has no pure-Lua fallback (OQ-53): its native modules are built whenever json, or a package that
           # depends on it, is affected.
