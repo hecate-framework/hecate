@@ -43,6 +43,17 @@ function T:test_the_unit_runs_serve_in_the_project_and_reloads_on_sighup()
   self:assert_true(out:find("User=", 1, true) == nil)
 end
 
+function T:test_the_unit_restricts_what_the_service_can_change_on_the_host()
+  local _, out = run({ "generate", "systemd" })
+  for _, line in ipairs({ "NoNewPrivileges=true", "PrivateTmp=true", "RestrictSUIDSGID=true", "LockPersonality=true",
+    "ProtectKernelTunables=true", "ProtectControlGroups=true" }) do
+    self:assert_true(out:find(line, 1, true) ~= nil, line .. "\n" .. out)
+  end
+  -- The service may write inside its working directory: no ProtectSystem=strict or ProtectHome here.
+  self:assert_true(out:find("ProtectSystem=", 1, true) == nil)
+  self:assert_true(out:find("ProtectHome=", 1, true) == nil)
+end
+
 function T:test_user_workers_and_executable_are_written()
   local _, out = run({ "generate", "systemd", "--user=hecate", "--workers=4", "--executable=/opt/hecate/bin/hecate" })
   self:assert_true(out:find("User=hecate", 1, true) ~= nil, out)

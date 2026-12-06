@@ -66,7 +66,8 @@ local function unit_text(options)
   }
   if options.user then lines[#lines + 1] = "User=" .. options.user end
   if options.environment_file then lines[#lines + 1] = "EnvironmentFile=" .. path_value(options.environment_file) end
-  for _, line in ipairs({ "NoNewPrivileges=true", "PrivateTmp=true", "", "[Install]", "WantedBy=multi-user.target", "" }) do
+  for _, line in ipairs({ "NoNewPrivileges=true", "PrivateTmp=true", "RestrictSUIDSGID=true", "LockPersonality=true",
+    "ProtectKernelTunables=true", "ProtectControlGroups=true", "", "[Install]", "WantedBy=multi-user.target", "" }) do
     lines[#lines + 1] = line
   end
   return table.concat(lines, "\n")

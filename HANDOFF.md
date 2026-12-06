@@ -4,10 +4,12 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T20:57:40Z
-- last_update: 2026-12-06T19:27:40Z
+- lock_until: 2026-12-06T21:36:16Z
+- last_update: 2026-12-06T20:06:16Z
 
 ## Done
+
+- Step 5: `generate systemd` adds RestrictSUIDSGID, LockPersonality, ProtectKernelTunables, ProtectControlGroups; ProtectSystem/ProtectHome deliberately left out (the service writes in its directory), tests first.
 
 - Step 4: `hecate package` leaves secret-looking files of `config/` out (`--exclude` patterns; checked with real tar), tests first.
 
@@ -19,7 +21,7 @@
 
 ## Next steps
 
-1. The native rock check, systemd options.
+1. The native rock check.
 2. Then the end to end tests (real `git show`, `hecate package`, spaces and non-ASCII directories), the CI strictness of `cli_bundle_test`.
 3. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
 
