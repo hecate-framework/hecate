@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- test(cli): negative cases and reproducible property tests for `constraint` (order, operators, malformed and odd text) and `manifest_edit` (set and remove round trip, hostile names and constraints, text that is not a manifest).
 - feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
 - fix(tools): `needs` counts the packages that the end-to-end tests of `cli` run (`kernel`, `http`, `doc`, `test`, `openapi`, `migration`), and the documentation native module of `ci.yml` is built when `needs doc` says so: a pull request that changes only `cli` no longer fails `cli_e2e_test` for missing native modules
 - test(cli): the tests of `serve.lua` run on the virtual clock of the reactor instead of real sleeps, so the order of events no longer depends on the load of a runner

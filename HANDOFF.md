@@ -4,17 +4,17 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T17:11:23Z
-- last_update: 2026-12-06T15:41:23Z
+- lock_until: 2026-12-06T17:18:09Z
+- last_update: 2026-12-06T15:48:09Z
 
 ## Done
 
-- Claimed the item (branch and draft pull request).
+- Claimed the item (branch and draft pull request 269).
+- Step 1: negative cases and reproducible property tests of `constraint` (order antisymmetric and transitive, operators partition the versions, odd text) and `manifest_edit` (set then remove round trip, hostile names, non-manifest text).
 
 ## Next steps
 
-1. Split the item into steps of about 30 minutes, starting with the pure Lua ones: negative cases and property tests of
-   `constraint` and `manifest_edit`, symlink-aware `inside_project`, `--` before script paths, `git show --end-of-options`.
+1. Pure Lua steps left: `--` before script paths, `git show --end-of-options`.
 2. Then the stricter lock and rockspec parsing, the native rock check, `hecate package` `config/`, systemd options.
 3. Then the end to end tests (real `git show`, `hecate package`, spaces and non-ASCII directories), the CI strictness of `cli_bundle_test`.
 4. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
@@ -22,6 +22,8 @@
 ## Decisions taken (and where they are recorded)
 
 ## Doubts and questions for the owner
+
+- Symlink-aware `inside_project` needs `reactor.fs.realpath` (luv `fs_realpath`; `hecate.reactor` has none and `cli` may not use luv directly). It is a change in another package, so it is NOT done here (package rule). Proposal: add `fs.realpath` to `hecate.reactor` (a small, tested addition, tried and reverted in this run), then use it in `hecate run`. Owner: allow this cross-package change, or accept the limit.
 
 ## Commands to re-run
 
