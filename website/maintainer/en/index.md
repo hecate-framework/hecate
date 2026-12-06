@@ -54,10 +54,11 @@ here, edit the source in `docs/`.
 - **The reviews** ([reviews](reviews/index.md), from `docs/reviews/`) are the reports of the phase gates and of the
   package reviews, with the disposition of each finding.
 
-Two pages are written by hand:
+Three pages are not copied from `docs/`:
 
 - [Architecture and layers](explanation/architecture-and-layers.md), the overview above.
 - [Measure performance](how-to/measure-performance.md): how the benchmarks are run, read and compared with a base.
+- [Third-party dependencies](third-party-dependencies.md): what hecate uses that it did not write, with the version and licence of each item. It is generated from the rockspecs and licence files.
 
 ## How to start contributing
 
@@ -69,7 +70,7 @@ documents it points to.
    non-negotiable rules and the definition of done. The glossary is the mandatory vocabulary: hecate says `future`
    and not `promise`, `fork` and `join` and not `spawn` and `all`.
 2. **Respect the rules.** The code is Lua 5.5 only, with no implicit global, and English everywhere in the repository.
-   A package depends only on packages of a lower layer. No third-party dependency is added without an ADR. Every
+   A package depends only on packages of a lower layer. No third-party dependency is added without an ADR (see the [list](third-party-dependencies.md)). Every
    public API carries LuaLS annotations, which feed the generated reference.
 3. **Pick one item.** Take the next unchecked item of the roadmap, or the one you were given. Read its specification,
    the README of the package and the ADRs they cite. If the item needs a decision that is missing, record it first:

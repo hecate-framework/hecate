@@ -490,7 +490,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       look before any real release exists; then the real data source. Depends on the release automation item (asset
       names, grouped release notes) and on the install guide; French version with the website translation tooling.
       **Delivered (pull request #265):** the task `gen-download-page` (`tools/lib/download_page.lua`, `website/download/`) writes `download/<locale>/index.html` (English and French) next to the user site, with the theme of `hecate.doc`; Linux, macOS and Windows tabs, a Linux distribution choice (other = archive), the recommendation by a small script (the page is complete without it), the checksums from the `digest` of the release assets; `--from-github` in `website.yml`, `--fixture` for the preview; "Download" entry in `top_links`. A page built by this task is not a Markdown page of `hecate.doc` (safe mode drops scripts), so it is not part of the search index or the navigation tree.
-- [ ] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
+- [x] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
       release automation): a generated page of the Hecate website that lists every dependency used by the framework, with its
       version and its licence: the Lua rocks that the packages depend on, the Rust crates compiled into the native modules
       (`packages/*/native/LICENSES-rust.md`, `gen-rust-licences`), the vendored C libraries, and the tooling and fonts of
