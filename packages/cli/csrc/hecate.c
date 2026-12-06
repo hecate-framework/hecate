@@ -131,7 +131,7 @@ static void install_searcher(lua_State *L, int first) {
  * resolved it); a bare name (`hecate`) was found by the shell through the PATH, so it is searched there, never in the
  * working directory. Symbolic links and `..` are resolved. */
 static int resolve_argv0(char *buffer, size_t size, const char *argv0) {
-  if (!argv0 || !*argv0) return 0;
+  if (!argv0 || !*argv0 || size < PATH_MAX) return 0; /* `realpath` writes up to PATH_MAX bytes */
   if (strchr(argv0, '/')) return realpath(argv0, buffer) != NULL;
   const char *path = getenv("PATH");
   if (!path) return 0;
@@ -148,7 +148,6 @@ static int resolve_argv0(char *buffer, size_t size, const char *argv0) {
     if (!end) break;
     path = end + 1;
   }
-  (void)size;
   return 0;
 }
 #endif

@@ -1,0 +1,8 @@
+.git
+.hecate
+tests
+tour
+docs/dist
+*.tar.gz
+.env
+.env.*

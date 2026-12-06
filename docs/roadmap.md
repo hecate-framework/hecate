@@ -242,7 +242,7 @@ concurrency test suite passes; benchmark baseline recorded.
 - [x] Documentation: a how-to page "Before going to production" (`website/user/en/how-to/`), a checklist of what to verify before an
       application is deployed: log severity, no secrets in error messages (the logger redacts field names, not free text), what the
       default logger and the access log record (query strings), `logging.redact`, secrets declared in `secrets`, limits, development
-      mode off. Written after the `kernel` item so that it names its real configuration keys. Delivered: [`website/user/en/how-to/before-going-to-production.md`](../website/user/en/how-to/before-going-to-production.md), reviewed against the code by `security-reviewer` and `dx-reviewer`; English only for now (`website/user/fr/how-to` does not yet mirror every page).
+      mode off. Written after the `kernel` item so that it names its real configuration keys. Delivered: [`website/user/en/guide/make-it-serious/before-going-to-production.md`](../website/user/en/guide/make-it-serious/before-going-to-production.md), reviewed against the code by `security-reviewer` and `dx-reviewer`; English only for now (`website/user/fr/how-to` does not yet mirror every page).
 
 - [x] Examples: comment width and output placement (owner request, 2026-11-12). A task `check-examples` (run by the
       `docs-checks` and static-check jobs of `ci.yml`) fails on a line longer than 80 characters that holds a comment
@@ -302,7 +302,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       below 500 (content over the limit, for example) is logged at `warning`. Make the two consistent: log these answers through the same logger,
       with the method, the path without the query and the violation codes, never the values (OQ-111, safe content).
       Choose the severity in line with the guard, test it first, and update
-      `website/user/en/how-to/map-domain-errors-to-problem-details.md` ("The 422 of the inputs", "Where the guard logs").
+      `website/user/en/guide/make-it-serious/map-domain-errors-to-problem-details.md` ("The 422 of the inputs", "Where the guard logs").
 - [x] `openapi`: OpenAPI 3.1 assembly, served endpoint, export, contract diff. **Also (owner answers on OQ-129,
       2026-11-14):** routes are always named explicitly by the user (`kernel` refuses a route without `name`; no
       default name), `operationId` is that name; an optional request body (`content_optional`); a shared HTTP status
@@ -385,7 +385,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       Linux within the cgroup CPU quota of a container when one is set (or documented as a limit); `hecate serve`
       without `--workers` reads `server.workers`; the generated `config/development.lua` and `config/test.lua` set
       `server.workers = 1`. Then update the pages that state today's default of 1: `website/user/en/how-to/
-      {multi-process-deployment, before-going-to-production}.md` and `website/user/en/explanation/multi-process-serving.md`.
+      {multi-process-deployment, before-going-to-production}.md` and `website/user/en/guide/ship-it/multi-process-serving.md`.
       **Also (OQ-121):** `gen-meta`, the LuaLS `---@meta` files generated from schemas, as a `tools/` task and through
       the CLI (file layout, naming and when it runs decided with the item).
       **Also (from the `doc` item, owner decisions of 2026-11-18):** `hecate doc build` (one site per audience, OQ-144; by
@@ -428,14 +428,22 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       mirror `hecate-framework/hecate-actions` (owner gate, OQ-149); the `release` kind of `generate workflow`; a check of
       the generated workflow files (`actionlint`) and the French pages that the pages of this item link to (the item
       "follow-ups of the `cli` v1 item" before the Phase 3 gate).
-- [ ] Docker images (runtime and build variants, amd64 + arm64). **Also (OQ-135, owner decision of 2026-11-15):**
-      document a compose stack that shows the contract rendered: the application (`development`, or
-      `openapi.enabled = true`), a reverse proxy so that the viewer and the application share one origin (no CORS
-      needed), and a viewer image such as Swagger UI reading `/openapi.json`; every image pinned by tag or digest.
+- [x] Docker images (runtime and build variants, debian and alpine, amd64 and arm64). An image is the `hecate` executable
+      of the release (checksum verified; it embeds Lua, LuaRocks and libuv, ADR 0029) on a base image with the system CA
+      certificates; `build` adds a C toolchain. No Hecate module is compiled and no rock is installed in a Dockerfile: the
+      framework is a dependency of the application, installed by `hecate install` (owner, 2026-12-01). Written and checked
+      statically (`check-docker`); ticked at the owner's request (2026-12-01), **the build and the tests wait for the first release** (the executable is
+      downloaded from it; `docker.yml` runs when a release is published and by hand), and arm64 needs the Linux aarch64
+      executable of the release automation item; owner gate. At release also: pin the base images and Trivy by digest, and
+      extend `check-docker` to reject `curl | sh`, `ADD <url>` and secrets in ARGs. **Also (OQ-135, amended by the owner on
+      2026-12-01):** document a compose configuration for development (build image) and for production (runtime image), and a stack that shows the contract rendered: the application in the published runtime
+      image with the project mounted and started by `hecate serve` (`development`, or `openapi.enabled = true`), and a
+      viewer image such as Swagger UI reading `/openapi.json` from another origin (the shipped CORS filter, OQ-136; no
+      reverse proxy); every image pinned by tag or digest. A `hecate generate compose` kind is a later item (see below).
 - [x] `kernel`, `config`: shipped CORS filter configured by keys (OQ-136, owner direction of 2026-11-15): a global
       filter driven by `cors.*` configuration keys, settable from the environment of a container; tests first
       (preflight, credentials, refused combinations); how-to `filters` and the configuration reference updated.
-- [ ] Website: Diátaxis structure, English source, French locale enabled, MDN-like
+- [x] Website: Diátaxis structure, English source, French locale enabled, MDN-like
       theme, getting-started tutorial, reference generated from annotations, built by
       `hecate doc` (ADR 0012, after OQ-11). Pages may be drafted as Markdown earlier.
       The getting-started tutorial ("Your first API", documentation.md) walks through `examples/hello`, verbatim
@@ -450,7 +458,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `unicode-data`, `doc`, the error codes and the configuration keys), and translate the French mirror of the two
       maintainer pages if the owner wants the maintainer site in French (today it falls back to English).
       **Also carries the French mirror of `http` (Phase 2 item, pull request 52):** translate the six English pages
-      `website/user/en/explanation/http-model.md` and `website/user/en/how-to/{serve-http, stream-http-content, use-the-http-client,
+      `website/user/en/guide/down-to-the-network/http-model.md` and `website/user/en/how-to/{serve-http, stream-http-content, use-the-http-client,
       http-limits-timeouts-and-tls, handle-forms-and-multipart}.md` (terminology in `website/user/fr/glossary-terms.md`: add *origin*,
       *head*, *persistent connection*, *pipelining*, *lease*, *grace period*, *action*), stamp their `source_revision`, and check
       that the generated `http` reference (added to `DEFAULT_PACKAGES`) builds in both locales with `--strict`.
@@ -468,15 +476,40 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       pages remain.
       **Also (found while restyling, pull request #195):** the `serve-http` how-to writes through `io.stderr:write` in an
       inline `on_error` snippet, which the output rule refuses in example files.
-- [ ] Meta-rock `hecate` (standard edition).
-- [ ] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
+- [x] Meta-rock `hecate` (standard edition): the rockspec depends on the twelve packages of ADR 0005 and the meta-module re-exports the kernel surface.
+- [x] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
       `split.yml`; Homebrew tap repository (applies OQ-17: `splitsh-lite` pinned, `git subtree split` as fallback, see the [spike](spikes/OQ-17-split-tool.md)).
-- [ ] Publish all rocks to luarocks.org (sources from mirrors).
+- [ ] Publish all rocks to luarocks.org (sources from mirrors). The mechanism is built (`publish.yml`, `release publish-rocks`, see the release automation item); the item is ticked when the first release has published the rocks (OQ-157 is verified there).
+- [ ] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
+      for user projects): a proper page in its own section of `website/` where a visitor downloads the `hecate` CLI.
+      It lists the published versions (data from the GitHub releases API, fetched at build time or by the page), detects
+      the visitor's platform (operating system and architecture) and offers the matching archive or package first, while
+      letting them pick another one, shows the checksums and, briefly, how to install, and sends the visitor to the
+      "install hecate" guide once the files are downloaded. First step: a preview built from **fake release data**
+      (a fixture of releases, several versions with a pre-release, every platform), submitted to the owner to judge the
+      look before any real release exists; then the real data source. Depends on the release automation item (asset
+      names, grouped release notes) and on the install guide; French version with the website translation tooling.
+- [ ] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
+      release automation): a generated page of the Hecate website that lists every dependency used by the framework, with its
+      version and its licence: the Lua rocks that the packages depend on, the Rust crates compiled into the native modules
+      (`packages/*/native/LICENSES-rust.md`, `gen-rust-licences`), the vendored C libraries, and the tooling and fonts of
+      `THIRD_PARTY_NOTICES`. The data comes from files that already exist or are generated (the SBOM of `release sbom`, the
+      licence pages, `deny.toml`), never typed by hand, and a check fails when the page is stale. English source and French
+      translation; for Hecate's own site only, not a feature of `hecate.doc` for user projects.
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
-- [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
+- [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
+      it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
+      provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
+      version filled in, and nothing more: no compose file tailored to the project.
+- [x] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`
-      and the `release *` tasks.
+      and the `release *` tasks. **Also (owner request of 2026-12-01):** the Linux executable for aarch64: the same build
+      line as x86_64 on an arm AlmaLinux 8 image (glibc 2.28, a native arm runner), packaged as
+      `hecate-<version>-linux-aarch64.tar.gz` with its `.sha256`, and the arm Alpine package (static musl), so that the
+      arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only (done for the `.apk`: `--format=apk --arch=aarch64`, job `build-linux-musl-arm`; the arm64 `.deb`, `.rpm` and Arch packages stay x86_64).
+      **Also (owner, 2026-12-01, OQ-154):** the Linux packages are signed (`.apk`, `.deb`, `.rpm`, Arch), and the images keep
+      installing the packages (the Alpine image installs the `.apk`, with the project key once it exists).
 
       **Also (owner request of 2026-11-18):** every binary rock of a native Rust module ships the licence page of
       its module, `packages/<name>/native/LICENSES-rust.md` (generated and checked in CI by `gen-rust-licences`;
@@ -485,6 +518,18 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 
       **Also (OQ-46, owner decision of 2026-11-13):** fill `modules` of every rockspec (Lua sources and native
       modules) and extend `check-rockspecs` to compare `modules` with `src/`.
+
+      **Done (2026-12-05, pull request #247 and the following):** the `release` tasks (`verify`, `prepare`, `sbom`, `rocks --plan`,
+      `sign`, `sign-packages`, `publish-rocks`, `packages`, `notes`), `release.yml` (builds for Linux x86_64 and aarch64, macOS and
+      Windows x86_64 and aarch64; the Linux packages (`.deb`, `.rpm`, Alpine `.apk` for both architectures, Arch for x86_64) signed
+      by the `sign` job (OQ-154); binary rocks, SBOM, public keys, `SHA256SUMS`, grouped notes; draft release), `release-prepare.yml`
+      and `release-tag.yml` (OQ-156), `publish.yml` (rocks on luarocks.org and the Homebrew tap, after the owner publishes the
+      draft), the push of the Docker images to Docker Hub (`docker.yml`, jobs `push` and `manifest`), the Alpine images installing
+      the signed `.apk` with `keys/hecate-apk.rsa.pub`, OQ-46 `modules`, the licence page of the binary rocks. `cli-e2e.yml` is
+      covered by `ci.yml`, `website.yml` exists. **Left to the first release, which verifies it** (these steps need a real release
+      and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
+      binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
+      (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
 - [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has
@@ -509,7 +554,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       between the two is a finding. Until a first release exists, the pinned build is a recorded commit. The job is
       written and documented in this item, and the migration stays reversible until every package passes; (5) delete `tools/harness/`.
 - [x] `website`: move the Hecate website into `website/user/` and `website/maintainer/` (OQ-144, owner decisions of 2026-11-21), before `0.1.0`: every URL changes, and changing URLs after a release is breaking. Two trees, each built by the plain builder into its own directory (`/user/en/...`, `/maintainer/en/...`), `/` redirecting to the user site, the French mirror moving with its English page, one `site.lua` for both and an edit-link template naming the tree directory, the code reference split (public symbols to the user tree, internals to the maintainer tree: `reference_site.run` with `audience_locale_dirs`), the two entries of `top_links` pointing at the other site, and a check of the links between the two trees added to `check-links`. The classification is approved (owner, 2026-11-21): [docs/reviews/website-audience-classification.md](reviews/website-audience-classification.md). Also: the section "The life of a request" of `architecture-and-layers` becomes the user page `explanation/life-of-a-request.md` (French page with it); the maintainer site publishes `docs/architecture/` and the ADRs as generated pages (git-ignored, the files stay the source of truth; a task writes them into the maintainer tree with a title and a description and rewrites their links; the mechanism is settled when the item starts); `docs/roadmap.md`, `docs/open-questions.md` and `docs/reviews/` are published on the maintainer site too (owner decision, delivered by the same task). **Delivered (pull request #229):** the pages moved (all but `architecture-and-layers` and `measure-performance` to the user tree), "The life of a request" is the user page `explanation/life-of-a-request.md` (French page with it), two builds (`dist/user`, `dist/maintainer`, `/` redirecting to the user site), `bin/build.lua --internals-into` splits the code reference, `check-links` resolves links between the two trees, and the task `gen-maintainer-docs` publishes `docs/architecture/` and the ADRs as generated pages of the maintainer tree. The edit link of the two trees is the `audience` option of the builder (OQ-146, owner decision).
-- [ ] `core`, `doc`, `config`, `cli`: one shared sandbox for Lua files that only describe data (owner decision of 2026-11-22). Today
+- [x] `core`, `doc`, `config`, `cli`: one shared sandbox for Lua files that only describe data (owner decision of 2026-11-22). Today
       `hecate.doc.internal.sandbox` (instruction and memory limit on a coroutine hook, added with the `doc` hardening of
       2026-11-19) has a copy in `hecate.cli.internal.sandbox` (manifest), and `hecate.config` loads its files with its own
       `load(text, "@" .. path, "t", {})` (check whether it has the limits). Move the guard to a public module of `core`
@@ -517,12 +562,17 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       with its tests and the limits of the C calls it cannot bound documented; make `doc`, `cli` and `config` call it and
       delete the private copies; `configuration.md` and ADR 0009 point to it. Before `0.1.0`: a public module of `core`
       is frozen with the API.
+      **Delivered:** `hecate.core.sandbox` (`run`, `INSTRUCTIONS`, `KILOBYTES`), the private copies deleted, `config` runs its files under it. ADR 0009 stays Accepted and names the module in its Decision (amended in place, with the owner's permission, 2026-12-03); `configuration.md` and the READMEs point to it too.
 - [ ] `cli`, `tools`: follow-ups of the `cli` v1 item, to finish before the Phase 3 gate (owner instruction, 2026-11-25):
       a `tools/` task that validates the workflow files (`actionlint`, or the equivalent offered by the CI platform) over
       the files that `hecate generate workflow` writes and over `packages/actions/setup/action.yml`, run in CI (OQ-149 (5)); the
       French pages that the pages of the `cli` item link to and that exist in English only (`configure-an-application`,
       `serve-and-export-the-contract`, `multi-process-deployment`, `before-going-to-production`, `theme-tokens`,
       `reference/configuration-keys`): translate them, then replace the plain text of the French `cli` pages by links.
+      Also (owner, 2026-12-01, OQ-153): `hecate install` compiles the rocks that need it (for example `luv`, a source rock
+      built with CMake): the executable carries the Lua headers and the libraries it needs and a C toolchain is the only
+      prerequisite; verify it on the three platforms (ADR 0029 left it unchecked) and give a clear error naming the missing
+      compiler.
 - [ ] `cli`, `reactor`: stop the whole tree on Windows (found by the cross-platform review of the `cli` item): `kill` is
       `TerminateProcess`, so stopping `hecate serve` or `hecate run` leaves the application process running, holding its port and
       the executable. Give `reactor.spawn` a Windows job object with kill-on-close (the `own_group` option has no effect on
@@ -577,6 +627,12 @@ in under five minutes; tutorial reproducible verbatim.
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
       on a scenario that builds many instances per request.
+
+- [ ] Docker image `hecateframework/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
+      image plus the development tools for dev containers (LuaLS, debugging tools, and the formatter once OQ-3 is
+      resolved: if no formatter supports Lua 5.5 by then, ship without it and say so in the README). Same rules as the
+      other images (`check-docker`, `docker.yml`, built when a release is published); the compose development file may
+      then use it. Depends on the Docker images item and on OQ-3.
 
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates).
 

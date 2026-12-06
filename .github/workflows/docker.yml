@@ -1,0 +1,169 @@
+name: docker
+
+# The images of `docker/` (docker/README.md, docs/architecture/versioning-and-distribution.md#docker-images).
+# An image is the `hecate` executable of a release on a base image, so it can only be built from a published release:
+# the build, the smoke test and the Trivy scan run when a release is published (the tag `<version>-<revision>` gives the
+# version) and by hand (`workflow_dispatch`, for a release that exists), for linux/amd64 and linux/arm64 on a native
+# runner of each. A pull request that touches `docker/` runs the static rules only (`check-docker`, also in `ci.yml`).
+# The weekly rebuild for the security updates of the base images comes with the publication.
+#
+# Publication (owner decision of 2026-12-05): when a release is published, once every image passed its smoke test and its scan,
+# the jobs `push` (one per architecture, on a native runner) and `manifest` push the images to Docker Hub, in the environment
+# `release` (the owner approves; secret `RELEASE_DOCKERHUB_TOKEN`, variable `RELEASE_DOCKERHUB_USERNAME`, which is also the
+# namespace of the images: `<username>/runtime:<version>-lua5.5-<variant>`). Each architecture is pushed under its own tag
+# (`...-amd64`, `...-arm64`) and `manifest` joins them under the tag of the spec. Nothing is pushed by a pull request or by
+# hand (`workflow_dispatch` only builds).
+
+on:
+  pull_request:
+    paths:
+      - "docker/**"
+      - "tools/bootstrap/**"
+      - "tools/lib/dockerfile.lua"
+      - "tools/tasks/check_docker.lua"
+      - ".github/workflows/docker.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of a published release (<version>-<revision>, for example 0.1.0-1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Trivy runs from its container image, pinned by tag, so that no third-party action is needed.
+  TRIVY_IMAGE: aquasec/trivy:0.58.2
+
+jobs:
+  static:
+    name: static rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+          .hecate/toolchain/bin/lua tools/run.lua check-docker
+
+  images:
+    if: github.event_name != 'pull_request'
+    name: ${{ matrix.image }} ${{ matrix.variant }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [runtime, build]
+        variant: [debian, alpine]
+        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Version of the release
+        run: |
+          # The tag is `<version>-<revision>`: the revision follows the last hyphen.
+          echo "HECATE_VERSION=${TAG%-*}" >> "$GITHUB_ENV"
+          echo "HECATE_REVISION=${TAG##*-}" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          docker buildx bake -f docker/bake.hcl "${{ matrix.image }}-${{ matrix.variant }}" \
+            --set "*.platform=linux/${{ matrix.arch }}" --load
+      - name: Smoke test
+        run: |
+          image="hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+          docker run --rm "$image" hecate version | grep -q "${HECATE_VERSION}"
+          docker run --rm "$image" id -u | grep -qx 10001
+          # The system trust store is present (ADR 0024): the default of hecate.net depends on it.
+          docker run --rm --entrypoint sh "$image" -c 'test -s /etc/ssl/certs/ca-certificates.crt'
+          docker inspect --format '{{ index .Config.Labels "org.hecate.lua-version" }}' "$image" | grep -qx 5.5
+      - name: Scan (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
+            "hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+
+  # One job per architecture (native runners, no emulation): rebuilds the four images of the release and pushes them under a
+  # tag that carries the architecture.
+  push:
+    if: github.event_name == 'release'
+    needs: images
+    name: push (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      REGISTRY: ${{ vars.RELEASE_DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.RELEASE_DOCKERHUB_TOKEN }}
+    steps:
+      - name: Check the credentials
+        run: |
+          if [ -z "$REGISTRY" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::RELEASE_DOCKERHUB_USERNAME and RELEASE_DOCKERHUB_TOKEN must be set in the environment release" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Log in to Docker Hub
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$REGISTRY" --password-stdin
+      - name: Build and push
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eo pipefail
+          export HECATE_VERSION="${TAG%-*}" HECATE_REVISION="${TAG##*-}"
+          for image in runtime build; do
+            for variant in debian alpine; do
+              docker buildx bake -f docker/bake.hcl "$image-$variant" \
+                --set "*.platform=linux/$ARCH" \
+                --set "*.tags=$REGISTRY/$image:$HECATE_VERSION-lua5.5-$variant-$ARCH" --push
+            done
+          done
+
+  # Joins the two architectures of each image under the tag of the spec (`docker buildx imagetools`, no action needed).
+  manifest:
+    if: github.event_name == 'release'
+    needs: push
+    name: manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      REGISTRY: ${{ vars.RELEASE_DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.RELEASE_DOCKERHUB_TOKEN }}
+    steps:
+      - name: Log in to Docker Hub
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$REGISTRY" --password-stdin
+      - name: Create the multi-architecture tags
+        run: |
+          set -eo pipefail
+          version="${TAG%-*}"
+          for image in runtime build; do
+            for variant in debian alpine; do
+              name="$REGISTRY/$image:$version-lua5.5-$variant"
+              docker buildx imagetools create --tag "$name" "$name-amd64" "$name-arm64"
+              docker buildx imagetools inspect "$name"
+            done
+          done

@@ -1,0 +1,123 @@
+name: split
+
+# Updates the read-only mirrors (ADR 0017): `lua tools/run.lua split --push` splits `packages/<name>` into the history of
+# `hecate-framework/hecate-<name>`, injects `.github/mirror-template/` and pushes. On a push to `main` only the packages
+# affected by the push (reverse dependencies included, `affected`) are split, to the branch `main` of their mirror. On a
+# tag `<version>-<revision>` (`0.1.0-1`, no `v`) every package is split and the same tag is created in every mirror
+# (`unicode-data` is tagged with the Unicode version, ADR 0032). Nobody commits to a mirror by hand.
+#
+# Engine: `git subtree split`, which yields the same commit SHAs as the pinned `splitsh-lite` of OQ-17 (spike report), so
+# switching to `splitsh-lite` later (a pinned build with libgit2 1.5.0, cached) rewrites no mirror. Not done yet: it is
+# the only non-trivial build step and is untested here.
+#
+# Secrets (repository owner): `MIRROR_APP_CLIENT_ID` and `MIRROR_APP_PRIVATE_KEY`, of a GitHub App installed on the mirror
+# repositories `hecate-framework/hecate-*` with the permissions Contents and Workflows (read and write; the template
+# injects a workflow file, which needs the second one). A short-lived installation token is minted at each run (never
+# the default `GITHUB_TOKEN`, which is limited to this repository). While the secrets are not set the push steps are
+# skipped and the workflow only verifies that the split works (`split` without `--push`). The mirror `main` is moved
+# by a forced push (OQ-152); a tag is never moved.
+
+on:
+  push:
+    branches: [main]
+    tags: ["[0-9]*.[0-9]*.[0-9]*-[0-9]*"]
+  # A pull request that touches the split machinery rehearses it: the split of the pull request's head, nothing pushed.
+  pull_request:
+    paths:
+      - ".github/workflows/split.yml"
+      - ".github/mirror-template/**"
+      - "tools/tasks/split.lua"
+      - "tools/lib/mirrors.lua"
+      - "tools/lib/release_version.lua"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Splits run one at a time and are never cancelled midway: a half-pushed set of tags is worse than a late one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('split-pr-{0}', github.ref) || 'split' }}
+  cancel-in-progress: false
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.MIRROR_APP_CLIENT_ID != '' && secrets.MIRROR_APP_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the split walks the whole history
+          persist-credentials: false
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      # The packages to split: every package on a tag and on a manual run, the affected ones on a push to `main`.
+      - name: Packages to split
+        id: plan
+        run: |
+          set -eo pipefail
+          packages=""
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            base="${{ github.event.before }}"
+            git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
+            # The task ends with a status line `affected: ok`: a package name never contains a colon.
+            packages=$(lua tools/run.lua affected --base "$base" | { grep -v ':' || true; } | tr '\n' ' ' | sed 's/ *$//')
+            echo "affected: ${packages:-none}"
+          else
+            echo "every package"
+          fi
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+      # Without --push nothing leaves the runner: the split is only computed, which proves that it works.
+      - name: Split (rehearsal)
+        if: github.event_name == 'pull_request' || env.HAS_TOKEN != 'true'
+        run: |
+          set -eo pipefail
+          args=(--engine=subtree)
+          for p in ${{ steps.plan.outputs.packages }}; do args+=(--package "$p"); done
+          lua tools/run.lua split "${args[@]}"
+
+      # The installation token of the App lasts one hour and is revoked when the job ends. `client-id` is the Client ID of
+      # the App (`Iv...`, on its settings page), not its numeric App ID.
+      - name: Mint the token of the mirrors App
+        id: app
+        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          owner: hecate-framework
+          permission-contents: write
+          permission-workflows: write
+
+      # The token is given to git for github.com only and is masked in the logs; it never appears in a URL or an argument.
+      - name: Split and push
+        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
+        env:
+          MIRRORS_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -eo pipefail
+          if [ "${{ github.event_name }}" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ -z "${{ steps.plan.outputs.packages }}" ]; then
+            echo "no package is affected: nothing to push"
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$MIRRORS_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          args=(--engine=subtree --push)
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then args+=(--ref "$GITHUB_REF_NAME"); fi
+          for p in ${{ steps.plan.outputs.packages }}; do args+=(--package "$p"); done
+          lua tools/run.lua split "${args[@]}"

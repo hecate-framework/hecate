@@ -24,7 +24,7 @@ agent in `.claude/agents/pkg-<name>.md`.
 | [`cli`](cli) | `hecate-cli` | Tooling | 3 | in progress | The `hecate` command: toolchains, projects, dependencies (LuaRocks), development server, tests, contracts, documentation, migrations, scaffolding, packaging. |
 | [`doc`](doc) | `hecate-doc` | Tooling | 3 | alpha | Documentation generator and static site builder with an MDN-like theme: guides in Markdown, code reference from LuaLS annotations, configuration reference, locales, search. |
 | [`test`](test) | `hecate-test` | Tooling | 3 | alpha | xUnit test framework running inside the reactor: cases, suites, fixtures, assertions, in-process HTTP client, contract conformance, property-based testing, coverage. |
-| [`hecate`](hecate) | `hecate` | Meta | 3 | in progress | Meta-rock `hecate`: depends on the standard edition and provides the `hecate` meta-module re-exporting the framework surface. |
+| [`hecate`](hecate) | `hecate` | Meta | 3 | implemented | Meta-rock `hecate`: depends on the standard edition and provides the `hecate` meta-module re-exporting the framework surface. |
 | [`actions`](actions) | none | none (outside the Lua layers) | 3 | alpha | GitHub Actions of the project, used by the workflows that `hecate generate workflow` writes: `setup` installs the `hecate` executable of a release. |
 | [`migration`](migration) | `hecate-migration` | Data | 4 | specified | Versioned, reversible database schema migrations with checksums and CLI integration. |
 | [`mysql`](mysql) | `hecate-mysql` | Data | 4 | specified | MySQL and MariaDB driver implementing the client/server protocol in Lua, reporting a descriptor of its dialect, version and capabilities. |

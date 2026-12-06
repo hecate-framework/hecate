@@ -1,6 +1,6 @@
 name: MSVC environment
 description: >-
-  Puts the MSVC x64 toolchain (cl, link, the include and library paths) in the environment of the next steps (Windows).
+  Puts the MSVC toolchain of the host (x64, or arm64 on an arm runner) (cl, link, the include and library paths) in the environment of the next steps (Windows).
   Replaces ilammy/msvc-dev-cmd, which has no release on Node 24: it runs vcvars64.bat of the newest Visual Studio with the
   C++ tools and exports what changed, the new directories of PATH first.
 runs:
@@ -9,9 +9,11 @@ runs:
     - shell: pwsh
       run: |
         $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-        $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        if (-not $install) { throw 'Visual Studio with the C++ x64 tools was not found' }
-        $vcvars = Join-Path $install 'VC\Auxiliary\Build\vcvars64.bat'
+        $arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
+        $component = if ($arm) { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' }
+        $install = & $vswhere -latest -products '*' -requires $component -property installationPath
+        if (-not $install) { throw "Visual Studio with the C++ tools ($component) was not found" }
+        $vcvars = Join-Path $install ('VC\Auxiliary\Build\' + $(if ($arm) { 'vcvarsarm64.bat' } else { 'vcvars64.bat' }))
         $before = @{}
         Get-ChildItem Env: | ForEach-Object { $before[$_.Name] = $_.Value }
         $lines = cmd /c "`"$vcvars`" >nul 2>&1 && set"

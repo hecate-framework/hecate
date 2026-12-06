@@ -18,7 +18,7 @@ local bundle = require("lib.cli_bundle")
 local cmake_diagnostics = require("lib.cmake_diagnostics")
 
 -- Each dependency is pinned by tag and by the commit that tag must point to: a tag that moved is refused (supply chain).
-local LUV = { url = "https://github.com/luvit/luv", tag = "1.53.0-0", commit = "26e62e49b0230891ece45a78cc1f63c074e60020" } -- the version `ci.yml` installs
+local LUV = { url = "https://github.com/luvit/luv", tag = "1.53.0-1", commit = "61e08e7b6911b43e4b8d9d16c0fee35f76729354" } -- the version `ci.yml` installs
 local LUAROCKS = { url = "https://github.com/luarocks/luarocks", tag = "v3.13.0", commit = "3421bedc2ce2b64e79530bb97497531b014899a8" }
 local LFS = { url = "https://github.com/lunarmodules/luafilesystem", tag = "v1_9_0", commit = "a186cca5833691e830ed255e38ace8ff6b870dbf" }
 local DIGEST = { url = "https://github.com/osch/lua-digest", tag = "v0.0.1", commit = "9aa12563df9c56a1f5dcf2fd23da46c9c3319884" }
@@ -79,9 +79,10 @@ local function find_file(dir, pattern)
   return nil
 end
 
--- System libraries that libuv and the Rust runtime need on Windows.
 --- Oldest macOS the executable runs on (also the value of `MACOSX_DEPLOYMENT_TARGET` for C, CMake and cargo).
 local MACOS_DEPLOYMENT_TARGET = "11.0"
+
+-- System libraries that libuv and the Rust runtime need on Windows.
 local WINDOWS_LIBRARIES = "ws2_32.lib iphlpapi.lib userenv.lib psapi.lib advapi32.lib ntdll.lib dbghelp.lib"
   .. " shell32.lib ole32.lib user32.lib bcrypt.lib kernel32.lib synchronization.lib"
 
@@ -125,8 +126,10 @@ local function build(ctx, release)
     local linux = uname == "Linux"
     -- macOS: a binary built on a recent runner must run on older systems. The variable is read by `cc`, CMake and cargo
     -- alike; a value already in the environment wins (a release job may pin another one).
-    local macos_env = ""
+    local macos_env, macos_arch = "", ""
     if uname == "Darwin" then
+      -- One architecture, that of the host: never a universal binary by accident (cargo builds for the host too).
+      macos_arch = " -arch " .. (util.capture("uname -m"):gsub("%s+$", ""))
       macos_env = "MACOSX_DEPLOYMENT_TARGET=" .. util.quote(os.getenv("MACOSX_DEPLOYMENT_TARGET") or MACOS_DEPLOYMENT_TARGET) .. " "
     end
     local objects, defines, libraries, notes = {}, {}, {}, {}
@@ -145,7 +148,7 @@ local function build(ctx, release)
           (extra or ""):gsub("%f[%S]%-([ID])", "/%1"),
           util.quote(object), util.quote(source))
       else
-        cmd = (macos_env .. "cc -std=c11 -O2 -fstack-protector-strong" .. (sanitize and "" or " -D_FORTIFY_SOURCE=2") .. sanitizer .. " %s -I%s %s %s -c -o %s %s 2>&1"):format(strict and "-Wall -Wextra -Werror" or "",
+        cmd = (macos_env .. "cc" .. macos_arch .. " -std=c11 -O2 -fstack-protector-strong" .. (sanitize and "" or " -D_FORTIFY_SOURCE=2") .. sanitizer .. " %s -I%s %s %s -c -o %s %s 2>&1"):format(strict and "-Wall -Wextra -Werror" or "",
           util.quote(lua .. "/include"), table.concat(defines, " "), extra or "", util.quote(object), util.quote(source))
       end
       local out, ok = util.capture(cmd)
@@ -171,7 +174,7 @@ local function build(ctx, release)
         -- or interrupted configure left behind, and CMake would configure on top of it; start from an empty one.
         if util.exists(build) then util.remove_tree(build) end
         if have_cmake then
-          out, ok = util.capture((macos_env .. "cmake -S %s -B %s -DBUILD_MODULE=OFF -DBUILD_STATIC_LIBS=ON -DWITH_LUA_ENGINE=Lua -DLUA_BUILD_TYPE=System -DLUA_INCLUDE_DIR=%s -DLUA_LIBRARIES=%s -DWITH_SHARED_LIBUV=OFF -DCMAKE_BUILD_TYPE=Release 2>&1 && " .. macos_env .. "cmake --build %s --config Release -j4 2>&1")
+          out, ok = util.capture((macos_env .. "cmake -S %s -B %s -DBUILD_MODULE=OFF -DBUILD_STATIC_LIBS=ON -DWITH_LUA_ENGINE=Lua -DLUA_BUILD_TYPE=System -DLUA_INCLUDE_DIR=%s -DLUA_LIBRARIES=%s -DWITH_SHARED_LIBUV=OFF -DCMAKE_BUILD_TYPE=Release" .. (macos_arch ~= "" and " -DCMAKE_OSX_ARCHITECTURES=" .. macos_arch:match("%S+$") or "") .. " 2>&1 && " .. macos_env .. "cmake --build %s --config Release -j4 2>&1")
             :format(util.quote(luv_dir), util.quote(build), util.quote(lua .. "/include"), util.quote(lua_library), util.quote(build)))
         end
         if have_cmake and not ok then
@@ -275,7 +278,7 @@ local function build(ctx, release)
         table.concat(libraries, " "), util.quote(lua_library), util.quote(host .. "/hecate.manifest"), WINDOWS_LIBRARIES)
     else
       cmd = table.concat({
-        macos_env .. "cc" .. sanitizer, "-o", util.quote(output), table.concat(objects, " "), table.concat(libraries, " "), util.quote(lua_library),
+        macos_env .. "cc" .. macos_arch .. sanitizer, "-o", util.quote(output), table.concat(objects, " "), table.concat(libraries, " "), util.quote(lua_library),
         static and "-static" or "", linux and "-Wl,-E -Wl,-z,relro,-z,now" or "-Wl,-export_dynamic", "-lm", "-lpthread", linux and "-ldl -lrt" or "", "2>&1",
       }, " ")
     end

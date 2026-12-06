@@ -1,8 +1,9 @@
 -- `config.load`: reads the layers, merges them, validates the result and freezes it (configuration.md).
 -- The Twelve-Factor App, factor III ("Config"): the values that vary between deploys come from the environment.
-global <const> require, type, pairs, ipairs, table, string, tostring, error, pcall, load, io, os, package, next, getmetatable, math
+global <const> require, type, pairs, ipairs, table, string, tostring, error, load, io, os, package, next, getmetatable, math
 
 local core = require("hecate.core")
+local sandbox = core.sandbox
 local declaration = require("hecate.config.declaration")
 local values = require("hecate.config.values")
 local Secret = require("hecate.config.secret")
@@ -13,7 +14,9 @@ local MERGE_DEPTH = 1000
 local OPTIONS = {
   properties = "table", environment = "string", directory = "string", env_prefix = "string", secrets = "table",
   secrets_directory = "string", wrap_secret = "function", getenv = "function", read_file = "function",
+  evaluation_limits = "table",
 }
+local EVALUATION_LIMIT_KEYS = { instructions = true, kilobytes = true }
 
 ---@class hecate.config.LoadOptions
 ---@field properties table<string, hecate.schema.Schema>  the keys of the application (`logging`, `limits`, `errors`, `requests` and `server` are declared by `config`; a name contains no `.`)
@@ -25,6 +28,7 @@ local OPTIONS = {
 ---@field wrap_secret? fun(value: any): any  wraps a secret value (default: `hecate.log.Secret` when loaded, else `hecate.config.Secret`)
 ---@field getenv? fun(name: string): string?  reads a variable (default `os.getenv`)
 ---@field read_file? fun(path: string): string?, string?, boolean?  content, or nil, a message and whether the file is missing
+---@field evaluation_limits? { instructions?: integer, kilobytes?: integer }  limits on the evaluation of each file (`hecate.core.sandbox`; defaults `sandbox.INSTRUCTIONS` and `sandbox.KILOBYTES`); raise them only for a file that is heavy on purpose
 
 local function refuse(message, context)
   error(core.ArgumentError("config.load: " .. message, { context = context }), 3)
@@ -56,6 +60,14 @@ local function check_options(options)
   end
   for _, path in ipairs(options.secrets or {}) do
     if type(path) ~= "string" then refuse("option secrets must be a list of dotted paths") end
+  end
+  for name, value in pairs(options.evaluation_limits or {}) do
+    if not EVALUATION_LIMIT_KEYS[name] then
+      refuse(("option evaluation_limits has an unknown key %s (known: instructions, kilobytes)"):format(tostring(name)))
+    end
+    if type(value) ~= "number" or value < 1 or value ~= math.floor(value) then
+      refuse(("option evaluation_limits: %s must be a positive integer, got %s"):format(name, tostring(value)))
+    end
   end
 end
 
@@ -232,8 +244,9 @@ local function set_path(target, segments, value)
   current[segments[#segments]] = value
 end
 
---- Evaluates a file of the configuration in an empty `_ENV` table and returns the table it returns.
-local function evaluate(path, text)
+--- Evaluates a file of the configuration in an empty `_ENV` table, under the limits of `hecate.core.sandbox` (`limits` replaces
+--- the defaults, per key), and returns the table it returns.
+local function evaluate(path, text, limits)
   local chunk, message = load(text, "@" .. path, "t", {})
   if chunk == nil then
     -- The `near '...'` fragment of a syntax error quotes the text of the file, which may be a secret: keep the chunk
@@ -241,9 +254,17 @@ local function evaluate(path, text)
     message = tostring(message):gsub("%s+near%s.*$", "")
     error(configuration_error(("%s: %s"):format(path, message), { file = path }), 0)
   end
-  local ok, result = pcall(chunk)
+  local ok, result = sandbox.run(chunk, limits)
   if not ok then
-    error(configuration_error(("%s: raised an error: %s"):format(path, tostring(result)), { file = path }), 0)
+    local reason = tostring(result)
+    -- A file stopped by the guard is not a mistake of the file alone: say which limit it met and how to raise it.
+    if reason == "instruction limit" or reason == "memory limit" then
+      local key, value = "instructions", (limits and limits.instructions) or sandbox.INSTRUCTIONS
+      if reason == "memory limit" then key, value = "kilobytes", (limits and limits.kilobytes) or sandbox.KILOBYTES end
+      reason = ("%s (%s = %s; if this file is heavy on purpose, raise it with the option `evaluation_limits` of `config.load`)")
+        :format(reason, key, tostring(math.tointeger(value) or value))
+    end
+    error(configuration_error(("%s: raised an error: %s"):format(path, reason), { file = path }), 0)
   end
   if type(result) ~= "table" or getmetatable(result) ~= nil then
     error(configuration_error(("%s: must return a table, got %s"):format(path, type(result)), { file = path }), 0)
@@ -379,7 +400,7 @@ return function(options)
       if missing and not required then return end
       error(configuration_error(("cannot read %s: %s"):format(path, tostring(message)), { file = path }), 0)
     end
-    merge(merged, checked_copy(evaluate(path, strip_bom(text)), {}, 1, path, problems), {}, path, sources, 1, path)
+    merge(merged, checked_copy(evaluate(path, strip_bom(text), options.evaluation_limits), {}, 1, path, problems), {}, path, sources, 1, path)
   end
   layer_file("default.lua", false)
   layer_file(environment .. ".lua", explicit)

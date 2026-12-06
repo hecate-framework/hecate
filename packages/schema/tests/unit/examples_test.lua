@@ -22,6 +22,7 @@ local NAMES = {
   "hecate.schema.Schema.represent",
   "hecate.schema.default",
   "hecate.schema.sent",
+  "hecate.schema.emission",
 }
 
 function T:test_every_example_runs_and_prints_what_it_says()

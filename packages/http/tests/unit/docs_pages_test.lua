@@ -1,4 +1,4 @@
--- The documentation must not drift from the code: the refusal table of the forms page is compared with the real map of
+-- The documentation must not drift from the code: the refusal list of the forms page is compared with the real map of
 -- `FormError` reasons and statuses.
 local test = require("harness.test")
 local form = require("hecate.http.form")
@@ -15,11 +15,12 @@ local function read(path)
 end
 
 function T:test_the_forms_page_lists_every_form_error_reason_with_its_real_status()
-  local text = read("website/user/en/how-to/handle-forms-and-multipart.md")
-  local section = text:match("## Refusals(.-)\n## ") or text:match("## Refusals(.*)$")
-  self:assert_not_nil(section, "the page has a Refusals section")
+  local text = read("website/user/en/guide/handle-real-traffic/handle-forms-and-multipart.md")
+  local section = text:match("## Limits and refusals(.-)\n## ") or text:match("## Limits and refusals(.*)$")
+  self:assert_not_nil(section, "the page has a Limits and refusals section")
+  -- The refusals are bullets: "- `reason`, `other_reason`: 400."
   local documented = {}
-  for reasons, status in section:gmatch("\n|([^|\n]+)|%s*(%d+)%s*|") do
+  for reasons, status in section:gmatch("\n%- ([^\n:]+): (%d+)%.") do
     for reason in reasons:gmatch("`([%w_]+)`") do
       self:assert_nil(documented[reason], "listed twice: " .. reason)
       documented[reason] = tonumber(status)

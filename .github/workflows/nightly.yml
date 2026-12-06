@@ -100,7 +100,7 @@ jobs:
 
       - name: Install luv
         if: steps.rocks.outputs.cache-hit != 'true'
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder) and
       # `doc` (Markdown), as in ci.yml, and the downloaded test data. The Rust build is cached.
@@ -168,7 +168,7 @@ jobs:
 
       - name: Install luv
         if: steps.rocks.outputs.cache-hit != 'true'
-        run: luarocks --tree .hecate/rocks install luv 1.53.0-0
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder) and
       # `doc` (Markdown), as in ci.yml, and the downloaded test data. The Rust build is cached.
@@ -220,10 +220,14 @@ jobs:
           path: coverage/lcov.info
           if-no-files-found: ignore
 
-  fuzz:
-    name: fuzz (long)
+  # Every fuzz target is built once (`fuzz-build`), then fuzzed in its own job from the prebuilt binary (`fuzz`): the jobs
+  # share nothing writable (each has its own checkout, corpus and crash directory), so they run in parallel.
+  fuzz-build:
+    name: fuzz (long) build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -256,22 +260,67 @@ jobs:
           rustup toolchain install nightly --profile minimal
           command -v cargo-fuzz >/dev/null || cargo install cargo-fuzz --locked --version 0.12.0
 
-      - name: Fuzz every target for ten minutes
+      - name: Build every fuzz target
         env:
           LUA_LIB: ${{ github.workspace }}/.hecate/toolchain/lib
+        run: lua tools/run.lua fuzz --build fuzz-bin
+
+      - name: List the targets
+        id: targets
         run: |
           set -e
-          lua tools/run.lua fuzz --list | grep -v "^fuzz:" | while read -r package target; do
-            echo "::group::$package $target"
-            lua tools/run.lua fuzz "$target" --seconds 600
-            echo "::endgroup::"
-          done
+          targets=$(lua tools/run.lua fuzz --list | grep -v "^fuzz:" | awk '{print $2}' | jq -R . | jq -sc .)
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the fuzzers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-long-bin
+          path: fuzz-bin/
+          retention-days: 1
+          if-no-files-found: error
+
+  fuzz:
+    name: fuzz (long) ${{ matrix.target }}
+    needs: fuzz-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.fuzz-build.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The interpreter only: `fuzz-build` has already stored the toolchain in the cache.
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Download the fuzzers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fuzz-long-bin
+          path: fuzz-bin
+
+      - name: Fuzz for ten minutes
+        run: lua tools/run.lua fuzz "${{ matrix.target }}" --prebuilt fuzz-bin --seconds 600
 
       - name: Upload crashing inputs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: fuzz-artifacts
+          name: fuzz-long-artifacts-${{ matrix.target }}
           path: |
             packages/*/native/fuzz/artifacts/
             packages/*/csrc/fuzz/artifacts/

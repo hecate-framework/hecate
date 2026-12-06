@@ -1,0 +1,47 @@
+# hecateframework/runtime, debian variant: the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the system CA certificates, to run applications.
+# Build from the repository root with the version of a published release:
+#   docker build -f docker/runtime/Dockerfile.debian --build-arg HECATE_VERSION=<X.Y.Z[pre]> .
+# Nothing is compiled here and no rock is installed: the image is the executable of the release, which is the Lua 5.5
+# interpreter and LuaRocks of the project (ADR 0029). The framework rocks are the dependencies of the application,
+# installed by `hecate install` in its own build. The release must exist, so the build fails until it is published.
+# Specification: docs/architecture/versioning-and-distribution.md#docker-images
+
+ARG DEBIAN_TAG=bookworm-slim
+
+# Stage 1: the executable of the release, for the architecture of the build.
+FROM debian:${DEBIAN_TAG} AS executable
+ARG TARGETARCH
+ARG HECATE_VERSION=0.0.0-dev
+ARG HECATE_REVISION=1
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+# The release archive (glibc 2.28 build: runs on every supported Debian), checksum verified.
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; esac; \
+    base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
+    asset="hecate-${HECATE_VERSION}-linux-${arch}.tar.gz"; \
+    mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
+    curl -fsSLO "${base}/${asset}" && curl -fsSLO "${base}/${asset}.sha256"; \
+    sha256sum -c "${asset}.sha256" && tar -xzf "${asset}" && rm "${asset}" "${asset}.sha256"
+
+# Stage 2: the image.
+FROM debian:${DEBIAN_TAG}
+ARG LUA_VERSION=5.5
+ARG HECATE_VERSION=0.0.0-dev
+LABEL org.opencontainers.image.title="hecateframework/runtime" \
+      org.opencontainers.image.description="Runtime image for Hecate applications" \
+      org.opencontainers.image.source="https://github.com/hecate-framework/hecate" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${HECATE_VERSION}" \
+      org.hecate.lua-version="${LUA_VERSION}"
+COPY --from=executable /opt/hecate-bin/hecate /usr/local/bin/hecate
+# System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 10001 hecate \
+ && useradd --system --uid 10001 --gid hecate --create-home --home-dir /app --shell /usr/sbin/nologin hecate
+WORKDIR /app
+USER hecate
+CMD ["hecate", "version"]

@@ -1,32 +1,45 @@
 ---
-description: Un cadre applicatif modulaire, piloté par contrat, pour les API web en Lua 5.5.
-hecate: "0.x"
-lua: "5.5"
+description: Un framework d’API web modulaire, fondé sur le contrat, pour Lua 5.5.
 layout: home
-source_revision: d18b73f
-actions: ["Guides pratiques | how-to/ | primary", "Explications | explanation/", "Lire le glossaire | reference/glossary", "Code source | https://github.com/hecate-framework/hecate"]
+actions: ["Commencer ici | guide/ | primary", "Lire la référence | reference/", "Site des mainteneurs | ../maintainer/{locale}/index.html", "Code source | https://github.com/hecate-framework/hecate"]
+source_hash: 9238a19b53d53b1a
 ---
 
 # hecate
 
-hecate est un écosystème complet pour construire des API HTTP en Lua : un environnement
-d’exécution asynchrone, un serveur HTTP, un routeur, des schémas et la validation, des contrats
-OpenAPI automatiques, un cadre de test, un générateur de documentation, des pilotes de bases de
-données, un mappeur objet-relationnel et un outil en ligne de commande.
+hecate est un framework pour construire des API web en Lua. Vous déclarez chaque route une seule fois, avec les
+schémas de ce qu’elle reçoit et de ce qu’elle répond. hecate valide ensuite chaque requête, répond aux erreurs sous une
+forme standard et écrit le contrat OpenAPI que lisent vos clients. Les routes, les vérifications, les erreurs et la
+documentation viennent d’une seule déclaration : elles ne peuvent donc pas diverger.
 
-> [!NOTE] État d’avancement
-> Les paquets core, reactor, net, json, log, http, router, schema, container, config et kernel sont
-> implémentés et documentés, de même que le générateur qui construit ce site. Voir les
-> [guides pratiques](how-to/index.md), les [explications](explanation/index.md) et la
-> [référence](reference/index.md) générée. OpenAPI, le cadre de test, la CLI et l’accès aux données
-> sont encore spécifiés et non implémentés. Ce site grandit avec le code, paquet par paquet.
+```mermaid
+flowchart TD
+    D["Une déclaration<br/>route + schémas"] --> V["Validation"]
+    D --> E["Réponses d’erreur"]
+    D --> C["Contrat OpenAPI"]
+```
+
+hecate est plus qu’un routeur. Il apporte son propre runtime asynchrone, son serveur et son client HTTP, sa
+configuration, sa journalisation, son framework de test et son générateur de documentation, ainsi qu’un outil en ligne
+de commande qui crée et lance des projets. Tous partagent une même façon de construire des objets et de signaler des
+erreurs. Les pilotes de bases de données et un mappeur objet-relationnel sont spécifiés, mais pas encore implémentés.
+
+> [!NOTE] État du projet
+> hecate est en alpha. Le runtime, HTTP, le routeur, les schémas, la configuration, le conteneur, le noyau, le document
+> OpenAPI, le framework de test et le générateur de documentation sont implémentés, et l’outil en ligne de commande est
+> en cours. L’accès aux données, la sécurité, les gabarits et WebSocket sont spécifiés, mais pas implémentés. Voyez le
+> [guide](guide/index.md) et la [référence](reference/index.md) générée. Ce site grandit avec le code.
 
 ## Principes
 
-- **Un seul cadre, pas un assemblage.** Chaque composant partage le modèle objet, le modèle
-  d’erreurs, la nomenclature et le cycle de publication.
-- **Contrat d’abord.** Une route et ses schémas sont déclarés une seule fois, sous forme de
-  données à l’exécution. La validation, les contrats OpenAPI, la documentation de l’API et les
-  tests de contrat en découlent.
-- **Concurrence transparente.** Les actions se lisent comme du code séquentiel. Les
-  entrées et sorties suspendent la coroutine en cours d’exécution.
+- **Déclarer une fois, dériver le reste.** Une route et ses schémas sont de simples données Lua. La validation, le
+  contrat OpenAPI et les réponses d’erreur en sont calculés : il n’y a pas de seconde description à tenir à jour.
+- **Un seul framework, pas un assemblage.** Chaque composant partage le modèle objet, le modèle d’erreurs, le
+  vocabulaire et le cycle de livraison. Vous n’avez pas à coller un routeur, un validateur et un serveur de
+  provenances différentes.
+- **Un code qui se lit comme du code séquentiel.** Attendre le réseau suspend la coroutine en cours et laisse les
+  autres requêtes s’exécuter. Il n’y a ni rappel ni `await`.
+- **Échouer tôt.** La configuration, les routes, les schémas et les dépendances sont vérifiés au démarrage de
+  l’application, pas à la première requête.
+
+Vous ne savez pas par où commencer ? Lisez [Qu’est-ce que hecate ?](guide/discover/what-is-hecate.md).

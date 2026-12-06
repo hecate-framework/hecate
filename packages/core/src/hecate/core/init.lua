@@ -12,6 +12,7 @@ local compat = require("hecate.core.compat")
 local weak_module = require("hecate.core.weak")
 local status = require("hecate.core.status")
 local Problem = require("hecate.core.problem")
+local sandbox = require("hecate.core.sandbox")
 
 --- The object model of hecate: classes, traits, interfaces, enumerations and value classes,
 --- introspection, the error hierarchy and Lua-version shims.
@@ -34,6 +35,7 @@ local Problem = require("hecate.core.problem")
 ---@field DatabaseError hecate.core.DatabaseError
 ---@field compat hecate.core.compat  Lua-version shims (ADR 0001)
 ---@field status hecate.core.status  the table of HTTP status codes and reason phrases (RFC 9110 section 15)
+---@field sandbox hecate.core.sandbox  bounded run of a chunk that describes data (instruction and memory limits)
 ---@field Problem table  marker interface of a problem class (RFC 9457): declares no member; the class attributes `status` (integer 400..599) and `title` (string) are its documented contract
 local core = {
   version = "0.0.0",
@@ -41,6 +43,7 @@ local core = {
   compat = compat,
   status = status,
   Problem = Problem,
+  sandbox = sandbox,
 }
 core.class = class_module.class
 core.finalise = class_module.finalise
