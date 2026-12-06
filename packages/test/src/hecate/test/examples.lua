@@ -7,7 +7,7 @@
 -- block expects the output of exactly one line, the last line printing before the block, and that line is followed
 -- by the block with only the rest of its statement in between: the remaining arguments of a call spanning several
 -- lines, or closing lines such as `end)`. Examples write through `print` only: `io.write` and `io.stdout` are refused.
-global <const> require, ipairs, table, io, string, tostring, assert, load, xpcall, debug, setmetatable, pairs, _G, error, _VERSION
+global <const> require, ipairs, table, io, string, tostring, assert, load, xpcall, debug, pairs, _G, error, _VERSION
 
 ---@class hecate.test.examples
 local M = {}
@@ -256,9 +256,15 @@ function M.run(path, globals)
   end
   environment._G = environment
   local function refused() error("an example writes through `print` only, never `io.write` or `io.stdout`", 2) end
-  environment.io = setmetatable({ write = refused, stdout = setmetatable({}, { __index = refused }) },
-    { __index = io })
-  setmetatable(environment, { __index = _G })
+  -- a copy of the globals, not a metatable (the object model owns metatables): the example sees the same functions
+  local sandboxed_io = {}
+  for key, value in pairs(io) do sandboxed_io[key] = value end
+  sandboxed_io.write = refused
+  sandboxed_io.stdout = { write = refused, flush = refused, setvbuf = refused, close = refused }
+  environment.io = sandboxed_io
+  for key, value in pairs(_G) do
+    if environment[key] == nil then environment[key] = value end
+  end
   local chunk, message = load(source, chunkname, "t", environment)
   if not chunk then return message end
   local ok, failure = xpcall(chunk, debug.traceback)
