@@ -83,4 +83,23 @@ function M.needs(names, target, deps)
   return false
 end
 
+--- A copy of the graph with extra edges: packages that a package runs without depending on it in its rockspec (the
+--- end-to-end tests of `cli` install and run the framework in a project). Edges to a package absent from the graph are
+--- dropped. The traversal of `needs` stays the same depth-first walk.
+---@param deps table<string, string[]>
+---@param edges table<string, string[]>  package -> packages it runs
+---@return table<string, string[]>
+function M.with_edges(deps, edges)
+  local out = {}
+  for name, list in pairs(deps) do out[name] = { table.unpack(list) } end
+  for name, extra in pairs(edges) do
+    if out[name] then
+      for _, other in ipairs(extra) do
+        if out[other] then out[name][#out[name] + 1] = other end
+      end
+    end
+  end
+  return out
+end
+
 return M
