@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(cli): `hecate generate workflow release`: on a pushed tag, builds the `hecate package` archives on Linux, macOS and Windows and drafts a GitHub Release holding them and their checksums (a draft for the project to complete; no rock is published)
 - feat(tools): task `gen-third-party-page` generates the page "Third-party dependencies" of the maintainer site (`website/maintainer/en/third-party-dependencies.md`) from the rockspecs, the licence pages of the Rust native modules, the `VENDORED.md` files and `THIRD_PARTY_NOTICES`, and `--check` (run by `ci.yml`) fails when the page is stale.
 - feat(website): download page of the Hecate website (`/user/download/<locale>/`, English and French): tabs for Linux, macOS and Windows, the Linux distribution choice, the file recommended for the visitor's system and the checksum of every file, built by the task `gen-download-page` from the GitHub releases (`--from-github`; `--fixture` builds a preview from fake data) with the theme of the documentation site, and a "Download" link in the top navigation
 - feat(cli): `hecate generate compose [dev|prod] [--output <file>] [--force]` writes the Docker Compose example of the documentation (`docker/compose/`) into `docker-compose.yml` with the Hecate version filled in and nothing more; a test keeps the templates equal to the examples; reference page `cli` updated.
