@@ -73,7 +73,7 @@
     if (!row && kind !== "archive") { row = find(state.os, "archive"); note = "No package of this kind for your architecture; the archive works on any distribution."; }
     if (!row) { var none = document.createElement("p"); none.textContent = "No file for your system in this release."; box.appendChild(none); return; }
     var link = row.querySelector("a"), button = document.createElement("a"), digest = document.createElement("p");
-    button.className = "button"; button.href = link.href; button.textContent = "Download " + link.textContent;
+    button.className = "button button-primary"; button.href = link.href; button.textContent = "Download " + link.textContent;
     digest.appendChild(document.createTextNode("SHA-256: "));
     var code = document.createElement("code"); code.className = "sha"; code.textContent = row.querySelector(".sha").textContent;
     digest.appendChild(code);

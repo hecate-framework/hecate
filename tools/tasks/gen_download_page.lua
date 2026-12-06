@@ -37,6 +37,17 @@ return {
     local releases = dofile(src .. "/fixture-releases.lua")
     util.mkdir(out)
     write(out .. "/index.html", page.render(releases, true))
+    -- The theme of the documentation site (CSS, fonts, logos), copied next to the page so that it looks like the site.
+    local theme = ctx.root .. "/packages/doc/src/hecate/doc/theme/assets"
+    for _, dir in ipairs({ "assets/fonts", "assets/brand" }) do util.mkdir(out .. "/" .. dir) end
+    write(out .. "/assets/theme.css", read(theme .. "/theme.css"))
+    for _, sub in ipairs({ "fonts", "brand" }) do
+      for _, name in ipairs(util.list_dir(theme .. "/" .. sub)) do
+        if name:match("%.woff2$") or name:match("%.svg$") then
+          write(("%s/assets/%s/%s"):format(out, sub, name), read(theme .. "/" .. sub .. "/" .. name))
+        end
+      end
+    end
     write(out .. "/download.css", read(src .. "/download.css"))
     write(out .. "/download.js", read(src .. "/download.js"))
     return { ok = true, problems = {}, output = "wrote " .. out }

@@ -15,6 +15,8 @@
 
 - Step 3 (owner feedback): per-OS tabs (Linux, macOS, Windows; sections without script), Linux distribution dropdown (deb, rpm, Arch, Alpine, Other = archive) before any Linux recommendation. Screenshots `docs/reviews/download-page-preview*.png` (delete before review).
 
+- Step 4 (owner feedback): the page uses the real theme (`theme.css`, fonts, logos copied by `gen-download-page` into `assets/`, header and footer of the site), styled select. Screenshots `docs/reviews/download-page-preview.png` (light, Linux) and `-windows-dark.png`.
+
 ## Next steps
 
 1. **Waiting for the owner to judge the preview** (screenshot above; `lua tools/run.lua gen-download-page --fixture --out spikes/download-preview`).
