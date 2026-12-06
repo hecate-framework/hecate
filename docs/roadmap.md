@@ -489,7 +489,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       (a fixture of releases, several versions with a pre-release, every platform), submitted to the owner to judge the
       look before any real release exists; then the real data source. Depends on the release automation item (asset
       names, grouped release notes) and on the install guide; French version with the website translation tooling.
-- [ ] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
+- [x] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
       release automation): a generated page of the Hecate website that lists every dependency used by the framework, with its
       version and its licence: the Lua rocks that the packages depend on, the Rust crates compiled into the native modules
       (`packages/*/native/LICENSES-rust.md`, `gen-rust-licences`), the vendored C libraries, and the tooling and fonts of
