@@ -5,10 +5,12 @@
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - owner: session `01Mdjhq5UAXbGzzb5ZR5zTra`, the owner asked (2026-12-06) to lock this pull request for this run: no other relay run continues it.
-- lock_until: 2026-12-06T23:59:50Z
-- last_update: 2026-12-06T22:29:50Z
+- lock_until: 2026-12-07T00:03:19Z
+- last_update: 2026-12-06T22:33:19Z
 
 ## Done
+
+- Recorded OQ-159 (symlink check, needs the owner), OQ-160 (native libraries), OQ-161 (the two unexplained CI failures) with mirror issues 274 to 276; the roadmap item is ticked with those deferrals named.
 
 - End to end test of `test`, `doctor`, `contract`, `generate systemd` in a directory with a space and non-ASCII characters (space only on Windows: the test's own Lua cannot name the directory; the bundle test covers non-ASCII there).
 
@@ -38,7 +40,7 @@
 
 ## Next steps
 
-1. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
+1. Review pass (security, cross-platform, test reviewers), fix what they find, then finish: delete this file, mark the pull request ready, ask for the owner's review.
 
 ## Decisions taken (and where they are recorded)
 
