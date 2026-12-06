@@ -1,12 +1,12 @@
 -- Command-line entry point: runs the test files named on the command line and returns the exit status. It is what
 -- the repository's tasks (`test`, `coverage`, `leaks`) call for one file, and what a script can wrap in `os.exit`.
-global <const> require, type, ipairs, pcall, tonumber, tostring, io, table, math
+global <const> require, type, ipairs, pairs, pcall, tonumber, tostring, io, table, math
 
 local core = require("hecate.core")
 
 --- Options of `main.run`.
 ---@class hecate.test.MainOptions
----@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`); default: none
+---@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`, `HECATE_TEST_COVERAGE`); default: none
 ---@field write? fun(text: string)  receives the TAP output (default `io.stdout:write`)
 ---@field write_error? fun(text: string)  receives the diagnostics (default `io.stderr:write`)
 
@@ -21,7 +21,9 @@ local DEFAULT_TIMEOUT = 120
 ---
 --- Arguments are those of `hecate.test.parse_arguments` (`--filter`, `--case`, `--tag`, `--exclude-tag`, then files and
 --- directories). `HECATE_TEST_TIMEOUT` (seconds, default 120) bounds each test; `HECATE_TEST_LEAKS` set to anything but `0` or the empty text
---- makes a test that leaves a libuv handle open fail.
+--- makes a test that leaves a libuv handle open fail. `HECATE_TEST_COVERAGE` names a directory (it must exist): the lines of
+--- the sources under `/packages/<name>/src/` that ran are written there as `<file>.hits`, one `path<TAB>line` per line, for the
+--- `coverage` task to merge.
 ---@param arguments string[]
 ---@param options? hecate.test.MainOptions
 ---@return integer exit_code
@@ -72,7 +74,30 @@ function M.run(arguments, options)
   runner_options.timeout = timeout
   local leaks = environment.HECATE_TEST_LEAKS
   runner_options.leaks = leaks ~= nil and leaks ~= "" and leaks ~= "0"
+  local coverage_dir = environment.HECATE_TEST_COVERAGE
+  local recorder
+  if coverage_dir ~= nil and coverage_dir ~= "" then
+    recorder = test.LineCoverage({ include = function(path)
+      return path:find("^packages/[^/]+/src/") ~= nil or path:find("/packages/[^/]+/src/") ~= nil
+    end })
+    runner_options.coverage = recorder
+  end
   local summary = test.Runner(runner_options):run(cases)
+  if recorder then
+    local lines = {}
+    for path, set in pairs(recorder:hits()) do
+      for line in pairs(set) do lines[#lines + 1] = path .. "\t" .. line end
+    end
+    table.sort(lines)
+    local name = (parsed.paths[1]:gsub("\\", "/"):gsub("[^%w]", "_"))
+    local file, reason = io.open(coverage_dir .. "/" .. name .. ".hits", "wb")
+    if not file then
+      write_error("test: cannot write the coverage hits: " .. tostring(reason) .. "\n")
+      return 2
+    end
+    file:write(table.concat(lines, "\n"), "\n")
+    file:close()
+  end
   if summary.empty and #problems == 0 then write_error("test: no test matches the selection\n") end
   return (summary.exit_code ~= 0 or #problems > 0) and 1 or 0
 end
