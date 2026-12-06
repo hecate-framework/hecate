@@ -14,6 +14,10 @@ local LOCK = "hecate.lock"
 local CONTENT = { MANIFEST, LOCK, "main.lua", "src", "config", "lua_modules" }
 local REQUIRED = { [MANIFEST] = true, [LOCK] = true, ["main.lua"] = true, src = true }
 
+--- `config/` holds the layers, never secrets (cli-and-packaging.md): files that look like secrets stay out of the archive.
+--- Both GNU tar and bsdtar read these wildcard patterns; they come before the members, where GNU tar needs them.
+local EXCLUDED = { "--exclude=config/.env*", "--exclude=config/*.env", "--exclude=config/*secret*", "--exclude=config/*.pem", "--exclude=config/*.key" }
+
 ---@class hecate.cli.PackageFileSystem  what the command does inside `run` (the reactor): the file system calls suspend
 ---@field read fun(path: string): string?
 ---@field exists fun(path: string): boolean
@@ -98,7 +102,9 @@ function command.execute(context, dependencies)
     end
     -- RELEASE is written next to the content for the archive, and removed after it.
     dependencies.fs.write(project .. "/RELEASE", release_text(manifest, context.runtime))
-    local arguments = { dependencies.windows and "-a" or "-z", "-c", "-f", output, "-C", project, "RELEASE" }
+    local arguments = { dependencies.windows and "-a" or "-z", "-c", "-f", output }
+    for _, pattern in ipairs(EXCLUDED) do arguments[#arguments + 1] = pattern end
+    for _, word in ipairs({ "-C", project, "RELEASE" }) do arguments[#arguments + 1] = word end
     for _, name in ipairs(content) do arguments[#arguments + 1] = name end
     local result = dependencies.run_process(dependencies.tar, arguments, { cwd = project, env = { COPYFILE_DISABLE = "1" } }) -- macOS: no `._*` AppleDouble files in the archive
     dependencies.fs.remove(project .. "/RELEASE")

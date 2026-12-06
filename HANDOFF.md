@@ -4,10 +4,12 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T20:12:46Z
-- last_update: 2026-12-06T18:42:46Z
+- lock_until: 2026-12-06T20:57:40Z
+- last_update: 2026-12-06T19:27:40Z
 
 ## Done
+
+- Step 4: `hecate package` leaves secret-looking files of `config/` out (`--exclude` patterns; checked with real tar), tests first.
 
 - Step 3: stricter parsing of untrusted lock text (`hecate.lock` names, versions, sources; `luarocks.lock` pins), tests first.
 
@@ -17,7 +19,7 @@
 
 ## Next steps
 
-1. The native rock check, `hecate package` `config/`, systemd options.
+1. The native rock check, systemd options.
 2. Then the end to end tests (real `git show`, `hecate package`, spaces and non-ASCII directories), the CI strictness of `cli_bundle_test`.
 3. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
 

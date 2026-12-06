@@ -44,7 +44,7 @@ function T:test_the_archive_holds_the_content_and_a_release_file_and_a_checksum_
   self:assert_equal(0, code)
   self:assert_true(out:find("shop-0.2.0-linux-x86_64.tar.gz", 1, true) ~= nil, out)
   self:assert_equal("tar", spawned[1].program)
-  self:assert_equal("-z -c -f /work/shop/shop-0.2.0-linux-x86_64.tar.gz -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src config lua_modules",
+  self:assert_equal("-z -c -f /work/shop/shop-0.2.0-linux-x86_64.tar.gz --exclude=config/.env* --exclude=config/*.env --exclude=config/*secret* --exclude=config/*.pem --exclude=config/*.key -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src config lua_modules",
     table.concat(spawned[1].args, " "))
   self:assert_true(written["/work/shop/RELEASE"]:find("version = 0.2.0", 1, true) ~= nil)
   self:assert_true(written["/work/shop/RELEASE"]:find("platform = linux-x86_64", 1, true) ~= nil)
@@ -57,7 +57,7 @@ function T:test_config_is_optional_and_a_zip_is_written_on_windows()
     ["/work/shop/src"] = true, ["/work/shop/lua_modules"] = true, tar = true }
   local code, _, _, _, _, spawned = run({ "package", "--output=/out/r.zip" }, { present = present, windows = true })
   self:assert_equal(0, code)
-  self:assert_equal("-a -c -f /out/r.zip -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src lua_modules", table.concat(spawned[1].args, " "))
+  self:assert_equal("-a -c -f /out/r.zip --exclude=config/.env* --exclude=config/*.env --exclude=config/*secret* --exclude=config/*.pem --exclude=config/*.key -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src lua_modules", table.concat(spawned[1].args, " "))
 end
 
 function T:test_an_output_with_a_colon_cannot_be_read_as_a_remote_file_by_tar()
@@ -104,6 +104,16 @@ function T:test_a_failing_tar_is_reported_and_release_is_removed_anyway()
   self:assert_equal(1, code)
   self:assert_true(err:find("tar: boom", 1, true) ~= nil, err)
   self:assert_equal("/work/shop/RELEASE", removed[1])
+end
+
+function T:test_secret_looking_files_of_config_stay_out_of_the_archive()
+  local _, _, _, _, _, spawned = run({ "package" })
+  local args = table.concat(spawned[1].args, " ")
+  for _, pattern in ipairs({ "config/.env*", "config/*.env", "config/*secret*", "config/*.pem", "config/*.key" }) do
+    self:assert_true(args:find("--exclude=" .. pattern, 1, true) ~= nil, pattern .. " in " .. args)
+  end
+  -- Options come before the members, which GNU tar requires for `--exclude` to apply.
+  self:assert_true(args:find("--exclude=config/.env*", 1, true) < args:find(" RELEASE ", 1, true))
 end
 
 return T
