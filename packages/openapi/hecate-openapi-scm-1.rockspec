@@ -22,5 +22,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.openapi"] = "src/hecate/openapi/init.lua",
+    ["hecate.openapi.internal.components"] = "src/hecate/openapi/internal/components.lua",
+    ["hecate.openapi.internal.diff"] = "src/hecate/openapi/internal/diff.lua",
+    ["hecate.openapi.internal.lint"] = "src/hecate/openapi/internal/lint.lua",
+    ["hecate.openapi.internal.problem_details"] = "src/hecate/openapi/internal/problem_details.lua",
+  },
 }

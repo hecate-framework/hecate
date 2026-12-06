@@ -20,5 +20,12 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.config"] = "src/hecate/config/init.lua",
+    ["hecate.config.configuration"] = "src/hecate/config/configuration.lua",
+    ["hecate.config.declaration"] = "src/hecate/config/declaration.lua",
+    ["hecate.config.load"] = "src/hecate/config/load.lua",
+    ["hecate.config.secret"] = "src/hecate/config/secret.lua",
+    ["hecate.config.values"] = "src/hecate/config/values.lua",
+  },
 }

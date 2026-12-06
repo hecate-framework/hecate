@@ -151,7 +151,20 @@ local function build_rust(ctx, name, m, spec)
   return { ok = true, problems = {}, output = "installed " .. dest }
 end
 
+--- The installed module paths (`hecate/net/tls_native`, without extension) of the native modules of a package,
+--- sorted; empty for a package without any. `pack-rock` ships these files.
+---@param name string
+---@return string[]
+local function targets(name)
+  local found = {}
+  if modules[name] then found[#found + 1] = modules[name].target end
+  if c_modules[name] then found[#found + 1] = c_modules[name].target end
+  table.sort(found)
+  return found
+end
+
 return {
+  targets = targets,
   description = "build the native modules of a package (cargo or cc) into .hecate/rocks",
   run = function(ctx)
     local name = ctx.args[1] or "net"

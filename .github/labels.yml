@@ -231,3 +231,6 @@
 - name: "due:none"
   color: "FEF2C0"
   description: "No deadline: a known limitation or an optimisation without a blocked item"
+- name: "release"
+  color: "0E8A16"
+  description: "Release preparation pull request (release-prepare.yml): merging it tags the release"

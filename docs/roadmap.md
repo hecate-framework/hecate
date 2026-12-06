@@ -479,19 +479,35 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] Meta-rock `hecate` (standard edition): the rockspec depends on the twelve packages of ADR 0005 and the meta-module re-exports the kernel surface.
 - [x] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
       `split.yml`; Homebrew tap repository (applies OQ-17: `splitsh-lite` pinned, `git subtree split` as fallback, see the [spike](spikes/OQ-17-split-tool.md)).
-- [ ] Publish all rocks to luarocks.org (sources from mirrors).
+- [ ] Publish all rocks to luarocks.org (sources from mirrors). The mechanism is built (`publish.yml`, `release publish-rocks`, see the release automation item); the item is ticked when the first release has published the rocks (OQ-157 is verified there).
+- [ ] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
+      for user projects): a proper page in its own section of `website/` where a visitor downloads the `hecate` CLI.
+      It lists the published versions (data from the GitHub releases API, fetched at build time or by the page), detects
+      the visitor's platform (operating system and architecture) and offers the matching archive or package first, while
+      letting them pick another one, shows the checksums and, briefly, how to install, and sends the visitor to the
+      "install hecate" guide once the files are downloaded. First step: a preview built from **fake release data**
+      (a fixture of releases, several versions with a pre-release, every platform), submitted to the owner to judge the
+      look before any real release exists; then the real data source. Depends on the release automation item (asset
+      names, grouped release notes) and on the install guide; French version with the website translation tooling.
+- [ ] Third-party dependencies page of the documentation website (owner request of 2026-12-05; the item does not belong to
+      release automation): a generated page of the Hecate website that lists every dependency used by the framework, with its
+      version and its licence: the Lua rocks that the packages depend on, the Rust crates compiled into the native modules
+      (`packages/*/native/LICENSES-rust.md`, `gen-rust-licences`), the vendored C libraries, and the tooling and fonts of
+      `THIRD_PARTY_NOTICES`. The data comes from files that already exist or are generated (the SBOM of `release sbom`, the
+      licence pages, `deny.toml`), never typed by hand, and a check fails when the page is stale. English source and French
+      translation; for Hecate's own site only, not a feature of `hecate.doc` for user projects.
 - [ ] `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates;
       regenerate the monorepo's `website.yml` with it.
 - [ ] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
       provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate
       version filled in, and nothing more: no compose file tailored to the project.
-- [ ] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
+- [x] Release automation: `release.yml` (including one LuaRocks binary rock per platform for
       the native modules of `net` and `json`, ADR 0021), `docker.yml`, `cli-e2e.yml`, `website.yml`
       and the `release *` tasks. **Also (owner request of 2026-12-01):** the Linux executable for aarch64: the same build
       line as x86_64 on an arm AlmaLinux 8 image (glibc 2.28, a native arm runner), packaged as
       `hecate-<version>-linux-aarch64.tar.gz` with its `.sha256`, and the arm Alpine package (static musl), so that the
-      arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only.
+      arm64 Docker images can be built; `package-cli` already accepts `aarch64`, `linux_package` writes x86_64 only (done for the `.apk`: `--format=apk --arch=aarch64`, job `build-linux-musl-arm`; the arm64 `.deb`, `.rpm` and Arch packages stay x86_64).
       **Also (owner, 2026-12-01, OQ-154):** the Linux packages are signed (`.apk`, `.deb`, `.rpm`, Arch), and the images keep
       installing the packages (the Alpine image installs the `.apk`, with the project key once it exists).
 
@@ -502,6 +518,18 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 
       **Also (OQ-46, owner decision of 2026-11-13):** fill `modules` of every rockspec (Lua sources and native
       modules) and extend `check-rockspecs` to compare `modules` with `src/`.
+
+      **Done (2026-12-05, pull request #247 and the following):** the `release` tasks (`verify`, `prepare`, `sbom`, `rocks --plan`,
+      `sign`, `sign-packages`, `publish-rocks`, `packages`, `notes`), `release.yml` (builds for Linux x86_64 and aarch64, macOS and
+      Windows x86_64 and aarch64; the Linux packages (`.deb`, `.rpm`, Alpine `.apk` for both architectures, Arch for x86_64) signed
+      by the `sign` job (OQ-154); binary rocks, SBOM, public keys, `SHA256SUMS`, grouped notes; draft release), `release-prepare.yml`
+      and `release-tag.yml` (OQ-156), `publish.yml` (rocks on luarocks.org and the Homebrew tap, after the owner publishes the
+      draft), the push of the Docker images to Docker Hub (`docker.yml`, jobs `push` and `manifest`), the Alpine images installing
+      the signed `.apk` with `keys/hecate-apk.rsa.pub`, OQ-46 `modules`, the licence page of the binary rocks. `cli-e2e.yml` is
+      covered by `ci.yml`, `website.yml` exists. **Left to the first release, which verifies it** (these steps need a real release
+      and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
+      binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
+      (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
 - [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has
@@ -603,7 +631,7 @@ in under five minutes; tutorial reproducible verbatim.
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
       on a scenario that builds many instances per request.
 
-- [ ] Docker image `hecate/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
+- [ ] Docker image `hecateframework/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
       image plus the development tools for dev containers (LuaLS, debugging tools, and the formatter once OQ-3 is
       resolved: if no formatter supports Lua 5.5 by then, ship without it and say so in the README). Same rules as the
       other images (`check-docker`, `docker.yml`, built when a release is published); the compose development file may

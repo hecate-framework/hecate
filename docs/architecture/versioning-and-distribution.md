@@ -23,7 +23,7 @@ A user must know at a glance which Lua version a Hecate installation uses:
 | README badge and website header | supported Lua line |
 | Release notes | first line: `Hecate X.Y.Z — Lua 5.5` |
 | Changelog headings | `## [0.3.0] — 2027-01-15 — Lua 5.5` |
-| Docker tags | `hecate/runtime:0.3.0-lua5.5-debian` |
+| Docker tags | `hecateframework/runtime:0.3.0-lua5.5-debian` |
 | Website | compatibility matrix page |
 
 ### Compatibility matrix (maintained in `website/user/en/reference/compatibility.md`)
@@ -83,11 +83,13 @@ tag.
 
 ## Docker images
 
+The images are on Docker Hub in the namespace `hecateframework` (the account `hecate` was already taken; owner, 2026-12-05); `RELEASE_DOCKERHUB_USERNAME` of the environment `release` is that namespace.
+
 | Image | Content |
 |---|---|
-| `hecate/runtime` | the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the CA certificates; for running applications |
-| `hecate/build` | runtime + a C toolchain (compilers, CMake, git); for installing the rocks of a project that compile and for building images (multi-stage) |
-| `hecate/dev` | build + development tools (LuaLS, formatter); for dev containers |
+| `hecateframework/runtime` | the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the CA certificates; for running applications |
+| `hecateframework/build` | runtime + a C toolchain (compilers, CMake, git); for installing the rocks of a project that compile and for building images (multi-stage) |
+| `hecateframework/dev` | build + development tools (LuaLS, formatter); for dev containers |
 
 Variants: `debian` (default, slim) and `alpine`. Architectures: amd64, arm64. No image contains a rock: the framework is a dependency of
 the application, installed by `hecate install` from its lockfile (the images only carry the executable of the release,
