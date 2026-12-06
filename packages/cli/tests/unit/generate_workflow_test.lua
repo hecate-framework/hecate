@@ -182,6 +182,10 @@ function T:test_the_release_workflow_packages_on_a_tag_and_drafts_a_release()
     order[#order + 1] = assert(text:find("run: " .. command, 1, true), command)
   end
   for index = 2, #order do self:assert_true(order[index - 1] < order[index]) end
+  -- only a tag shaped like a version starts a release, never any tag
+  self:assert_true(text:find('- "v[0-9]*"', 1, true) ~= nil)
+  self:assert_true(text:find('- "[0-9]*"', 1, true) ~= nil)
+  self:assert_nil(text:find('- "**"', 1, true))
   -- only the job that creates the release may write to the repository
   self:assert_equal(1, select(2, text:gsub("contents: write", "")))
   self:assert_true(text:find("\t", 1, true) == nil)

@@ -202,7 +202,7 @@ The `version` input is `X.Y.Z[pre]-R` (the grammar of "Releases"; anything else 
 `hecate.cli.templates.workflows.SETUP_REF`, a placeholder (`0.0.0-1`) that the release process replaces (OQ-149). The `contract`
 kind (`contract.yml`) and the `docs-pages` kind (`docs.yml`: setup, `hecate install --frozen`, `hecate doc build --yes`, then
 configure, upload (`docs/dist`) and deploy with the Pages actions pinned by commit SHA; permissions `contents: read`,
-`pages: write`, `id-token: write`) are implemented as described above. The `release` kind (`release.yml`: on a pushed tag, `hecate install --frozen`, `hecate test` and `hecate package` on Linux, macOS and Windows, then a job with `contents: write` that creates a **draft** GitHub Release holding every archive and its `.sha256`; no rock publication until `hecate publish` exists, OQ-158) is implemented too. Not
+`pages: write`, `id-token: write`) are implemented as described above. The `release` kind (`release.yml`: on a pushed tag of the form `v1.2.3` or `1.2.3`, `hecate install --frozen`, `hecate test` and `hecate package` on Linux, macOS and Windows, then a job with `contents: write` that creates a **draft** GitHub Release holding every archive and its `.sha256`; no rock publication until `hecate publish` exists, OQ-158) is implemented too. Not
 implemented yet: the cache
 of the toolchain (there is none to cache: the executable is the interpreter, ADR 0029).
 

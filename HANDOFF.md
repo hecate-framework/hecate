@@ -18,10 +18,11 @@
 
 - Owner told this run to take over the pull request (another run owns 269). CI had not run on the last two commits because the branch conflicted with main (`mergeable_state: dirty`, pr-hygiene `startup_failure`); merged main (CHANGELOG conflict, both entries kept). Typecheck ok.
 
+- Security minors settled: tag trigger narrowed to `v[0-9]*` and `[0-9]*` (test first); provenance and concurrency gaps noted in OQ-158.
+
 ## Next steps
 
 1. Wait for CI on the three platforms (also validates `check-workflows` on the generated file).
-2. Decide the minors of the security review: narrow the tag trigger, note provenance gap in OQ-158.
 3. Monorepo `website.yml`: it has custom steps (wasm, download page), so assess whether `generate workflow docs-pages` can replace it; if not, record why in the roadmap and tick.
 4. Then tick the roadmap item, delete HANDOFF.md, ready for review.
 
