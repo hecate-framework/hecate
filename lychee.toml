@@ -16,4 +16,6 @@ exclude = [
   # Links between the user and the maintainer sites are browser URLs (no .md): `tools/run.lua check-links` resolves them
   # across the two trees (links.cross_tree_target) and the strict build of each site checks its own pages.
   '^file://.*/(user|maintainer)/(en|fr)/[^.]*$',
+  # The download page is written by gen-download-page in website.yml, next to the user site (not in the checkout).
+  '^file://.*/website/((user|maintainer)/)?download/(en|fr)',
 ]

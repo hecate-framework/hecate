@@ -94,4 +94,10 @@ function T:test_generated_maintainer_documents_are_not_required_in_every_locale(
   self:assert_false(links.is_ungenerated_reference("website/maintainer/fr/explanation/architecture-and-layers.md", none))
 end
 
+function T:test_the_download_page_is_a_generated_target()
+  local target = assert(links.cross_tree_target("website/user/en/guide/start/install-hecate.md", "../../../../download/en/"))
+  self:assert_equal("website/user/download/en", target)
+  self:assert_true(links.is_download_page(target))
+  self:assert_true(not links.is_download_page("website/user/en/guide/start"))
+end
 return T
