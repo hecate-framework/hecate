@@ -4,8 +4,8 @@
 - roadmap_item: `hecate generate workflow` (ci, contract, docs-pages done; release to do) and its templates; regenerate the monorepo website.yml with it (docs/roadmap.md, Phase 3)
 - status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T20:01:31Z
-- last_update: 2026-12-06T18:31:31Z
+- lock_until: 2026-12-06T20:15:00Z
+- last_update: 2026-12-06T18:45:00Z
 
 ## Done
 
@@ -15,6 +15,8 @@
 - Fixed markdownlint MD056: OQ-158 row lacked its Blocks cell.
 
 - Security review of `release`: no must-fix; fixed stale headers. Open minors (tag glob `**`, no tag/version check, no attestation, no concurrency group) recorded below.
+
+- Owner told this run to take over the pull request (another run owns 269). CI had not run on the last two commits because the branch conflicted with main (`mergeable_state: dirty`, pr-hygiene `startup_failure`); merged main (CHANGELOG conflict, both entries kept). Typecheck ok.
 
 ## Next steps
 
