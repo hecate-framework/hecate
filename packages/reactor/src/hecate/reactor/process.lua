@@ -227,6 +227,7 @@ function Process:init(handle, pid, peer)
   self.ipc = peer
   self._result = nil -- { code, signal } once the child exited
   self._waiting = {}
+  self._tree_pending = 0 -- tree-ending commands still running (`_kill_tree`)
 end
 
 --- Records the exit and wakes every coroutine in `wait`.
@@ -236,6 +237,14 @@ end
 function Process:_exited(code, signal)
   self._result = { code = code, signal = signal }
   if not self._handle:is_closing() then self._handle:close() end
+  self:_wake_waiting()
+end
+
+--- Wakes every coroutine in `wait` once the child exited and no tree-ending command is still
+--- running (its handle must be closed before `wait` returns, or a run would end with it open).
+---@private
+function Process:_wake_waiting()
+  if self._result == nil or self._tree_pending > 0 then return end
   local waiting = self._waiting
   self._waiting = {}
   for _, wake in ipairs(waiting) do wake() end
@@ -321,12 +330,16 @@ end
 ---@private
 function Process:_kill_tree(signal)
   local started
+  self._tree_pending = self._tree_pending + 1
   started = uv["spawn"](tree_kill.program, { args = tree_kill.arguments(self.pid), stdio = {} }, function()
     if started and not started:is_closing() then started:close() end
     if self._result == nil and not self._handle:is_closing() then
       pcall(self._handle.kill, self._handle, signal or "sigterm")
     end
+    self._tree_pending = self._tree_pending - 1
+    self:_wake_waiting()
   end)
+  if started == nil then self._tree_pending = self._tree_pending - 1 end
   return started ~= nil
 end
 

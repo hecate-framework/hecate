@@ -488,6 +488,10 @@ function T:test_kill_validates_the_signal_and_accepts_a_number()
 end
 
 function T:test_kill_treats_a_vanished_process_as_success_and_reports_other_failures()
+  local tree = require("hecate.reactor.process")._tree_kill
+  local enabled = tree.enabled
+  tree.enabled = false -- the stubs answer the plain kill; the tree command is tested apart
+  local restore <close> = setmetatable({}, { __close = function() tree.enabled = enabled end })
   local function stub(failure)
     return { is_closing = function() return false end, kill = function() return nil, failure end,
       close = function() end }
