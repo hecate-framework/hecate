@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 3d142af3f783b9b7
+source_hash: c563a06df463cdeb
 ---
 
 # La commande `hecate`
@@ -118,7 +118,7 @@ luarocks.org.
   visualiseur Swagger UI ; `prod` exécute une image que vous construisez `FROM hecateframework/runtime`. Il conserve un fichier
   existant sauf avec `--force`, qui affiche d’abord le diff unifié (`unchanged`, rien de réécrit, quand ils sont
   égaux). Voir [Exécuter une application avec Docker Compose](../guide/ship-it/run-with-docker-compose.md).
-- **`hecate generate workflow <ci|contract|docs-pages> [--provider github] [--doc] [--output <file>] [--force]`** écrit
+- **`hecate generate workflow <ci|contract|docs-pages|release> [--provider github] [--doc] [--output <file>] [--force]`** écrit
   un workflow du projet, `.github/workflows/<kind>.yml` par défaut (`docs.yml` pour `docs-pages`). Il conserve un
   fichier existant sauf avec `--force`, qui affiche le diff unifié du fichier existant et du nouveau, puis écrase
   (contenu identique : `unchanged`, rien n’est réécrit ; avec `--json`, le diff est le champ `diff`). Les trois sortes :
@@ -134,8 +134,11 @@ luarocks.org.
     `hecate doc build --yes` et publie `docs/dist` sur GitHub Pages. Réglez la source de Pages sur « GitHub Actions » ;
     le site a des liens relatifs, il n’a donc besoin d’aucun chemin de base.
 
-  La sorte `release` de la spécification n’est pas encore implémentée. Voir
-  [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
+  - `release` s’exécute quand un tag est poussé : sous Linux, macOS et Windows, il lance `hecate install --frozen`,
+    `hecate test` et `hecate package`, puis un dernier job crée une GitHub Release **en brouillon** contenant chaque
+    archive et son `.sha256`, que vous relisez et publiez. C’est un brouillon : complétez-le pour votre propre livraison.
+
+  Voir [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
 
 ## Le manifeste
 

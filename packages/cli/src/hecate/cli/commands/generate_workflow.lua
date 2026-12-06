@@ -1,7 +1,7 @@
 -- `hecate generate workflow <kind> [--provider github] [--doc] [--output <file>] [--force]`: writes a CI workflow for the project
 -- (cli-and-packaging.md, "Generated workflows"). `ci` (install, test and, when the manifest has a `contract`
 -- section, lint the contract, on Linux, macOS and Windows), `contract` (fails a pull request on a breaking change) and
--- `docs-pages` (publishes the documentation to GitHub Pages) exist, all with the setup action of the project. The workflow goes to
+-- `docs-pages` (publishes the documentation to GitHub Pages), and `release` (archives on a tag, draft GitHub Release) exist, all with the setup action of the project. The workflow goes to
 -- `.github/workflows/<kind>.yml` (`docs.yml` for `docs-pages`) unless `--output` says otherwise; an existing file is kept unless `--force`,
 -- which prints the unified diff of the existing and the new content, then overwrites (nothing is rewritten when they are equal).
 global <const> require, error, ipairs, pcall, type, tostring
@@ -24,7 +24,7 @@ local MANIFEST = "hecate.project.lua"
 ---@field execute fun(context: hecate.cli.Context, dependencies: hecate.cli.GenerateWorkflowDependencies): integer
 local command = {
   name = "generate workflow",
-  summary = "Generate a CI workflow for the project (ci, contract, docs-pages)",
+  summary = "Generate a CI workflow for the project (ci, contract, docs-pages, release)",
   usage = "<kind> [--provider github] [--doc] [--output <file>] [--force]",
   options = {
     { name = "provider", takes_value = true, summary = "The CI provider: github (default)" },
@@ -47,12 +47,8 @@ function command.execute(context, dependencies)
   end
   local kind = positionals[1]
   if not workflows.kinds[kind] then
-    local available = "available: ci, contract, docs-pages"
-    local hint = available
-    for _, planned in ipairs(workflows.planned_kinds) do
-      if planned == kind then hint = "`" .. kind .. "` is specified but not implemented yet; available: ci" end
-    end
-    context.print_error("hecate generate workflow: unknown kind '" .. tostring(kind):gsub("%c", "?") .. "' (" .. hint .. ")")
+    local available = "available: ci, contract, docs-pages, release"
+    context.print_error("hecate generate workflow: unknown kind '" .. tostring(kind):gsub("%c", "?") .. "' (" .. available .. ")")
     return 2
   end
   local provider = options.provider or "github"
@@ -95,6 +91,7 @@ function command.execute(context, dependencies)
   end
   context.emit({ output = output, kind = kind, provider = provider, diff = diff }, (diff and (diff .. "\n") or "") .. "Wrote " .. output .. ".\nCommit it; "
     .. (kind == "contract" and "it runs on every pull request, and needs openapi.json committed on the base branch."
+      or kind == "release" and "it runs when a tag is pushed and drafts a GitHub Release with the archives; you publish the draft."
       or kind == "docs-pages" and "it runs on a push to the default branch; set the source of GitHub Pages to \"GitHub Actions\"."
       or "it runs on every push and pull request."))
   return 0
