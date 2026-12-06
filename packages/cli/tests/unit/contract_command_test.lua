@@ -1,4 +1,5 @@
 local test = require("harness.test")
+local reactor = require("hecate.reactor")
 local app = require("hecate.cli.app")
 local contract = require("hecate.cli.commands.contract")
 local T = test.Case("CliContractCommandTest")
@@ -259,6 +260,65 @@ function T:test_the_executable_exports_the_contract_in_interpreter_mode()
   self:assert_equal("--lua", calls[1].args[1])
   self:assert_equal("-e", calls[1].args[2])
   self:assert_equal(contract.CHILD_PROGRAM, calls[1].args[3])
+end
+
+--- `git show --end-of-options <ref>:<file>` against a real repository, in a directory whose name holds a space.
+function T:test_diff_with_a_ref_reads_the_contract_from_a_real_git_repository()
+  local windows = package.config:sub(1, 1) == "\\"
+  local project = os.tmpname()
+  os.remove(project)
+  project = project .. " app dir"
+  local function shell(command) return os.execute(command) end
+  local quoted = '"' .. project .. '"'
+  shell((windows and "mkdir " or "mkdir -p ") .. quoted .. (windows and " >NUL 2>&1" or ""))
+  local file = assert(io.open(project .. "/openapi.json", "wb"))
+  file:write("committed")
+  file:close()
+  local manifest = assert(io.open(project .. "/hecate.project.lua", "wb"))
+  manifest:write(EXPORT_MANIFEST)
+  manifest:close()
+  local git = "git -C " .. quoted .. ' -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false '
+  local quiet = windows and " >NUL 2>&1" or " >/dev/null 2>&1"
+  local ready = shell(git .. "init -q" .. quiet) and shell(git .. "add openapi.json" .. quiet) and shell(git .. 'commit -q -m contract' .. quiet)
+  if not ready then
+    shell((windows and "rmdir /s /q " or "rm -rf ") .. quoted)
+    return -- no usable git here
+  end
+  local dependencies = {
+    read = function(path) -- called inside `run`: no nested reactor, so a plain read
+      local handle = io.open(path, "rb")
+      if handle == nil then return nil end
+      local content = handle:read("a")
+      handle:close()
+      return content
+    end,
+    write = function() end,
+    run = function(task) return reactor.run(task) end,
+    run_process = function(program, args, options)
+      if program == "git" then return reactor.run_process(program, args, options) end
+      return { code = 0, stdout = "now", stderr = "" }
+    end,
+    interpreter = "lua",
+    decode = function(text) return { name = text } end,
+    diff = function(old, new) return { { kind = "x", breaking = false, path = "GET /x", message = old.name .. " -> " .. new.name } } end,
+  }
+  local out, err = {}, {}
+  local wrapped = setmetatable({ run = function(context) return contract.diff(context, dependencies) end }, { __index = contract.commands[2] })
+  local runtime_here = { hecate_version = "0.1.0", lua_version = "5.5.1", platform = "linux-x86_64", project_dir = project, lua_interpreter = "lua" }
+  local function diff(ref)
+    out, err = {}, {}
+    return app.run({ "contract", "diff", ref }, { commands = { wrapped }, runtime = runtime_here,
+      write = function(text) out[#out + 1] = text end, write_error = function(text) err[#err + 1] = text end })
+  end
+  local code = diff("HEAD")
+  local text = table.concat(out, "\n") .. table.concat(err, "\n")
+  self:assert_true(text:find("committed -> now", 1, true) ~= nil, text)
+  -- A ref that git does not know is an error that names the file and the ref, not a crash.
+  local missing = diff("no-such-ref")
+  self:assert_equal(1, missing, table.concat(err, "\n"))
+  self:assert_true(table.concat(err, "\n"):find("no-such-ref", 1, true) ~= nil)
+  shell((windows and "rmdir /s /q " or "rm -rf ") .. quoted)
+  self:assert_true(code == 0 or code == 1, tostring(code))
 end
 
 return T

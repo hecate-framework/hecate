@@ -4,10 +4,12 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T22:34:12Z
-- last_update: 2026-12-06T21:04:12Z
+- lock_until: 2026-12-06T22:39:33Z
+- last_update: 2026-12-06T21:09:33Z
 
 ## Done
+
+- Step 11: real `git show` end to end test of `contract diff <ref>` (real git repository, directory with a space).
 
 - Step 10: real `hecate package` end to end test (real fs and tar, space and non-ASCII directory; the digest is stubbed). Locally run tests with `LUA_CPATH="/opt/lua-5.5/lib/lua/5.5/?.so;;"` or the files requiring `hecate.reactor` fail to load.
 
@@ -30,7 +32,7 @@
 ## Next steps
 
 1. The native rock check.
-2. Then the end to end tests left: real `git show`, other commands in directories with a space and non-ASCII characters.
+2. Then the end to end tests left: other commands in directories with a space and non-ASCII characters.
 3. The two unexplained CI failures stay open until they come back with a log (do not retry blindly).
 
 ## Decisions taken (and where they are recorded)
