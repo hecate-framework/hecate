@@ -6,7 +6,7 @@ local core = require("hecate.core")
 
 --- Options of `main.run`.
 ---@class hecate.test.MainOptions
----@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_TIMEOUT`); default: none
+---@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`); default: none
 ---@field write? fun(text: string)  receives the TAP output (default `io.stdout:write`)
 ---@field write_error? fun(text: string)  receives the diagnostics (default `io.stderr:write`)
 
@@ -20,7 +20,8 @@ local DEFAULT_TIMEOUT = 120
 --- did not load or nothing ran for lack of a file, 2 for a usage error.
 ---
 --- Arguments are those of `hecate.test.parse_arguments` (`--filter`, `--case`, `--tag`, `--exclude-tag`, then files and
---- directories). `HECATE_TEST_TIMEOUT` (seconds, default 120) bounds each test.
+--- directories). `HECATE_TEST_TIMEOUT` (seconds, default 120) bounds each test; `HECATE_TEST_LEAKS` set to anything but `0` or the empty text
+--- makes a test that leaves a libuv handle open fail.
 ---@param arguments string[]
 ---@param options? hecate.test.MainOptions
 ---@return integer exit_code
@@ -69,6 +70,8 @@ function M.run(arguments, options)
   local runner_options = parsed.options
   runner_options.reporter = test.TapReporter({ write = write })
   runner_options.timeout = timeout
+  local leaks = environment.HECATE_TEST_LEAKS
+  runner_options.leaks = leaks ~= nil and leaks ~= "" and leaks ~= "0"
   local summary = test.Runner(runner_options):run(cases)
   if summary.empty and #problems == 0 then write_error("test: no test matches the selection\n") end
   return (summary.exit_code ~= 0 or #problems > 0) and 1 or 0

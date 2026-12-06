@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T21:12:31Z
-- last_update: 2026-12-06T20:42:31Z
+- lock_until: 2026-12-06T21:15:18Z
+- last_update: 2026-12-06T20:45:18Z
 
 ## Done
+
+- Step 4: runner option `leaks` (libuv handles, `Reactor.open_handles`), `HECATE_TEST_LEAKS` in the entry point, tests first.
 
 - Step 3: `hecate.test.main` (entry point for a file or directory, TAP, `HECATE_TEST_TIMEOUT`, exit codes), tests first (`main_test.lua`).
 

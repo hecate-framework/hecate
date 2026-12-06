@@ -542,4 +542,25 @@ function T:test_the_timeout_must_be_a_positive_finite_number()
   end
 end
 
+function T:test_the_leak_check_fails_a_test_that_leaves_a_libuv_handle_open()
+  local uv = require("luv")
+  local kept = {}
+  local C = hecate_test.Case("C")
+  function C:test_leaks() kept[#kept + 1] = uv.new_timer() end
+  function C:test_clean() local timer = uv.new_timer(); timer:close() end
+  local summary = run({ C }, { leaks = true })
+  local by_name = statuses(summary)
+  self:assert_equal("failed", by_name["C.test_leaks"])
+  self:assert_equal("passed", by_name["C.test_clean"])
+  self:assert_match("leaked 1 libuv handle", summary.results[2].message)
+  for _, handle in ipairs(kept) do handle:close() end
+  self:assert_true(run({ C }, { leaks = false }).failed == 0)
+end
+
+function T:test_the_leaks_option_must_be_a_boolean()
+  ---@type any
+  local value = "yes"
+  self:assert_error(function() hecate_test.Runner({ leaks = value }) end, { class = core.ArgumentError })
+end
+
 return require("hecate.core").finalise(T)

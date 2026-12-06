@@ -73,4 +73,10 @@ function T:test_a_test_over_the_timeout_fails()
   self:assert_match("timeout", out)
 end
 
+function T:test_the_leak_check_comes_from_the_environment()
+  local code = run({ fixtures .. "/a_case.lua" }, { HECATE_TEST_LEAKS = "1" })
+  self:assert_equal(0, code)
+  self:assert_equal(0, (run({ fixtures .. "/a_case.lua" }, { HECATE_TEST_LEAKS = "0" })))
+end
+
 return require("hecate.core").finalise(T)
