@@ -497,8 +497,8 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `THIRD_PARTY_NOTICES`. The data comes from files that already exist or are generated (the SBOM of `release sbom`, the
       licence pages, `deny.toml`), never typed by hand, and a check fails when the page is stale. English source and French
       translation; for Hecate's own site only, not a feature of `hecate.doc` for user projects.
-- [ ] `hecate generate workflow` (ci, contract, docs-pages, release done; the `release` kind drafts a GitHub Release with the archives, no rock publication until `hecate publish`, OQ-158) and its templates;
-      regenerate the monorepo's `website.yml` with it.
+- [x] `hecate generate workflow` (ci, contract, docs-pages, release; the `release` kind drafts a GitHub Release with the archives, no rock publication until `hecate publish`, OQ-158) and its templates.
+      **Not done, by decision of this item:** the monorepo's `website.yml` is not regenerated. It installs the toolchain with `tools/bootstrap` (the executable of a release does not exist yet), builds the documentation, JSON and wasm native modules, runs the generation tasks (`gen-error-codes`, `gen-config-reference`, `gen-download-page --from-github`) and checks the reference; a generated `docs-pages` workflow calls only `hecate` commands from a released executable. Revisit when the first release exists and `hecate doc build` covers those steps.
 - [x] `hecate generate compose` (owner request of 2026-12-01), after the Docker images item. For now it stays very simple:
       it writes, into `docker-compose.yml` (or the file name the user asks for), the example that the documentation
       provides (`docker/compose/compose.dev.yaml`, `compose.prod.yaml`, the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`) with the Hecate

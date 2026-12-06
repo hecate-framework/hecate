@@ -20,11 +20,12 @@
 
 - Security minors settled: tag trigger narrowed to `v[0-9]*` and `[0-9]*` (test first); provenance and concurrency gaps noted in OQ-158.
 
+- `website.yml` assessed: not replaceable (bootstrap, wasm, generation tasks); reason recorded in the roadmap, item ticked.
+
 ## Next steps
 
 1. Wait for CI on the three platforms (also validates `check-workflows` on the generated file).
-3. Monorepo `website.yml`: it has custom steps (wasm, download page), so assess whether `generate workflow docs-pages` can replace it; if not, record why in the roadmap and tick.
-4. Then tick the roadmap item, delete HANDOFF.md, ready for review.
+2. When CI is green on the three platforms for the last commit: delete HANDOFF.md, mark ready for review, ask for the owner's review.
 
 ## Decisions taken (and where they are recorded)
 
