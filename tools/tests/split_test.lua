@@ -279,4 +279,11 @@ function T:test_the_report_is_serialisable()
   self:assert_true(util.json(report.data):find('"engine":"subtree"', 1, true) ~= nil)
 end
 
+-- GitHub shows the avatar of the account whose noreply address is the author email: the mirror tip is authored as the
+-- `hecate-mirrors` GitHub App (bot user id 364794788), so that its icon appears next to the commit.
+function T:test_the_mirror_commit_is_authored_as_the_mirror_app()
+  self:assert_equal("hecate-mirrors[bot]", task.MIRROR_IDENTITY.name)
+  self:assert_equal("364794788+hecate-mirrors[bot]@users.noreply.github.com", task.MIRROR_IDENTITY.email)
+end
+
 return T
