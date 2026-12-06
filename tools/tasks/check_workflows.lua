@@ -8,8 +8,10 @@
 -- ShellCheck ignores a `# shellcheck disable=` directive on the first line of a `run:` script as actionlint feeds it,
 -- and a directive further down covers one command only; these notes are intentional in our scripts, so they are
 -- ignored for every workflow: SC2086 (package and option lists are split on purpose), SC2129 (one redirection per
--- output line keeps `>> "$GITHUB_OUTPUT"` readable), SC2012 (`ls` on plain asset names).
+-- output line keeps `>> "$GITHUB_OUTPUT"` readable), SC2012 (`ls` on plain asset names). The GitHub-hosted runner label `windows-11-arm` is valid but unknown to the pinned
+-- actionlint.
 local IGNORED_NOTES = "shellcheck reported issue in this script: SC(2086|2129|2012):"
+  .. "|label \"windows-11-arm\" is unknown"
 
 local util = require("lib.util")
 
