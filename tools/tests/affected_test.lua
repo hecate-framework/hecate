@@ -44,4 +44,13 @@ function T:test_a_change_of_the_data_rock_affects_its_dependants_by_the_hyphenat
   local list = affected.compute({ "packages/unicode-data/src/hecate/unicode_data/decomposition.lua" }, graph)
   self:assert_equal("doc,unicode,unicode-data", table.concat(list, ","))
 end
+function T:test_extra_edges_make_a_package_need_what_it_runs()
+  local graph = { core = {}, http = { "core" }, doc = { "core" }, cli = { "core" } }
+  self:assert_false(affected.needs({ "cli" }, "http", graph))
+  local with = affected.with_edges(graph, { cli = { "http", "doc", "missing" }, absent = { "http" } })
+  self:assert_true(affected.needs({ "cli" }, "http", with))
+  self:assert_true(affected.needs({ "cli" }, "doc", with))
+  self:assert_equal("core", table.concat(graph.cli, ","))   -- the graph given is not changed
+  self:assert_equal("core,http,doc", table.concat(with.cli, ","))
+end
 return T
