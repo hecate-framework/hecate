@@ -190,6 +190,22 @@ function LuaRocks:remove(names)
   end
 end
 
+--- Whether what LuaRocks printed shows that a C compiler (or CMake, which builds `luv`) was not found.
+---@param output string
+---@return boolean
+function M.compiler_missing(output)
+  local text = output:lower()
+  for _, pattern in ipairs({
+    "cc: command not found", "cc: not found", "clang: command not found", "cmake: command not found", "cmake: not found",
+    "'cc' is not recognized", "'gcc' is not recognized", "'cl' is not recognized", "'cl.exe' is not recognized", "'cmake' is not recognized",
+    "cmake_c_compiler not set", "no cmake_c_compiler could be found", "could not find a c compiler",
+    "no c compiler found", "cannot find a c compiler",
+  }) do
+    if text:find(pattern, 1, true) then return true end
+  end
+  return false
+end
+
 --- Installs the dependencies of a rockspec into the tree. The exit status is not trusted alone (LuaRocks exits 1 when
 --- everything is already installed and a lock is present, spike OQ-2): success is that every rock named in `expected`
 --- is installed afterwards. Raises `hecate.core.StateError` naming the missing rocks and what LuaRocks said.
@@ -208,9 +224,14 @@ function LuaRocks:install_dependencies(rockspec_path, expected)
   end
   if #missing > 0 then
     table.sort(missing)
+    local said = result.stderr ~= "" and result.stderr or result.stdout
+    local no_compiler = M.compiler_missing(result.stderr .. "\n" .. result.stdout)
+    local hint = no_compiler and ("\n\n" .. table.concat(missing, ", ") .. " needs a C compiler to be built, and none was found. "
+      .. "Install one (Linux: gcc or clang; macOS: `xcode-select --install`; Windows: the Visual Studio Build Tools, from a "
+      .. "\"x64 Native Tools\" prompt) and run `hecate install` again; `hecate doctor` checks it.") or ""
     error(core.StateError({
-      message = "luarocks could not install " .. table.concat(missing, ", ") .. " (exit " .. result.code .. "):\n" .. (result.stderr ~= "" and result.stderr or result.stdout),
-      context = { missing = missing, code = result.code, stderr = result.stderr },
+      message = "luarocks could not install " .. table.concat(missing, ", ") .. " (exit " .. result.code .. "):\n" .. said .. hint,
+      context = { missing = missing, code = result.code, stderr = result.stderr, compiler_missing = no_compiler },
     }), 0)
   end
   return installed

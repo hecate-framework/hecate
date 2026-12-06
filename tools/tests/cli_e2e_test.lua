@@ -184,6 +184,43 @@ function T:test_a_new_project_exports_lints_and_generates()
   end)
 end
 
+--- A native rock builds through `hecate install` with the headers embedded in the executable (no system Lua headers needed).
+--- Needs the network (LuaRocks downloads `luv`) and a C compiler and CMake; CI has both on the three platforms. Set
+--- `HECATE_E2E_NO_NATIVE_BUILD=1` to skip it where they are missing.
+function T:test_a_native_rock_builds_through_install_with_the_embedded_headers()
+  if os.getenv("HECATE_E2E_NO_NATIVE_BUILD") == "1" then return end
+  local exe = built()
+  if not exe then return end
+  exe = absolute(exe)
+  local base = util.make_temp_dir(".hecate", "e2e")
+  assert(base)
+  base = absolute(base)
+  with_cleanup(base, function()
+    local function run(command, directory) return util.capture(in_directory(directory or base, exe, command)) end
+    local out, ok = run("new native")
+    self:assert_true(ok, out)
+    local project = base .. "/native"
+    local manifest_path = project .. "/hecate.project.lua"
+    local manifest = assert(io.open(manifest_path, "rb"))
+    local text = manifest:read("a")
+    manifest:close()
+    -- The rocks of the framework are not published yet: the project depends on `luv` alone.
+    local replaced, count = text:gsub('hecate = "[^"]*",', 'luv = ">= 1.0",', 1)
+    self:assert_equal(1, count, text)
+    manifest = assert(io.open(manifest_path, "wb"))
+    manifest:write(replaced)
+    manifest:close()
+    out, ok = run("install", project)
+    self:assert_true(ok, out)
+    self:assert_true(util.exists(project .. "/hecate.lock"), out)
+    local lock = assert(io.open(project .. "/hecate.lock", "rb"))
+    local lock_text = lock:read("a")
+    lock:close()
+    self:assert_true(lock_text:find("luv", 1, true) ~= nil, lock_text)
+    self:assert_true(out:find("needs a C compiler", 1, true) == nil, out)
+  end)
+end
+
 --- The status that `curl` gets from `url` (quoted by hand: `util.quote` turns the slashes into backslashes on Windows, for paths) within two seconds ("000" when nothing answers). `curl` ships with the three
 --- platforms of CI and ends each attempt by itself.
 local function http_status(url)
