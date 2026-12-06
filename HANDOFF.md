@@ -4,8 +4,8 @@
 - roadmap_item: `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of pull request 231) (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-06T22:50:47Z
-- last_update: 2026-12-06T21:20:47Z
+- lock_until: 2026-12-06T23:40:35Z
+- last_update: 2026-12-06T22:10:35Z
 
 ## Done
 
