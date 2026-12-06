@@ -39,11 +39,26 @@ local function take_mode()
     uv.sleep(20)
   end
   if not taken then return nil end
-  local handle = io.open(mine, "r")
-  local text = handle and handle:read("a") or ""
-  if handle then handle:close() end
+  -- The claimed file can be unreadable for a moment for the same reason (found on a Windows runner: the read failed or
+  -- came back empty, no mode was parsed, and the worker that held the flag ran healthy, so nobody was mute). Retry the
+  -- read; a mode that cannot be read ends the process loudly instead of turning it into a healthy worker.
+  local text
+  for _ = 1, 100 do
+    local handle = io.open(mine, "r")
+    if handle then
+      local content = handle:read("a")
+      handle:close()
+      if content ~= nil and content ~= "" then text = content break end
+    end
+    uv.sleep(20)
+  end
   os.remove(mine)
-  return text:match("^([%w_]+)=?(.*)$")
+  local name, value = (text or ""):match("^([%w_]+)=?(.*)$")
+  if name == nil then
+    io.stderr:write("worker_app: the mode file ", mine, " could not be read\n")
+    os.exit(70)
+  end
+  return name, value
 end
 
 local mode, value = take_mode()
