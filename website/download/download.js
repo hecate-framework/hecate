@@ -2,12 +2,10 @@
 // picks a distribution (or "Other", which recommends the archive). The page is complete without this script.
 (function () {
   "use strict";
-  var DISTROS = [
-    { label: "Debian, Ubuntu", kind: "deb" }, { label: "Fedora, RHEL and derivatives", kind: "rpm" },
-    { label: "Arch Linux", kind: "arch" }, { label: "Alpine Linux", kind: "apk" },
-    { label: "Other (archive)", kind: "archive" },
-  ];
-  var NAMES = { linux: "Linux", macos: "macOS", windows: "Windows" };
+  var T = window.DOWNLOAD_STRINGS; // the texts of the page, written in its language by `gen-download-page`
+  if (!T) return;
+  var DISTROS = ["deb", "rpm", "arch", "apk", "archive"].map(function (kind) { return { label: T.distros[kind], kind: kind }; });
+  var NAMES = T.os;
   var container = document.getElementById("latest-assets");
   var box = document.getElementById("recommended");
   if (!container || !box) return;
@@ -51,7 +49,7 @@
   function recommend() {
     box.textContent = ""; box.hidden = false;
     var title = document.createElement("p");
-    title.textContent = "Recommended for " + NAMES[state.os] + (found.arch ? " (" + found.arch + ")" : "") + ":";
+    title.textContent = T.recommended.replace("%s", NAMES[state.os]).replace("%s", found.arch ? " (" + found.arch + ")" : "");
     box.appendChild(title);
     var pick = document.createElement("div");
     pick.className = "pick";
@@ -59,8 +57,8 @@
     var kind = state.kind;
     if (state.os === "linux") {
       var select = document.createElement("select"), prompt = document.createElement("option");
-      select.setAttribute("aria-label", "Linux distribution");
-      prompt.value = ""; prompt.textContent = "Choose your distribution…"; select.appendChild(prompt);
+      select.setAttribute("aria-label", T.distribution);
+      prompt.value = ""; prompt.textContent = T.choose; select.appendChild(prompt);
       DISTROS.forEach(function (d) {
         var option = document.createElement("option");
         option.value = d.kind; option.textContent = d.label; option.selected = state.kind === d.kind;
@@ -73,10 +71,10 @@
       kind = "archive";
     }
     var row = find(state.os, kind), note = null;
-    if (!row && kind !== "archive") { row = find(state.os, "archive"); note = "No package of this kind for your architecture; the archive works on any distribution."; }
-    if (!row) { var none = document.createElement("p"); none.textContent = "No file for your system in this release."; box.appendChild(none); return; }
+    if (!row && kind !== "archive") { row = find(state.os, "archive"); note = T.no_package; }
+    if (!row) { var none = document.createElement("p"); none.textContent = T.no_file; box.appendChild(none); return; }
     var link = row.querySelector("a"), button = document.createElement("a"), digest = document.createElement("p");
-    button.className = "button button-primary"; button.href = link.href; button.textContent = "Download " + link.textContent;
+    button.className = "button button-primary"; button.href = link.href; button.textContent = T.download.replace("%s", link.textContent);
     digest.appendChild(document.createTextNode("SHA-256: "));
     var code = document.createElement("code"); code.className = "sha"; code.textContent = row.querySelector(".sha").textContent;
     digest.appendChild(code);

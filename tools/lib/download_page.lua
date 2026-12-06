@@ -5,7 +5,6 @@
 local M = {}
 
 M.REPOSITORY = "https://github.com/hecate-framework/hecate"
-M.GUIDE_LINK = "../user/en/guide/start/install-hecate/"
 
 local function arch_name(a)
   if a == "amd64" then return "x86_64" end
@@ -64,11 +63,67 @@ local function size_text(bytes)
   return ("%.1f MB"):format(bytes / (1024 * 1024))
 end
 
-M.OS_LABELS = { linux = "Linux", macos = "macOS", windows = "Windows" }
+
+-- The texts of the page, per locale. The script of the page reads the same table from `window.DOWNLOAD_STRINGS`.
+M.STRINGS = {
+  en = {
+    lang = "en", title = "Download | hecate", description = "Download the hecate executable for your platform.",
+    home = "../../en/", guide = "../../en/guide/", reference = "../../en/reference/",
+    install_guide = "../../en/guide/start/install-hecate/",
+    nav_guide = "Guide", nav_reference = "Reference", nav_download = "Download", nav_label = "Main",
+    preview = "Preview built from fake release data: nothing here was published.",
+    heading = "Download hecate", intro = "The <code>hecate</code> executable is self-contained: nothing else has to be installed.",
+    latest = "Latest release:", published = "Published %s.", other = "Other versions", pre_release = "pre-release",
+    none = "No release has been published yet.",
+    after = 'Verify the checksum, put the file on your <code>PATH</code> and run <code>hecate version</code>: the <a href="%s">install guide</a> gives the commands for each platform.',
+    after_heading = "After the download",
+    package = "Package", architecture = "Architecture", file = "File", size = "Size",
+    os = { linux = "Linux", macos = "macOS", windows = "Windows" },
+    labels = {
+      ["linux/archive"] = "Linux, any distribution (archive)", ["linux/deb"] = "Debian, Ubuntu (.deb)",
+      ["linux/rpm"] = "Fedora, RHEL and derivatives (.rpm)", ["linux/arch"] = "Arch Linux (.pkg.tar.zst)",
+      ["linux/apk"] = "Alpine Linux (.apk)", ["macos/archive"] = "macOS (archive)", ["windows/archive"] = "Windows (zip)",
+    },
+    js = {
+      recommended = "Recommended for %s%s:", choose = "Choose your distribution…", distribution = "Linux distribution",
+      download = "Download %s", no_package = "No package of this kind for your architecture; the archive works on any distribution.",
+      no_file = "No file for your system in this release.",
+      distros = { deb = "Debian, Ubuntu", rpm = "Fedora, RHEL and derivatives", arch = "Arch Linux", apk = "Alpine Linux", archive = "Other (archive)" },
+    },
+  },
+  fr = {
+    lang = "fr", title = "Téléchargement | hecate", description = "Téléchargez l'exécutable hecate pour votre plateforme.",
+    home = "../../fr/", guide = "../../fr/guide/", reference = "../../fr/reference/",
+    install_guide = "../../fr/guide/start/install-hecate/",
+    nav_guide = "Guide", nav_reference = "Référence", nav_download = "Téléchargement", nav_label = "Principale",
+    preview = "Aperçu construit à partir de fausses données de version : rien de ceci n'a été publié.",
+    heading = "Télécharger hecate", intro = "L'exécutable <code>hecate</code> est autonome : rien d'autre n'est à installer.",
+    latest = "Dernière version :", published = "Publiée le %s.", other = "Autres versions", pre_release = "préversion",
+    none = "Aucune version n'a encore été publiée.",
+    after = 'Vérifiez la somme de contrôle, placez le fichier dans votre <code>PATH</code> et lancez <code>hecate version</code> : le <a href="%s">guide d\'installation</a> donne les commandes de chaque plateforme.',
+    after_heading = "Après le téléchargement",
+    package = "Paquet", architecture = "Architecture", file = "Fichier", size = "Taille",
+    os = { linux = "Linux", macos = "macOS", windows = "Windows" },
+    labels = {
+      ["linux/archive"] = "Linux, toute distribution (archive)", ["linux/deb"] = "Debian, Ubuntu (.deb)",
+      ["linux/rpm"] = "Fedora, RHEL et dérivées (.rpm)", ["linux/arch"] = "Arch Linux (.pkg.tar.zst)",
+      ["linux/apk"] = "Alpine Linux (.apk)", ["macos/archive"] = "macOS (archive)", ["windows/archive"] = "Windows (zip)",
+    },
+    js = {
+      recommended = "Recommandé pour %s%s :", choose = "Choisissez votre distribution…", distribution = "Distribution Linux",
+      download = "Télécharger %s", no_package = "Aucun paquet de ce type pour votre architecture ; l'archive fonctionne sur toute distribution.",
+      no_file = "Aucun fichier pour votre système dans cette version.",
+      distros = { deb = "Debian, Ubuntu", rpm = "Fedora, RHEL et dérivées", arch = "Arch Linux", apk = "Alpine Linux", archive = "Autre (archive)" },
+    },
+  },
+}
+
+--- The locales of the page.
+M.LOCALES = { "en", "fr" }
 
 -- One section per operating system (a heading and a table), so that the script can turn them into tabs and
 -- a reader without it still finds the assets grouped.
-local function render_release(release, out)
+local function render_release(release, out, t)
   local base = ("%s/releases/download/%s/"):format(M.REPOSITORY, release.name)
   local rows = M.rows(release)
   for _, os_name in ipairs({ "linux", "macos", "windows" }) do
@@ -77,19 +132,47 @@ local function render_release(release, out)
       local a, p = row.asset, row.platform
       if p.os == os_name then
         if first then
-          out[#out + 1] = ('<section class="panel" data-os="%s"><h3>%s</h3>'):format(os_name, M.OS_LABELS[os_name])
-          out[#out + 1] = ('<table class="assets"><thead><tr><th>Package</th><th>Architecture</th><th>File</th>'
-            .. "<th>Size</th><th>SHA-256</th></tr></thead><tbody>")
+          out[#out + 1] = ('<section class="panel" data-os="%s"><h3>%s</h3>'):format(os_name, t.os[os_name])
+          out[#out + 1] = ('<table class="assets"><thead><tr><th>%s</th><th>%s</th><th>%s</th>'
+            .. "<th>%s</th><th>SHA-256</th></tr></thead><tbody>"):format(esc(t.package), esc(t.architecture),
+            esc(t.file), esc(t.size))
           first = false
         end
         out[#out + 1] = ('<tr data-os="%s" data-arch="%s" data-kind="%s"><td>%s</td><td>%s</td>'
           .. '<td><a href="%s%s">%s</a></td><td>%s</td><td><code class="sha">%s</code></td></tr>'):format(
-          esc(p.os), esc(p.arch), esc(p.kind), esc(p.label), esc(p.arch), esc(base), esc(a.name), esc(a.name),
+          esc(p.os), esc(p.arch), esc(p.kind), esc(t.labels[p.os .. "/" .. p.kind] or p.label), esc(p.arch), esc(base), esc(a.name), esc(a.name),
           size_text(a.size), esc(a.sha256 or ""))
       end
     end
     if not first then out[#out + 1] = "</tbody></table></section>" end
   end
+end
+
+--- The jq filter that turns the GitHub releases API (`GET /repos/{owner}/{repo}/releases`) into the lines `parse_tsv`
+--- reads: tag, pre-release flag, publication date, asset name, size, SHA-256 (from the `digest` field of the asset).
+M.JQ_FILTER = '.[] | select(.draft | not) | . as $r | $r.assets[] | [$r.tag_name, $r.prerelease, ($r.published_at // "")[0:10], '
+  .. '.name, .size, ((.digest // "") | sub("^sha256:"; ""))] | @tsv'
+
+--- Reads the tab-separated lines written by `M.JQ_FILTER` (newest release first, as the API returns them).
+---@param text string
+---@return table[] releases  { name, prerelease, date, assets = { { name, size, sha256 } } }
+function M.parse_tsv(text)
+  local releases, by_name = {}, {}
+  for line in text:gmatch("[^\r\n]+") do
+    local fields = {}
+    for field in (line .. "\t"):gmatch("([^\t]*)\t") do fields[#fields + 1] = field end
+    local tag, pre, date, name, size, digest = table.unpack(fields, 1, 6)
+    if tag and tag ~= "" and name and name ~= "" then
+      local release = by_name[tag]
+      if not release then
+        release = { name = tag, prerelease = pre == "true", date = date ~= "" and date or nil, assets = {} }
+        by_name[tag] = release
+        releases[#releases + 1] = release
+      end
+      release.assets[#release.assets + 1] = { name = name, size = tonumber(size), sha256 = digest ~= "" and digest or nil }
+    end
+  end
+  return releases
 end
 
 --- The latest stable release: the first of the list (newest first) that is not a pre-release.
@@ -100,57 +183,80 @@ function M.latest_stable(releases)
   return nil
 end
 
+--- The strings of the script as a JSON object (`<` is escaped so that no text can close the script element).
+---@param js table
+---@param os_names table
+---@return string
+function M.js_strings(js, os_names)
+  local function q(v) return '"' .. tostring(v):gsub('[\\"]', "\\%0"):gsub("<", "\\u003c"):gsub("\n", "\\n") .. '"' end
+  local d = {}
+  for _, k in ipairs({ "deb", "rpm", "arch", "apk", "archive" }) do d[#d + 1] = ("%s:%s"):format(q(k), q(js.distros[k])) end
+  local o = {}
+  for _, k in ipairs({ "linux", "macos", "windows" }) do o[#o + 1] = ("%s:%s"):format(q(k), q(os_names[k])) end
+  local fields = {}
+  for _, k in ipairs({ "recommended", "choose", "distribution", "download", "no_package", "no_file" }) do
+    fields[#fields + 1] = ("%s:%s"):format(q(k), q(js[k]))
+  end
+  fields[#fields + 1] = "distros:{" .. table.concat(d, ",") .. "}"
+  fields[#fields + 1] = "os:{" .. table.concat(o, ",") .. "}"
+  return "{" .. table.concat(fields, ",") .. "}"
+end
+
 --- Renders the page.
 ---@param releases table[]  newest first
 ---@param preview? boolean  show the banner that says the data is fake
+---@param locale? string  `en` (default) or `fr`; each page is written to `<locale>/index.html`
 ---@return string html
-function M.render(releases, preview)
+function M.render(releases, preview, locale)
+  locale = locale or "en"
+  local t = assert(M.STRINGS[locale], "unknown locale " .. locale)
+  local up = "../" -- from the page (`<locale>/index.html`) to the directory that holds the assets
   local out = {
-    "<!doctype html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
+    "<!doctype html>", ('<html lang="%s">'):format(t.lang), "<head>", '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    "<title>Download | hecate</title>",
-    '<meta name="description" content="Download the hecate executable for your platform.">',
-    '<link rel="icon" href="assets/brand/favicon.svg">',
-    '<link rel="stylesheet" href="assets/theme.css">', '<link rel="stylesheet" href="download.css">', "</head>",
+    ("<title>%s</title>"):format(esc(t.title)),
+    ('<meta name="description" content="%s">'):format(esc(t.description)),
+    ('<link rel="icon" href="%sassets/brand/favicon.svg">'):format(up),
+    ('<link rel="stylesheet" href="%sassets/theme.css">'):format(up),
+    ('<link rel="stylesheet" href="%sdownload.css">'):format(up), "</head>",
     '<body class="doc-page">', "<!-- Generated by gen-download-page. Do not edit. -->",
     '<header class="site-header"><div class="header-inner">',
-    '<a class="logo" href="../en/" aria-label="hecate, home">',
-    '<img class="logo-light" src="assets/brand/hecate-logo-horizontal.svg" alt="" width="160" height="45">',
-    '<img class="logo-dark" src="assets/brand/hecate-logo-horizontal-on-dark.svg" alt="" width="160" height="45">',
-    '</a><span class="header-spacer"></span><nav class="top-nav" aria-label="Main">',
-    '<a href="../en/guide/">Guide</a><a href="../en/reference/">Reference</a>',
-    '<a href="." aria-current="true">Download</a></nav></div></header>',
+    ('<a class="logo" href="%s" aria-label="hecate">'):format(esc(t.home)),
+    ('<img class="logo-light" src="%sassets/brand/hecate-logo-horizontal.svg" alt="" width="160" height="45">'):format(up),
+    ('<img class="logo-dark" src="%sassets/brand/hecate-logo-horizontal-on-dark.svg" alt="" width="160" height="45">'):format(up),
+    ('</a><span class="header-spacer"></span><nav class="top-nav" aria-label="%s">'):format(esc(t.nav_label)),
+    ('<a href="%s">%s</a><a href="%s">%s</a>'):format(esc(t.guide), esc(t.nav_guide), esc(t.reference), esc(t.nav_reference)),
+    ('<a href="." aria-current="true">%s</a></nav></div></header>'):format(esc(t.nav_download)),
     '<div class="layout no-sidebar no-outline"><main id="content" tabindex="-1"><div class="doc-grid"><div class="doc">',
     '<article class="doc-content download">',
-    preview and '<p class="notice" role="note">Preview built from fake release data: nothing here was published.</p>' or "",
-    '<h1 class="page-title">Download hecate</h1>',
-    "<p>The <code>hecate</code> executable is self-contained: nothing else has to be installed.</p>",
+    preview and ('<p class="notice" role="note">%s</p>'):format(esc(t.preview)) or "",
+    ('<h1 class="page-title">%s</h1>'):format(esc(t.heading)), ("<p>%s</p>"):format(t.intro),
     '<section id="recommended" class="recommended" hidden></section>',
   }
   local stable = M.latest_stable(releases)
   if stable then
-    out[#out + 1] = ('<h2 id="latest">Latest release: <span class="version">%s</span></h2>'):format(esc(stable.name))
-    if stable.date then out[#out + 1] = ('<p class="date">Published %s.</p>'):format(esc(stable.date)) end
+    out[#out + 1] = ('<h2 id="latest">%s <span class="version">%s</span></h2>'):format(esc(t.latest), esc(stable.name))
+    if stable.date then out[#out + 1] = ('<p class="date">%s</p>'):format(esc(t.published:format(stable.date))) end
     out[#out + 1] = '<div id="latest-assets">'
-    render_release(stable, out)
+    render_release(stable, out, t)
     out[#out + 1] = "</div>"
   else
-    out[#out + 1] = "<p>No release has been published yet.</p>"
+    out[#out + 1] = ("<p>%s</p>"):format(esc(t.none))
   end
-  out[#out + 1] = '<h2 id="other">Other versions</h2>'
+  out[#out + 1] = ('<h2 id="other">%s</h2>'):format(esc(t.other))
   for _, r in ipairs(releases) do
     if r ~= stable then
       out[#out + 1] = ('<details class="release%s"><summary>%s%s</summary>'):format(
-        r.prerelease and " prerelease" or "", esc(r.name), r.prerelease and ' <span class="badge">pre-release</span>' or "")
-      render_release(r, out)
+        r.prerelease and " prerelease" or "", esc(r.name),
+        r.prerelease and (' <span class="badge">%s</span>'):format(esc(t.pre_release)) or "")
+      render_release(r, out, t)
       out[#out + 1] = "</details>"
     end
   end
-  out[#out + 1] = ('<h2>After the download</h2><p>Verify the checksum, put the file on your <code>PATH</code> and run '
-    .. '<code>hecate version</code>: the <a href="%s">install guide</a> gives the commands for each platform.</p>'):format(
-    esc(M.GUIDE_LINK))
+  out[#out + 1] = ("<h2>%s</h2><p>%s</p>"):format(esc(t.after_heading), t.after:format(esc(t.install_guide)))
   out[#out + 1] = '</article></div></div></main></div><footer class="site-footer"><p>hecate</p></footer>'
-  out[#out + 1] = '<script src="download.js"></script></body></html>'
+  out[#out + 1] = ('<script>window.DOWNLOAD_STRINGS = %s;</script>'):format(M.js_strings(t.js, t.os))
+  out[#out + 1] = ('<script src="%sdownload.js"></script></body></html>'):format(up)
   return table.concat(out, "\n") .. "\n"
 end
 
