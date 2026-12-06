@@ -33,7 +33,7 @@ local function shim()
   if is_windows then
     write(directory .. "/hecate.cmd", '@echo off\r\nlua "' .. entry .. '" %*\r\n')
   else
-    write(directory .. "/hecate", '#!/bin/sh\nexec lua "' .. entry .. '" "$@"\n')
+    write(directory .. "/hecate", '#!/bin/sh\nexec "' .. ((arg and arg[-1]) or "lua") .. '" "' .. entry .. '" "$@"\n')
     os.execute('chmod +x "' .. directory .. '/hecate"')
   end
   return directory
