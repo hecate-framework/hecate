@@ -1,7 +1,7 @@
 ---
 description: Installer l’exécutable hecate à partir d’une livraison - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher de la glibc et les versions préliminaires.
 order: 2
-source_hash: 208cfb5be79daa12
+source_hash: db91f70d8e80f26f
 ---
 
 # Installer hecate
@@ -23,7 +23,7 @@ flowchart TD
 Le schéma est toute la procédure ; les sections ci-dessous donnent les commandes exactes de chaque plateforme. Dès que
 `hecate version` répond, [créez votre premier projet](your-first-project.md).
 
-Chaque livraison a les mêmes assets, sur `https://github.com/hecate-framework/hecate/releases`. Une livraison se nomme
+La [page de téléchargement](../../../../download/fr/) liste les versions publiées, propose le fichier adapté à votre système et montre les sommes de contrôle. Chaque livraison a les mêmes assets, sur `https://github.com/hecate-framework/hecate/releases`. Une livraison se nomme
 `<version>-<révision>` sans `v` : `0.1.0-1`. `<version>` est ce qu’affiche `hecate version` ; la révision compte les
 livraisons de la même version. Les assets de la livraison `0.1.0-1` (les paquets Linux sont pour x86_64, et pour aarch64 (arm64) sauf le paquet Arch) :
 

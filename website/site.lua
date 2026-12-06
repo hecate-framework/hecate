@@ -20,6 +20,8 @@ return {
   top_links = {
     { text = { en = "Guide", fr = "Guide" }, link = "guide/" },
     { text = { en = "Reference", fr = "Référence" }, link = "reference/" },
+    -- The download page is not a Markdown page: `gen-download-page` writes it next to the site (`<locale>/index.html`).
+    { text = { en = "Download", fr = "Téléchargement" }, link = "../user/download/{locale}/index.html" },
     -- The two sites link to each other (`../` is relative to the root of the site, `{locale}` is the locale of the page);
     -- the link to the site being built is left out.
     { text = { en = "Maintainers", fr = "Mainteneurs" }, link = "../maintainer/{locale}/index.html", audience = "maintainer" },
