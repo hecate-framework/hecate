@@ -2,20 +2,21 @@
 # Handoff
 
 - roadmap_item: Download page of the website (owner request of 2026-12-05; docs/roadmap.md, Phase 3)
-- status: in-progress
-- lock_until: 2026-12-06T15:31:11Z
-- last_update: 2026-12-06T14:01:11Z
+- status: waiting-owner
+- lock_until: 2026-12-06T15:41:18Z
+- last_update: 2026-12-06T14:11:18Z
 
 ## Done
 
 - Claimed the item (branch and draft pull request #265).
 - Step 1 (reading): `hecate.doc` renders Markdown in safe mode (raw HTML and scripts are not passed through, `markdown.lua`), so the platform detection cannot live in a `.md` page. Static assets of a content tree are copied as is (`site.lua`); the theme CSS is `assets/theme.css`. Release asset names: `website/user/en/guide/start/install-hecate.md`.
 
+- Step 2 (preview): `tools/lib/download_page.lua` (classify assets, render static HTML), task `gen-download-page --fixture`, `website/download/{download.css,download.js,fixture-releases.lua}`, test `tools/tests/download_page_test.lua`. Preview screenshot: `docs/reviews/download-page-preview.png` (FAKE data, banner on the page; delete the screenshot before review). Typecheck and lint pass.
+
 ## Next steps
 
-1. Write the page as a standalone HTML file `website/download/index.html` (own section, not a guide page) built by a task `gen-download-page`, with a small script reading `releases.json` (releases: name, prerelease, assets with name, size, sha256), detecting OS and architecture (`navigator.userAgentData`, fallback `navigator.userAgent`), showing the matching asset first, the others below, the checksum, and a link to the install guide. No third-party dependency. Tests first (asset-to-platform mapping as a pure function, tested against the fixture).
-2. Fixture `website/download/fixture-releases.json` (several versions, one pre-release, every platform) for the preview; submit a Playwright screenshot (deviceScaleFactor 2) to the owner before the real source.
-3. Real data: fetch the GitHub releases API at build time (in `website.yml`), French page, CHANGELOG, roadmap.
+1. **Waiting for the owner to judge the preview** (screenshot above; `lua tools/run.lua gen-download-page --fixture --out spikes/download-preview`).
+2. Real data: fetch the GitHub releases API at build time (in `website.yml`), French page, CHANGELOG, roadmap.
 
 ## Decisions taken (and where they are recorded)
 
