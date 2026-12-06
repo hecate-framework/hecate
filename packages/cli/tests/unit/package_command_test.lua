@@ -156,8 +156,8 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
   local windows = package.config:sub(1, 1) == "\\"
   local base = os.tmpname()
   os.remove(base)
-  -- On Windows `os.tmpname()` names a file at the root of the drive, where an unprivileged user cannot write.
-  if windows then base = (os.getenv("TEMP") or ".") .. base end
+  -- Some Lua builds on Windows name a file at the root of the drive, where an unprivileged user cannot write; others already name one under TEMP.
+  if windows and not base:match("^%a:") then base = (os.getenv("TEMP") or ".") .. base end
   local project = base .. (windows and " shop dir" or " shop dir caf\xC3\xA9-\xE6\x9D\x8E")
   -- `cmd.exe` builtins refuse `/` in paths; the same builtin on Unix takes the path as it is.
   local function native(path) return windows and (path:gsub("/", "\\")) or path end

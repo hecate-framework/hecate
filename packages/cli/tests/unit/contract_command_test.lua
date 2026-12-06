@@ -267,8 +267,8 @@ function T:test_diff_with_a_ref_reads_the_contract_from_a_real_git_repository()
   local windows = package.config:sub(1, 1) == "\\"
   local project = os.tmpname()
   os.remove(project)
-  -- On Windows `os.tmpname()` names a file at the root of the drive, where an unprivileged user cannot write.
-  if windows then project = (os.getenv("TEMP") or ".") .. project end
+  -- Some Lua builds on Windows name a file at the root of the drive, where an unprivileged user cannot write; others already name one under TEMP.
+  if windows and not project:match("^%a:") then project = (os.getenv("TEMP") or ".") .. project end
   project = project .. " app dir"
   local function shell(command) return os.execute(command) end
   local quoted = '"' .. project .. '"'
