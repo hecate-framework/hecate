@@ -135,4 +135,17 @@ function T:test_the_licence_page_of_a_native_module_is_required()
   self:assert_equal(0, #rockspec.licence_page_problems("core", false, false))
 end
 
+function T:test_the_reactor_declares_luv_as_an_external_dependency()
+  self:assert_equal("luv >= 1.53.0, < 1.54", rockspec.external_dependencies("reactor")[1])
+  self:assert_equal(0, #rockspec.external_dependencies("core"))
+end
+
+function T:test_missing_external_names_a_dependency_the_rockspec_lacks()
+  local without = 'dependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core",\n}\n'
+  local with = 'dependencies = {\n  "lua >= 5.5, < 5.6",\n  "hecate-core",\n  "luv >= 1.53.0, < 1.54",\n}\n'
+  self:assert_equal("luv >= 1.53.0, < 1.54", rockspec.missing_external("reactor", "\n" .. without)[1])
+  self:assert_equal(0, #rockspec.missing_external("reactor", "\n" .. with))
+  self:assert_equal(0, #rockspec.missing_external("core", "\n" .. without))
+end
+
 return T
