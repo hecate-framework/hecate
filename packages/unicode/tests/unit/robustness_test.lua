@@ -1,6 +1,6 @@
 ---@diagnostic disable: param-type-mismatch, undefined-field  -- the four functions are called by name
 -- Seeded random inputs: the contract of the four functions on any string, and the shared tables that no call may alter.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local unicode = require("hecate.unicode")
 local tables = require("hecate.unicode.internal.tables")
@@ -158,4 +158,4 @@ function T:test_a_decomposition_in_the_result_is_a_copy_of_the_table_not_the_tab
   self:assert_equal(3, #loaded.decomposition[0x1EAD], "the entry still holds three code points")
 end
 
-return T
+return require("hecate.core").finalise(T)

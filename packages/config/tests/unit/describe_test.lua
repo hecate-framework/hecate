@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- `Configuration:describe()` (configuration.md, "Immutability and typed access"): one line per leaf, whatever the value,
 -- so that a value cannot forge a line of the boot log (review finding CF-3).
-local test = require("harness.test")
+local test = require("hecate.test")
 local schema = require("hecate.schema")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local fixture = dofile(here .. "/../support/fixture.lua")
@@ -71,4 +71,4 @@ function T:test_a_custom_secret_wrapper_whose_text_has_a_line_end_stays_on_one_l
   has_line(self, configuration:describe(), [[token = [hidden]\nforged (environment variable HECATE_TOKEN)]])
 end
 
-return T
+return require("hecate.core").finalise(T)

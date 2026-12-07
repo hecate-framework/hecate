@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local unicode = require("hecate.unicode")
 local T = test.Case("NormaliseTest")
 
@@ -130,4 +130,4 @@ function T:test_long_inputs_do_not_overflow_the_stack_and_stay_fast()
   self:assert_equal("a" .. ("\u{323}"):rep(50000) .. ("\u{301}"):rep(50000), sorted)
 end
 
-return T
+return require("hecate.core").finalise(T)

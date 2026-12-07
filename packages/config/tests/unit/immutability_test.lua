@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field, redundant-parameter
 -- The configuration is immutable after boot (invariant) and typed access (configuration.md, "Immutability and typed access").
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local fixture = dofile(here .. "/../support/fixture.lua")
@@ -167,4 +167,4 @@ function T:test_malformed_paths_are_argument_errors()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

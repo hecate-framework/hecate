@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- `Configuration:schema()` and `Configuration:secrets()`: the declaration of the configuration, readable for tools
 -- (the configuration reference of `hecate.doc`). Read-only: a caller cannot change the configuration through them.
-local test = require("harness.test")
+local test = require("hecate.test")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local fixture = dofile(here .. "/../support/fixture.lua")
 local T = test.Case("ConfigDeclarationSchemaTest")
@@ -103,4 +103,4 @@ function T:test_schema_marking_changes_neither_the_declaration_nor_the_values()
   self:assert_nil(configuration:get("database.password"))
 end
 
-return T
+return require("hecate.core").finalise(T)

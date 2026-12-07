@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid options and arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local log = require("hecate.log")
 local T = test.Case("ConsoleSinkTest")
 
@@ -50,4 +50,4 @@ function T:test_a_table_with_a_metatable_is_printed_as_an_ellipsis()
   self:assert_nil(lines[1]:find("authorization", 1, true))
 end
 
-return T
+return require("hecate.core").finalise(T)

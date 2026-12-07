@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- Environment variable naming and coercion (configuration.md, "Environment variables"); the known pitfall of the package.
-local test = require("harness.test")
+local test = require("hecate.test")
 local config = require("hecate.config")
 local schema = require("hecate.schema")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
@@ -88,4 +88,4 @@ function T:test_invalid_prefix_is_an_argument_error()
   self:assert_error(function() fixture.load({ options = { env_prefix = "" } }) end, "env_prefix")
 end
 
-return T
+return require("hecate.core").finalise(T)
