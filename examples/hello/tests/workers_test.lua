@@ -6,16 +6,18 @@
 -- the three platforms.
 ---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields
 ---@diagnostic disable: undefined-field, inject-field
--- Repository-only: it needs the harness of the repository
+-- Repository-only: it needs the tools of the repository
 -- (`tools/`), so `hecate test` of the project skips it.
-local harness_ok, test = pcall(require, "harness.test")
-if not harness_ok then return require("hecate" .. ".test").Case("HelloWorkersTest (repository only)") end
+local test = require("hecate" .. ".test")
+-- the tools of the repository are on the module path of its tests, and only there
+if not pcall(require, "lib.util") then return test.Case("HelloWorkersTest (repository only)") end
 local uv = require("luv")
 local net = require("hecate.net")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local hello = require("hello")
 local T = test.Case("HelloWorkersTest")
+T.synchronous = true -- its tests run reactors themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]tests[/\\][^/\\]+$") or "."
 local main_script = uv.fs_realpath(here .. "/main.lua") or here .. "/main.lua"
@@ -165,4 +167,4 @@ function T:test_a_request_in_flight_in_a_worker_is_answered_when_the_primary_shu
   self:assert_nil(app:local_address())
 end
 
-return T
+return require("hecate.core").finalise(T)

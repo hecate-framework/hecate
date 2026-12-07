@@ -5,12 +5,14 @@
 -- CI sets HECATE_REQUIRE_DOC_NATIVE=1 when `doc` is affected: they fail.
 ---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields
 ---@diagnostic disable: undefined-field, inject-field
--- Repository-only: it needs the harness of the repository
+-- Repository-only: it needs the tools of the repository
 -- (`tools/`), so `hecate test` of the project skips it.
-local harness_ok, test = pcall(require, "harness.test")
-if not harness_ok then return require("hecate" .. ".test").Case("HelloDocsBuildTest (repository only)") end
+local test = require("hecate" .. ".test")
+-- the tools of the repository are on the module path of its tests, and only there
+if not pcall(require, "lib.util") then return test.Case("HelloDocsBuildTest (repository only)") end
 local uv = require("luv")
 local T = test.Case("HelloDocsBuildTest")
+T.synchronous = true -- its tests run reactors themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]tests[/\\][^/\\]+$") or "."
 here = here:gsub("\\", "/")
@@ -102,4 +104,4 @@ function T:test_two_builds_are_byte_identical()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

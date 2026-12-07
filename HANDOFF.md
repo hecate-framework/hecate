@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T15:48:28Z
-- last_update: 2026-12-07T12:48:28Z
+- lock_until: 2026-12-07T15:52:23Z
+- last_update: 2026-12-07T12:52:23Z
 
 ## Done
+
+- Step 5: the repository-only tests of the examples (the 7 tours, hello `docs_build_test` and `workers_test`) run under `hecate.test` and `hecate.test.examples`; they skip themselves outside the repository by looking for `lib.util` (the tools) on the module path instead of `harness.test`. Left as they are, on purpose: the dual-mode files (`bookshelf_test`, `books_test`, `serving_test`, `hello_test`), quoted by the tutorial page `your-first-project` (en and fr): once `tools/harness` is deleted their `pcall(require, "harness.test")` fails and they run under `hecate.test` unchanged.
 
 - Step 4: docs updated: `docs/architecture/testing.md` (Bootstrap harness, coverage, leaks, `synchronous`), `tools/README.md`, `tools/CLAUDE.md` (rule relaxed for `tools/tests` and `tools/test_file.lua`, owner decision 2026-11-16).
 
