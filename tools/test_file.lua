@@ -1,10 +1,9 @@
 -- Runs one *_test.lua file under `hecate.test` and prints TAP lines. Usage: lua test_file.lua <file> <src-path>...
--- It is the counterpart of `tools/harness/run_file.lua` for the files written for `hecate.test`; the `test`,
--- `coverage` and `leaks` tasks pick the runner of each file. The environment variables (`HECATE_TEST_TIMEOUT`,
+-- It is the runner of the repository's tests: the `test`, `coverage` and `leaks` tasks call it once per file. The environment variables (`HECATE_TEST_TIMEOUT`,
 -- `HECATE_TEST_LEAKS`, `HECATE_TEST_COVERAGE`) are read here and handed to `hecate.test.main`.
 local tools_dir = arg[0]:gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 local version = _VERSION:match("%d+%.%d+")
--- Project-local LuaRocks trees (native rocks such as luv), as `harness/run_file.lua` does.
+-- Project-local LuaRocks trees (native rocks such as luv), so that the native rocks are found.
 for _, tree in ipairs({ "/.hecate/rocks", "/spikes/rocks" }) do
   local base = tools_dir .. "/.." .. tree
   package.path = base .. "/share/lua/" .. version .. "/?.lua;" .. base .. "/share/lua/" .. version
@@ -19,7 +18,7 @@ for _, name in ipairs({ "HECATE_TEST_TIMEOUT", "HECATE_TEST_LEAKS", "HECATE_TEST
   environment[name] = os.getenv(name)
 end
 
--- Watchdog (the one of the bootstrap harness, whose job it takes over): the runner ends a test that suspends too long
+-- Watchdog (it took over the one of the bootstrap harness): the runner ends a test that suspends too long
 -- (`HECATE_TEST_TIMEOUT`), but it cannot interrupt a test that never suspends, and a hung test would block the job until
 -- CI cancels it. The process ends with status 124 when no result has been written for the limit plus a grace period
 -- (the runner's own timeout wins when it can): a count hook on the main thread and on every coroutine catches a loop in

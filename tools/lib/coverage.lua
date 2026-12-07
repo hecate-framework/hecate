@@ -1,5 +1,5 @@
 -- Helpers of the `coverage` task: which lines are executable, how hit records are read and how
--- reports and thresholds are produced. The harness records line hits (`harness/run_file.lua`).
+-- reports and thresholds are produced. `hecate.test.main` records line hits (`tools/test_file.lua`).
 local M = {}
 
 --- Packages that must reach the threshold (`docs/architecture/automation.md`).
@@ -16,8 +16,8 @@ end
 local structural = { ["end"] = true, ["else"] = true, ["do"] = true, ["then"] = true, ["repeat"] = true,
   ["}"] = true, ["{"] = true, [")"] = true, ["},"] = true, ["end)"] = true, ["end,"] = true, ["})"] = true }
 
---- Kept in sync with `packages/test/src/hecate/test/line_coverage.lua` (`executable_lines`) until the bootstrap harness is
---- deleted (roadmap, migration of the tests).
+--- Kept in sync with `packages/test/src/hecate/test/line_coverage.lua` (`executable_lines`) (tools may not require packages,
+--- `tools/CLAUDE.md`).
 --- Lines of a Lua source that hold code (an approximation of the debug line table: blank lines,
 --- comments, long comments and lines made only of block delimiters are not executable). A region between a
 --- comment `-- coverage: off` and a comment `-- coverage: on` is not counted either: it is for code that runs in

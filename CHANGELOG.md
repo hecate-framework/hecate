@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- chore(tools): the bootstrap test harness (`tools/harness/`) is deleted: every test of the repository runs under `hecate.test` through `tools/test_file.lua`, which keeps the watchdog (a file in which no test finishes within `HECATE_TEST_TIMEOUT` plus 2 seconds is killed with status 124)
 - fix(test): `hecate.test.main` starts the line recording before `hecate.test` itself is required, so the top-level lines of the modules that load at require time (and when a test file loads) count as covered; the `coverage` task kept `router` and `schema` under their threshold otherwise
 - test: the tests of every package (except `tools` and the examples) run under `hecate.test`; `hecate.test.main` loads a test file outside the reactor (a file may run a reactor while it loads)
 - feat(tools): task `test` runs the files that do not require `harness.test` under `hecate.test` (`tools/test_file.lua`, which hands `HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS` and `HECATE_TEST_COVERAGE` to `hecate.test.main`); the files of `packages/test` that run a runner, a reactor or a discovery set `synchronous`

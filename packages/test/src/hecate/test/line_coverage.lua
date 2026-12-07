@@ -1,6 +1,6 @@
 -- Line coverage: the lines of the sources that ran, recorded by a debug line hook in the main thread and in every
--- coroutine created while it is on, and reported as LCOV (testing.md, "Coverage"). It replaces the recorder of the
--- bootstrap harness (`tools/harness/run_file.lua`) and keeps its rules: a line counts when it holds code (an
+-- coroutine created while it is on, and reported as LCOV (testing.md, "Coverage"). It replaced the recorder of the
+-- bootstrap harness and keeps its rules: a line counts when it holds code (an
 -- approximation: blank lines, comments and lines made only of block delimiters do not), and the region between the
 -- comments `-- coverage: off` and `-- coverage: on` is not counted (code that runs in another Lua state, which no hook
 -- sees; the comment says why).
@@ -23,8 +23,8 @@ local LineCoverage = core.class("LineCoverage")
 local STRUCTURAL = { ["end"] = true, ["else"] = true, ["do"] = true, ["then"] = true, ["repeat"] = true,
   ["}"] = true, ["{"] = true, [")"] = true, ["},"] = true, ["end)"] = true, ["end,"] = true, ["})"] = true }
 
--- Lines of a Lua source that hold code. Kept in sync with `tools/lib/coverage.lua` (`executable_lines`) until the
--- bootstrap harness is deleted (roadmap, migration of the tests). Each line is read for its code: comments (line and long, of any level),
+-- Lines of a Lua source that hold code. Kept in sync with `tools/lib/coverage.lua` (`executable_lines`; tools may not
+-- require packages). Each line is read for its code: comments (line and long, of any level),
 -- the inside of strings (short, and long of any level, across lines) and a shebang are not code; a line that is
 -- only a block delimiter (`end`, `}`, `)`) is not counted either, since no instruction belongs to it. The region
 -- between the comments `-- coverage: off` and `-- coverage: on` is left out.

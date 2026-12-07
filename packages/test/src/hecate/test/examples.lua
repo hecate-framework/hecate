@@ -1,4 +1,4 @@
--- Runner for the examples tests of every package (ported from the bootstrap harness) (owner request, 2026-11-12;
+-- Runner for the examples tests of every package (owner request, 2026-11-12;
 -- `docs/architecture/documentation.md`, "Code examples"). An example is a tested file: it runs without error, and
 -- what a line prints is written in a `-- Prints:` block directly under that line (the comment lines that follow
 -- it, each starting with `-- `, continue the expected output). Output is never gathered at the end of the example.

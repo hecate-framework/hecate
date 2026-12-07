@@ -232,7 +232,7 @@ print(ok, value)
 -- Prints: true	42
 ```
 
-The examples tests of every package run their examples through one shared runner, `tools/harness/examples.lua`. It
+The examples tests of every package run their examples through one shared runner, `hecate.test.examples`. It
 attributes each `print` to the line of the example that is running and fails when the output is missing, different,
 gathered into another line's block, or separated from its line. A `print` inside a helper function counts at the
 helper's line, so examples print inline. Every phase gate checks both rules on the examples of its phase

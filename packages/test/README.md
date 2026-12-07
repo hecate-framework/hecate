@@ -8,7 +8,7 @@
 | Rock | `hecate-test` |
 | Layer | Tooling |
 | Roadmap phase | 3 |
-| Status | alpha; see "Delivered" below (the repository's own tests still run under the bootstrap harness until the migration item) |
+| Status | alpha; see "Delivered" below |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`schema`](../schema), [`http`](../http), [`container`](../container), [`kernel`](../kernel), [`json`](../json) |
 | Used by | `cli` |
@@ -41,8 +41,8 @@
 - Parallel runs: `run_parallel(paths, { jobs, lua, reporter, coverage, filter, ... })`: one worker process per file, a
   planning pass first, then the events streamed over a message pipe and replayed live in path order; a worker that
   fails becomes an errored suite.
-- Not yet: database fixtures (they come with `sql`); the repository's own tests still run under the bootstrap harness
-  (roadmap).
+- Not yet: database fixtures (they come with `sql`).
+- The repository's own tests run under it: the packages, `tools/tests` and the examples (the bootstrap harness is deleted).
 
 ## Responsibilities
 

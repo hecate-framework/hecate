@@ -1,6 +1,6 @@
 -- The examples included in the reference pages are tested files: each one runs without error, and what a line
 -- prints is written in a `-- Prints:` block directly under that line (the shared runner
--- `tools/harness/examples.lua`). Reference generation reads them from
+-- `hecate.test.examples`). Reference generation reads them from
 -- `examples/<symbol>.lua` (coding-standards.md, "Annotations for the reference").
 local test = require("hecate.test")
 local examples = require("hecate.test.examples")

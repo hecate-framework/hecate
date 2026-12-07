@@ -4,10 +4,14 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T16:11:57Z
-- last_update: 2026-12-07T13:11:57Z
+- lock_until: 2026-12-07T16:20:17Z
+- last_update: 2026-12-07T13:20:17Z
 
 ## Done
+
+- Found while deleting the harness: `examples/bookshelf-traffic/tests/bookshelf_test.lua` called `reactor.run` inside a test, which fails under `hecate.test` (also in a user project with `hecate test`); the harness had hidden it. Fixed with the file own dual-mode pattern.
+
+- Step 7: `tools/harness/` deleted (with `harness_test`, `lib/test_runner`): the task `test` always calls `tools/test_file.lua`; live references updated (docs, agent note, package README/CLAUDE.md, comments, ci.yml); history (ADR 0008, past reviews, roadmap text) left. The dual-mode example tests now take their `hecate.test` branch (`pcall(require, "harness.test")` fails). Remaining before ticking the item: the CI job that runs the suite under a pinned earlier `hecate.test` (and the current checkout), the website tutorial text that describes the harness fallback (`your-first-project`, en and fr, tested example) may be simplified later.
 
 - Step 6: `tools/test_file.lua` takes over the watchdog of the harness (status 124 when no result is written for `HECATE_TEST_TIMEOUT` + 2 s: count hook on the main thread and every coroutine, luv timer for event-loop waits; line recording replaces the hook, noted in the file) because the runner timeout cannot interrupt a test that never suspends. `watchdog_test` and `leaks_test` now drive `test_file.lua` with `hecate.test` cases (watchdog test written first: red = the busy loop hung).
 
@@ -65,12 +69,10 @@
 
 ## Next steps
 
-1. `tools/tests` (about 90 files) and `examples/*/tests` still run under the harness: migrate (rule of `tools/CLAUDE.md` relaxed for tests, owner decision 2026-11-16; update `tools/CLAUDE.md`, `tools/README.md`, `docs/architecture/testing.md`).
-2. Tasks `coverage` and `leaks` call `tools/test_file.lua` for migrated files (thresholds stay in `tools/lib/coverage.lua`).
-3. `packages/schema/tests/support/prng.lua` reads the harness field `harness_failure`: adapt to `hecate.test` failures.
-4. The CI job that runs the suite under a pinned earlier release of `hecate.test` and under the current checkout (recorded commit until a release exists).
-5. Delete `tools/harness/`, decide the duplicated comment lexer (`tools/lib/examples.lua` vs `hecate.test.examples`), tick the roadmap item.
-6. The two unexplained CI failures of the `cli` item stay with PR 269.
+1. The CI job that runs the whole suite under a pinned earlier release of `hecate.test` and under the current checkout (recorded commit until a release exists; a disagreement is a finding), written and documented (`testing.md`).
+2. Then tick the roadmap item (delete `HANDOFF.md`, mark the PR ready) once CI is green on the three platforms.
+3. Optional: simplify the dual-mode header of the example tests and the tutorial page that quotes it (en, fr, tested example).
+4. The `json` encoder segfault on macOS inside a coroutine (see Doubts) still needs its open question and issue.
 
 ## Decisions taken (and where they are recorded)
 

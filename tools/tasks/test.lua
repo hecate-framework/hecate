@@ -1,5 +1,5 @@
 -- test [packages...]: runs tests/**/*_test.lua of the given packages (default: all)
--- under `hecate.test` (the files that require `harness.test` still run under the bootstrap harness). The name `tools` selects tools/tests, `examples/<name>` selects an example,
+-- under `hecate.test` (`tools/test_file.lua`). The name `tools` selects tools/tests, `examples/<name>` selects an example,
 -- `examples/<name>:<file>` one test file of it (`examples/hello:docs_build_test` runs tests/docs_build_test.lua; the name without `.lua`).
 --
 -- Concurrency: the files of `tests/unit/`, `tests/conformance/` and `tools/tests` run in a pool of worker
@@ -8,18 +8,8 @@
 -- compete for ports, timing or machine load. Results and the failure report are in a fixed order.
 local util = require("lib.util")
 local pool = require("lib.pool")
-local test_runner = require("lib.test_runner")
 
 local function files_in(dir) return util.walk(dir, "_test.lua") end
-
---- True when the file is written for the bootstrap harness; the others run under `hecate.test` (`tools/test_file.lua`).
-local function uses_harness(path)
-  local f = io.open(path, "rb")
-  if not f then return true end
-  local text = f:read("a")
-  f:close()
-  return test_runner.uses_harness(text)
-end
 
 --- True for the files that are safe to run concurrently with each other (pure, no fixed ports or paths).
 local function concurrent(relative)
@@ -28,11 +18,10 @@ local function concurrent(relative)
 end
 
 return {
-  description = "run unit tests of packages (and `tools`) under the bootstrap harness (HECATE_TEST_JOBS workers)",
+  description = "run the tests of packages (and `tools`, examples) under hecate.test (HECATE_TEST_JOBS workers)",
   run = function(ctx)
     local selected = #ctx.args > 0 and ctx.args or util.list_dir(ctx.root .. "/packages")
-    local harness_runner = ctx.root .. "/tools/harness/run_file.lua"
-    local framework_runner = ctx.root .. "/tools/test_file.lua"
+    local runner = ctx.root .. "/tools/test_file.lua"
     -- `sanitize` on macOS: DYLD_* variables do not survive the system shell, so the variables of the
     -- sanitizer run are set on the command of each file.
     local inline = os.getenv("HECATE_SANITIZE_ENV")
@@ -60,7 +49,7 @@ return {
             name = relative,
             concurrent = not example and concurrent(relative),
             command = ("%s%s %s %s %s 2>&1"):format(inline and (inline .. " ") or "", util.quote(util.interpreter()),
-              util.quote(uses_harness(file) and harness_runner or framework_runner), util.quote(file), table.concat(quoted, " ")),
+              util.quote(runner), util.quote(file), table.concat(quoted, " ")),
           }
         end
       end

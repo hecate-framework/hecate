@@ -158,7 +158,11 @@ function T:test_the_export_is_one_json_object_per_line()
 end
 
 function T:test_the_lookup_service_failures_become_reasons()
-  reactor.run(function()
+  local function in_reactor(body)
+    if harness_ok then return reactor.run(body) end
+    return body()
+  end
+  in_reactor(function()
     local fake = fake_lookup.start()
     local client <close> = http.Client()
     local enrichment = Enrichment(client, { url = fake.url, timeout = 0.2 })
