@@ -530,7 +530,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
       binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
       (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
-- [x] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
+- [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has
       and the tasks rely on: the per-test timeout (`HECATE_TEST_TIMEOUT`), the leak check (`HECATE_TEST_LEAKS`), line
@@ -560,9 +560,11 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       the examples runs under it through `tools/test_file.lua`, which also keeps the watchdog (a file in which no test
       finishes is killed, status 124); the rule of `tools/CLAUDE.md` is relaxed for the tests; `tools/harness/` is deleted.
       The task `test-pinned` runs the packages under a pinned earlier build of `hecate.test` (`tools/pinned-hecate-test`,
-      a commit until a first release exists; a Linux step of the CI job, `testing.md` "Self-hosting"). **Differs from the
-      text above, recorded as OQ-164 (conservative default: keep):** the tasks still start `tools/test_file.lua` through
-      their own pool and do not use `test.run_parallel`. **Found on the way:** the coverage of `router` and `schema` fell
+      a commit until a first release exists; a Linux step of the CI job, `testing.md` "Self-hosting"). **Not ticked until the CI runs the tests with `hecate test`
+      (owner decision, 2026-12-07: everything the test CI does must be possible for a user with Hecate alone, with no
+      extra tooling library; test execution does not rely on `tools/`).** Today the tasks still start
+      `tools/test_file.lua` through their own pool, which is what the items below replace (OQ-164, resolved by that
+      decision; the sentence about `test.run_parallel` in the text above is superseded by them). **Found on the way:** the coverage of `router` and `schema` fell
       under the threshold until the recording started before `hecate.test` was loaded; a segmentation fault of the native
       JSON encoder, a use of freed memory in the `mlua` binding library, fixed in `hecate.json` (OQ-162, resolved;
       the same exposure of `net` and `doc`: OQ-163); `examples/bookshelf-traffic` called `reactor.run` inside a test.
@@ -613,6 +615,36 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `hecate run` through the new `fs.realpath` of `hecate.reactor` (OQ-159, resolved). The compiled libraries of
       native rocks stay uncovered (OQ-160, accepted by the owner). Watched, not fixed: the Linux libuv configure failure of
       `build-cli` (OQ-161).
+- [ ] `test`, `cli`: the per-test timeout and the leak check are reachable from `hecate test` (owner: must have,
+      2026-12-07). `--timeout <seconds>` and `--leaks`, and the same settings in `hecate.project.lua`, forwarded to
+      every worker of `--jobs` (today `run_parallel` rejects `timeout` and `leaks` as unknown options). The process-level
+      watchdog of `tools/test_file.lua` (a loop that never suspends) is not carried over: as long as the per-test timeout
+      can be set, the job-level limit of a CI is the backstop (owner: okayish). Reference and guide updated.
+- [ ] `test`, `cli`: tests that must run one at a time (owner: a major element, 2026-12-07). `hecate test --jobs N` runs
+      the files that may run together in parallel and the others after them, one at a time, so that a user's CI does
+      what ours does today (unit tests in a pool, integration tests and examples serially). Design: OQ-165 (conservative
+      default meanwhile: two invocations by path, documented in the guide).
+- [ ] `test`, `cli`: report formats a CI or an IDE reads (owner, 2026-12-07: IntelliJ). `--reporter console|tap|junit|json`
+      and `--output <file>` (the reporters exist as classes and cannot be chosen from the command line today); how an
+      IDE runs one test (`--filter`, `--case`) documented; a check with the JUnit XML schema.
+- [ ] `test`: say which file and which test is running (owner: very frequent need, 2026-12-07). The console reporter in a
+      CI (`CI=true`) names each file as it starts, and a failure or a hang names what was running; the JSON-lines
+      events already carry `test_started`. Replaces the `# test <file>` lines that `tools/tasks/test.lua` writes.
+- [ ] `test`, `cli`: line coverage from `hecate test` (owner: needs an implementation, 2026-12-07). `--coverage`
+      writes an LCOV report, merged across the workers of `--jobs`; thresholds, overall and by path pattern, that fail the
+      command (`--min-coverage` and the project file); replaces the task `coverage` and `tools/lib/coverage.lua`
+      (`LineCoverage` already records, merges and writes LCOV through the library API; the gate and the command line
+      are missing).
+- [ ] `cli`, `test`: tests of a repository with several packages (owner: an interesting feature, 2026-12-07). The module
+      path of `hecate test` takes the `src` of the other packages of a workspace, as `tools/` does for `packages/*/src`.
+      **Needed by the next item for this repository** (30 packages in one tree): move it after the gate only if that
+      item moves with it.
+- [ ] `ci`, `tools`, `test`: the CI of this repository runs its tests with `hecate test`, and nothing of `tools/` takes
+      part in running them (owner decision, 2026-12-07). Then `tools/test_file.lua`, `tools/lib/pool.lua` and the tasks
+      `test`, `coverage` and `leaks` are deleted (or reduced to one call of `hecate test`), the entry point of `hecate test`
+      is `hecate.test.main` (the duplicate logic of `packages/cli/src/hecate/cli/commands/tests.lua` goes), and
+      `test-pinned` runs `hecate test` with the pinned build. Needs the items above. Ticks the item "the repository's
+      own tests run under `hecate.test`".
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 
