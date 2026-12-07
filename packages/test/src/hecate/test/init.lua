@@ -30,6 +30,7 @@ local generate = require("hecate.test.generate")
 ---@field load fun(path: string): hecate.test.Case  loads the case a test file returns
 ---@field build_reporter fun(specs?: string[], options?: hecate.test.SelectOptions): hecate.test.Reporter, fun()  reporters chosen by name (`console`, `tap`, `junit`, `json`, each with an optional `:<file>`) and the function that closes their files
 ---@field parse_arguments fun(args: string[]): hecate.test.ParsedArguments  command-line arguments to runner options and paths
+---@field main hecate.test.main  the entry point that runs the tests of a settings table (`execute`) or of command-line arguments (`run`)
 ---@field run_parallel fun(paths: string[], options?: hecate.test.ParallelOptions): hecate.test.Summary  runs files in worker processes (async)
 ---@field boot fun(options?: hecate.kernel.ApplicationOptions, overrides?: hecate.test.Override[]): hecate.test.Client, hecate.kernel.Application, hecate.test.RouteCoverage  boots an application for a test
 ---@field check_property fun(schema: hecate.schema.Schema, property: (fun(value: any): boolean?), options?: hecate.test.PropertyOptions): hecate.test.PropertyResult  runs a property over generated values and shrinks a counterexample
@@ -56,6 +57,7 @@ local test = {
   load = discovery.load,
   build_reporter = require("hecate.test.reporters.select").build,
   parse_arguments = require("hecate.test.selection").parse,
+  main = require("hecate.test.main"),
   run_parallel = require("hecate.test.parallel").run,
   boot = require("hecate.test.fixture").boot,
   check_property = require("hecate.test.property").check_property,

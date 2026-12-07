@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: c563a06df463cdeb
+source_hash: 72293ee40979028b
 ---
 
 # La commande `hecate`
@@ -80,9 +80,22 @@ luarocks.org.
   - Ctrl+C et `SIGTERM` arrêtent l’application proprement.
 - **`hecate run <script> [--env <name>] [-- <arguments>]`** exécute un script du projet : un nom de `scripts` dans le
   manifeste, ou un fichier `.lua` à l’intérieur du projet. Les arguments qui lui sont destinés suivent `--`.
-- **`hecate test [<path>...] [--filter <pattern>] [--case <name>] [--tag <tag>] [--exclude-tag <tag>] [--jobs <n>]`**
-  exécute les tests du projet (par défaut `tests/`) avec les dépendances du projet sur le chemin des modules. `--jobs`
-  exécute les fichiers de test dans ce nombre de processus workers.
+- **`hecate test [<path>...] [options]`** exécute les tests du projet (par défaut `tests/`) avec les dépendances du projet
+  sur le chemin des modules. Elle fait tout ce dont une tâche d'intégration continue a besoin, sans rien installer d'autre :
+
+  | Option | Effet |
+  | --- | --- |
+  | `--filter <motif>`, `--case <nom>`, `--tag <étiquette>`, `--exclude-tag <étiquette>` | sélectionnent les tests |
+  | `--jobs <n>` | exécute les fichiers de test dans ce nombre de processus workers à la fois (par défaut : un processus, dans l'ordre) |
+  | `--timeout <secondes>` | fait échouer un test qui dure plus longtemps |
+  | `--leaks` | fait échouer un test qui laisse un handle libuv ouvert |
+  | `--reporter <nom[:fichier]>` | `console`, `tap`, `junit` ou `json`, répétable ; un rapporteur avec fichier l'écrit, un seul écrit dans le terminal |
+  | `--announce <none\|suite\|test>` | nomme chaque fichier ou test au moment où il démarre (sortie en texte brut) |
+  | `--coverage <fichier>` | enregistre la couverture de lignes et écrit le rapport LCOV dans `<fichier>` |
+  | `--coverage-source <répertoire>` | compte les fichiers Lua d'un répertoire même si aucun test ne les charge |
+  | `--min-coverage <n>` ou `<motif>=<n>` | échoue quand la couverture, globale ou des fichiers qui correspondent au motif, est sous `n` pour cent |
+
+  Les valeurs par défaut de toutes ces options se règlent dans la section `test` du manifeste (voir plus bas).
 
 ## Contrat et documentation
 
@@ -148,6 +161,11 @@ luarocks.org.
 - `dependencies` et `development_dependencies` ;
 - `scripts` et `rocks_servers` ;
 - `contract`, avec `title`, `version` et `servers` ;
+- `test`, les valeurs par défaut de `hecate test` : `paths`, `module_path` (répertoires ajoutés ; un `*` remplace n'importe
+  quel nom de répertoire, `packages/*/src`), `jobs`, `timeout`, `leaks`, `reporters`, `announce`, `stages` (une liste de
+  `{ match, jobs }` : les fichiers dont le chemin correspond s'exécutent ensemble, `jobs` à la fois ; les fichiers qu'aucune
+  étape ne décrit passent en dernier, un par un) et `coverage` (`lcov`, `include`, `exclude`, `sources`, `minimum`, une liste
+  de `{ percent, pattern }`) ; les options de la ligne de commande les remplacent ;
 - `doc`, avec `guides_dir`, `output_dir`, `sources_dir`, `package_name` et `site_configuration_path`.
 
 Voir [Les commandes de tous les jours](../guide/start/create-and-run-a-project.md) pour une visite.

@@ -11,6 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(cli): `hecate test` runs through `hecate.test.main.execute` and takes `--timeout`, `--leaks`, `--reporter`, `--announce`, `--coverage`, `--coverage-source` and `--min-coverage`; the `test` section of `hecate.project.lua` gives their defaults, with `paths`, `jobs`, `stages` and `module_path` (extra module directories, `*` standing for any directory name)
+- fix(test): a worker of `run_parallel` starts the line recorder before it loads the framework, so the top-level lines of the modules it loads count
 - feat(test): `hecate.test.main.execute(settings)` runs the tests for a settings table (paths, selection, jobs, stages, timeout, leaks, reporters, announce, coverage with LCOV file and minimums), and `hecate.test.settings.parse` reads those settings from command-line flags and `HECATE_TEST_*` variables; `main.run` is built on them
 - feat(test): stages: `run_parallel` takes `stages` (the files in order, split into groups that each run up to their `jobs` at once, a group ending before the next starts) and `hecate.test.stages` arranges files into them from patterns (OQ-165, option A, to be confirmed by the owner)
 - feat(test): `LineCoverage:add_sources` (sources that no test loaded count as not covered), `LineCoverage:check` and `LineCoverage.parse_threshold` (minimum coverage overall or by path pattern, `packages/core/src/=90`), and `discovery.sources`

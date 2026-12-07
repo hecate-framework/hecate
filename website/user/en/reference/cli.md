@@ -74,9 +74,22 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   - Ctrl+C and `SIGTERM` stop the application gracefully.
 - **`hecate run <script> [--env <name>] [-- <arguments>]`** runs a script of the project: a name from `scripts` in the
   manifest, or a `.lua` file inside the project. Arguments for it follow `--`.
-- **`hecate test [<path>...] [--filter <pattern>] [--case <name>] [--tag <tag>] [--exclude-tag <tag>] [--jobs <n>]`** runs
-  the tests of the project (default `tests/`) with the project's dependencies on the module path. `--jobs` runs the test
-  files in that many worker processes.
+- **`hecate test [<path>...] [options]`** runs the tests of the project (default `tests/`) with the project's
+  dependencies on the module path. It does everything a continuous-integration job needs, with nothing else installed:
+
+  | Option | Effect |
+  | --- | --- |
+  | `--filter <pattern>`, `--case <name>`, `--tag <tag>`, `--exclude-tag <tag>` | select the tests |
+  | `--jobs <n>` | run the test files in that many worker processes at once (default: one process, in order) |
+  | `--timeout <seconds>` | fail a test that runs longer |
+  | `--leaks` | fail a test that leaves a libuv handle open |
+  | `--reporter <name[:file]>` | `console`, `tap`, `junit` or `json`, repeatable; a reporter with a file writes it, at most one writes to the terminal |
+  | `--announce <none\|suite\|test>` | name each file or test when it starts (plain output) |
+  | `--coverage <file>` | record line coverage and write the LCOV report to `<file>` |
+  | `--coverage-source <directory>` | count the Lua files of a directory even when no test loads them |
+  | `--min-coverage <n>` or `<pattern>=<n>` | fail when coverage, overall or of the files matching the pattern, is below `n` percent |
+
+  Defaults for all of these live in the `test` section of the manifest (see below).
 
 ## Contract and documentation
 
@@ -140,6 +153,10 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 - `dependencies` and `development_dependencies`;
 - `scripts` and `rocks_servers`;
 - `contract`, with `title`, `version` and `servers`;
+- `test`, the defaults of `hecate test`: `paths`, `module_path` (extra directories; a `*` stands for any directory name,
+  `packages/*/src`), `jobs`, `timeout`, `leaks`, `reporters`, `announce`, `stages` (a list of `{ match, jobs }`: files whose
+  path matches run together, `jobs` at a time; files no stage describes run last, one at a time) and `coverage`
+  (`lcov`, `include`, `exclude`, `sources`, `minimum`, a list of `{ percent, pattern }`); flags override them;
 - `doc`, with `guides_dir`, `output_dir`, `sources_dir`, `package_name` and `site_configuration_path`.
 
 See [The commands you use every day](../guide/start/create-and-run-a-project.md) for a tour.
