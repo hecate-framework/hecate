@@ -5,7 +5,8 @@ local form = require("hecate.http.form")
 local T = test.Case("DocsPagesTest")
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
-local root = here:match("^(.*)/packages/http/tests/unit/")
+-- the repository root: the path of this file is relative when `hecate test` is given a relative path
+local root = here:match("^(.*)/packages/http/tests/unit/") or (here:find("^packages/http/tests/unit/") and ".")
 
 local function read(path)
   local file = assert(io.open(root .. "/" .. path, "rb"), "missing " .. path)

@@ -8,7 +8,7 @@ local core = require("hecate.core")
 
 --- Where `execute` writes, and what it may be given.
 ---@class hecate.test.MainOptions
----@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_JOBS`, `HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`, `HECATE_TEST_COVERAGE`); default: none
+---@field environment? table<string, string>  the environment variables that count (`HECATE_TEST_JOBS`, `HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`); default: none
 ---@field write? fun(text: string)  receives what the reporters without a file write (default `io.stdout:write`)
 ---@field write_error? fun(text: string)  receives the diagnostics (default `io.stderr:write`)
 ---@field recorder? hecate.test.LineCoverage  a recorder that the caller already started (before it loaded the framework), for a run in this process: `execute` stops it. Not for a run in workers
@@ -134,18 +134,6 @@ function M.execute(settings, options)
       else say(("test: cannot write the coverage report '%s': %s"):format(coverage.lcov, tostring(reason))) code = 1 end
     end
     for _, text in ipairs(recorder:check(coverage.minimum or {})) do say("test: " .. text) code = 1 end
-    if coverage.hits_dir then
-      -- what the repository's own `coverage` task merges, until `hecate test --coverage` replaces it
-      local lines = {}
-      for path, set in pairs(recorder:hits()) do
-        for line in pairs(set) do lines[#lines + 1] = path .. "\t" .. line end
-      end
-      table.sort(lines)
-      local name = (settings.paths[1]:gsub("\\", "/"):gsub("[^%w]", "_"))
-      local file, reason = io.open(coverage.hits_dir .. "/" .. name .. ".hits", "wb")
-      if file then file:write(table.concat(lines, "\n"), "\n") file:close()
-      else say("test: cannot write the coverage hits: " .. tostring(reason)) code = 2 end
-    end
   end
   return finish()
 end
@@ -154,8 +142,6 @@ end
 --- `hecate.test.settings.parse`; `HECATE_TEST_JOBS`, `HECATE_TEST_TIMEOUT` and `HECATE_TEST_LEAKS` of `options.environment` give
 --- defaults. Unlike `hecate test`, a script gets TAP by default and a limit of `M.DEFAULT_TIMEOUT` seconds per test.
 ---
---- `HECATE_TEST_COVERAGE` names a directory (it must exist): the lines of the sources under `/packages/<name>/src/` that ran
---- are written there as `<file>.hits`, one `path<TAB>line` per line, for the `coverage` task of this repository to merge.
 ---@param arguments string[]
 ---@param options? hecate.test.MainOptions
 ---@return integer exit_code
@@ -167,19 +153,12 @@ function M.run(arguments, options)
   if not parsed then write_error(message_of(settings) .. "\n") return 2 end
   if settings.timeout == nil then settings.timeout = M.DEFAULT_TIMEOUT end
   settings.reporters = settings.reporters or { "tap" }
-  local hits = environment.HECATE_TEST_COVERAGE
-  if hits ~= nil and hits ~= "" then
-    settings.coverage = settings.coverage or {}
-    settings.coverage.hits_dir = hits
-  end
   -- Recording starts before the framework loads: the packages it depends on run their top-level code when it is required.
   local recorder
   local in_process = settings.jobs == nil and (settings.stages == nil or #settings.stages == 0)
   if settings.coverage and in_process then
-    -- the hits of this repository's `coverage` task: the sources of `packages/<name>/src`, with a path that may start there
-    local legacy = function(path) return path:find("^packages/[^/]+/src/") ~= nil or path:find("/packages/[^/]+/src/") ~= nil end
     local created, made = pcall(require("hecate.test.line_coverage"), {
-      include = settings.coverage.include or (settings.coverage.hits_dir and legacy or "/src/"), exclude = settings.coverage.exclude,
+      include = settings.coverage.include or "/src/", exclude = settings.coverage.exclude,
     })
     if created then recorder = made; recorder:start() end
   end

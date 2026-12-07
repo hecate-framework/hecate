@@ -30,7 +30,7 @@ end
 local base = here .. "/../src/"
 package.path = base .. "?.lua;" .. base .. "?/init.lua;" .. package.path
 -- Project-local LuaRocks tree of a monorepo checkout (`.hecate/rocks`: luv for the reactor), as in
--- tools/test_file.lua.
+-- hecate.project.lua (`native_path`).
 do
   local version = _VERSION:match("%d+%.%d+")
   local tree = here .. "/../../../.hecate/rocks"

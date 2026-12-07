@@ -14,7 +14,6 @@ local LineCoverage = require("hecate.test.line_coverage")
 ---@field exclude? string  Lua pattern: sources to leave out
 ---@field sources? string[]  directories whose Lua files count as known even when no test loaded them
 ---@field minimum? hecate.test.CoverageThreshold[]  minimum coverage, overall or by path pattern
----@field hits_dir? string  internal, for the `coverage` task of this repository until `hecate test --coverage` replaces it: a directory that receives one `<file>.hits` per run
 
 --- The settings of a run.
 ---@class hecate.test.RunSettings

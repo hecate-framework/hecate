@@ -171,8 +171,8 @@ jobs:
     concurrency:
       group: ci-code-${{ github.ref }}-${{ matrix.os }}
       cancel-in-progress: true
-    # A hung test must fail the job within minutes, not after the default six hours. The watchdog of
-    # `tools/test_file.lua` (HECATE_TEST_TIMEOUT) ends the process; this is the backstop for a blocking call.
+    # A hung test must fail the job within minutes, not after the default six hours. The timeout of a test
+    # (`timeout` of hecate.project.lua) fails it; this is the backstop for a blocking call.
     timeout-minutes: 30
     env:
       # The single LuaLS pin: read by this job (cache key) and by tools/tasks/setup_luals.lua, which also reads
@@ -274,8 +274,8 @@ jobs:
             !.hecate/rocks/lib/lua/5.5/hecate
           key: rocks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**', '.github/workflows/ci.yml') }}
 
-      # Native rocks (luv) for the reactor tests; `tools/test_file.lua` puts
-      # `.hecate/rocks` on package.path and package.cpath, so no further environment is needed.
+      # Native rocks (luv) for the reactor tests; `hecate.project.lua` puts
+      # `.hecate/rocks` on the module path and the native module path, so no further environment is needed.
       # Pinned: TCP `reuseport` support (OQ-43) and the process/pipe behaviour the tests assert depend on
       # the luv (and bundled libuv) version; bump it deliberately. 1.53.0-1 is what the jobs install (OQ-1, OQ-153).
       - name: Install luv

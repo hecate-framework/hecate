@@ -11,6 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(cli): `hecate test` takes `--module-path`, `--native-path`, `--coverage-include` and `--coverage-exclude`; `*` in a source directory of the coverage report works as in `module_path`
+- ci: the Test step of `ci.yml` and the nightly leak and coverage jobs run `hecate test` (`packages/cli/bin/hecate.lua test`) with the project file at the root of the repository; the examples run with `--module-path <example>/src`
 - feat(cli): the `test` section of `hecate.project.lua` takes `native_path` (directories of native modules, `*` as in `module_path`); the repository has a project file of its own (`hecate.project.lua`) so that `lua packages/cli/bin/hecate.lua test packages/*/tests` runs every test of a checkout
 - fix(test): a worker of `run_parallel` has `arg[-1]` set to its interpreter, as a script run with `lua file.lua` does; two reactor tests no longer assume that the test process has no parent peer (a worker has one)
 - feat(cli): `hecate test` runs through `hecate.test.main.execute` and takes `--timeout`, `--leaks`, `--reporter`, `--announce`, `--coverage`, `--coverage-source` and `--min-coverage`; the `test` section of `hecate.project.lua` gives their defaults, with `paths`, `jobs`, `stages` and `module_path` (extra module directories, `*` standing for any directory name)
@@ -22,6 +24,7 @@ Each release heading states the supported Lua version.
 - feat(test): `run_parallel` takes `timeout` and `leaks` and applies them in every worker; a bad value is refused before any worker starts
 - fix(json): the native encoder no longer crashes the process (use of freed memory in the binding library) when it returns an error of its own after being first used inside a coroutine that was then collected: `hecate.json` loads the encoder on a thread it keeps (OQ-162, found on macOS CI, reproduced on Linux); OQ-163 records the same exposure of the TLS and documentation native modules
 - feat(tools): task `test-pinned` runs the tests of the packages under a pinned earlier build of `hecate.test` (`tools/pinned-hecate-test`, a commit until a first release exists); a Linux step of the CI job runs it after `test`
+- chore(tools): `tools/test_file.lua`, `tools/lib/pool.lua`, `tools/lib/coverage.lua`, `tools/lib/leaks.lua` and the tasks `coverage` and `leaks` are deleted; the task `test` maps names to the arguments of `hecate test`; `test-pinned` runs each file through the entry point of the pinned build
 - chore(tools): the bootstrap test harness (`tools/harness/`) is deleted: every test of the repository runs under `hecate.test` through `tools/test_file.lua`, which keeps the watchdog (a file in which no test finishes within `HECATE_TEST_TIMEOUT` plus 2 seconds is killed with status 124)
 - fix(test): `hecate.test.main` starts the line recording before `hecate.test` itself is required, so the top-level lines of the modules that load at require time (and when a test file loads) count as covered; the `coverage` task kept `router` and `schema` under their threshold otherwise
 - test: the tests of every package (except `tools` and the examples) run under `hecate.test`; `hecate.test.main` loads a test file outside the reactor (a file may run a reactor while it loads)

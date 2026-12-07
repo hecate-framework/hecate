@@ -135,8 +135,9 @@ jobs:
           lua tools/run.lua fetch-fixtures doc
           lua tools/run.lua fetch-fixtures unicode
 
+      # A test that leaves a libuv handle open fails (`--leaks`): the same command a project runs in its own CI.
       - name: Leak detection
-        run: lua tools/run.lua leaks reactor net kernel
+        run: lua packages/cli/bin/hecate.lua test packages/reactor/tests packages/net/tests packages/kernel/tests --leaks
 
   coverage:
     name: coverage
@@ -209,8 +210,16 @@ jobs:
           lua tools/run.lua setup-luals
           echo "$GITHUB_WORKSPACE/spikes/luals/bin" >> "$GITHUB_PATH"
 
+      # Line coverage of the sources of every package (the ones no test loads count as not covered), the LCOV report, and
+      # the minimum of the packages that must stay above 90% (docs/architecture/automation.md).
       - name: Coverage and thresholds
-        run: lua tools/run.lua coverage
+        run: |
+          mkdir -p coverage
+          lua packages/cli/bin/hecate.lua test $(ls -d packages/*/tests) \
+            --coverage coverage/lcov.info \
+            --coverage-include 'packages/[^/]+/src/' --coverage-source 'packages/*/src' \
+            --min-coverage packages/core/src/=90 --min-coverage packages/reactor/src/=90 \
+            --min-coverage packages/router/src/=90 --min-coverage packages/schema/src/=90
 
       - name: Upload the LCOV report
         if: always()

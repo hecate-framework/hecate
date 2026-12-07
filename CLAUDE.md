@@ -130,9 +130,11 @@ Run `lua tools/run.lua --list` for the full catalogue.
   `check-changelog`, `check-links`, `check-docs-examples`, `check-examples`, `check-licenses`
 - Native modules: `build-native <package>` (needs `cargo` or a C compiler), `sanitize [package]`
   (ASan/UBSan, Linux), `fuzz <target> [--seconds n]` or `fuzz --list` (cargo-fuzz, nightly Rust)
-- Robustness and measurement: `leaks [package]`, `coverage [package]`, `fetch-fixtures <package>`,
+- Robustness and measurement: `fetch-fixtures <package>`,
   `needs <package>`
-- Test all packages: `lua tools/run.lua test`
+- Leaks and coverage are options of the test command itself: `lua packages/cli/bin/hecate.lua test packages/reactor/tests --leaks`;
+  `... test <directories> --coverage coverage/lcov.info --min-coverage packages/core/src/=90` (see `hecate test --help`)
+- Test all packages: `lua tools/run.lua test` (it runs `hecate test` from the sources of the checkout)
 - Test one package: `lua tools/run.lua test <package>` (tools: `test tools`)
 - Affected packages: `lua tools/run.lua affected --base origin/main`
 - Benchmarks: `lua tools/run.lua bench --list`; `bench <scenario> [--compare=ref]` (Linux and macOS)

@@ -53,8 +53,8 @@ return RouterTest
 | Synchronous cases | the case field `synchronous = true` runs the tests of the case outside a reactor (for tests of the runner, reporters and reactor, which start reactors themselves) |
 | Fakes | fake clock for `reactor` (the runner option and case field `clock`, `"virtual"`: virtual time for deadlines and sleeps) |
 | Reporters | console, TAP 14, JUnit XML, JSON |
-| Coverage | line coverage via debug hooks, LCOV output (`test.LineCoverage`, runner option `coverage`, `run_parallel` option `coverage`; task `coverage` sets `HECATE_TEST_COVERAGE` and `hecate.test.main` records from before `hecate.test` loads; thresholds of 90 % for `core`, `reactor`, `router` and `schema`, run nightly) |
-| Leak detection | a test that leaves libuv handles open fails (task `leaks`, `HECATE_TEST_LEAKS`, runner option `leaks`; nightly) |
+| Coverage | line coverage via debug hooks (`test.LineCoverage`); `hecate test --coverage <file>` writes the LCOV report, `--coverage-include`, `--coverage-exclude` and `--coverage-source` choose the sources (the ones no test loads count as not covered), `--min-coverage [pattern=]percent` fails the run below a minimum; workers record from the start of their process and the primary merges their lines; run nightly with minimums of 90 % for `core`, `reactor`, `router` and `schema` |
+| Leak detection | a test that leaves libuv handles open fails (`hecate test --leaks`, `HECATE_TEST_LEAKS`, runner option `leaks`; nightly) |
 | Targeting | by file, case, test name pattern, tag (`slow`, `integration`, `database:postgresql`) |
 | Parallelism | multiple worker processes, each with its own reactor; one process per test file; a planning pass gives the total first, then the events stream over a message pipe and are replayed live in path order (`test.run_parallel`) |
 
@@ -101,14 +101,15 @@ by a tool). A disagreement between the two runs is a finding: either the current
 run only under the current checkout, because they are about its sources. The CI job runs `test-pinned` on Linux, after
 `test`.
 
-## Bootstrap harness
+## The repository runs its tests with `hecate test`
 
-Before `hecate.test` existed, `tools/harness/` provided `Case`, `assert_*`, discovery and
-TAP output with the same names (ADR 0008). The repository's own tests, the packages and `tools/tests`, now run under
-`hecate.test`: the task `test` runs each file with `tools/test_file.lua`, which calls `hecate.test.main`
-(`HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS` and `HECATE_TEST_COVERAGE` are read there). A file that still names
-`harness.test` (the examples and the test of the harness itself) runs under the harness until it is deleted, at the end of the
-migration (roadmap, Phase 3).
+The bootstrap harness (`tools/harness/`, ADR 0008) is deleted. The CI runs `lua packages/cli/bin/hecate.lua test <directories>`
+(the command of a project, started from the sources of the checkout) with the project file at the root, `hecate.project.lua`:
+the module path of every package, the stages (the pure tests run four files at a time, the integration tests and the examples
+one at a time afterwards) and the timeout. Nothing of the test execution is a task of `tools/`: the task `test` only maps
+package names to the arguments of that command, and the nightly runs use `--leaks` and `--coverage` of the same command.
+The one exception is `test-pinned`, which runs each file through the entry point of an earlier build of `hecate.test`, which
+cannot be driven by the command of the current checkout.
 
 A test of the repository may run inside a reactor only if it does not start one: a case that runs a reactor, a runner or a
 discovery itself sets `synchronous = true`, and its tests run outside any reactor.

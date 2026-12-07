@@ -38,7 +38,9 @@ local command = {
     { name = "module-path", takes_value = true, repeatable = true, summary = "Put this directory of Lua modules on the module path, before those of the project (repeatable; `*` stands for any directory name)" },
     { name = "native-path", takes_value = true, repeatable = true, summary = "Put this directory of native modules on the native module path (repeatable)" },
     { name = "coverage", takes_value = true, summary = "Record line coverage and write the LCOV report to this file" },
-    { name = "coverage-source", takes_value = true, repeatable = true, summary = "Count the Lua files of this directory even when no test loads them (repeatable)" },
+    { name = "coverage-include", takes_value = true, summary = "Record only the sources whose path matches this Lua pattern (default /src/)" },
+    { name = "coverage-exclude", takes_value = true, summary = "Leave out the sources whose path matches this Lua pattern" },
+    { name = "coverage-source", takes_value = true, repeatable = true, summary = "Count the Lua files of this directory even when no test loads them (repeatable; `*` stands for any directory name)" },
     { name = "min-coverage", takes_value = true, repeatable = true, summary = "Fail below this percentage, overall or for a path: 80 or packages/core/src/=90 (repeatable)" },
   },
 }
@@ -89,6 +91,12 @@ function command.expand(pattern, list)
     results = next_results
   end
   if pattern:sub(1, 1) == "/" then for index, path in ipairs(results) do results[index] = "/" .. path end end
+  if pattern:find("*", 1, true) then
+    -- a package without that directory (a specification, no sources yet) is left out
+    local existing = {}
+    for _, path in ipairs(results) do if list(path) ~= nil then existing[#existing + 1] = path end end
+    return existing
+  end
   return results
 end
 
@@ -131,10 +139,13 @@ local function settings_of(arguments, section)
   if options.reporter ~= nil then settings.reporters = options.reporter --[[@as string[] ]] end
   if options.json then settings.reporters = { "json" } end
   local coverage = settings.coverage
-  if options.coverage ~= nil or options["coverage-source"] ~= nil or options["min-coverage"] ~= nil then
+  if options.coverage ~= nil or options["coverage-include"] ~= nil or options["coverage-exclude"] ~= nil
+    or options["coverage-source"] ~= nil or options["min-coverage"] ~= nil then
     coverage = coverage or {}
     coverage = { lcov = coverage.lcov, include = coverage.include, exclude = coverage.exclude, sources = coverage.sources, minimum = coverage.minimum }
     if options.coverage ~= nil then coverage.lcov = options.coverage --[[@as string]] end
+    if options["coverage-include"] ~= nil then coverage.include = options["coverage-include"] --[[@as string]] end
+    if options["coverage-exclude"] ~= nil then coverage.exclude = options["coverage-exclude"] --[[@as string]] end
     if options["coverage-source"] ~= nil then coverage.sources = options["coverage-source"] --[[@as string[] ]] end
     if options["min-coverage"] ~= nil then coverage.minimum = nil end
     settings.coverage = coverage
@@ -195,6 +206,16 @@ function command.execute(context, dependencies)
       end
     end
     if #extra > 0 and dependencies.add_module_directories then dependencies.add_module_directories(extra, native) end
+  end
+
+  if settings.coverage and settings.coverage.sources then
+    local sources = {}
+    for _, pattern in ipairs(settings.coverage.sources) do
+      for _, directory in ipairs(command.expand(pattern, dependencies.list_directories or function() return nil end)) do
+        sources[#sources + 1] = directory
+      end
+    end
+    settings.coverage.sources = sources
   end
 
   -- Recording must start before the framework loads (the packages it depends on run their top-level code when it is

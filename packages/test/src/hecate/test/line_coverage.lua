@@ -23,8 +23,7 @@ local LineCoverage = core.class("LineCoverage")
 local STRUCTURAL = { ["end"] = true, ["else"] = true, ["do"] = true, ["then"] = true, ["repeat"] = true,
   ["}"] = true, ["{"] = true, [")"] = true, ["},"] = true, ["end)"] = true, ["end,"] = true, ["})"] = true }
 
--- Lines of a Lua source that hold code. Kept in sync with `tools/lib/coverage.lua` (`executable_lines`; tools may not
--- require packages). Each line is read for its code: comments (line and long, of any level),
+-- Lines of a Lua source that hold code. Each line is read for its code: comments (line and long, of any level),
 -- the inside of strings (short, and long of any level, across lines) and a shebang are not code; a line that is
 -- only a block delimiter (`end`, `}`, `)`) is not counted either, since no instruction belongs to it. The region
 -- between the comments `-- coverage: off` and `-- coverage: on` is left out.

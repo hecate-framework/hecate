@@ -87,6 +87,7 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   | `--announce <none\|suite\|test>` | name each file or test when it starts (plain output) |
   | `--module-path <directory>`, `--native-path <directory>` | put a directory of Lua or native modules on the module path, before those of the project (repeatable; `*` stands for any directory name) |
   | `--coverage <file>` | record line coverage and write the LCOV report to `<file>` |
+  | `--coverage-include <pattern>`, `--coverage-exclude <pattern>` | record only the sources whose path matches the first pattern (default `/src/`), and leave out those that match the second |
   | `--coverage-source <directory>` | count the Lua files of a directory even when no test loads them |
   | `--min-coverage <n>` or `<pattern>=<n>` | fail when coverage, overall or of the files matching the pattern, is below `n` percent |
 

@@ -118,7 +118,7 @@ end
 
 function T:test_module_path_entries_with_a_star_stand_for_each_directory()
   local manifest = "return { name = 'app', test = { module_path = { 'packages/*/src', 'tools' }, native_path = { '.hecate/rocks/lib/lua/5.5' } } }"
-  local _, _, seen = run({ "test" }, { manifest = manifest, directories = { ["packages"] = { "b", "a" } } })
+  local _, _, seen = run({ "test" }, { manifest = manifest, directories = { ["packages"] = { "b", "a", "c" }, ["packages/a/src"] = {}, ["packages/b/src"] = {} } })
   self:assert_equal("packages/a/src,packages/b/src,tools", table.concat(seen.directories, ","))
   self:assert_equal(".hecate/rocks/lib/lua/5.5", table.concat(seen.native_directories, ","))
 end
@@ -128,6 +128,15 @@ function T:test_module_path_flags_come_before_the_project_file_ones()
   local _, _, seen = run({ "test", "--module-path=examples/hello/src", "--native-path=rocks/lib" }, { manifest = manifest })
   self:assert_equal("examples/hello/src,tools", table.concat(seen.directories, ","))
   self:assert_equal("rocks/lib", table.concat(seen.native_directories, ","))
+end
+
+function T:test_coverage_flags_and_sources_with_a_star()
+  local _, _, seen = run({ "test", "--coverage=c.lcov", "--coverage-include=/src/", "--coverage-exclude=gen", "--coverage-source=packages/*/src" },
+    { directories = { ["packages"] = { "b", "a", "c" }, ["packages/a/src"] = {}, ["packages/b/src"] = {} } })
+  local coverage = seen.settings.coverage
+  self:assert_equal("/src/", coverage.include)
+  self:assert_equal("gen", coverage.exclude)
+  self:assert_equal("packages/a/src,packages/b/src", table.concat(coverage.sources, ","))
 end
 
 function T:test_the_output_of_the_framework_reaches_the_terminal_a_line_at_a_time()
