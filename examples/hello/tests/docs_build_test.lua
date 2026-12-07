@@ -8,11 +8,12 @@
 -- Repository-only: it needs the tools of the repository
 -- (`tools/`), so `hecate test` of the project skips it.
 local test = require("hecate" .. ".test")
--- the tools of the repository are on the module path of its tests, and only there
+-- the tools of the repository are on the path of its tests only
 if not pcall(require, "lib.util") then return test.Case("HelloDocsBuildTest (repository only)") end
 local uv = require("luv")
 local T = test.Case("HelloDocsBuildTest")
-T.synchronous = true -- its tests run reactors themselves, which cannot nest in the reactor of a test
+-- these tests run reactors themselves: no reactor around them
+T.synchronous = true
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]tests[/\\][^/\\]+$") or "."
 here = here:gsub("\\", "/")
