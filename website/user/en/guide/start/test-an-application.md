@@ -256,6 +256,20 @@ region between the comments `-- coverage: off` and `-- coverage: on` is left out
 Lua state, such as a pool thread, which the line hook cannot see. The report is plain LCOV, which `genhtml` and most
 coverage services read. Recording slows the run, so turn it on for a coverage run only.
 
+## Stop a test that hangs
+
+A test that waits for something that never happens would hold the run for ever. The runner option `timeout` gives each
+test a number of seconds on the reactor clock, `set_up` and `tear_down` included: a test that goes over fails with the
+message `the test exceeded the timeout of 30 s`, and the others still run. The limit can only interrupt a test when it
+suspends (a sleep, a read, a wait on a future): a test that loops without suspending cannot be stopped from inside the
+process, so a command line run (`hecate.test.main`) also reads `HECATE_TEST_TIMEOUT`, and a continuous-integration job
+keeps its own time limit.
+
+The option `leaks = true` checks what a test leaves behind: besides the coroutines that the runner always checks, a test
+that ends with more libuv handles open than it started with (a timer, a socket, a process that nobody closed) fails with
+`leaked 1 libuv handle(s)`. A case whose tests start a reactor themselves, or run a `test.Runner`, sets
+`synchronous = true`: its tests then run outside any reactor, because a reactor cannot start inside another.
+
 ## Limits
 
 - A `pattern` is generated from the subset that `hecate.schema` accepts, in ASCII only. A string schema that also has

@@ -1,7 +1,7 @@
 ---
 description: Tester une application avec hecate.test, écrire des cas de test, démarrer l’application avec des fakes, envoyer des requêtes sans socket, voir quelles routes un test n’a jamais atteintes, et vérifier des propriétés sur des valeurs générées.
 order: 6
-source_hash: c84f29a1c1c77f0b
+source_hash: 41b63b6c0c3a99e8
 ---
 
 # Tester une application
@@ -264,6 +264,22 @@ pas. Une région entre les commentaires `-- coverage: off` et `-- coverage: on` 
 pour du code qui s’exécute dans un autre état Lua, comme un thread de pool, que le crochet de lignes ne peut pas voir.
 Le rapport est du LCOV simple, que lisent `genhtml` et la plupart des services de couverture. L’enregistrement ralentit
 l’exécution : ne l’activez donc que pour une exécution de couverture.
+
+## Arrêter un test qui reste bloqué
+
+Un test qui attend quelque chose qui n’arrive jamais garderait la série en attente pour toujours. L’option `timeout` du
+lanceur donne à chaque test un nombre de secondes sur l’horloge du réacteur, `set_up` et `tear_down` compris : un test
+qui dépasse échoue avec le message `the test exceeded the timeout of 30 s`, et les autres s’exécutent quand même. La
+limite ne peut interrompre un test que lorsqu’il se suspend (une attente, une lecture, l’attente d’un futur) : un test
+qui boucle sans se suspendre ne peut pas être arrêté de l’intérieur du processus ; une exécution en ligne de commande
+(`hecate.test.main`) lit donc aussi `HECATE_TEST_TIMEOUT`, et une tâche d’intégration continue garde sa propre limite de
+temps.
+
+L’option `leaks = true` vérifie ce qu’un test laisse derrière lui : en plus des coroutines que le lanceur contrôle
+toujours, un test qui se termine avec plus de handles libuv ouverts qu’au départ (un minuteur, une socket, un processus
+que personne n’a fermé) échoue avec `leaked 1 libuv handle(s)`. Un cas dont les tests démarrent eux-mêmes un réacteur,
+ou exécutent un `test.Runner`, déclare `synchronous = true` : ses tests s’exécutent alors hors de tout réacteur, car un
+réacteur ne peut pas démarrer dans un autre.
 
 ## Limites
 

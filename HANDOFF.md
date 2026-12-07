@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T16:32:46Z
-- last_update: 2026-12-07T13:32:46Z
+- lock_until: 2026-12-07T16:33:36Z
+- last_update: 2026-12-07T13:33:36Z
 
 ## Done
+
+- Step 9: user guide `test-an-application` (en and fr, stamped) gets a section on `timeout`, `leaks` and `synchronous`.
 
 - Step 8: the pinned-build CI step: task `test-pinned` (`tools/lib/pinned.lua`, tests first), pin file `tools/pinned-hecate-test` (commit e96c594, the one that deleted the harness), `HECATE_TEST_PINNED_SRC` in the task `test`, Linux step in `ci.yml` after Test, `testing.md` "Self-hosting", catalogue row. Verified: a broken `runner.lua` in the pinned directory fails the run. `packages/test` itself is left out of the pinned run (its tests are about the current sources). Bumping the pin is the owner/next run job; a first release replaces the commit.
 
