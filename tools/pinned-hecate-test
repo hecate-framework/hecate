@@ -1,0 +1,5 @@
+# The build of `hecate.test` under which the repository's tests also run (`lua tools/run.lua test-pinned`, a step of the
+# CI job on Linux). Until a first release exists it is a commit; then it becomes a released version. It is bumped on
+# purpose, never by a tool: the first line that is not a comment is the full commit hash.
+# A commit with the command line entry point (`hecate.test.main`), the leak check and the watchdog of the runner:
+e96c594fd0aa20b5aeb72404710bc0dbee67dc6b

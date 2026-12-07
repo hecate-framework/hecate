@@ -39,6 +39,10 @@ return {
       for _, other in ipairs(util.list_dir(ctx.root .. "/packages")) do
         if other ~= name then srcs[#srcs + 1] = ctx.root .. "/packages/" .. other .. "/src" end
       end
+      -- `test-pinned`: the sources of a pinned build of `hecate.test`. The last directory has the highest priority on the
+      -- module path of `tools/test_file.lua`, so `hecate.test` is the pinned one for every file.
+      local pinned = os.getenv("HECATE_TEST_PINNED_SRC")
+      if pinned and pinned ~= "" then srcs[#srcs + 1] = pinned end
       local quoted = {}
       for i, dir in ipairs(srcs) do quoted[i] = util.quote(dir) end
       local before = #jobs
