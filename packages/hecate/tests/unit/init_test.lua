@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local hecate = require("hecate")
 local kernel = require("hecate.kernel")
 local T = test.Case("HecateMetaModuleTest")
@@ -42,4 +42,4 @@ function T:test_problem_classes_are_reachable()
   self:assert_equal(kernel.problem.define, hecate.problem.define)
 end
 
-return T
+return require("hecate.core").finalise(T)

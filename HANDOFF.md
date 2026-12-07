@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:34:05Z
-- last_update: 2026-12-07T06:34:05Z
+- lock_until: 2026-12-07T09:36:53Z
+- last_update: 2026-12-07T06:36:53Z
 
 ## Done
+
+- Owner-hold session, step 2: tests of `unicode-data` and `hecate` migrated to `hecate.test` (script: `require("harness.test")` and `harness.examples` replaced, `return core.finalise(T)`); green with `build-native json`.
 
 - Step 8: `tools/test_file.lua` (entry of `hecate.test.main` for one file) and task `test` picks the runner per file (`harness.test` in the file → harness, else hecate.test); the six `packages/test` unit files that run runners/reactors set `synchronous`; fixed `Runner:run` not restoring `synchronous` after a nested run (test first). `lua tools/run.lua test test` is green.
 
