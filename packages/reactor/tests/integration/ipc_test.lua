@@ -1,11 +1,12 @@
 -- Message pipe (`reactor.ipc`): framing, failure paths and hand-over, tested in one process over
 -- a connected pair of Unix-domain sockets, plus the framing alone over a scripted stream. The pair
 -- needs descriptors libuv can pass handles over: Windows is covered by process_test.lua only.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local T = test.Case("IpcTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local HEADER = ">I4B"
 local is_windows = package.config:sub(1, 1) == "\\"
@@ -385,4 +386,4 @@ function T:test_framing_survives_any_chunking_of_the_byte_stream()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

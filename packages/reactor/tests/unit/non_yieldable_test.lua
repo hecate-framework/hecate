@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("NonYieldableTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function is_non_yieldable(err) return core.is_instance_of(err, core.NonYieldableContextError) end
 
@@ -66,4 +67,4 @@ function T:test_the_reactor_remains_usable_after_the_detection()
   self:assert_equal("fine", value)
 end
 
-return T
+return require("hecate.core").finalise(T)

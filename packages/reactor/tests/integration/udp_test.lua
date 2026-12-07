@@ -1,8 +1,9 @@
 ---@diagnostic disable: param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local T = test.Case("UdpTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local LOOPBACK = "127.0.0.1"
 
@@ -120,4 +121,4 @@ function T:test_invalid_arguments_and_bind_failure()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

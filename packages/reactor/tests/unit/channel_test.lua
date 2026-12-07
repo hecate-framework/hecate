@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("ChannelTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_capacity_must_be_a_non_negative_integer()
   for _, bad in ipairs({ -1, 1.5, "2" }) do
@@ -396,4 +397,4 @@ function T:test_select_over_channels_that_nobody_serves_is_a_deadlock()
   self:assert_true(err.message:find("deadlock") ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,9 +1,10 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local tcp = require("hecate.reactor.tcp")
 local T = test.Case("ReuseportTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local LOOPBACK = "127.0.0.1"
 
@@ -196,4 +197,4 @@ function T:test_both_sockets_of_a_shared_port_accept_connections()
   self:assert_equal(before, reactor.Reactor.open_handles())
 end
 
-return T
+return require("hecate.core").finalise(T)

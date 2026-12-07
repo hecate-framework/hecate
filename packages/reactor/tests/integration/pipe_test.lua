@@ -1,9 +1,10 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local pipe = require("hecate.reactor.pipe")
 local T = test.Case("PipeTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local is_windows = package.config:sub(1, 1) == "\\"
 math.randomseed(os.time(), uv.os_getpid())
@@ -423,4 +424,4 @@ function T:test_many_concurrent_connections()
   self:assert_equal(count * (count + 1) // 2, total)
 end
 
-return T
+return require("hecate.core").finalise(T)

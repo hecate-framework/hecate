@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("PrimitivesTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_sleep_advances_the_virtual_clock_exactly()
   local elapsed = support.run_virtual(function()
@@ -260,4 +261,4 @@ function T:test_a_finished_deadline_leaves_no_timer_effect()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

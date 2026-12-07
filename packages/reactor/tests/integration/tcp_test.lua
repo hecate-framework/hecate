@@ -1,7 +1,8 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local T = test.Case("TcpTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local LOOPBACK = "127.0.0.1"
 
@@ -627,4 +628,4 @@ function T:test_the_end_of_stream_that_arrives_with_unread_data_is_seen_after_th
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

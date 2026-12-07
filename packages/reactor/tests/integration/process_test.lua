@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local T = test.Case("ProcessTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 -- Absolute: a test sets the working directory of the child.
@@ -620,4 +621,4 @@ function T:test_own_group_must_be_a_boolean()
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)
