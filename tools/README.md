@@ -19,9 +19,10 @@ tools/
   tasks/                one file per task (format.lua, lint.lua, check_boundaries.lua, ...)
   lib/                  shared helpers (rockspec parsing, git diff, dependency graph, reports,
                         and the logic of the coverage, sanitize, fuzz, leaks and licence tasks)
-  harness/              bootstrap test harness (ADR 0008), removed after Phase 3
+  harness/              bootstrap test harness (ADR 0008), still runs the examples' tests; removed after Phase 3
+  test_file.lua         runs one test file under `hecate.test` (what the task `test` calls)
   hooks/                git hooks (install.lua installer; pre-commit.lua, commit-msg.lua bodies)
-  tests/                tests of the tasks and libraries (`lua tools/run.lua test tools`)
+  tests/                tests of the tasks and libraries, written for `hecate.test` (`lua tools/run.lua test tools`)
   cloud/                configuration of the Claude Code cloud environment (README.md, setup.sh)
   services/compose.yaml database servers for local integration tests (planned, Phase 4; does not exist yet)
 ```
