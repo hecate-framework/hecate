@@ -530,7 +530,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
       binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
       (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
-- [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
+- [x] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has
       and the tasks rely on: the per-test timeout (`HECATE_TEST_TIMEOUT`), the leak check (`HECATE_TEST_LEAKS`), line
@@ -557,14 +557,11 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `synchronous` (a case whose tests run a reactor or a runner themselves, N1), `hecate.test.main` (the command-line
       entry point: TAP, `HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`, `HECATE_TEST_COVERAGE`, exit status) and
       `hecate.test.examples` (the runner of the `-- Prints:` blocks). Every test of the packages, of `tools/tests` and of
-      the examples runs under it through `tools/test_file.lua`, which also keeps the watchdog (a file in which no test
-      finishes is killed, status 124); the rule of `tools/CLAUDE.md` is relaxed for the tests; `tools/harness/` is deleted.
+      the examples runs under it (first through a runner of `tools/`, now through `hecate test`; the process-level watchdog
+      was not carried over, the per-test timeout replaces it); the rule of `tools/CLAUDE.md` is relaxed for the tests; `tools/harness/` is deleted.
       The task `test-pinned` runs the packages under a pinned earlier build of `hecate.test` (`tools/pinned-hecate-test`,
-      a commit until a first release exists; a Linux step of the CI job, `testing.md` "Self-hosting"). **Not ticked until the CI runs the tests with `hecate test`
-      (owner decision, 2026-12-07: everything the test CI does must be possible for a user with Hecate alone, with no
-      extra tooling library; test execution does not rely on `tools/`).** Today the tasks still start
-      `tools/test_file.lua` through their own pool, which is what the items below replace (OQ-164, resolved by that
-      decision; the sentence about `test.run_parallel` in the text above is superseded by them). **Found on the way:** the coverage of `router` and `schema` fell
+      a commit until a first release exists; a Linux step of the CI job, `testing.md` "Self-hosting"). Since the owner decision of 2026-12-07 (everything the test CI does must be possible for a user with Hecate alone) the CI runs
+      them with `hecate test`, see the items below (OQ-164, resolved by that decision). **Found on the way:** the coverage of `router` and `schema` fell
       under the threshold until the recording started before `hecate.test` was loaded; a segmentation fault of the native
       JSON encoder, a use of freed memory in the `mlua` binding library, fixed in `hecate.json` (OQ-162, resolved;
       the same exposure of `net` and `doc`: OQ-163); `examples/bookshelf-traffic` called `reactor.run` inside a test.
