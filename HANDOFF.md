@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T10:06:44Z
-- last_update: 2026-12-07T07:06:44Z
+- lock_until: 2026-12-07T10:12:35Z
+- last_update: 2026-12-07T07:12:35Z
 
 ## Done
+
+- macOS CI segfault in `json` `encode_pairs_test` under `hecate.test` (coroutine): file marked `synchronous`, finding recorded under "Doubts".
 
 - Fix after CI: five TLS test files (`http` client/server, `net` tls) are skipped locally without `build-native net`, so the run-and-patch script never marked them `synchronous`; CI failed there with "a reactor is already running". Marked, verified with `build-native net`. Lesson: build every native module (`json`, `http`, `doc`, `net`) before migrating a package, and grep for `reactor.run(` in files without `T.synchronous`.
 
@@ -57,6 +59,8 @@
 ## Decisions taken (and where they are recorded)
 
 ## Doubts and questions for the owner
+
+- **Possible native bug (to become an open question, `json`):** on macOS CI (not on Linux), `packages/json/tests/unit/encode_pairs_test.lua` crashed with `Segmentation fault: 11` once it ran under `hecate.test`, that is inside a coroutine (each test runs in the reactor), where the old harness ran it outside any coroutine. Suspect: the native encoder calls Lua (`__pairs` and its iterator) in a way that is unsafe inside a coroutine on macOS (OQ-94 code). It matters for users: encoding a value object (frozen `value_class`, which uses `__pairs`) inside a request handler is the same situation. The file is marked `T.synchronous` meanwhile, which hides it from CI; reproduce on macOS (or ASan/`sanitize json`), fix in the native encoder (`native-code-reviewer`), then remove the mark. Recommendation: treat as a bug before `0.1.0`. Needs a mirror issue and an entry in `docs/open-questions.md`.
 
 ## Commands to re-run
 
