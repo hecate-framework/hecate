@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields, undefined-field, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Boot validation (container.md, "Boot validation"): every kind of problem, aggregation, order, freezing.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local container = require("hecate.container")
 local T = test.Case("ContainerValidateTest")
@@ -222,4 +222,4 @@ function T:test_a_scoped_service_over_a_transient_and_clean_graphs_give_no_warni
   self:assert_equal(0, #warnings)
 end
 
-return T
+return require("hecate.core").finalise(T)

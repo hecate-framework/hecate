@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:36:53Z
-- last_update: 2026-12-07T06:36:53Z
+- lock_until: 2026-12-07T09:37:00Z
+- last_update: 2026-12-07T06:37:00Z
 
 ## Done
+
+- Step 3: tests of `container`, `openapi` and `router` migrated (green).
 
 - Owner-hold session, step 2: tests of `unicode-data` and `hecate` migrated to `hecate.test` (script: `require("harness.test")` and `harness.examples` replaced, `return core.finalise(T)`); green with `build-native json`.
 

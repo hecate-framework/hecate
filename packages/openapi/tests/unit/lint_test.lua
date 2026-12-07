@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local openapi = require("hecate.openapi")
@@ -74,4 +74,4 @@ function T:test_refuses_a_document_that_is_not_a_table()
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)
