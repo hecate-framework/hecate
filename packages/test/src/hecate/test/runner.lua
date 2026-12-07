@@ -467,11 +467,13 @@ end
 function Runner:run(cases)
   -- a runner used inside a test (the framework tests itself) must leave the clock of the outer case as it was
   local outer_clock, outer_timeout, outer_leaks = clock_kind, timeout_seconds, check_leaks
+  local outer_synchronous = synchronous
   local coverage = self._coverage
   if coverage then coverage:start() end
   local ok, result = pcall(run_tests, self, cases)
   if coverage then coverage:stop() end
   clock_kind, timeout_seconds, check_leaks = outer_clock, outer_timeout, outer_leaks
+  synchronous = outer_synchronous
   if not ok then error(result, 0) end
   return result
 end

@@ -2,6 +2,7 @@ local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local hecate_test = require("hecate.test")
 local T = hecate_test.Case("RunnerTest")
+T.synchronous = true -- its tests run a Runner, a reactor or a discovery themselves, which cannot nest in the reactor of a test
 
 local function run(cases, options)
   return hecate_test.Runner(options):run(cases)
@@ -418,6 +419,24 @@ function T:test_a_runner_inside_a_test_leaves_the_outer_counter_and_clock_alone(
   self:assert_true(summary.ok)
   self:assert_equal(4, summary.results[1].assertions)
   self:assert_equal(1, summary.results[2].assertions)
+end
+
+-- A nested run must leave the `synchronous` state of the outer case as it found it: the tests after the one that ran a
+-- Runner still run outside a reactor.
+function T:test_a_nested_run_leaves_the_synchronous_state_of_the_outer_case()
+  local Outer = hecate_test.Case("OuterState")
+  Outer.synchronous = true
+  function Outer:test_a_runs_a_runner()
+    local Inner = hecate_test.Case("InnerState")
+    function Inner:test_y() self:assert_true(true) end
+    hecate_test.Runner():run({ Inner })
+  end
+  function Outer:test_b_runs_a_reactor_after_it()
+    self:assert_equal(7, require("hecate.reactor").run(function() return 7 end))
+  end
+  local summary = run({ Outer })
+  self:assert_equal("passed", summary.results[1].status)
+  self:assert_equal("passed", summary.results[2].status)
 end
 
 -- A case with `synchronous = true` runs its tests (and hooks) outside a reactor, so a test may run a Runner itself.

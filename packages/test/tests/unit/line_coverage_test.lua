@@ -6,6 +6,7 @@ local reactor = require("hecate.reactor")
 local hecate_test = require("hecate.test")
 
 local T = hecate_test.Case("LineCoverageTest")
+T.synchronous = true -- its tests run a Runner, a reactor or a discovery themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 local fixtures = here .. "/../fixtures/line_coverage"

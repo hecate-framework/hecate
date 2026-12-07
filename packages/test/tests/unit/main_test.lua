@@ -1,6 +1,7 @@
 local hecate_test = require("hecate.test")
 local main = require("hecate.test.main")
 local T = hecate_test.Case("MainTest")
+T.synchronous = true -- its tests run a Runner, a reactor or a discovery themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 local fixtures = here .. "/../fixtures/parallel"

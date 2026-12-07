@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-07T02:22:41Z
-- last_update: 2026-12-07T00:52:41Z
+- lock_until: 2026-12-07T05:30:00Z
+- last_update: 2026-12-07T04:00:00Z
 
 ## Done
+
+- Step 8: `tools/test_file.lua` (entry of `hecate.test.main` for one file) and task `test` picks the runner per file (`harness.test` in the file → harness, else hecate.test); the six `packages/test` unit files that run runners/reactors set `synchronous`; fixed `Runner:run` not restoring `synchronous` after a nested run (test first). `lua tools/run.lua test test` is green.
 
 - Step 7: case field `synchronous` (tests run outside a reactor, no timeout or coroutine-leak check there), tests first in `runner_test.lua`, README, testing.md, changelog.
 
@@ -25,7 +27,7 @@
 
 ## Next steps
 
-1. Repoint the examples tests to `hecate.test.examples`; finally switch tasks `test`, `coverage`, `leaks` to it.
+1. Repoint the examples tests to `hecate.test.examples`; make tasks `coverage` and `leaks` work with both runners (hits files of the harness and of `hecate.test` have the same format); `tools/test_file.lua` is the entry.
 2. Then items (2) to (5) of the roadmap item, package by package in layer order.
 
 ## Decisions taken (and where they are recorded)
