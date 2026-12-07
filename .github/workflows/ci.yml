@@ -634,6 +634,26 @@ jobs:
           PACKAGES: ${{ needs.plan.outputs.packages }}
         run: lua tools/run.lua test-pinned $PACKAGES
 
+      # A process that crashed (a segmentation fault in a test) leaves a report on macOS: print it, so that the log names the
+      # function that crashed (OQ-162). Only when a step failed, only on macOS.
+      - name: Crash reports (macOS)
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          sleep 10
+          for directory in "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports; do
+            echo "::group::$directory"
+            ls -la "$directory" 2>/dev/null || true
+            echo "::endgroup::"
+            for report in "$directory"/*.ips "$directory"/*.crash; do
+              [ -f "$report" ] || continue
+              echo "::group::$report"
+              head -c 60000 "$report"
+              echo
+              echo "::endgroup::"
+            done
+          done
+
       # Development-only validation of the OpenAPI documents against the official OpenAPI 3.1 JSON Schema with Python
       # `jsonschema` (ADR 0031). Steps of this matrix job, not a job of their own: a dedicated job would repeat the
       # whole toolchain, rocks and native json setup above, and the documents to validate are written by the `openapi`
