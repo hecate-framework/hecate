@@ -215,7 +215,7 @@ jobs:
       - name: Coverage and thresholds
         run: |
           mkdir -p coverage
-          lua packages/cli/bin/hecate.lua test $(ls -d packages/*/tests) \
+          lua packages/cli/bin/hecate.lua test packages/*/tests \
             --coverage coverage/lcov.info \
             --coverage-include 'packages/[^/]+/src/' --coverage-source 'packages/*/src' \
             --min-coverage packages/core/src/=90 --min-coverage packages/reactor/src/=90 \
