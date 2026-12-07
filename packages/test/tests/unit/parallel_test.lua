@@ -161,4 +161,34 @@ function T:test_workers_report_coverage_with_several_jobs()
   end
 end
 
+function T:test_a_timeout_reaches_the_workers_and_fails_only_the_slow_test()
+  local summary = run({ fixtures .. "/slow_case.lua" }, { jobs = 1, timeout = 0.2 })
+  self:assert_equal(2, summary.total)
+  self:assert_equal(1, summary.passed)
+  self:assert_equal(1, summary.failed)
+  local slow
+  for _, result in ipairs(summary.results) do if result.name == "ParallelSlow.test_b_slow" then slow = result end end
+  self:assert_equal("failed", slow.status)
+  self:assert_match("timeout of 0.2 s", slow.message)
+end
+
+function T:test_the_leak_check_reaches_the_workers()
+  local without = run({ fixtures .. "/leak_case.lua" }, { jobs = 1 })
+  self:assert_true(without.ok, "a leak goes unseen unless the check is asked for")
+  local with = run({ fixtures .. "/leak_case.lua" }, { jobs = 1, leaks = true })
+  self:assert_equal(1, with.failed)
+  local leaked
+  for _, result in ipairs(with.results) do if result.status == "failed" then leaked = result end end
+  self:assert_match("leaked 1 libuv handle", leaked.message)
+end
+
+function T:test_a_bad_timeout_or_leaks_is_refused_before_any_worker_starts()
+  ---@type any
+  local bad = "soon"
+  self:assert_error(function() reactor.run(hecate_test.run_parallel, { fixtures .. "/a_case.lua" }, { timeout = bad }) end,
+    { class = core.ArgumentError })
+  self:assert_error(function() reactor.run(hecate_test.run_parallel, { fixtures .. "/a_case.lua" }, { leaks = bad }) end,
+    { class = core.ArgumentError })
+end
+
 return core.finalise(T)

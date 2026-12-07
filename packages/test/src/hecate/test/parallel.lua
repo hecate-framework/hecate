@@ -18,7 +18,7 @@ local discovery = require("hecate.test.discovery")
 local M = {}
 
 -- The options a runner accepts that cross a process boundary, and those of the run itself.
-local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true }
+local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true, timeout = true, leaks = true }
 local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = true }
 
 --- Options of `run_parallel`: the options of a runner that cross a process boundary (`filter`, `cases`, `tags`,
@@ -30,6 +30,8 @@ local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = tru
 ---@field tags? string[]  as for `Runner`
 ---@field exclude_tags? string[]  as for `Runner`
 ---@field clock? "real"|"virtual"  as for `Runner`
+---@field timeout? number  as for `Runner`: seconds a test may run on the reactor clock, in every worker
+---@field leaks? boolean  as for `Runner`: a test that leaves a libuv handle open fails, in every worker
 ---@field reporter? hecate.test.Reporter  receives the events of the run, live and in the order of the paths
 ---@field coverage? hecate.test.LineCoverage  receives the lines the workers ran (its `include` must be a pattern, not a predicate)
 ---@field lua? string  Lua interpreter that runs a worker (default: the running one, found in `arg`)
@@ -216,6 +218,8 @@ function M.run(paths, options)
     if RUNNER_KEYS[key] then runner[key] = value
     elseif not PARALLEL_KEYS[key] then error(core.ArgumentError("test.run_parallel: unknown option " .. tostring(key)), 2) end
   end
+  -- the options of the runner are checked here, once, as `Runner` checks them: a bad value is not found by every worker
+  require("hecate.test.runner")(runner)
   local jobs = options.jobs or 2
   if math.type(jobs) ~= "integer" or jobs < 1 then
     error(core.ArgumentError("test.run_parallel: jobs must be a positive integer"), 2)
