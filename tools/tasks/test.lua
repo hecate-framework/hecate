@@ -8,17 +8,17 @@
 -- compete for ports, timing or machine load. Results and the failure report are in a fixed order.
 local util = require("lib.util")
 local pool = require("lib.pool")
+local test_runner = require("lib.test_runner")
 
 local function files_in(dir) return util.walk(dir, "_test.lua") end
 
---- True when the file is written for the bootstrap harness (it requires `harness.test`); the others run under
---- `hecate.test` (`tools/test_file.lua`). Removed with the harness, when every file is migrated.
+--- True when the file is written for the bootstrap harness; the others run under `hecate.test` (`tools/test_file.lua`).
 local function uses_harness(path)
   local f = io.open(path, "rb")
   if not f then return true end
   local text = f:read("a")
   f:close()
-  return text:find('require%("harness%.test"%)') ~= nil or text:find("require%('harness%.test'%)") ~= nil
+  return test_runner.uses_harness(text)
 end
 
 --- True for the files that are safe to run concurrently with each other (pure, no fixed ports or paths).

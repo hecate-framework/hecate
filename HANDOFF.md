@@ -3,9 +3,9 @@
 
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-<!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-07T05:30:00Z
-- last_update: 2026-12-07T04:00:00Z
+- owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
+- lock_until: 2026-12-07T09:34:05Z
+- last_update: 2026-12-07T06:34:05Z
 
 ## Done
 
