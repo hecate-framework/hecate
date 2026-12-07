@@ -17,7 +17,7 @@ local LineCoverage = require("hecate.test.line_coverage")
 ---@field hits_dir? string  internal, for the `coverage` task of this repository until `hecate test --coverage` replaces it: a directory that receives one `<file>.hits` per run
 
 --- The settings of a run.
----@class hecate.test.Settings
+---@class hecate.test.RunSettings
 ---@field paths string[]  test files and directories (the caller supplies a default when it is empty)
 ---@field filter? string
 ---@field cases? string[]
@@ -83,12 +83,12 @@ end
 --- Raises `hecate.core.ArgumentError` naming the option or variable with the bad value.
 ---@param arguments string[]
 ---@param environment? table<string, string>
----@return hecate.test.Settings settings
+---@return hecate.test.RunSettings settings
 function M.parse(arguments, environment)
   environment = environment or {}
   local parsed = selection.parse(arguments, EXTRA)
   local extra = parsed.extra
-  ---@type hecate.test.Settings
+  ---@type hecate.test.RunSettings
   local settings = {
     paths = parsed.paths, filter = parsed.options.filter, cases = parsed.options.cases,
     tags = parsed.options.tags, exclude_tags = parsed.options.exclude_tags,
@@ -140,7 +140,7 @@ local function list_of_text(value, name)
 end
 
 --- Checks settings built any other way (a project file, a script). Raises `hecate.core.ArgumentError` naming what is wrong.
----@param settings hecate.test.Settings
+---@param settings hecate.test.RunSettings
 function M.validate(settings)
   check(type(settings) == "table", "settings must be a table")
   if settings.paths ~= nil then list_of_text(settings.paths, "paths") end

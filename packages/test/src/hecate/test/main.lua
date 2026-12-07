@@ -31,7 +31,7 @@ end
 --- With `jobs`, or with `stages`, the files run in worker processes (one per file); otherwise all of them in this process, one
 --- after the other. The coverage report is written to `settings.coverage.lcov`, and each minimum that is not met is said and
 --- makes the status 1.
----@param settings hecate.test.Settings
+---@param settings hecate.test.RunSettings
 ---@param options? hecate.test.MainOptions
 ---@return integer exit_code
 function M.execute(settings, options)

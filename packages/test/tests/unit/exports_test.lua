@@ -9,7 +9,7 @@ local CLASSES = {
 }
 local FUNCTIONS = {
   "Case", "boot", "build_reporter", "check_property", "discover", "generate", "generate_invalid", "is_case", "load", "of_type",
-  "parse_arguments", "run_parallel",
+  "main", "parse_arguments", "run_parallel",
 }
 
 function T:test_the_module_exports_exactly_the_documented_names()

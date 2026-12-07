@@ -93,11 +93,11 @@ end
 --- The settings of a run: the `test` section of the project file, overridden by the flags.
 ---@param arguments hecate.cli.ParsedArguments
 ---@param section hecate.cli.ManifestTest
----@return hecate.test.Settings? settings
+---@return hecate.test.RunSettings? settings
 ---@return string? problem
 local function settings_of(arguments, section)
   local options = arguments.options
-  ---@type hecate.test.Settings
+  ---@type hecate.test.RunSettings
   local settings = {
     paths = #arguments.positionals > 0 and arguments.positionals or section.paths or { DEFAULT_DIRECTORY },
     jobs = section.jobs, timeout = section.timeout, leaks = section.leaks, reporters = section.reporters,
