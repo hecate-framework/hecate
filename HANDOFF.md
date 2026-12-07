@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T10:12:35Z
-- last_update: 2026-12-07T07:12:35Z
+- lock_until: 2026-12-07T15:23:00Z
+- last_update: 2026-12-07T12:23:00Z
 
 ## Done
+
+- Owner hold renewed (2026-12-07): ten more steps by this session.
 
 - macOS CI segfault in `json` `encode_pairs_test` under `hecate.test` (coroutine): file marked `synchronous`, finding recorded under "Doubts".
 
