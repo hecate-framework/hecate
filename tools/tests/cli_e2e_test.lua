@@ -77,14 +77,19 @@ end
 --- Creates a project `shop` in a temporary directory (linked to the packages of the repository), runs `body(run, project, base,
 --- exe)` and removes the directory whatever happens. Each test of this file does it for itself: the watchdog of the harness
 --- gives every test its own time, and a Windows process start is slow.
-local function with_project(self, body)
+local function with_project(self, body, subdirectory)
   local exe = built()
   if not exe then return end
   exe = absolute(exe)
-  local base = util.make_temp_dir(".hecate", "e2e")
-  assert(base)
-  base = absolute(base)
-  with_cleanup(base, function()
+  local root = util.make_temp_dir(".hecate", "e2e")
+  assert(root)
+  root = absolute(root)
+  local base = root
+  if subdirectory then
+    base = root .. "/" .. subdirectory
+    assert(util.mkdir(base), "cannot create the directory " .. base)
+  end
+  with_cleanup(root, function()
     local function run(command, directory) return util.capture(in_directory(directory or base, exe, command)) end
     local out, ok = run("new shop")
     self:assert_true(ok, out)
@@ -182,6 +187,26 @@ function T:test_a_new_project_exports_lints_and_generates()
     self:assert_true(meta:read("a"):find("---@meta shop.schemas", 1, true) ~= nil)
     meta:close()
   end)
+end
+
+--- The project lives in a directory whose name holds a space and, off Windows (the Lua of this test cannot name such a
+--- directory there; the executable's own test of non-ASCII paths covers it), non-ASCII characters.
+function T:test_a_project_in_a_directory_with_a_space_and_non_ascii_characters_works()
+  local name = windows and "dir with space" or "dir with space caf\xC3\xA9-\xE6\x9D\x8E"
+  with_project(self, function(run, project)
+    local out, ok = run("test", project)
+    self:assert_true(ok, out)
+    self:assert_true(out:find("4 passed", 1, true) ~= nil, out)
+    out, ok = run("doctor", project)
+    self:assert_true(ok, out)
+    out, ok = run("contract export --output=openapi.json", project)
+    self:assert_true(ok, out)
+    out, ok = run("contract lint openapi.json", project)
+    self:assert_true(ok, out)
+    out, ok = run("generate systemd --user=app --executable=/usr/local/bin/hecate", project)
+    self:assert_true(ok, out)
+    self:assert_true(out:find("WorkingDirectory=", 1, true) ~= nil and out:find("dir with space", 1, true) ~= nil, out)
+  end, name)
 end
 
 --- A native rock builds through `hecate install` with the headers embedded in the executable (no system Lua headers needed).

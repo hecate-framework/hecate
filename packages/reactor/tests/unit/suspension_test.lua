@@ -255,6 +255,7 @@ local CASES = {
     return function() reactor.fs.read_file(path) end
   end,
   ["fs.stat"] = function() return function() reactor.fs.stat(uv.os_tmpdir()) end end,
+  ["fs.realpath"] = function() return function() reactor.fs.realpath(uv.os_tmpdir()) end end,
   ["fs.remove"] = function(env)
     local path = temporary_path()
     env.defer(function() uv.fs_unlink(path) end)

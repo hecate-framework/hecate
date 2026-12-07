@@ -2,7 +2,7 @@
 -- generated rockspec of a project, the command lines of "install first, pin afterwards", and the reading of what
 -- LuaRocks reports. Running a program is injected (`runner`), so everything here is testable without LuaRocks or a
 -- network, and the executable supplies the real runner.
-global <const> require, load, type, tostring, tonumber, ipairs, pairs, table, error
+global <const> require, load, type, tostring, tonumber, ipairs, pairs, table, error, string
 
 local core = require("hecate.core")
 local lua_text = require("hecate.cli.internal.lua_text")
@@ -333,7 +333,12 @@ function M.parse_lock(text)
     if type(name) ~= "string" or type(version) ~= "string" then
       error(core.ConfigurationError({ message = "luarocks.lock: a pin must map a rock name to a version string" }), 0)
     end
-    if name ~= "lua" then pins[name] = version end
+    if name ~= "lua" then
+      if not name:find("^[%w][%w%._%-]*$") or #name > 214 or not version:find("^[%w][%w%._%+%-]*$") or #version > 128 then
+        error(core.ConfigurationError({ message = "luarocks.lock: " .. string.format("%q", name) .. " or its version is not a valid rock name or version" }), 0)
+      end
+      pins[name] = version
+    end
   end
   return pins
 end

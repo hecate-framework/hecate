@@ -121,6 +121,54 @@ function T:test_a_script_stays_inside_the_project()
   for _, bad in ipairs({ "", "/etc/x", "\\x", "C:/x", "../x", "a/../../x" }) do self:assert_false(run_command.inside_project(bad), bad) end
 end
 
+function T:test_a_symbolic_link_that_leaves_the_project_is_refused()
+  -- The paths are the canonical ones the real `realpath` would give: `scripts` is a link to a directory outside the project.
+  local resolved = { ["/work/app"] = "/work/app", ["/work/app/scripts/seed.lua"] = "/elsewhere/seed.lua", ["/work/app/tools/once.lua"] = "/work/app/tools/once.lua" }
+  local _, dependencies = setup(PROJECT)
+  dependencies.realpath = function(path) return resolved[path] end
+  local code, _, err = run({ "run", "seed" }, dependencies)
+  self:assert_equal(1, code)
+  self:assert_true(err:find("leaves the project", 1, true) ~= nil, err)
+  self:assert_true(err:find("symbolic link", 1, true) ~= nil, err)
+  -- A script that really is inside runs, and so does one whose project directory is itself reached through a link.
+  local calls, ok_dependencies = setup(PROJECT)
+  ok_dependencies.realpath = function(path) return ({ ["/work/app"] = "/data/app", ["/work/app/tools/once.lua"] = "/data/app/tools/once.lua" })[path] end
+  self:assert_equal(0, (run({ "run", "tools/once.lua" }, ok_dependencies)))
+  self:assert_equal(1, #calls.spawned)
+  -- A sibling directory with the same prefix is not inside (`/work/app2` against `/work/app`).
+  local _, sibling = setup(PROJECT)
+  sibling.realpath = function(path) return ({ ["/work/app"] = "/work/app", ["/work/app/scripts/seed.lua"] = "/work/app2/seed.lua" })[path] end
+  self:assert_equal(1, (run({ "run", "seed" }, sibling)))
+end
+
+function T:test_a_real_symbolic_link_is_followed_by_the_check()
+  local uv = require("luv")
+  local base = uv.os_tmpdir() .. "/hecate-cli-run-" .. uv.os_getpid()
+  local project, outside = base .. "/project", base .. "/outside"
+  assert(uv.fs_mkdir(base, 448)); assert(uv.fs_mkdir(project, 448)); assert(uv.fs_mkdir(outside, 448))
+  assert(io.open(outside .. "/seed.lua", "wb")):close()
+  assert(io.open(project .. "/real.lua", "wb")):close()
+  local linked = uv.fs_symlink(outside, project .. "/scripts", { dir = true, junction = true })
+  local ok, failure = pcall(function()
+    local resolve = function(path) return real.run(function() local found, value = pcall(real.fs.realpath, path); return found and value or nil end) end
+    local function inside(path) return run_command.resolves_inside_project(project, path, function(target) return resolve(target) end) end
+    self:assert_true(inside("real.lua"))
+    self:assert_true(inside("missing.lua")) -- nothing to follow: the existence check says what is wrong
+    if linked then self:assert_false(inside("scripts/seed.lua")) end -- a link needs a privilege on Windows: skipped without it
+  end)
+  uv.fs_unlink(project .. "/scripts"); uv.fs_rmdir(project .. "/scripts")
+  os.remove(project .. "/real.lua"); os.remove(outside .. "/seed.lua")
+  uv.fs_rmdir(project); uv.fs_rmdir(outside); uv.fs_rmdir(base)
+  if not ok then error(failure, 0) end
+end
+
+function T:test_a_script_that_starts_with_a_dash_is_not_taken_for_an_option_of_the_interpreter()
+  local files = { ["/work/app/hecate.project.lua"] = 'return { name = "app", scripts = { odd = "-e.lua" } }', ["/work/app/-e.lua"] = "-- odd" }
+  local calls, dependencies = setup(files)
+  self:assert_equal(0, (run({ "run", "odd", "--", "x" }, dependencies)))
+  self:assert_equal("./-e.lua,x", table.concat(calls.spawned[1].args, ","))
+end
+
 function T:test_the_executable_runs_a_script_in_interpreter_mode()
   local calls, dependencies = setup(PROJECT)
   dependencies.interpreter_arguments = { "--lua" }

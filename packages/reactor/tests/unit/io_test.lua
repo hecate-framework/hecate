@@ -63,6 +63,47 @@ function T:test_fs_list_directory()
   self:assert_equal("a", names[1].name)
 end
 
+function T:test_fs_realpath_resolves_symbolic_links_and_dot_segments()
+  local dir = tmp("real")
+  local outside = tmp("outside")
+  local made, link_ok = pcall(function()
+    reactor.run(function()
+      reactor.fs.mkdir(dir)
+      reactor.fs.mkdir(outside)
+      reactor.fs.write_file(outside .. "/target.txt", "x")
+      reactor.fs.write_file(dir .. "/plain.txt", "y")
+    end)
+    return uv.fs_symlink(outside, dir .. "/link", { dir = true, junction = true })
+  end)
+  local function clean()
+    uv.fs_unlink(dir .. "/link")
+    uv.fs_rmdir(dir .. "/link")
+    os.remove(dir .. "/plain.txt")
+    uv.fs_rmdir(dir)
+    os.remove(outside .. "/target.txt")
+    uv.fs_rmdir(outside)
+  end
+  self:assert_true(made, tostring(link_ok))
+  local ok, failure = pcall(function()
+    reactor.run(function()
+      local function slashes(path) return (path:gsub("\\", "/")) end -- Windows answers with backslashes
+      local plain = reactor.fs.realpath(dir .. "/plain.txt")
+      self:assert_equal(slashes(reactor.fs.realpath(dir)) .. "/plain.txt", slashes(plain))
+      -- A dot segment is resolved, the file is the same one.
+      self:assert_equal(plain, reactor.fs.realpath(dir .. "/../" .. dir:match("[^/\\]+$") .. "/plain.txt"))
+      if link_ok then -- creating a link needs a privilege on Windows: the rest is skipped where it is missing
+        local resolved = reactor.fs.realpath(dir .. "/link/target.txt")
+        self:assert_equal(slashes(reactor.fs.realpath(outside)) .. "/target.txt", slashes(resolved))
+      end
+      local err = self:assert_error(function() reactor.fs.realpath(dir .. "/missing") end)
+      self:assert_true(core.is_instance_of(err, reactor.IoError), tostring(err))
+      self:assert_equal("ENOENT", err.context.errno)
+    end)
+  end)
+  clean()
+  if not ok then error(failure, 0) end
+end
+
 function T:test_a_request_that_fails_to_start_raises_instead_of_hanging()
   local uv_call = require("hecate.reactor.internal.uv_call")
   local err = self:assert_error(function()
@@ -101,6 +142,7 @@ function T:test_fs_rejects_an_embedded_nul_in_a_path()
       function() reactor.fs.mkdir("a\0b") end,
       function() reactor.fs.rmdir("a\0b") end,
       function() reactor.fs.list("a\0b") end,
+      function() reactor.fs.realpath("a\0b") end,
     }) do
       local err = self:assert_error(call)
       self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))

@@ -4,7 +4,8 @@ local runner = require("hecate.cli.runner")
 local T = test.Case("CliRunnerTest")
 T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
-local LUA = "lua"
+-- The interpreter that runs the tests, not whichever `lua` the PATH holds (it may be another version, or none).
+local LUA = (arg and arg[-1]) or "lua"
 
 function T:test_runs_a_program_with_an_environment_and_captures_its_output()
   local result = reactor.run(function()

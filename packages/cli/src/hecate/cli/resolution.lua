@@ -22,6 +22,7 @@ local lockfile = require("hecate.cli.lockfile")
 ---@field pins table<string, string>  rock name to exact version (`luarocks.parse_lock`)
 ---@field rockspecs table<string, string>  rock name to the text of its installed rockspec
 ---@field files_digests? table<string, string>  rock name to `installed_files_digest`; a rock without one (or a native rock) is checked by its rockspec
+---@field portable_digests? table<string, string>  rock name to `installed_files_digest` with `portable = true`; a native rock that has one is checked by it and its rockspec (`portable_files`)
 ---@field lua string  exact Lua version
 ---@field luarocks string  exact LuaRocks version
 ---@field sha256? fun(data: string): string  default: `hecate.cli.digest.sha256`
@@ -131,17 +132,31 @@ function M.build_lockfile(input)
   for name, version in pairs(input.pins) do
     local files_digest = (input.files_digests or {})[name]
     local by_files = files_digest ~= nil and not facts[name].native
+    local portable = facts[name].native and (input.portable_digests or {})[name] or nil
+    local checksum_of = by_files and "files" or (portable and "portable_files" or "rockspec")
     rocks[name] = {
       version = version,
       source = facts[name].source,
-      sha256 = by_files and files_digest or sha256(input.rockspecs[name] --[[@as string]]),
-      checksum_of = by_files and "files" or "rockspec",
+      sha256 = by_files and files_digest or (portable and M.portable_checksum(portable, input.rockspecs[name] --[[@as string]], sha256))
+        or sha256(input.rockspecs[name] --[[@as string]]),
+      checksum_of = checksum_of,
       dependencies = edges(name),
       development = not runtime[name],
       native = facts[name].native,
     }
   end
   return lockfile.validate({ format = lockfile.FORMAT, lua = input.lua, luarocks = input.luarocks, rocks = rocks })
+end
+
+--- The checksum of a native rock that has platform-independent files: the SHA-256 of two lines, the digest of those files
+--- and the one of the installed rockspec. A change of either shows; the compiled libraries, which differ per platform,
+--- are not covered.
+---@param portable_digest string  `installed_files_digest` with `portable = true`
+---@param rockspec string  the text of the installed rockspec
+---@param sha256 fun(data: string): string
+---@return string checksum
+function M.portable_checksum(portable_digest, rockspec, sha256)
+  return sha256(portable_digest .. "  portable_files\n" .. sha256(rockspec) .. "  rockspec\n")
 end
 
 --- The directories of a rock's `rock_manifest` whose files are deployed into the tree and run: `lua` (modules), `lib`
@@ -152,6 +167,7 @@ local DEPLOYED = { "bin", "lib", "lua" }
 ---@field manifest_text string  the text of the `rock_manifest` of the rock
 ---@field read_file fun(category: string, path: string): string?  the bytes of the installed file `path` of a category (`lua`, `lib` or `bin`), nil when it is missing
 ---@field sha256? fun(data: string): string  default: `hecate.cli.digest.sha256`
+---@field portable? boolean  leave the compiled libraries (`lib`) out, which differ per platform
 
 local function walk(node, prefix, out)
   for name, value in pairs(node) do
@@ -179,7 +195,7 @@ function M.installed_files_digest(input)
   local lines = {}
   for _, category in ipairs(DEPLOYED) do
     local node = manifest[category]
-    if type(node) == "table" then
+    if type(node) == "table" and not (input.portable and category == "lib") then
       local paths = {}
       walk(node, "", paths)
       for _, path in ipairs(paths) do
@@ -204,7 +220,7 @@ end
 --- rockspec and, for a pure-Lua rock, the `installed_files_digest`. Returns the problems, sorted: a rock that is
 --- missing, whose content differs from the lock, or installed without being in the lock, each with what to do.
 ---@param lock hecate.cli.Lockfile
----@param current table<string, { rockspec: string, files_digest?: string }>
+---@param current table<string, { rockspec: string, files_digest?: string, portable_digest?: string }>
 ---@param sha256? fun(data: string): string
 ---@return string[] problems
 function M.verify(lock, current, sha256)
@@ -218,12 +234,16 @@ function M.verify(lock, current, sha256)
       local actual
       if rock.checksum_of == "files" then
         actual = installed.files_digest
+      elseif rock.checksum_of == "portable_files" then
+        actual = installed.portable_digest and M.portable_checksum(installed.portable_digest, installed.rockspec, sha256)
       else
         actual = sha256(installed.rockspec)
       end
       if actual ~= rock.sha256 then
         problems[#problems + 1] = "'" .. name .. "' " .. rock.version .. " does not match hecate.lock ("
-          .. (rock.checksum_of == "files" and "its installed files differ" or "its rockspec differs")
+          .. (rock.checksum_of == "files" and "its installed files differ"
+            or rock.checksum_of == "portable_files" and "its portable files or its rockspec differ; the compiled libraries are not covered"
+            or "its rockspec differs")
           .. "): the source changed after it was locked, or the tree is out of date. Run `hecate install` to reinstall, or `hecate update "
           .. name .. "` if the change is expected"
       end
