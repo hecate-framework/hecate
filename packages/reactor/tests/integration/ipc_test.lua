@@ -319,7 +319,8 @@ function T:test_peer_options_are_validated()
   ---@diagnostic disable-next-line: assign-type-mismatch  -- the point is to pass a wrong type
   local err = self:assert_error(function() reactor.ipc.parent({ max_message = "big" }) end)
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
-  self:assert_nil(reactor.ipc.parent({ max_message = 1 })) -- this process has no parent
+  -- whether this process has a parent peer depends on who runs it (a worker of the test runner has one): the absence of a
+  -- parent is checked in a child of its own (`process_test`, mode "no_pipe")
   handle:close()
 end
 

@@ -252,8 +252,8 @@ end
 
 function T:test_a_process_without_a_message_pipe_has_no_parent_peer()
   local status = run(self, function() return child("no_pipe"):wait() end)
+  -- the child exits 0 only when it has no parent peer; this process may have one itself (a worker of the test runner)
   self:assert_equal(0, status.code)
-  self:assert_equal(nil, reactor.ipc.parent())
 end
 
 function T:test_messages_round_trip_through_the_message_pipe()

@@ -15,7 +15,7 @@ local DEFAULT_DIRECTORY = "tests"
 ---@field load_test fun(): hecate.test  loads the test framework, after the module path is set
 ---@field set_module_path fun(project: string, lua: string)  puts the directories of the project on the module path of the process
 ---@field list_directories? fun(path: string): string[]?  the names of the directories in a directory (for `module_path` entries with `*`)
----@field add_module_directories? fun(directories: string[])  puts `<directory>/?.lua` and `<directory>/?/init.lua` on the module path
+---@field add_module_directories? fun(directories: string[], native?: boolean)  puts `<directory>/?.lua` and `<directory>/?/init.lua` on the module path, or with `native` `<directory>/?.so` and `<directory>/?.dll` on the native module path
 ---@field start_recorder? fun(settings: hecate.test.CoverageSettings): table  creates and starts a line recorder, before the framework loads
 
 --- The `test` command.
@@ -179,13 +179,15 @@ function command.execute(context, dependencies)
 
   local project = (context.runtime.project_dir or "."):gsub("/+$", "")
   dependencies.set_module_path(project, (context.runtime.lua_version:match("^%d+%.%d+")) or context.runtime.lua_version)
-  local extra = {}
-  for _, pattern in ipairs(section.module_path or {}) do
-    for _, directory in ipairs(command.expand(pattern, dependencies.list_directories or function() return nil end)) do
-      extra[#extra + 1] = directory
+  for _, native in ipairs({ false, true }) do
+    local extra = {}
+    for _, pattern in ipairs((native and section.native_path or section.module_path) or {}) do
+      for _, directory in ipairs(command.expand(pattern, dependencies.list_directories or function() return nil end)) do
+        extra[#extra + 1] = directory
+      end
     end
+    if #extra > 0 and dependencies.add_module_directories then dependencies.add_module_directories(extra, native) end
   end
-  if #extra > 0 and dependencies.add_module_directories then dependencies.add_module_directories(extra) end
 
   -- Recording must start before the framework loads (the packages it depends on run their top-level code when it is
   -- required), and only for a run in this process: workers record for themselves.
@@ -244,10 +246,14 @@ function command.run(context)
       for _, entry in ipairs(entries) do if entry.type == "directory" then names[#names + 1] = entry.name end end
       return names
     end,
-    add_module_directories = function(directories)
+    add_module_directories = function(directories, native)
       local paths = {}
-      for _, directory in ipairs(directories) do paths[#paths + 1] = directory .. "/?.lua"; paths[#paths + 1] = directory .. "/?/init.lua" end
-      package.path = table.concat(paths, ";") .. ";" .. package.path
+      for _, directory in ipairs(directories) do
+        if native then paths[#paths + 1] = directory .. "/?.so"; paths[#paths + 1] = directory .. "/?.dll"
+        else paths[#paths + 1] = directory .. "/?.lua"; paths[#paths + 1] = directory .. "/?/init.lua" end
+      end
+      if native then package.cpath = table.concat(paths, ";") .. ";" .. package.cpath
+      else package.path = table.concat(paths, ";") .. ";" .. package.path end
     end,
     start_recorder = function(coverage)
       local recorder = require("hecate" .. ".test.line_coverage")({ include = coverage.include or "/src/", exclude = coverage.exclude })

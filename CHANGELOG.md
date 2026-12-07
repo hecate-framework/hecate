@@ -11,6 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(cli): the `test` section of `hecate.project.lua` takes `native_path` (directories of native modules, `*` as in `module_path`); the repository has a project file of its own (`hecate.project.lua`) so that `lua packages/cli/bin/hecate.lua test packages/*/tests` runs every test of a checkout
+- fix(test): a worker of `run_parallel` has `arg[-1]` set to its interpreter, as a script run with `lua file.lua` does; two reactor tests no longer assume that the test process has no parent peer (a worker has one)
 - feat(cli): `hecate test` runs through `hecate.test.main.execute` and takes `--timeout`, `--leaks`, `--reporter`, `--announce`, `--coverage`, `--coverage-source` and `--min-coverage`; the `test` section of `hecate.project.lua` gives their defaults, with `paths`, `jobs`, `stages` and `module_path` (extra module directories, `*` standing for any directory name)
 - fix(test): a worker of `run_parallel` starts the line recorder before it loads the framework, so the top-level lines of the modules it loads count
 - feat(test): `hecate.test.main.execute(settings)` runs the tests for a settings table (paths, selection, jobs, stages, timeout, leaks, reporters, announce, coverage with LCOV file and minimums), and `hecate.test.settings.parse` reads those settings from command-line flags and `HECATE_TEST_*` variables; `main.run` is built on them

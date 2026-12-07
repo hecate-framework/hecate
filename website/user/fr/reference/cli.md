@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 72293ee40979028b
+source_hash: 41f72f2aa8977156
 ---
 
 # La commande `hecate`
@@ -161,7 +161,7 @@ luarocks.org.
 - `dependencies` et `development_dependencies` ;
 - `scripts` et `rocks_servers` ;
 - `contract`, avec `title`, `version` et `servers` ;
-- `test`, les valeurs par défaut de `hecate test` : `paths`, `module_path` (répertoires ajoutés ; un `*` remplace n'importe
+- `test`, les valeurs par défaut de `hecate test` : `paths`, `module_path` et `native_path` (répertoires ajoutés de modules Lua et de modules natifs ; un `*` remplace n'importe
   quel nom de répertoire, `packages/*/src`), `jobs`, `timeout`, `leaks`, `reporters`, `announce`, `stages` (une liste de
   `{ match, jobs }` : les fichiers dont le chemin correspond s'exécutent ensemble, `jobs` à la fois ; les fichiers qu'aucune
   étape ne décrit passent en dernier, un par un) et `coverage` (`lcov`, `include`, `exclude`, `sources`, `minimum`, une liste

@@ -40,7 +40,7 @@ local function run(args, opts)
     load_test = function() return fake(seen, opts.summary) end,
     start_recorder = function(coverage) seen.recorder = coverage; return { stop = function() seen.recorder_stopped = true end } end,
     list_directories = function(path) return opts.directories and opts.directories[path] end,
-    add_module_directories = function(directories) seen.directories = directories end,
+    add_module_directories = function(directories, native) seen[native and "native_directories" or "directories"] = directories end,
   }
   local out, err = {}, {}
   local command = setmetatable({ run = function(context) return test_command.execute(context, dependencies) end }, { __index = test_command })
@@ -117,9 +117,10 @@ function T:test_minimum_coverage_flags_are_parsed_and_a_bad_one_is_refused()
 end
 
 function T:test_module_path_entries_with_a_star_stand_for_each_directory()
-  local manifest = "return { name = 'app', test = { module_path = { 'packages/*/src', 'tools' } } }"
+  local manifest = "return { name = 'app', test = { module_path = { 'packages/*/src', 'tools' }, native_path = { '.hecate/rocks/lib/lua/5.5' } } }"
   local _, _, seen = run({ "test" }, { manifest = manifest, directories = { ["packages"] = { "b", "a" } } })
   self:assert_equal("packages/a/src,packages/b/src,tools", table.concat(seen.directories, ","))
+  self:assert_equal(".hecate/rocks/lib/lua/5.5", table.concat(seen.native_directories, ","))
 end
 
 function T:test_the_output_of_the_framework_reaches_the_terminal_a_line_at_a_time()

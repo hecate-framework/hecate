@@ -25,7 +25,8 @@ function T:test_the_pin_of_every_ci_platform_is_read_from_the_workflow()
 end
 
 function T:test_the_pins_of_ci_yml_are_complete_and_sha256_digests()
-  local file = assert(io.open(debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/tools/tests/") .. "/.github/workflows/ci.yml", "rb"))
+  local root = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/tools/tests/") or "." -- a relative path has no prefix
+  local file = assert(io.open(root .. "/.github/workflows/ci.yml", "rb"))
   local text = file:read("a")
   file:close()
   for _, runner in ipairs({ "Linux-X64", "macOS-ARM64", "Windows-X64" }) do

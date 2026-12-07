@@ -153,7 +153,7 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 - `dependencies` and `development_dependencies`;
 - `scripts` and `rocks_servers`;
 - `contract`, with `title`, `version` and `servers`;
-- `test`, the defaults of `hecate test`: `paths`, `module_path` (extra directories; a `*` stands for any directory name,
+- `test`, the defaults of `hecate test`: `paths`, `module_path` and `native_path` (extra directories of Lua and of native modules; a `*` stands for any directory name,
   `packages/*/src`), `jobs`, `timeout`, `leaks`, `reporters`, `announce`, `stages` (a list of `{ match, jobs }`: files whose
   path matches run together, `jobs` at a time; files no stage describes run last, one at a time) and `coverage`
   (`lcov`, `include`, `exclude`, `sources`, `minimum`, a list of `{ percent, pattern }`); flags override them;

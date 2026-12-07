@@ -38,6 +38,7 @@ local constraint = require("hecate.cli.constraint")
 ---@class hecate.cli.ManifestTest
 ---@field paths? string[]  test files and directories (default `tests`)
 ---@field module_path? string[]  directories added to the module path; a `*` stands for any directory name (`packages/*/src`)
+---@field native_path? string[]  directories of native modules (`.so`, `.dll`) added to the native module path; a `*` works as in `module_path`
 ---@field jobs? integer
 ---@field timeout? number
 ---@field leaks? boolean
@@ -74,6 +75,7 @@ M.schema = schema.object({
   test = schema.optional(schema.object({
     paths = schema.optional(schema.array(text)),
     module_path = schema.optional(schema.array(text)),
+    native_path = schema.optional(schema.array(text)),
     jobs = schema.optional(schema.integer({ minimum = 1 })),
     timeout = schema.optional(schema.number({ exclusive_minimum = 0 })),
     leaks = schema.optional(schema.boolean()),

@@ -124,7 +124,8 @@ end
 ---@return string? failure
 local function converse(lua, job, on_message, recording)
   local json = require("hecate.json")
-  local code = ("package.path=%q package.cpath=%q "):format(package.path, package.cpath)
+  -- `lua -e` has no script, so `arg[-1]` (the interpreter that runs the file, which tests use to start another) is unset
+  local code = ("arg[-1] = arg[-1] or arg[0] package.path=%q package.cpath=%q "):format(package.path, package.cpath)
   if recording then
     code = code .. ("local recorder = require('hecate.test.line_coverage')({ include = %q, exclude = %s, case_insensitive = %s }) "
       .. "recorder:start() require('hecate.test.parallel').work(recorder)"):format(
