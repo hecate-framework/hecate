@@ -1,11 +1,12 @@
 -- A test case whose one test sleeps and writes when it starts and ends (the same monotonic clock in every process), so
--- that a test can tell whether two files ran at the same time.
+-- that a test can tell whether two files ran at the same time. Each file has a log of its own: appending to one file from
+-- several processes at once is not safe on Windows.
 local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 return function(name, seconds)
   local function stamp(what)
-    local file = assert(io.open(here .. "/out/log.txt", "a"))
+    local file = assert(io.open(here .. "/out/" .. name .. ".txt", "a"))
     file:write(("%s %s %.4f\n"):format(name, what, require("luv").hrtime() / 1e9))
     file:close()
   end

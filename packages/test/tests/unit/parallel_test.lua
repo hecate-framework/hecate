@@ -194,24 +194,34 @@ end
 -- Stages: the files of a stage run together (up to its jobs), and a stage ends before the next one starts.
 local stage_fixtures = here .. "/../fixtures/stages"
 
+local STAGE_NAMES = { "a", "b", "c", "d" }
+
 local function read_log()
-  local times, file = {}, io.open(stage_fixtures .. "/out/log.txt", "rb")
-  if not file then return times end
-  for line in file:lines() do
-    local name, what, at = line:match("^(%w+) (%w+) ([%d%.]+)$")
-    if name then times[name .. "_" .. what] = tonumber(at) end
+  local times = {}
+  for _, name in ipairs(STAGE_NAMES) do
+    local file = io.open(stage_fixtures .. "/out/" .. name .. ".txt", "rb")
+    if file then
+      for line in file:lines() do
+        local what, at = line:match("^%w+ (%w+) ([%d%.]+)$")
+        if what then times[name .. "_" .. what] = tonumber(at) end
+      end
+      file:close()
+    end
   end
-  file:close()
   return times
 end
 
+local function clear_log()
+  for _, name in ipairs(STAGE_NAMES) do os.remove(stage_fixtures .. "/out/" .. name .. ".txt") end
+end
+
 function T:test_stages_overlap_inside_a_stage_and_never_across_stages()
-  os.remove(stage_fixtures .. "/out/log.txt")
+  clear_log()
   local paths = {}
   for index, name in ipairs({ "a", "b", "c", "d" }) do paths[index] = stage_fixtures .. "/" .. name .. "_case.lua" end
   local summary, events = run(paths, { jobs = 4, stages = { { size = 2, jobs = 2 }, { size = 2, jobs = 1 } } })
   local at = read_log()
-  os.remove(stage_fixtures .. "/out/log.txt")
+  clear_log()
   self:assert_true(summary.ok)
   self:assert_equal(4, summary.passed)
   -- a and b run together: each starts before the other ends
