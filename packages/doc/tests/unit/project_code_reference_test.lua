@@ -5,7 +5,7 @@
 -- symbols into the `user` tree and internals into the `maintainer` tree when both are built, the whole reference into the one
 -- tree otherwise), the pages of the internals only where the maintainer tree is built, a hand-written page that is never
 -- overwritten, the removal of stale generated pages, and the sites built from the pages. The test with the real LuaLS is `tests/integration/reference_test.lua` (it does nothing without LuaLS).
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local json = require("hecate.json")
 local luals = require("hecate.doc.luals")
@@ -269,4 +269,4 @@ function T:test_a_missing_sources_directory_is_a_problem_and_the_exporter_is_not
   self:assert_true(found, table.concat(report.problems, "\n"))
 end
 
-return T
+return require("hecate.core").finalise(T)

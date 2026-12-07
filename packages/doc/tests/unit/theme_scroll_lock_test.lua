@@ -2,7 +2,7 @@
 -- `overflow: hidden` on <body> makes the body a scroll container, and the sticky header leaves the viewport. The
 -- stylesheet is parsed rule by rule (nested `@media` blocks included), so that moving the class to `body`, or adding a
 -- second rule, cannot go unseen whatever the spelling of the selector.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local T = test.Case("ThemeScrollLockTest")
 
@@ -173,4 +173,4 @@ function T:test_the_lock_classes_are_toggled_on_root_and_never_on_the_body_or_th
   self:assert_nil(text[2].text:find("scroll%-locked"))
 end
 
-return T
+return require("hecate.core").finalise(T)

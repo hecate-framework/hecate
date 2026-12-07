@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, undefined-field  -- tests index results that a failing assertion would reveal
 -- The third-party licences page: the rocks of an installed tree (rockspecs read as data, never run) and what the
 -- generated site bundles, with the licence texts (documentation.md, "Documentation of a project").
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local licences = require("hecate.doc.licences")
 local project = require("hecate.doc.project")
@@ -381,4 +381,4 @@ function T:test_the_rocks_tree_is_relative_to_the_project_directory()
   self:assert_true(has(fs:read("acme/docs/maintainer/en/third-party-licences.md"), "`pkg`"))
 end
 
-return T
+return require("hecate.core").finalise(T)

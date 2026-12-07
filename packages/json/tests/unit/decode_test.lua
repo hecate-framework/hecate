@@ -289,10 +289,10 @@ function T:test_a_huge_option_value_is_not_echoed_in_full()
     return tostring(err)
   end
   local by_value = message({ max_depth = huge })
-  self:assert_true(#by_value < 400, #by_value)
+  self:assert_true(#by_value < 400, tostring(#by_value))
   self:assert_true(by_value:find("a string of 100000 bytes", 1, true) ~= nil, by_value)
   local by_name = message({ [huge] = true })
-  self:assert_true(#by_name < 400, #by_name)
+  self:assert_true(#by_name < 400, tostring(#by_name))
   self:assert_true(by_name:find("unknown option", 1, true) ~= nil, by_name)
   -- A short value is still echoed whole.
   self:assert_true(message({ max_size = "abc" }):find('"abc"', 1, true) ~= nil)

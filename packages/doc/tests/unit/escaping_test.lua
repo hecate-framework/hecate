@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil  -- tests read files they have just built; a nil fails the assertion that follows
 -- Invariant: output is escaped by default. Untrusted content must never become markup, an
 -- event handler or a script URL, in the Markdown renderer, the theme and the search index.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local html = require("hecate.doc.internal.html")
 local T = test.Case("EscapingTest")
@@ -109,4 +109,4 @@ function T:test_the_search_index_cannot_close_a_script_element()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local navigation = require("hecate.doc.navigation")
 local config = require("hecate.doc.config")
 local T = test.Case("NavigationTest")
@@ -139,4 +139,4 @@ function T:test_a_link_relative_to_the_site_root_is_kept_and_the_own_audience_is
   self:assert_equal(3, #navigation.top_links(PAGES, configuration, "en"), "without an audience every link is kept")
 end
 
-return T
+return require("hecate.core").finalise(T)

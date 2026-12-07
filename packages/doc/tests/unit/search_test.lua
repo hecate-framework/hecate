@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local search = require("hecate.doc.search")
 local T = test.Case("SearchTest")
 
@@ -74,4 +74,4 @@ function T:test_the_script_assigns_the_json_of_the_index_as_one_statement()
   self:assert_equal(1, select(2, text:gsub("\n", "")), "one line")
 end
 
-return T
+return require("hecate.core").finalise(T)

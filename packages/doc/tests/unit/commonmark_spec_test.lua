@@ -2,7 +2,7 @@
 -- CC BY-SA 4.0; downloaded by `lua tools/run.lua fetch-fixtures doc`, not vendored) run through the native
 -- module with the options of the specification (no extension, raw HTML kept; OQ-37). The output is compared
 -- as the specification asks: modulo whitespace between tags and inside them.
-local test = require("harness.test")
+local test = require("hecate.test")
 local T = test.Case("CommonMarkSpecTest")
 
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
@@ -118,4 +118,4 @@ function T:test_the_gfm_extension_examples_render_as_specified()
   self:assert_equal(0, #failures, #failures .. " example(s) differ:\n" .. table.concat(failures, "\n", 1, math.min(#failures, 20)))
 end
 
-return T
+return require("hecate.core").finalise(T)

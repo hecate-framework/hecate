@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- test: the tests of every package (except `tools` and the examples) run under `hecate.test`; `hecate.test.main` loads a test file outside the reactor (a file may run a reactor while it loads)
 - feat(tools): task `test` runs the files that do not require `harness.test` under `hecate.test` (`tools/test_file.lua`, which hands `HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS` and `HECATE_TEST_COVERAGE` to `hecate.test.main`); the files of `packages/test` that run a runner, a reactor or a discovery set `synchronous`
 - fix(test): a `Runner` run inside a test of a `synchronous` case restores the `synchronous` state of the outer case, so its next tests still run outside a reactor
 - feat(test): case field `synchronous`: the tests and hooks of the case run outside a reactor, so a test of the runner or a reporter may start one itself (the migration of those files)

@@ -2,7 +2,7 @@
 -- The project documentation: the configuration reference from a JSON Schema, the LuaLS meta files, and
 -- the site that `doc.generate_project_documentation` writes. The generator produces no API reference: the
 -- contract is the external documentation (documentation.md, OQ-141).
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local project = require("hecate.doc.project")
 local front_matter = require("hecate.doc.front_matter")
@@ -591,4 +591,4 @@ function T:test_the_application_must_have_the_method_and_return_a_schema()
   self:assert_nil(fs:read("docs/maintainer/en/configuration.md"), "nothing is written when an option is wrong")
 end
 
-return T
+return require("hecate.core").finalise(T)

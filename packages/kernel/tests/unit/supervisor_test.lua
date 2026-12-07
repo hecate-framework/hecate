@@ -615,7 +615,7 @@ function T:test_the_restart_delay_defaults_to_a_tenth_of_a_second()
     end)
   end)
   self:assert_equal(3, #world.times)
-  for index, expected in ipairs({ 0, 0.1, 0.3 }) do self:assert_true(math.abs(world.times[index] - expected) < 1e-9, index) end
+  for index, expected in ipairs({ 0, 0.1, 0.3 }) do self:assert_true(math.abs(world.times[index] - expected) < 1e-9, tostring(index)) end
 end
 
 function T:test_a_crash_outside_the_window_is_forgotten_and_does_not_count_towards_the_limit()

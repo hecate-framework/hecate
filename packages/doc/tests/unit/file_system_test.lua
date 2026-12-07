@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local T = test.Case("FileSystemTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function names(entries)
   local out = {}
@@ -234,4 +235,4 @@ function T:test_system_file_system_sees_a_junction_as_a_link()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -3,13 +3,14 @@
 -- checked-in one), and the runners that write the reference pages and build the site with them.
 -- The tests that need `lua-language-server` do nothing when it is not installed locally; in CI (`CI` set) they
 -- fail instead, because the workflow installs it on every platform (`lua tools/run.lua setup-luals`).
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local reactor = require("hecate.reactor")
 local luals = require("hecate.doc.luals")
 local reference_site = require("hecate.doc.reference_site")
 local json = require("hecate.json")
 local T = test.Case("ReferenceIntegrationTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local package_dir = here:match("^(.*)/tests/integration/")
@@ -197,4 +198,4 @@ for name, method in pairs(T) do
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

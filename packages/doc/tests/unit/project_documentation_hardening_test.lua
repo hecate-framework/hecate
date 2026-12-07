@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil  -- tests read files they have just built; a nil fails the assertion that follows
 -- `generate_project_documentation` and `build` on a tree that is data of the project: overlap of directories, writes through
 -- links, Windows paths, strict mode, closed lists of options, empty sites.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local options_module = require("hecate.doc.internal.options")
@@ -402,4 +402,4 @@ function T:test_the_scan_for_diagrams_reports_where_it_stops()
   self:assert_true(found, table.concat(deep_report.problems, "\n"))
 end
 
-return T
+return require("hecate.core").finalise(T)

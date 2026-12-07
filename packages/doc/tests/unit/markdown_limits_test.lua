@@ -1,9 +1,10 @@
 -- Limits of the native Markdown renderer: input size, output size, invalid UTF-8 and heading identifiers
 -- (hecate.doc.native, ADR 0022). The Rust unit tests cover the functions; these cover the Lua binding.
-local test = require("harness.test")
+local test = require("hecate.test")
 local markdown = require("hecate.doc.markdown")
 local core = require("hecate.core")
 local T = test.Case("MarkdownLimitsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function has(text, part) return text:find(part, 1, true) ~= nil end
 
@@ -85,4 +86,4 @@ function T:test_a_custom_identifier_is_not_duplicated_by_a_generated_one()
   self:assert_equal("h-2", result.headings[3].id)
 end
 
-return T
+return require("hecate.core").finalise(T)

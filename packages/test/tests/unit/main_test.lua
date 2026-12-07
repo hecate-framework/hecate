@@ -98,4 +98,10 @@ function T:test_coverage_hits_are_written_to_the_directory_of_the_environment()
   os.remove(dir)
 end
 
+function T:test_a_file_that_runs_a_reactor_while_it_loads_loads()
+  local code, out = run({ here .. "/../fixtures/main/load_runs_reactor_case.lua" })
+  self:assert_equal(0, code)
+  self:assert_match("LoadRunsReactor%.test_the_value_was_built_at_load", out)
+end
+
 return require("hecate.core").finalise(T)

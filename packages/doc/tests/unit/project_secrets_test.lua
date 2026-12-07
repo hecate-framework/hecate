@@ -1,7 +1,7 @@
 -- The configuration reference never prints a secret: the schema is the single source (`writeOnly: true`, JSON Schema
 -- 2020-12 9.4, or `format: "password"`), and a default is redacted when the row, or anything reachable from it, is a secret.
 -- Every cell is escaped text: a number that is not a finite number, or a table, never reaches the page.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local project = require("hecate.doc.project")
 local T = test.Case("ProjectSecretsTest")
@@ -184,4 +184,4 @@ function T:test_only_finite_numbers_are_written()
   self:assert_nil(page:find("nan", 1, true), page)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -2,10 +2,11 @@
 -- Accessibility and brand checks on the theme: WCAG 2.2 contrast of the token pairs the
 -- stylesheet uses, the brand rules (tokens, corners, no gradients, name never capitalised)
 -- and the structure of the generated HTML (landmarks, keyboard order, names).
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local reactor = require("hecate.reactor")
 local T = test.Case("ThemeTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function read(path)
   local file = assert(io.open(path, "rb"), path)
@@ -338,4 +339,4 @@ for name, method in pairs(T) do
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

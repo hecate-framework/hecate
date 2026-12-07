@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, missing-fields  -- the tests read files they have just built; a nil fails the assertion that follows
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local doc = require("hecate.doc")
 local page_id = require("hecate.doc.internal.page_id")
@@ -217,4 +217,4 @@ function T:test_only_the_directory_differing_in_normalisation_is_one_page_across
   self:assert_nil(both.files["o/en/cafe\u{301}/b/index.html"])
 end
 
-return T
+return require("hecate.core").finalise(T)

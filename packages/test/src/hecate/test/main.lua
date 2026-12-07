@@ -54,19 +54,22 @@ function M.run(arguments, options)
     end
   end
 
-  -- Discovery suspends (it reads the file system): it runs in a reactor; the runner opens one per test, so it runs outside.
-  local cases, problems = reactor.run(function()
-    local loaded, failed = {}, {}
+  -- Discovery suspends (it reads the file system): it runs in a reactor. Loading runs outside it: a test file may run a
+  -- reactor while it loads (a fixture built at the top), and a reactor cannot start inside another.
+  local files = reactor.run(function()
+    local found = {}
     for _, path in ipairs(parsed.paths) do
-      local files = path:match("%.lua$") and { path } or test.discover(path)
-      for _, file in ipairs(files) do
-        local ok, case = pcall(test.load, file)
-        if ok then loaded[#loaded + 1] = case
-        else failed[#failed + 1] = type(case) == "table" and (case --[[@as hecate.core.Error]]).message or tostring(case) end
-      end
+      if path:match("%.lua$") then found[#found + 1] = path
+      else for _, file in ipairs(test.discover(path)) do found[#found + 1] = file end end
     end
-    return loaded, failed
+    return found
   end)
+  local cases, problems = {}, {}
+  for _, file in ipairs(files) do
+    local ok, case = pcall(test.load, file)
+    if ok then cases[#cases + 1] = case
+    else problems[#problems + 1] = type(case) == "table" and (case --[[@as hecate.core.Error]]).message or tostring(case) end
+  end
   for _, message in ipairs(problems) do write_error("test: " .. message .. "\n") end
 
   local runner_options = parsed.options

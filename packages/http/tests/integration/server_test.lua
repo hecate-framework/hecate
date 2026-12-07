@@ -155,7 +155,7 @@ function T:test_shutdown_lets_the_running_request_finish_and_closes_idle_connect
     local idle <close> = net.connect("127.0.0.1", port)
     reactor.sleep(0.01)
     server:shutdown()
-    local text = busy:read()
+    local text = busy:read() or ""
     self:assert_match("done", text)
     self:assert_match("Connection: close", text)
   end)

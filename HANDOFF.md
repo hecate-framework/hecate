@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:46:53Z
-- last_update: 2026-12-07T06:46:53Z
+- lock_until: 2026-12-07T10:01:44Z
+- last_update: 2026-12-07T07:01:44Z
 
 ## Done
+
+- Step 10: tests of `doc` and `packages/test` migrated, `typecheck` warnings of the migration fixed (non-string assertion messages), `hecate.test.main` loads files outside the reactor (test first). All packages now under `hecate.test`; the only red locally are `cli` `digest_test`/`resolution_test` (3 tests, `digest` rock not installable here, same before). One-off segfault seen in `doc` `markdown_limits_test` during a run with the file wrongly marked synchronous, not reproduced in three runs. Remaining of the item: `tools/tests` and `examples/*/tests` (still harness), coverage and leaks tasks onto `tools/test_file.lua`, the `harness_failure` field of `packages/schema/tests/support/prng.lua`, the pinned-release CI job, relax `tools/CLAUDE.md`, delete `tools/harness/`.
 
 - Step 9: tests of `cli` migrated (6 files `synchronous`). `digest_test` and `resolution_test` (3 tests) need the `digest` rock, not installable in this cloud session (github.com/osch/lua-digest blocked): same failure before the migration, verified only by CI.
 
@@ -43,8 +45,12 @@
 
 ## Next steps
 
-1. Repoint the examples tests to `hecate.test.examples`; make tasks `coverage` and `leaks` work with both runners (hits files of the harness and of `hecate.test` have the same format); `tools/test_file.lua` is the entry.
-2. Then items (2) to (5) of the roadmap item, package by package in layer order.
+1. `tools/tests` (about 90 files) and `examples/*/tests` still run under the harness: migrate (rule of `tools/CLAUDE.md` relaxed for tests, owner decision 2026-11-16; update `tools/CLAUDE.md`, `tools/README.md`, `docs/architecture/testing.md`).
+2. Tasks `coverage` and `leaks` call `tools/test_file.lua` for migrated files (thresholds stay in `tools/lib/coverage.lua`).
+3. `packages/schema/tests/support/prng.lua` reads the harness field `harness_failure`: adapt to `hecate.test` failures.
+4. The CI job that runs the suite under a pinned earlier release of `hecate.test` and under the current checkout (recorded commit until a release exists).
+5. Delete `tools/harness/`, decide the duplicated comment lexer (`tools/lib/examples.lua` vs `hecate.test.examples`), tick the roadmap item.
+6. The two unexplained CI failures of the `cli` item stay with PR 269.
 
 ## Decisions taken (and where they are recorded)
 
