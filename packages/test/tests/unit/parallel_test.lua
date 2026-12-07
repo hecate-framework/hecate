@@ -202,7 +202,7 @@ local function read_log()
     local file = io.open(stage_fixtures .. "/out/" .. name .. ".txt", "rb")
     if file then
       for line in file:lines() do
-        local what, at = line:match("^%w+ (%w+) ([%d%.]+)$")
+        local what, at = line:match("^%w+ (%w+) ([%d%.]+)%s*$")
         if what then times[name .. "_" .. what] = tonumber(at) end
       end
       file:close()
