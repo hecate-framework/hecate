@@ -17,7 +17,6 @@ local NAMES = { "console", "tap", "junit", "json" }
 ---@field open? fun(path: string): table?, string?  opens a file for writing: an object with `write` and `close`, or nil and the reason (default `io.open(path, "wb")`)
 
 ---@param message string
----@return never
 local function refuse(message) error(core.ArgumentError("test.reporter: " .. message), 3) end
 
 --- Splits `name` and `name:file` (only the first colon separates: a Windows path has its own).
@@ -60,14 +59,16 @@ function M.build(specs, options)
       local name, file = parse(spec)
       local class = classes[name]
       if class == nil then
-        refuse(("unknown reporter '%s' (%s)"):format(name, table.concat(NAMES, ", ")))
+        error(core.ArgumentError(("test.reporter: unknown reporter '%s' (%s)"):format(name, table.concat(NAMES, ", "))), 0)
       end
       local target
       if file then
         if seen[file] then refuse(("the file '%s' is given twice"):format(file)) end
         seen[file] = true
         local handle, reason = open(file)
-        if not handle then refuse(("cannot write '%s': %s"):format(file, tostring(reason))) end
+        if not handle then
+          error(core.ArgumentError(("test.reporter: cannot write '%s': %s"):format(file, tostring(reason))), 0)
+        end
         handles[#handles + 1] = handle
         target = function(text) handle:write(text) end
       else
