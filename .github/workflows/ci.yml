@@ -635,13 +635,15 @@ jobs:
         run: lua tools/run.lua test-pinned $PACKAGES
 
       # TEMPORARY (OQ-162): does the crash of `encode_pairs_test.lua` need the absence of the count hook that
-      # `tools/test_file.lua` sets? Runs the file many times with the hooks (test_file.lua) and without (the entry point
-      # directly), and counts the crashes. Remove with the fix.
+      # `tools/test_file.lua` sets? Runs the files many times with the hooks (test_file.lua) and without (the entry point
+      # directly), counts the crashes, prints the output of a crashed run (the TAP lines name the last test that finished)
+      # and the crash report of macOS. Remove with the fix.
       - name: OQ-162 diagnostic (macOS)
         if: runner.os == 'macOS'
         continue-on-error: true
         shell: bash
         run: |
+          set +e
           SOURCES=""
           for directory in packages/*/src; do SOURCES="$SOURCES $directory"; done
           cat > .hecate/oq162.lua <<'LUA'
@@ -658,18 +660,42 @@ jobs:
           LUA
           for file in packages/json/tests/unit/encode_pairs_test.lua packages/json/tests/unit/encode_pairs_coroutine_test.lua; do
             for variant in with-hooks no-hooks; do
-              crashes=0; failures=0
-              for i in $(seq 1 40); do
+              crashes=0
+              failures=0
+              for _ in $(seq 1 40); do
                 if [ "$variant" = with-hooks ]; then
-                  lua tools/test_file.lua "$file" tools $SOURCES > .hecate/oq162.out 2>&1; status=$?
+                  lua tools/test_file.lua "$file" tools $SOURCES > .hecate/oq162.out 2>&1
                 else
-                  lua .hecate/oq162.lua "$file" tools $SOURCES > .hecate/oq162.out 2>&1; status=$?
+                  lua .hecate/oq162.lua "$file" tools $SOURCES > .hecate/oq162.out 2>&1
                 fi
-                if [ $status -ge 128 ]; then crashes=$((crashes+1)); cp .hecate/oq162.out .hecate/oq162.crash.out
-                elif [ $status -ne 0 ]; then failures=$((failures+1)); fi
+                status=$?
+                if [ "$status" -ge 128 ]; then
+                  crashes=$((crashes+1))
+                  cp .hecate/oq162.out .hecate/oq162.crash.out
+                elif [ "$status" -ne 0 ]; then
+                  failures=$((failures+1))
+                fi
               done
               echo "OQ-162 $variant $file: 40 runs, $crashes crashed, $failures failed"
-              if [ -f .hecate/oq162.crash.out ]; then echo "::group::last output of a crashed run"; tail -20 .hecate/oq162.crash.out; echo "::endgroup::"; rm .hecate/oq162.crash.out; fi
+              if [ -f .hecate/oq162.crash.out ]; then
+                echo "::group::output of a crashed run ($variant $file)"
+                cat .hecate/oq162.crash.out
+                echo "::endgroup::"
+                rm .hecate/oq162.crash.out
+              fi
+            done
+          done
+          sleep 10
+          for directory in "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports; do
+            echo "::group::$directory"
+            ls -la "$directory" 2>/dev/null
+            echo "::endgroup::"
+            for report in "$directory"/*.ips "$directory"/*.crash; do
+              [ -f "$report" ] || continue
+              echo "::group::$report"
+              head -c 60000 "$report"
+              echo
+              echo "::endgroup::"
             done
           done
 
