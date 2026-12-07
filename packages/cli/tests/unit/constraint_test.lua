@@ -63,6 +63,60 @@ function T:test_malformed_constraints_are_argument_errors_that_say_what_to_write
   bad(">>", "cannot read a version constraint")
 end
 
+function T:test_more_malformed_constraints_are_rejected()
+  local function bad(text)
+    local err = self:assert_error(function() constraint.parse(text) end)
+    self:assert_true(core.is_instance_of(err, core.ArgumentError), text .. ": " .. tostring(err))
+  end
+  for _, text in ipairs({ "!!1.0", "<>1.0", "===1.0", "~>>1.0", "> =1.0", "@", "~> 1.0, ??", ">= 1.0; < 2.0", "\0", "'1.0'" }) do bad(text) end
+end
+
+function T:test_a_constraint_never_hangs_or_crashes_on_odd_text()
+  for _, text in ipairs({ "", " ", ",", ", ,", ">= 1.0,", ",>= 1.0", string.rep("1.", 500), string.rep(">= 1 ", 200), "1.0\n", "1\t.0" }) do
+    local ok, result = pcall(constraint.parse, text)
+    self:assert_true(ok or core.is_instance_of(result, core.ArgumentError), text .. ": " .. tostring(result))
+  end
+  self:assert_equal(0, #constraint.parse(""))
+  self:assert_true(constraint.satisfies("1.0", ""))
+end
+
+--- A fixed, varied sample of versions (no randomness: the properties must be reproducible).
+local SAMPLE = { "0.1", "0.9", "0.10", "1.0", "1.0-1", "1.0-2", "1.0rc1", "1.0beta", "1.0alpha", "1.2.3", "1.2.3.4", "1.10", "2.0", "99.0", "scm-1", "dev-1", "1.0.0", "1" }
+
+function T:test_the_order_of_versions_is_antisymmetric_and_transitive()
+  local order = constraint.compare
+  for _, a in ipairs(SAMPLE) do
+    self:assert_equal(0, order(a, a), a)
+    for _, b in ipairs(SAMPLE) do
+      self:assert_equal(-order(b, a), order(a, b), a .. " " .. b)
+      for _, c in ipairs(SAMPLE) do
+        if order(a, b) <= 0 and order(b, c) <= 0 and not (order(a, b) == 0 and order(b, c) == 0) then
+          self:assert_true(order(a, c) <= 0, a .. " " .. b .. " " .. c)
+        end
+      end
+    end
+  end
+end
+
+function T:test_comparison_operators_partition_the_versions()
+  for _, a in ipairs(SAMPLE) do
+    for _, b in ipairs(SAMPLE) do
+      local lt, eq, gt = constraint.satisfies(a, "< " .. b), constraint.satisfies(a, "== " .. b), constraint.satisfies(a, "> " .. b)
+      if constraint.compare(a, b) == 0 and not eq then
+        -- LuaRocks compares the length of the component lists for `==` ("1.0" is not "1.0.0"), but neither is before the other.
+        self:assert_false(lt or gt, a .. " vs " .. b)
+      else
+        self:assert_equal(1, (lt and 1 or 0) + (eq and 1 or 0) + (gt and 1 or 0), a .. " vs " .. b)
+      end
+      self:assert_equal(not eq, constraint.satisfies(a, "~= " .. b))
+      if not (constraint.compare(a, b) == 0 and not eq) then
+        self:assert_equal(lt or eq, constraint.satisfies(a, "<= " .. b))
+        self:assert_equal(gt or eq, constraint.satisfies(a, ">= " .. b))
+      end
+    end
+  end
+end
+
 function T:test_agrees_with_luarocks_when_it_is_installed()
   local ok, vers = pcall(require, "luarocks.core.vers")
   if not ok then return end

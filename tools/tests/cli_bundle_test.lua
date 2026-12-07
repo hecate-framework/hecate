@@ -41,14 +41,19 @@ function T:test_collect_serves_the_package_name_of_an_init_file()
   self:assert_true(names["hecate.core"], "missing hecate.core among " .. count .. " modules: " .. list)
 end
 
--- Builds the executable and runs it (all platforms); skipped where there is no Lua to link (the task reports why).
+-- Builds the executable and runs it (all platforms). Where there is no Lua to link the test returns early on a developer
+-- machine, but never in CI (`CI` or `GITHUB_ACTIONS` set): the build must succeed there.
+local function in_ci()
+  return os.getenv("GITHUB_ACTIONS") ~= nil or (os.getenv("CI") or "") ~= ""
+end
+
 function T:test_built_executable_runs_lua_luarocks_and_the_cli()
   local util = require("lib.util")
   local windows = util.is_windows()
   local dir = ".hecate/build/cli-test"
   local out = dir .. "/hecate" .. (windows and ".exe" or "")
   local log, built = util.capture(("%s tools/run.lua build-cli --output=%s 2>&1"):format(util.quote(util.interpreter()), out))
-  if not built and log:find("no Lua 5.5 with", 1, true) then return end -- no Lua to link here: nothing to build
+  if not built and log:find("no Lua 5.5 with", 1, true) and not in_ci() then return end -- no Lua to link here: nothing to build
   self:assert_true(built, log)
   self:assert_true(not log:find("not linked in", 1, true), log) -- a native module left out: say why
   local exe = util.quote(out)
