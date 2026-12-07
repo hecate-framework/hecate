@@ -2,10 +2,10 @@
 # Handoff
 
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
-- status: waiting-owner            <!-- in-progress | waiting-ci | waiting-owner -->
-<!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-07T20:16:04Z
-- last_update: 2026-12-07T20:16:04Z
+- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that the gaps of the self-hosting item be closed in this pull request by this session; no other run continues it meanwhile.
+- lock_until: 2026-12-07T23:17:23Z
+- last_update: 2026-12-07T20:17:23Z
 
 ## Done
 
@@ -14,9 +14,14 @@
 
 ## Next steps
 
-1. The owner decides whether this pull request merges as it is (the item stays unticked and later runs take the new items) or continues here.
-2. OQ-165 (stages) and OQ-163 (loader for `mlua` modules) wait for the owner; the items depending on them are in the roadmap.
-3. Do not start the new items before the owner has answered which of them go in this pull request.
+Owner, 2026-12-07: close the gaps in this pull request. Order (one verified, pushed step each; the six roadmap items before the Phase 3 gate):
+
+1. `run_parallel` forwards `timeout` and `leaks` to its workers (today: unknown option).
+2. Reporter selection (`--reporter console|tap|junit|json[:file]`, repeatable) and the console naming each file as it starts.
+3. Coverage from the command line: LCOV file, include pattern, thresholds (`--min-coverage [pattern=]percent`), merged across workers.
+4. Stages (OQ-165, option A as recommended; mark the OQ "implemented per recommendation, owner to confirm").
+5. One entry point: `hecate test` calls `hecate.test.main`; flags, env defaults, `hecate.project.lua` `test` section, extra module paths for several packages.
+6. The CI runs `hecate test` (root project file, `ci.yml`, nightly, `test-pinned`); delete `tools/test_file.lua`, `tools/lib/pool.lua`, the tasks `test`, `coverage`, `leaks`; verify on the three platforms; docs, changelog; tick the roadmap items and the item of the tests.
 
 ## Decisions taken (and where they are recorded)
 
