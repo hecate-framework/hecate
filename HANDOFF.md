@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T16:34:20Z
-- last_update: 2026-12-07T13:34:20Z
+- lock_until: 2026-12-07T16:46:15Z
+- last_update: 2026-12-07T13:46:15Z
 
 ## Done
+
+- CI found: the first run of `test-pinned` failed on Ubuntu because the matrix job checkout is shallow (the pinned commit was absent). The task now fetches that one commit (`git fetch --depth=1 origin <sha>`) when it is missing; reproduced and verified on a shallow local clone. The other red `ci-ok` notices of the run were cancellations from quick successive pushes.
 
 - Step 10: the macOS encoder crash is OQ-162 (`docs/open-questions.md`, issue #278, label `oq:research`, `due:phase-3`; template headings checked on the created issue).
 

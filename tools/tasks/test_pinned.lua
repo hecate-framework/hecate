@@ -27,7 +27,13 @@ return {
     local git = "git -C " .. util.quote(ctx.root)
     local _, found = util.capture(("%s cat-file -e %s^{commit} 2>&1"):format(git, sha))
     if not found then
-      return { ok = false, problems = { ("the pinned commit %s is not in this clone: fetch the history (`git fetch --unshallow`)"):format(sha) } }
+      -- A shallow clone (the checkout of CI) lacks it: fetch that one commit, not the history.
+      local fetched, fetch_ok = util.capture(("%s fetch --no-tags --depth=1 origin %s 2>&1"):format(git, sha))
+      _, found = util.capture(("%s cat-file -e %s^{commit} 2>&1"):format(git, sha))
+      if not found then
+        return { ok = false, problems = { ("the pinned commit %s is not in this clone and `git fetch origin %s` %s: fetch the history (`git fetch --unshallow`)"):format(
+          sha, sha:sub(1, 12), fetch_ok and "did not bring it" or ("failed (" .. fetched:gsub("%s+$", "") .. ")")) } }
+      end
     end
     local listing, listed = util.capture(("%s ls-tree -r --name-only %s packages/test/src 2>&1"):format(git, sha))
     if not listed then return { ok = false, problems = { "cannot list the pinned sources: " .. listing } } end
