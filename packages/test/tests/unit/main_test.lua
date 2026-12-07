@@ -104,4 +104,19 @@ function T:test_a_file_that_runs_a_reactor_while_it_loads_loads()
   self:assert_match("LoadRunsReactor%.test_the_value_was_built_at_load", out)
 end
 
+function T:test_coverage_counts_the_lines_that_run_while_a_test_file_loads()
+  local directory = here .. "/../fixtures/main/out"
+  local code = run({ here .. "/../fixtures/main/covers_load_case.lua" }, { HECATE_TEST_COVERAGE = directory })
+  self:assert_equal(0, code)
+  local path = directory .. "/" .. (here .. "/../fixtures/main/covers_load_case.lua"):gsub("\\", "/"):gsub("[^%w]", "_") .. ".hits"
+  local file = assert(io.open(path, "rb"))
+  local text = file:read("a")
+  file:close()
+  os.remove(path)
+  -- line 1 (`local M = {}`) and line 5 (`M.loaded = true`) run at load, line 3 when the test calls `answer`
+  self:assert_match("demo%.lua\t1\n", text)
+  self:assert_match("demo%.lua\t5\n", text)
+  self:assert_match("demo%.lua\t3\n", text)
+end
+
 return require("hecate.core").finalise(T)

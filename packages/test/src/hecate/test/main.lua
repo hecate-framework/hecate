@@ -1,6 +1,6 @@
 -- Command-line entry point: runs the test files named on the command line and returns the exit status. It is what
 -- the repository's tasks (`test`, `coverage`, `leaks`) call for one file, and what a script can wrap in `os.exit`.
-global <const> require, type, ipairs, pairs, pcall, tonumber, tostring, io, table, math
+global <const> require, type, ipairs, pairs, pcall, tonumber, tostring, io, table, math, error
 
 local core = require("hecate.core")
 
@@ -16,19 +16,13 @@ local M = {}
 
 local DEFAULT_TIMEOUT = 120
 
---- Runs the tests named by `arguments` and returns the exit status: 0 when every test passed, 1 when a test failed, a file
---- did not load or nothing ran for lack of a file, 2 for a usage error.
----
---- Arguments are those of `hecate.test.parse_arguments` (`--filter`, `--case`, `--tag`, `--exclude-tag`, then files and
---- directories). `HECATE_TEST_TIMEOUT` (seconds, default 120) bounds each test; `HECATE_TEST_LEAKS` set to anything but `0` or the empty text
---- makes a test that leaves a libuv handle open fail. `HECATE_TEST_COVERAGE` names a directory (it must exist): the lines of
---- the sources under `/packages/<name>/src/` that ran are written there as `<file>.hits`, one `path<TAB>line` per line, for the
---- `coverage` task to merge.
+--- Runs the tests: everything of `run` except the coverage recording around it. Returns the exit status and the first
+--- path named on the command line (the name of the coverage file).
 ---@param arguments string[]
----@param options? hecate.test.MainOptions
+---@param options hecate.test.MainOptions
 ---@return integer exit_code
-function M.run(arguments, options)
-  options = options or {}
+---@return string? first_path
+local function execute(arguments, options)
   local environment = options.environment or {}
   local write = options.write or function(text) io.stdout:write(text) end
   local write_error = options.write_error or function(text) io.stderr:write(text) end
@@ -77,22 +71,45 @@ function M.run(arguments, options)
   runner_options.timeout = timeout
   local leaks = environment.HECATE_TEST_LEAKS
   runner_options.leaks = leaks ~= nil and leaks ~= "" and leaks ~= "0"
+  local summary = test.Runner(runner_options):run(cases)
+  if summary.empty and #problems == 0 then write_error("test: no test matches the selection\n") end
+  return (summary.exit_code ~= 0 or #problems > 0) and 1 or 0, parsed.paths[1]
+end
+
+--- Runs the tests named by `arguments` and returns the exit status: 0 when every test passed, 1 when a test failed, a file
+--- did not load or nothing ran for lack of a file, 2 for a usage error.
+---
+--- Arguments are those of `hecate.test.parse_arguments` (`--filter`, `--case`, `--tag`, `--exclude-tag`, then files and
+--- directories). `HECATE_TEST_TIMEOUT` (seconds, default 120) bounds each test; `HECATE_TEST_LEAKS` set to anything but `0` or the empty text
+--- makes a test that leaves a libuv handle open fail. `HECATE_TEST_COVERAGE` names a directory (it must exist): the lines of
+--- the sources under `/packages/<name>/src/` that ran are written there as `<file>.hits`, one `path<TAB>line` per line, for the
+--- `coverage` task to merge.
+---@param arguments string[]
+---@param options? hecate.test.MainOptions
+---@return integer exit_code
+function M.run(arguments, options)
+  options = options or {}
+  local environment = options.environment or {}
+  local write_error = options.write_error or function(text) io.stderr:write(text) end
+  -- Recording starts before anything else loads, `hecate.test` included: the packages it depends on (`schema`, `router`,
+  -- ...) run their top-level code when it is required, and the modules of the code under test when a file requires them.
   local coverage_dir = environment.HECATE_TEST_COVERAGE
   local recorder
   if coverage_dir ~= nil and coverage_dir ~= "" then
-    recorder = test.LineCoverage({ include = function(path)
+    recorder = require("hecate.test.line_coverage")({ include = function(path)
       return path:find("^packages/[^/]+/src/") ~= nil or path:find("/packages/[^/]+/src/") ~= nil
     end })
-    runner_options.coverage = recorder
+    recorder:start()
   end
-  local summary = test.Runner(runner_options):run(cases)
+  local ok, code, first_path = pcall(execute, arguments, options)
   if recorder then
+    recorder:stop()
     local lines = {}
     for path, set in pairs(recorder:hits()) do
       for line in pairs(set) do lines[#lines + 1] = path .. "\t" .. line end
     end
     table.sort(lines)
-    local name = (parsed.paths[1]:gsub("\\", "/"):gsub("[^%w]", "_"))
+    local name = ((first_path or "none"):gsub("\\", "/"):gsub("[^%w]", "_"))
     local file, reason = io.open(coverage_dir .. "/" .. name .. ".hits", "wb")
     if not file then
       write_error("test: cannot write the coverage hits: " .. tostring(reason) .. "\n")
@@ -101,8 +118,8 @@ function M.run(arguments, options)
     file:write(table.concat(lines, "\n"), "\n")
     file:close()
   end
-  if summary.empty and #problems == 0 then write_error("test: no test matches the selection\n") end
-  return (summary.exit_code ~= 0 or #problems > 0) and 1 or 0
+  if not ok then error(code, 0) end
+  return code
 end
 
 return M
