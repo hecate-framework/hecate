@@ -1,4 +1,4 @@
-global <const> require, ipairs, debug, pairs, io, os, math, tonumber
+global <const> require, ipairs, debug, pairs, io, os, math, tonumber, assert, select
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local hecate_test = require("hecate.test")
@@ -233,6 +233,24 @@ function T:test_stages_that_do_not_add_up_to_the_files_are_refused()
   end
   self:assert_error(function() reactor.run(hecate_test.run_parallel, paths, { stages = { { size = 2, jobs = 0 } } }) end,
     { class = core.ArgumentError, pattern = "stages" })
+end
+
+-- A worker records from the moment it starts: the top-level code of the modules it loads before the test file counts.
+function T:test_a_worker_records_the_code_it_runs_while_it_loads_the_framework()
+  local source = assert(io.open("packages/test/src/hecate/test/parallel.lua", "rb"))
+  local text = source:read("a")
+  source:close()
+  local line = 0
+  for number, content in (text .. "\n"):gmatch("()([^\n]*)\n") do
+    if content == "local M = {}" then line = select(2, text:sub(1, number):gsub("\n", "")) + 1 break end
+  end
+  self:assert_true(line > 0, "the fixture line is in the file")
+  local coverage = hecate_test.LineCoverage({ include = "hecate/test/parallel%.lua$" })
+  run({ fixtures .. "/a_case.lua" }, { jobs = 1, coverage = coverage })
+  local hits
+  for path, lines in pairs(coverage:hits()) do if path:find("hecate/test/parallel.lua", 1, true) then hits = lines end end
+  self:assert_not_nil(hits, "the file is in the hits")
+  self:assert_true(hits[line] ~= nil, "the line `local M = {}`, run when the worker loaded the module, is recorded")
 end
 
 return core.finalise(T)

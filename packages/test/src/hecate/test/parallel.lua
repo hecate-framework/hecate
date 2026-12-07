@@ -55,8 +55,12 @@ end
 
 --- Body of a worker: reads its job from the message pipe, runs it and sends the results. Called through `lua -e` by
 --- the primary; not meant for other callers.
+---
+--- `recorder` is the line recorder that the command line of the worker started before anything was loaded, so that the
+--- top-level code of the modules the worker loads counts; it is stopped after the run and its hits are sent back.
 ---@private
-function M.work()
+---@param recorder? hecate.test.LineCoverage
+function M.work(recorder)
   local ipc = require("hecate.reactor.ipc")
   local json = require("hecate.json")
   local peer = ipc.parent()
@@ -81,20 +85,16 @@ function M.work()
       send({ t = "plan", total = #tests, suites = suites })
       return
     end
-    local coverage
-    if job.coverage then
-      coverage = require("hecate.test.line_coverage")(job.coverage)
-      options.coverage = coverage
-    end
     options.reporter = { handle = function(_, event)
       if event.type ~= "run_started" and event.type ~= "run_finished" then send({ t = "event", event = event }) end
     end }
     Runner(options):run({ case })
     local hits
-    if coverage then
+    if recorder then
+      recorder:stop()
       -- JSON object keys are text: a line number becomes the text of the number
       hits = {}
-      for path, lines in pairs(coverage:hits()) do
+      for path, lines in pairs(recorder:hits()) do
         local copy = {}
         for line, count in pairs(lines) do copy[tostring(line)] = count end
         hits[path] = copy
@@ -120,11 +120,18 @@ end
 ---@param lua string
 ---@param job table
 ---@param on_message fun(message: table): boolean?
+---@param recording? { include: string, exclude: string?, case_insensitive: boolean }  the line recorder the worker starts before it loads anything
 ---@return string? failure
-local function converse(lua, job, on_message)
+local function converse(lua, job, on_message, recording)
   local json = require("hecate.json")
-  local code = ("package.path=%q package.cpath=%q require('hecate.test.parallel').work()"):format(
-    package.path, package.cpath)
+  local code = ("package.path=%q package.cpath=%q "):format(package.path, package.cpath)
+  if recording then
+    code = code .. ("local recorder = require('hecate.test.line_coverage')({ include = %q, exclude = %s, case_insensitive = %s }) "
+      .. "recorder:start() require('hecate.test.parallel').work(recorder)"):format(
+      recording.include, recording.exclude and ("%q"):format(recording.exclude) or "nil", tostring(recording.case_insensitive))
+  else
+    code = code .. "require('hecate.test.parallel').work()"
+  end
   local started, process = pcall(reactor.spawn, lua, { "-e", code }, { ipc = true, stdout = "ignore" }) -- glossary-ok: starts an operating-system process (ADR 0023)
   if not started then return "cannot start a worker: " .. describe(process) end
   local finished = false
@@ -317,7 +324,7 @@ function M.run(paths, options)
       end
       within(gates[number], function()
         local seen = false
-        local failure = converse(lua, { mode = "run", path = path, options = runner, coverage = settings },
+        local failure = converse(lua, { mode = "run", path = path, options = runner },
           function(message)
             if message.t == "event" then
               if valid_event(message.event) then
@@ -333,7 +340,7 @@ function M.run(paths, options)
               error(tostring(message.message), 0)
             end
             error("an unexpected message", 0)
-          end)
+          end, settings)
         inbox:send({ index = index, finished = true, failure = failure, seen = seen })
         return true
       end)
