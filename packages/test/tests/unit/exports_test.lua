@@ -9,7 +9,7 @@ local CLASSES = {
 }
 local FUNCTIONS = {
   "Case", "boot", "build_reporter", "check_property", "discover", "generate", "generate_invalid", "is_case", "load", "of_type",
-  "main", "parse_arguments", "run_parallel",
+  "parse_arguments", "run_parallel",
 }
 
 function T:test_the_module_exports_exactly_the_documented_names()
@@ -18,6 +18,7 @@ function T:test_the_module_exports_exactly_the_documented_names()
   for _, name in ipairs(FUNCTIONS) do expected[#expected + 1] = name end
   expected[#expected + 1] = "TapReporter"
   expected[#expected + 1] = "version"
+  expected[#expected + 1] = "main" -- the entry point: a module of functions (`execute`, `run`)
   for name in pairs(hecate_test) do actual[#actual + 1] = name end
   table.sort(expected)
   table.sort(actual)
@@ -29,6 +30,8 @@ function T:test_classes_are_classes_and_the_rest_are_functions()
     self:assert_true(core.is_class(hecate_test[name]), name .. " is not a class")
   end
   self:assert_true(core.is_class(hecate_test.TapReporter))
+  self:assert_equal("function", type(hecate_test.main.execute))
+  self:assert_equal("function", type(hecate_test.main.run))
   for _, name in ipairs(FUNCTIONS) do
     self:assert_equal("function", type(hecate_test[name]), name .. " is not a function")
   end
