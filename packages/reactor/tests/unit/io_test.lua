@@ -85,13 +85,14 @@ function T:test_fs_realpath_resolves_symbolic_links_and_dot_segments()
   self:assert_true(made, tostring(link_ok))
   local ok, failure = pcall(function()
     reactor.run(function()
+      local function slashes(path) return (path:gsub("\\", "/")) end -- Windows answers with backslashes
       local plain = reactor.fs.realpath(dir .. "/plain.txt")
-      self:assert_equal(reactor.fs.realpath(dir) .. "/plain.txt", (plain:gsub("\\", "/")))
+      self:assert_equal(slashes(reactor.fs.realpath(dir)) .. "/plain.txt", slashes(plain))
       -- A dot segment is resolved, the file is the same one.
       self:assert_equal(plain, reactor.fs.realpath(dir .. "/../" .. dir:match("[^/\\]+$") .. "/plain.txt"))
       if link_ok then -- creating a link needs a privilege on Windows: the rest is skipped where it is missing
         local resolved = reactor.fs.realpath(dir .. "/link/target.txt")
-        self:assert_equal(reactor.fs.realpath(outside) .. "/target.txt", (resolved:gsub("\\", "/")))
+        self:assert_equal(slashes(reactor.fs.realpath(outside)) .. "/target.txt", slashes(resolved))
       end
       local err = self:assert_error(function() reactor.fs.realpath(dir .. "/missing") end)
       self:assert_true(core.is_instance_of(err, reactor.IoError), tostring(err))
