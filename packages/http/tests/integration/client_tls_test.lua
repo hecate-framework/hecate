@@ -8,6 +8,7 @@ local http = require("hecate.http")
 -- Without a logger the server writes to the standard error stream (OQ-79): tests keep it quiet.
 local QUIET <const> = require("hecate.log").Logger({ sinks = { require("hecate.log").MemorySink() }, severity = "debug" })
 local T = test.Case("ClientTlsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local available, reason = net.tls.available()
 if not available then

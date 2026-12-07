@@ -4,6 +4,7 @@ local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("NetTlsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local available, reason = net.tls.available()
 if not available then

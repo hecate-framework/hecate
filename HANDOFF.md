@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T10:01:44Z
-- last_update: 2026-12-07T07:01:44Z
+- lock_until: 2026-12-07T10:06:44Z
+- last_update: 2026-12-07T07:06:44Z
 
 ## Done
+
+- Fix after CI: five TLS test files (`http` client/server, `net` tls) are skipped locally without `build-native net`, so the run-and-patch script never marked them `synchronous`; CI failed there with "a reactor is already running". Marked, verified with `build-native net`. Lesson: build every native module (`json`, `http`, `doc`, `net`) before migrating a package, and grep for `reactor.run(` in files without `T.synchronous`.
 
 - Step 10: tests of `doc` and `packages/test` migrated, `typecheck` warnings of the migration fixed (non-string assertion messages), `hecate.test.main` loads files outside the reactor (test first). All packages now under `hecate.test`; the only red locally are `cli` `digest_test`/`resolution_test` (3 tests, `digest` rock not installable here, same before). One-off segfault seen in `doc` `markdown_limits_test` during a run with the file wrongly marked synchronous, not reproduced in three runs. Remaining of the item: `tools/tests` and `examples/*/tests` (still harness), coverage and leaks tasks onto `tools/test_file.lua`, the `harness_failure` field of `packages/schema/tests/support/prng.lua`, the pinned-release CI job, relax `tools/CLAUDE.md`, delete `tools/harness/`.
 

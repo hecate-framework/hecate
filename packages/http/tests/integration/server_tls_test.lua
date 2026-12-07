@@ -7,6 +7,7 @@ local net = require("hecate.net")
 local log = require("hecate.log")
 local http = require("hecate.http")
 local T = test.Case("ServerTlsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local available, reason = net.tls.available()
 if not available then
