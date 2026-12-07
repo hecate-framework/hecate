@@ -4,10 +4,14 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T16:46:15Z
-- last_update: 2026-12-07T13:46:15Z
+- lock_until: 2026-12-07T19:02:47Z
+- last_update: 2026-12-07T16:02:47Z
 
 ## Done
+
+- Hold renewed while OQ-162 was worked on.
+
+- OQ-162 RESOLVED for `json` (owner asked to do it in this PR). Cause (gdb on an unstripped build, macOS crash reports agree, independent review by native-code-reviewer): use of freed memory in `mlua` 0.12.3. A module loaded by Lua starts with the thread of its first `luaopen` as "current thread" and the error branch of a callback reads it again after the callback ended; `hecate.json` loads the encoder on first use, usually in a coroutine that is then collected. Fix: `backend.lua` loads it on a kept thread (`on_a_kept_thread`, also stored as `encoder._loader`). Tests: `encode_internal_error_test`, `encode_loader_thread_test` (fresh process; red 0/8 without the fix, green 8/8 with it), `encode_pairs_coroutine_test`; the `synchronous` mark is gone. Temporary macOS diagnostic removed from `ci.yml` (the crash-report step stays). Follow-ups for the owner in OQ-163 (issue #279): same exposure in `net` TLS and `doc`, a shared helper in `hecate.core`, upstream report (draft in the issue). Also noticed, not fixed: the error raised on this path is an `mlua` userdata, not an error of the framework's hierarchy.
 
 - OQ-162 work (owner asked to do it in this PR, 2026-12-07, with as much CI as needed): step 1 of the recommendation. `encode_pairs_test.lua` is no longer `synchronous` (it runs inside coroutines again, so macOS CI shows whether it still crashes) and `encode_pairs_coroutine_test.lua` (8 tests, one situation each: coroutine of its own, coroutine in a coroutine, chain of 40, iterator that yields, iterator that raises, cycle, many encodes with GC, value object built in an ended coroutine). All pass on Linux (3 runs of the old file too); `sanitize json` is clean but does not cover the Rust code. Next: read the macOS TAP output (the runner flushes after each result, so the test after the last printed `ok` is the one that crashed) and fix the native encoder (`packages/json/native/src/lib.rs`, `protected_call` / `pairs_entries`), then `native-code-reviewer`.
 
@@ -87,7 +91,9 @@
 
 ## Doubts and questions for the owner
 
-- **Possible native bug (to become an open question, `json`):** on macOS CI (not on Linux), `packages/json/tests/unit/encode_pairs_test.lua` crashed with `Segmentation fault: 11` once it ran under `hecate.test`, that is inside a coroutine (each test runs in the reactor), where the old harness ran it outside any coroutine. Suspect: the native encoder calls Lua (`__pairs` and its iterator) in a way that is unsafe inside a coroutine on macOS (OQ-94 code). It matters for users: encoding a value object (frozen `value_class`, which uses `__pairs`) inside a request handler is the same situation. The file is marked `T.synchronous` meanwhile, which hides it from CI; reproduce on macOS (or ASan/`sanitize json`), fix in the native encoder (`native-code-reviewer`), then remove the mark. Recommendation: treat as a bug before `0.1.0`. Recorded as OQ-162 (`docs/open-questions.md`, issue #278).
+- OQ-163 (#279): decide the shared loader in `hecate.core`, the same guard for `net` and `doc`, and the upstream `mlua` report.
+
+- (answered: OQ-162, see Done.)
 
 ## Commands to re-run
 
