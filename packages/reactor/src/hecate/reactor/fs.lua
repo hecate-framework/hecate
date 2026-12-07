@@ -97,6 +97,16 @@ function fs.stat(path)
   error(result, 0)
 end
 
+--- The canonical absolute path of an existing path: symbolic links are followed and `.` and `..` segments are resolved
+--- (libuv `fs_realpath`). Raises `IoError` when the path does not exist (`context.errno` is `ENOENT`).
+---@async
+---@param path string
+---@return string
+function fs.realpath(path)
+  require_path("reactor.fs.realpath", path)
+  return uv_call.request("reactor.fs.realpath", "realpath " .. path, function(cb) return uv.fs_realpath(path, cb) end)
+end
+
 --- Removes a file.
 ---@async
 ---@param path string

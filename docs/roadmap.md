@@ -596,9 +596,10 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       invented); property tests for `manifest_edit`, `constraint` and the lock round trip; negative cases of
       `constraint` and `manifest_edit`; a real `git show` and a real `hecate package` end to end test;
       `completion_shells_test` and `runner_test` with the running interpreter; end to end runs in a directory with a
-      space and with non-ASCII characters; the CI strictness of `cli_bundle_test`. Deferred to the owner: the
-      symlink-aware `inside_project`, which needs `fs.realpath` in `hecate.reactor` (OQ-159). Deferred until they come
-      back with a log: the two unexplained CI failures (OQ-161).
+      space and with non-ASCII characters; the CI strictness of `cli_bundle_test`. A symlink-aware check for
+      `hecate run` through the new `fs.realpath` of `hecate.reactor` (OQ-159, resolved). The compiled libraries of
+      native rocks stay uncovered (OQ-160, accepted). Watched, not fixed: the Linux libuv configure failure of
+      `build-cli` (OQ-161).
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 
