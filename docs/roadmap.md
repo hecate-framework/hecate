@@ -530,7 +530,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
       binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
       (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
-- [ ] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
+- [x] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has
       and the tasks rely on: the per-test timeout (`HECATE_TEST_TIMEOUT`), the leak check (`HECATE_TEST_LEAKS`), line
@@ -553,6 +553,19 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       recorded in the repository, bumped deliberately) and the same suite under the current checkout; a disagreement
       between the two is a finding. Until a first release exists, the pinned build is a recorded commit. The job is
       written and documented in this item, and the migration stays reversible until every package passes; (5) delete `tools/harness/`.
+      **Delivered (pull request #270):** `hecate.test` gained the runner options `timeout` and `leaks`, the case field
+      `synchronous` (a case whose tests run a reactor or a runner themselves, N1), `hecate.test.main` (the command-line
+      entry point: TAP, `HECATE_TEST_TIMEOUT`, `HECATE_TEST_LEAKS`, `HECATE_TEST_COVERAGE`, exit status) and
+      `hecate.test.examples` (the runner of the `-- Prints:` blocks). Every test of the packages, of `tools/tests` and of
+      the examples runs under it through `tools/test_file.lua`, which also keeps the watchdog (a file in which no test
+      finishes is killed, status 124); the rule of `tools/CLAUDE.md` is relaxed for the tests; `tools/harness/` is deleted.
+      The task `test-pinned` runs the packages under a pinned earlier build of `hecate.test` (`tools/pinned-hecate-test`,
+      a commit until a first release exists; a Linux step of the CI job, `testing.md` "Self-hosting"). **Differs from the
+      text above, recorded as OQ-164 (conservative default: keep):** the tasks still start `tools/test_file.lua` through
+      their own pool and do not use `test.run_parallel`. **Found on the way:** the coverage of `router` and `schema` fell
+      under the threshold until the recording started before `hecate.test` was loaded; a segmentation fault of the native
+      JSON encoder, a use of freed memory in the `mlua` binding library, fixed in `hecate.json` (OQ-162, resolved;
+      the same exposure of `net` and `doc`: OQ-163); `examples/bookshelf-traffic` called `reactor.run` inside a test.
 - [x] `website`: move the Hecate website into `website/user/` and `website/maintainer/` (OQ-144, owner decisions of 2026-11-21), before `0.1.0`: every URL changes, and changing URLs after a release is breaking. Two trees, each built by the plain builder into its own directory (`/user/en/...`, `/maintainer/en/...`), `/` redirecting to the user site, the French mirror moving with its English page, one `site.lua` for both and an edit-link template naming the tree directory, the code reference split (public symbols to the user tree, internals to the maintainer tree: `reference_site.run` with `audience_locale_dirs`), the two entries of `top_links` pointing at the other site, and a check of the links between the two trees added to `check-links`. The classification is approved (owner, 2026-11-21): [docs/reviews/website-audience-classification.md](reviews/website-audience-classification.md). Also: the section "The life of a request" of `architecture-and-layers` becomes the user page `explanation/life-of-a-request.md` (French page with it); the maintainer site publishes `docs/architecture/` and the ADRs as generated pages (git-ignored, the files stay the source of truth; a task writes them into the maintainer tree with a title and a description and rewrites their links; the mechanism is settled when the item starts); `docs/roadmap.md`, `docs/open-questions.md` and `docs/reviews/` are published on the maintainer site too (owner decision, delivered by the same task). **Delivered (pull request #229):** the pages moved (all but `architecture-and-layers` and `measure-performance` to the user tree), "The life of a request" is the user page `explanation/life-of-a-request.md` (French page with it), two builds (`dist/user`, `dist/maintainer`, `/` redirecting to the user site), `bin/build.lua --internals-into` splits the code reference, `check-links` resolves links between the two trees, and the task `gen-maintainer-docs` publishes `docs/architecture/` and the ADRs as generated pages of the maintainer tree. The edit link of the two trees is the `audience` option of the builder (OQ-146, owner decision).
 - [x] `core`, `doc`, `config`, `cli`: one shared sandbox for Lua files that only describe data (owner decision of 2026-11-22). Today
       `hecate.doc.internal.sandbox` (instruction and memory limit on a coroutine hook, added with the `doc` hardening of
@@ -680,6 +693,7 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 
 ## Phase 7 — Code review and quality pass
 
+- [ ] Simplify the dual-mode header of the example tests (`bookshelf_test`, `books_test`, `serving_test`, `hello_test`: `pcall(require, "harness.test")` and a fallback to `hecate.test`): the harness is deleted, so only the `hecate.test` branch runs. The tutorial page `your-first-project` (English and French) quotes the header and explains it, and `check-docs-examples` tests the quotation: change the files, the page and its French mirror together.
 - [ ] Sweep the weak assertions of the older `schema` tests (several only assert that a call returned ok; the newer tests cover the same ground more strongly, OQ-99).
 - [ ] Review all code, including `tools/`, for readability and quality: naming, function and
       module size, duplication, dead code, comment accuracy, consistency with
