@@ -598,7 +598,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `completion_shells_test` and `runner_test` with the running interpreter; end to end runs in a directory with a
       space and with non-ASCII characters; the CI strictness of `cli_bundle_test`. A symlink-aware check for
       `hecate run` through the new `fs.realpath` of `hecate.reactor` (OQ-159, resolved). The compiled libraries of
-      native rocks stay uncovered (OQ-160, accepted). Watched, not fixed: the Linux libuv configure failure of
+      native rocks stay uncovered (OQ-160, accepted by the owner). Watched, not fixed: the Linux libuv configure failure of
       `build-cli` (OQ-161).
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
