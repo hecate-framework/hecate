@@ -2,7 +2,7 @@
 -- decode, every `n_` file must be rejected with a DecodeError, and an `i_` file (implementation-defined) must
 -- either decode or raise a DecodeError, never anything else. Documented rejections of valid texts
 -- (OQ-48) are listed in STRICTER.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonCorpusTest")
@@ -70,4 +70,4 @@ function T:test_every_text_gets_the_expected_verdict()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

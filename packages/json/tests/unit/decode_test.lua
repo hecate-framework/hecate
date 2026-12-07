@@ -1,6 +1,6 @@
 -- Behaviour of json.decode: RFC 8259 grammar, numbers (integer/float fidelity), strings, UTF-8,
 -- duplicate names, limits and arguments.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonDecodeTest")
@@ -298,4 +298,4 @@ function T:test_a_huge_option_value_is_not_echoed_in_full()
   self:assert_true(message({ max_size = "abc" }):find('"abc"', 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

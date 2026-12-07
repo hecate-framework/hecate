@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:37:17Z
-- last_update: 2026-12-07T06:37:17Z
+- lock_until: 2026-12-07T09:37:37Z
+- last_update: 2026-12-07T06:37:37Z
 
 ## Done
+
+- Step 5: tests of `json`, `core` and `net` migrated (net: seven files `synchronous`).
 
 - Step 4: tests of `unicode`, `config` and `log` migrated; files that run a reactor themselves set `T.synchronous = true` (scripts `convert.py`, `sync.py` were run from the session scratchpad: replace `require("harness.test")`/`harness.examples`, finalise, then mark the files that fail with "a reactor is already running").
 

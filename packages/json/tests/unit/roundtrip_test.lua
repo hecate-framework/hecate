@@ -1,6 +1,6 @@
 -- Property-style tests (package invariants): decode(encode(x)) == x for every value the codec can
 -- encode, integer/float fidelity, and text stability. A fixed seed makes failures reproducible.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local T = test.Case("JsonRoundTripTest")
 
@@ -214,4 +214,4 @@ function T:test_a_decoded_value_always_encodes_back()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

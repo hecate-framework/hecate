@@ -1,6 +1,6 @@
 -- TLS over loopback against the local test CA of tests/fixtures (see its README). Skips with a
 -- message when the native module is not built (`lua tools/run.lua build-native`).
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("NetTlsTest")
@@ -750,4 +750,4 @@ function T:test_streams_are_closable()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

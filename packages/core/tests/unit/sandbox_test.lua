@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local sandbox = require("hecate.core.sandbox")
 local T = test.Case("SandboxTest")
@@ -46,4 +46,4 @@ function T:test_the_default_limits_are_public()
   self:assert_equal("number", type(sandbox.KILOBYTES))
 end
 
-return T
+return require("hecate.core").finalise(T)

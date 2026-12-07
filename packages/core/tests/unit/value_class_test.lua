@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("ValueClassTest")
 
@@ -148,4 +148,4 @@ function T:test_traits_and_interfaces_apply()
   self:assert_true(core.implements(V(), I))
 end
 
-return T
+return require("hecate.core").finalise(T)

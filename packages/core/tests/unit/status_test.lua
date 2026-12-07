@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local status = require("hecate.core.status")
 local core = require("hecate.core")
 local T = test.Case("StatusTest")
@@ -73,4 +73,4 @@ function T:test_exported_on_the_core_module()
   self:assert_equal(status, core.status)
 end
 
-return T
+return require("hecate.core").finalise(T)

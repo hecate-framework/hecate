@@ -1,7 +1,7 @@
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch, redundant-parameter  -- the tests pass invalid arguments on purpose
 -- Public surface of `hecate.net` that needs no I/O: exports, the `<close>` protocol of every
 -- stream class, and argument checks that must fire before anything is resolved or connected.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
@@ -110,4 +110,4 @@ function T:test_option_errors_are_reported_in_sorted_order()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

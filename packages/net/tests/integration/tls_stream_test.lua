@@ -2,7 +2,7 @@
 -- next to a blocked writer), framing robustness (byte-at-a-time chunking, truncated and corrupted
 -- records, plaintext sent to a TLS server), half-close, the closed-stream contract and the native
 -- session itself. Skips with a message when the native module is not built.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
@@ -842,4 +842,4 @@ function T:test_a_read_racing_close_raises_a_transport_error_with_ebadf()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

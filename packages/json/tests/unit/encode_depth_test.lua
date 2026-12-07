@@ -1,7 +1,7 @@
 -- The depth ceiling of the encoder (1000 levels, native/src/lib.rs DEPTH_CEILING): the walk recurses on the native
 -- stack, so a value at the ceiling must be encoded, compact or pretty, on the stack of the smallest main thread
 -- (1 MiB on Windows, where this file runs in CI), and one level beyond must be a `depth_limit` error, not a crash.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonEncodeDepthTest")
@@ -100,4 +100,4 @@ io.write("done\n")
   self:assert_true(output:find("done", 1, true) ~= nil, "the encoder did not finish on a 1 MiB stack: " .. output)
 end
 
-return T
+return require("hecate.core").finalise(T)

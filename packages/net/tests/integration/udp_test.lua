@@ -1,9 +1,10 @@
 ---@diagnostic disable: param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("NetUdpTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_bind_udp_resolves_and_round_trips()
   local before = reactor.Reactor.open_handles()
@@ -186,4 +187,4 @@ function T:test_the_socket_is_closed_by_its_scope()
   self:assert_equal(before, reactor.Reactor.open_handles())
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,7 +1,7 @@
 -- TLS configuration and the connect path: handshake timeout, default configuration cache,
 -- validation order and the unknown-issuer hint. Needs the native module (see tls_test.lua).
 ---@diagnostic disable: assign-type-mismatch  -- the tests pass invalid options on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
@@ -239,4 +239,4 @@ function T:test_the_hint_is_not_added_when_system_roots_is_off()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)
