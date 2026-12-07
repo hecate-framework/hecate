@@ -35,7 +35,7 @@
   responses are checked against the schemas the routes declare unless `validate_responses = false`.
 - Generators from a schema: `generate`, `Generator`, `generate_invalid` (seed default 1; a `pattern` is generated
   from the subset `hecate.schema.pattern` translates), and `check_property` with shrinking.
-- Line coverage: `LineCoverage` (`start`, `stop`, `report`, `percent`, `lcov`, `merge`), the runner option `coverage`
+- Line coverage: `LineCoverage` (`start`, `stop`, `report`, `percent`, `lcov`, `merge`, `add_sources`, `check`, `parse_threshold`), the runner option `coverage`
   and the `run_parallel` option `coverage`; `-- coverage: off` and `-- coverage: on` mark code that runs in another Lua
   state.
 - Parallel runs: `run_parallel(paths, { jobs, lua, reporter, coverage, filter, ... })`: one worker process per file, a

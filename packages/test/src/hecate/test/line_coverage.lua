@@ -189,8 +189,17 @@ function LineCoverage:init(options)
   end
   self._include, self._exclude = include, exclude
   self._hits = {}
+  self._known = {}
   self._decided = {}
   self._running = false
+end
+
+-- Whether a normalised path is one of the recorded sources: it matches `include` and not `exclude`.
+local function accepted(self, candidate)
+  local selected
+  if type(self._include) == "function" then selected = self._include(candidate)
+  else selected = candidate:find(self._include) ~= nil end
+  return selected and not (self._exclude and candidate:find(self._exclude))
 end
 
 -- The recorded path of a chunk source ("@file"), or false when it is not recorded.
@@ -201,10 +210,7 @@ local function decide(self, source)
   local path = false
   if source:sub(1, 1) == "@" then
     local candidate = normalise(source:sub(2))
-    local selected
-    if type(self._include) == "function" then selected = self._include(candidate)
-    else selected = candidate:find(self._include) ~= nil end
-    if selected and not (self._exclude and candidate:find(self._exclude)) then path = candidate end
+    if accepted(self, candidate) then path = candidate end
   end
   self._decided[source] = path
   return path
@@ -341,16 +347,20 @@ end
 ---@return hecate.test.CoverageReport report
 function LineCoverage:report()
   local files, total, covered = {}, 0, 0
-  local paths = {}
-  for path in pairs(self._hits) do paths[#paths + 1] = path end
+  local paths, listed = {}, {}
+  for path in pairs(self._hits) do paths[#paths + 1], listed[path] = path, true end
+  for path in pairs(self._known) do
+    if not listed[path] then paths[#paths + 1] = path end
+  end
   table.sort(paths)
   for _, path in ipairs(paths) do
     -- a path with a control character (a newline would forge a record of the LCOV file) is not reported
     local text = not path:find("%c") and read(path) or nil
     if text then
       local lines, count, ran = {}, 0, 0
+      local recorded = self._hits[path] or {}
       for line in pairs(executable_lines(text)) do
-        local hits = self._hits[path][line] or 0
+        local hits = recorded[line] or 0
         lines[line] = hits
         count = count + 1
         if hits > 0 then ran = ran + 1 end
@@ -373,6 +383,61 @@ function LineCoverage:percent(pattern)
   end
   if total == 0 then return nil end
   return covered * 100 / total
+end
+
+--- Makes known sources that may never have run, so that the report lists them with no line covered: without this, a file
+--- that no test loaded would not be in the figures at all. A path that is not one of the recorded sources (`include`,
+--- `exclude`) is left out.
+---@param paths string[]
+function LineCoverage:add_sources(paths)
+  for _, path in ipairs(paths) do
+    local candidate = normalise(path)
+    if accepted(self, candidate) then self._known[candidate] = true end
+  end
+end
+
+--- A minimum of coverage: of all the recorded sources, or of those whose path matches a Lua pattern.
+---@class hecate.test.CoverageThreshold
+---@field pattern? string  Lua pattern on the path (default: every recorded source)
+---@field percent number  0 to 100
+
+--- The thresholds that the figures do not meet, as one sentence each (an empty list when all are met). A pattern that
+--- matches no recorded source is a problem too: a misspelt pattern must not pass.
+---@param thresholds hecate.test.CoverageThreshold[]
+---@return string[] problems
+function LineCoverage:check(thresholds)
+  local problems = {}
+  local report = self:report()
+  for _, threshold in ipairs(thresholds) do
+    local value
+    if threshold.pattern then
+      value = self:percent(threshold.pattern)
+      if value == nil then
+        problems[#problems + 1] = ("no recorded source matches '%s' (minimum %s%%)"):format(threshold.pattern, tostring(threshold.percent))
+      end
+    else
+      value = report.percent
+    end
+    if value ~= nil and value < threshold.percent then
+      problems[#problems + 1] = ("line coverage of %s is %.1f%%, under the minimum of %s%%"):format(
+        threshold.pattern and ("'" .. threshold.pattern .. "'") or "all recorded sources", value, tostring(threshold.percent))
+    end
+  end
+  return problems
+end
+
+--- Reads a threshold from text: `90`, `92.5`, or `<lua pattern>=<percent>` (the percent follows the last `=`).
+---@param text string
+---@return hecate.test.CoverageThreshold? threshold
+---@return string? reason
+function LineCoverage.parse_threshold(text)
+  local pattern, number = text:match("^(.+)=([^=]*)$")
+  if not pattern then number = text end
+  local percent = tonumber(number)
+  if percent == nil or percent < 0 or percent > 100 or number:find("[^%d%.]") then
+    return nil, ("'%s' is not a threshold: a percentage from 0 to 100, optionally after a pattern and `=` (`packages/core/src/=90`)"):format(text)
+  end
+  return { pattern = pattern, percent = percent }
 end
 
 --- The report as LCOV (`SF`, `DA`, `LF`, `LH`, `end_of_record`), the format `genhtml` and most services read.

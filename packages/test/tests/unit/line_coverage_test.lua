@@ -237,4 +237,75 @@ function T:test_a_source_whose_path_holds_a_control_character_is_left_out_of_the
   self:assert_nil((coverage:lcov():find("SF:forged", 1, true)))
 end
 
+-- Sources that no test loaded count as not covered (a gate that ignored them would say 100 % of nothing).
+function T:test_a_source_that_never_ran_is_reported_with_no_line_covered()
+  local coverage = hecate_test.LineCoverage({ include = INCLUDE })
+  coverage:start()
+  dofile(fixtures .. "/sample.lua").pick(1)
+  coverage:stop()
+  local before = coverage:report()
+  coverage:add_sources({ fixtures .. "/unloaded.lua", fixtures .. "/sample.lua" })
+  local after = coverage:report()
+  self:assert_equal(#before.files + 1, #after.files)
+  local unloaded
+  for _, file in ipairs(after.files) do if file.path:find("unloaded.lua", 1, true) then unloaded = file end end
+  self:assert_not_nil(unloaded)
+  self:assert_equal(0, unloaded.covered)
+  self:assert_true(unloaded.total > 0)
+  self:assert_true(after.percent < before.percent, "the figure falls")
+  self:assert_match("SF:[^\n]*unloaded%.lua\n", coverage:lcov())
+  self:assert_match("DA:3,0\n", coverage:lcov())
+end
+
+function T:test_sources_outside_the_included_ones_are_not_added()
+  local coverage = hecate_test.LineCoverage({ include = "no/such/place/" })
+  coverage:add_sources({ fixtures .. "/unloaded.lua" })
+  self:assert_equal(0, #coverage:report().files)
+end
+
+function T:test_a_threshold_that_is_missed_is_reported_and_one_that_is_met_is_not()
+  local coverage = hecate_test.LineCoverage({ include = INCLUDE })
+  coverage:start()
+  dofile(fixtures .. "/sample.lua").pick(1)
+  coverage:stop()
+  coverage:add_sources({ fixtures .. "/unloaded.lua" })
+  self:assert_equal({}, coverage:check({ { percent = 1 } }))
+  local problems = coverage:check({ { percent = 99 }, { pattern = "unloaded", percent = 10 }, { pattern = "sample", percent = 10 } })
+  self:assert_equal(2, #problems)
+  self:assert_match("all recorded sources", problems[1])
+  self:assert_match("under the minimum of 99%%", problems[1])
+  self:assert_match("'unloaded'", problems[2])
+  self:assert_match("0.0%%", problems[2])
+end
+
+function T:test_a_threshold_on_a_pattern_that_matches_no_source_is_a_problem()
+  local coverage = hecate_test.LineCoverage({ include = INCLUDE })
+  coverage:add_sources({ fixtures .. "/unloaded.lua" })
+  local problems = coverage:check({ { pattern = "nothing/like/this", percent = 50 } })
+  self:assert_equal(1, #problems)
+  self:assert_match("no recorded source matches 'nothing/like/this'", problems[1])
+end
+
+function T:test_thresholds_are_read_from_text()
+  local parse = hecate_test.LineCoverage.parse_threshold
+  self:assert_equal({ percent = 90 }, parse("90"))
+  self:assert_equal({ percent = 92.5 }, parse("92.5"))
+  self:assert_equal({ pattern = "packages/core/src/", percent = 90 }, parse("packages/core/src/=90"))
+  self:assert_equal({ pattern = "a=b", percent = 80 }, parse("a=b=80"))
+  for _, bad in ipairs({ "", "abc", "=90", "50=", "101", "-1", "x=200", "90%" }) do
+    local value, reason = parse(bad)
+    self:assert_nil(value, bad)
+    self:assert_not_nil(reason, bad)
+  end
+end
+
+function T:test_the_sources_of_a_directory_are_listed_for_the_report()
+  local listed = reactor.run(function() return require("hecate.test.discovery").sources(fixtures) end)
+  local names = {}
+  for index, path in ipairs(listed) do names[index] = path:match("[^/]+$") end
+  self:assert_equal({ "regions.lua", "sample.lua", "unloaded.lua" }, names)
+  self:assert_error(function() reactor.run(function() return require("hecate.test.discovery").sources(fixtures .. "/missing") end) end,
+    { class = core.ArgumentError })
+end
+
 return core.finalise(T)

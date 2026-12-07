@@ -34,18 +34,19 @@ function M.display_path(path, separator)
   return path
 end
 
---- Returns the paths of the files named `*_test.lua` under `directory`, recursively, sorted.
---- Raises `hecate.core.ArgumentError` when `directory` cannot be read (missing, not a directory, no permission).
+--- The paths of the files under `directory` whose name matches `suffix` (a Lua pattern on the name), recursively, sorted.
 ---@async
 ---@param directory string
+---@param suffix string
+---@param caller string  the name used in the error message
 ---@return string[] paths
-function M.discover(directory)
+local function list_files(directory, suffix, caller)
   local found = {}
   local root = M.display_path(directory):gsub("/+$", "")
   -- the root must be readable: a mistyped path is an error, not a run without tests
   local ok, entries = pcall(fs.list, root)
   if not ok then
-    error(core.ArgumentError("test.discover: the directory cannot be read", { context = { path = root, cause = entries } }), 2)
+    error(core.ArgumentError(caller .. ": the directory cannot be read", { context = { path = root, cause = entries } }), 3)
   end
   local function walk(dir, listed)
     for _, entry in ipairs(listed) do
@@ -53,12 +54,30 @@ function M.discover(directory)
       if entry.type == "directory" then
         local readable, children = pcall(fs.list, path) -- a subdirectory that cannot be read is skipped
         if readable then walk(path, children) end
-      elseif entry.name:find("_test%.lua$") then found[#found + 1] = path end
+      elseif entry.name:find(suffix) then found[#found + 1] = path end
     end
   end
   walk(root, entries)
   table.sort(found)
   return found
+end
+
+--- Returns the paths of the files named `*_test.lua` under `directory`, recursively, sorted.
+--- Raises `hecate.core.ArgumentError` when `directory` cannot be read (missing, not a directory, no permission).
+---@async
+---@param directory string
+---@return string[] paths
+function M.discover(directory)
+  return list_files(directory, "_test%.lua$", "test.discover")
+end
+
+--- Returns the paths of the Lua files (`*.lua`) under `directory`, recursively, sorted: the sources of a project, for the
+--- coverage report (`LineCoverage:add_sources`). Raises `hecate.core.ArgumentError` when `directory` cannot be read.
+---@async
+---@param directory string
+---@return string[] paths
+function M.sources(directory)
+  return list_files(directory, "%.lua$", "test.sources")
 end
 
 --- Loads a test file and returns the case it returns.

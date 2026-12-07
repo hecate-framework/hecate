@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): `LineCoverage:add_sources` (sources that no test loaded count as not covered), `LineCoverage:check` and `LineCoverage.parse_threshold` (minimum coverage overall or by path pattern, `packages/core/src/=90`), and `discovery.sources`
 - feat(test): reporters chosen by name (`test.build_reporter`: `console`, `tap`, `junit`, `json`, each with an optional `:<file>`), `test.MultiReporter`, and the console option `announce` that names each file (or test) when it starts
 - feat(test): `run_parallel` takes `timeout` and `leaks` and applies them in every worker; a bad value is refused before any worker starts
 - fix(json): the native encoder no longer crashes the process (use of freed memory in the binding library) when it returns an error of its own after being first used inside a coroutine that was then collected: `hecate.json` loads the encoder on a thread it keeps (OQ-162, found on macOS CI, reproduced on Linux); OQ-163 records the same exposure of the TLS and documentation native modules
