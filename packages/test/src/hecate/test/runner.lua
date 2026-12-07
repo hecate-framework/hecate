@@ -204,12 +204,17 @@ end
 local clock_kind = "real" -- set by `Runner:run` for the case being run
 local timeout_seconds -- idem: the limit of one test, or nil
 local check_leaks = false -- idem: whether a test must leave the libuv handles it found
+local synchronous = false -- idem: whether the case runs outside a reactor (case field `synchronous`)
 
 --- Runs `fn` in a reactor of its own, inside its own scope; `fn(scope)` returns an outcome (or
 --- nothing). Returns the outcome with the failure of the reactor, or a leak, folded in.
----@param fn fun(scope: hecate.reactor.Scope): table?
+---@param fn fun(scope?: hecate.reactor.Scope): table?
 ---@return table outcome
 local function in_reactor(fn)
+  if synchronous then
+    -- no reactor: the test runs where the runner is, so it may run a reactor or a runner itself
+    return fn(nil) or { status = "passed" }
+  end
   local rt = Reactor({ clock = clock_kind })
   local outcome, leaked
   local ok, err = xpcall(rt.run, capture, rt, function()
@@ -279,7 +284,7 @@ local function run_test(class, case_instance, name, arguments)
   local limit = timeout_seconds
   local handles_before = check_leaks and Reactor.open_handles() or nil
   local outcome = in_reactor(function()
-    if not limit then return body() end
+    if not limit or synchronous then return body() end
     local ok, result = xpcall(reactor.deadline, capture, limit, body)
     -- the body contains the cancellation that the deadline caused, so it may return normally with it
     local expired = ok and result.cancelled or not ok and core.is_instance_of(result.error, core.DeadlineExceededError)
@@ -310,6 +315,10 @@ function Runner:plan(cases)
       error(core.ArgumentError("test.Runner: expects test cases created with test.Case, got " .. tostring(class)), 2)
     end
     core.finalise(class)
+    if class.synchronous ~= nil and type(class.synchronous) ~= "boolean" then
+      error(core.ArgumentError(("test.Runner: the field synchronous of %s must be a boolean, got %s"):format(
+        core.name(class), type(class.synchronous))), 2)
+    end
     -- a suite is a test script: the file a case was loaded from, else the name of the case
     local suite = discovery.origin(class) or core.name(class)
     local wanted = self._cases == nil or any_of({ [core.name(class)] = true }, self._cases)
@@ -402,6 +411,7 @@ local function run_tests(self, cases)
       while end_of_case + 1 <= last and tests[end_of_case + 1].case == class do end_of_case = end_of_case + 1 end
       local case_instance = core.allocate(class)
       clock_kind = class.clock or self._clock
+      synchronous = class.synchronous == true
       timeout_seconds, check_leaks = self._timeout, self._leaks
       local setup_failure = run_hook(case_instance, "set_up_case", "set_up_case")
       for i = index, end_of_case do

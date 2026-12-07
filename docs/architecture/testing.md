@@ -50,6 +50,7 @@ return RouterTest
 | HTTP client | in-process client hitting the kernel without sockets (`test.Client`); a real-socket mode is not built: `Application:serve` with `hecate.http.Client` does it |
 | Contract conformance | in test mode, every response is validated against its declared schema; a report lists routes never exercised |
 | Fixtures | container overrides (`test.boot`); database fixtures with transactional rollback per test, delivered by the `sql` item |
+| Synchronous cases | the case field `synchronous = true` runs the tests of the case outside a reactor (for tests of the runner, reporters and reactor, which start reactors themselves) |
 | Fakes | fake clock for `reactor` (the runner option and case field `clock`, `"virtual"`: virtual time for deadlines and sleeps) |
 | Reporters | console, TAP 14, JUnit XML, JSON |
 | Coverage | line coverage via debug hooks, LCOV output (`test.LineCoverage`, runner option `coverage`, `run_parallel` option `coverage`; the bootstrap harness implements the same until the migration: task `coverage`, `HECATE_TEST_COVERAGE`; thresholds of 90 % for `core`, `reactor`, `router` and `schema`, run nightly) |

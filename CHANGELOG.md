@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): case field `synchronous`: the tests and hooks of the case run outside a reactor, so a test of the runner or a reporter may start one itself (the migration of those files)
 - feat(test): `hecate.test.examples`, the runner of the `-- Prints:` blocks of code examples (`run`, `compare`, `check`), ported from the bootstrap harness
 - feat(test): `hecate.test.main` records line coverage into the directory named by `HECATE_TEST_COVERAGE` (`<file>.hits` files, the format of the `coverage` task)
 - feat(test): runner option `leaks`: a test that leaves a libuv handle open fails; `hecate.test.main` turns it on with `HECATE_TEST_LEAKS`

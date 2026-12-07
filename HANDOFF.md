@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-07T02:11:34Z
-- last_update: 2026-12-07T00:41:34Z
+- lock_until: 2026-12-07T02:22:41Z
+- last_update: 2026-12-07T00:52:41Z
 
 ## Done
+
+- Step 7: case field `synchronous` (tests run outside a reactor, no timeout or coroutine-leak check there), tests first in `runner_test.lua`, README, testing.md, changelog.
 
 - Step 6: `hecate.test.main` writes line hits into `HECATE_TEST_COVERAGE` (`<file>.hits`, same format as the harness), tests first. Still to do for coverage: task `coverage` must call the entry point (thresholds stay in `tools/lib/coverage.lua`, no package require).
 
@@ -23,9 +25,8 @@
 
 ## Next steps
 
-1. Tests first, then the no-reactor case field; then repoint the examples tests to `hecate.test.examples`; finally switch tasks `test`, `coverage`, `leaks` to it.
-2. Step 2: case field that runs a case's tests outside a reactor.
-3. Then items (2) to (5) of the roadmap item, package by package in layer order.
+1. Repoint the examples tests to `hecate.test.examples`; finally switch tasks `test`, `coverage`, `leaks` to it.
+2. Then items (2) to (5) of the roadmap item, package by package in layer order.
 
 ## Decisions taken (and where they are recorded)
 

@@ -420,6 +420,39 @@ function T:test_a_runner_inside_a_test_leaves_the_outer_counter_and_clock_alone(
   self:assert_equal(1, summary.results[2].assertions)
 end
 
+-- A case with `synchronous = true` runs its tests (and hooks) outside a reactor, so a test may run a Runner itself.
+function T:test_a_synchronous_case_runs_outside_a_reactor_so_it_can_run_a_runner()
+  local Outer = hecate_test.Case("Outer")
+  Outer.synchronous = true
+  local order = {}
+  function Outer:set_up_case() order[#order + 1] = "set_up_case" end
+  function Outer:test_a_nested()
+    local Inner = hecate_test.Case("Inner")
+    function Inner:test_y() self:assert_true(true) end
+    local inner = hecate_test.Runner():run({ Inner })
+    self:assert_equal("passed", inner.results[1].status)
+    self:assert_equal(1, inner.results[1].assertions)
+    self:assert_true(true)
+  end
+  function Outer:test_b_failure_is_still_reported() self:assert_equal(1, 2) end
+  function Outer:test_c_error_is_still_reported() error("kaput", 0) end
+  local summary = run({ Outer })
+  self:assert_equal("passed", summary.results[1].status)
+  self:assert_equal(3, summary.results[1].assertions)
+  self:assert_equal("failed", summary.results[2].status)
+  self:assert_equal("errored", summary.results[3].status)
+  self:assert_equal("kaput", summary.results[3].message)
+  self:assert_equal("set_up_case", order[1])
+end
+
+function T:test_the_synchronous_field_must_be_a_boolean()
+  local C = hecate_test.Case("C")
+  local fields = C --[[@as table]]
+  fields.synchronous = "yes"
+  function C:test_x() end
+  self:assert_error(function() run({ C }) end, { class = core.ArgumentError })
+end
+
 function T:test_a_run_without_tests_is_marked_empty()
   self:assert_true(run({}).empty)
   local C = hecate_test.Case("C")
