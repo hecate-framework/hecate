@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid declarations on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local kernel = require("hecate.kernel")
@@ -106,4 +106,4 @@ function T:test_the_schema_check_names_the_type_it_got()
   kernel.routes("m"):get("/x", { name = "get_x", action = action, parameters = { query = { limit = ok } } })
 end
 
-return T
+return require("hecate.core").finalise(T)

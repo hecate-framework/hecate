@@ -2,13 +2,14 @@
 -- platform: connections spread over the workers, a worker that exits is restarted, a crash loop stops the
 -- supervisor, `stop` ends every worker, a worker that ignores `stop` is killed, cancelling `run` leaves no worker.
 -- Where workers cannot be started (no spawn or no handle passing) the tests that need them are skipped.
-local test = require("harness.test")
+local test = require("hecate.test")
 local uv = require("luv")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local kernel = require("hecate.kernel")
 local T = test.Case("SupervisorTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 local workers = dofile(here .. "/helpers/workers.lua")
@@ -388,4 +389,4 @@ function T:test_this_process_has_no_worker_role()
   self:assert_nil(kernel.supervisor.worker_role())
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests index violations they just asserted exist
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
@@ -118,4 +118,4 @@ function T:test_null_accepts_only_json_null()
   self:assert_equal("null", schema.null():to_json_schema().type)
 end
 
-return T
+return require("hecate.core").finalise(T)

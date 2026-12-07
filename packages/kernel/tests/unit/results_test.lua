@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -245,4 +245,4 @@ function T:test_validation_message_never_carries_the_value()
   self:assert_nil(string.find(tostring(err), "12345", 1, true))
 end
 
-return T
+return require("hecate.core").finalise(T)

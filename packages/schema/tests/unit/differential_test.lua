@@ -13,7 +13,7 @@
 --   point 11, documented in `emit_test.lua`); the generator only produces floats with a fractional part;
 -- - fractional `multiple_of`: refused at declaration (OQ-87), so the generator only declares whole divisors;
 -- - invalid UTF-8: Lua checks it only where a length is declared, the checker everywhere; the generator writes valid UTF-8.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaDifferentialTest")
@@ -317,4 +317,4 @@ function T:test_format_is_enforced_by_lua_and_only_an_annotation_when_emitted()
   self:assert_true(conforms(emitted, "123e4567-e89b-12d3-a456-426614174000"))
 end
 
-return T
+return require("hecate.core").finalise(T)

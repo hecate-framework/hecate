@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field, invisible, assign-type-mismatch
 -- Fix pass B of the review of the `schema` item: stable violation codes (S5), the `members` method (S6), actionable
 -- declaration and refusal messages (S12, x1), the type messages that name the received type, and `Representable` (x3).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -198,4 +198,4 @@ function T:test_of_refuses_a_class_with_a_schema_function_that_does_not_declare_
   self:assert_true(contains(failure, "schema"), failure)
 end
 
-return T
+return require("hecate.core").finalise(T)

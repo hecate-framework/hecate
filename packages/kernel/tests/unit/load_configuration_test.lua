@@ -1,6 +1,6 @@
 ---@diagnostic disable: missing-fields
 -- `kernel.load_configuration` reads the environment through `reactor.getenv` (OQ-124): UTF-8 on Windows.
-local test = require("harness.test")
+local test = require("hecate.test")
 local kernel = require("hecate.kernel")
 local reactor = require("hecate.reactor")
 local schema = require("hecate.schema")
@@ -61,4 +61,4 @@ function T:test_a_non_ascii_value_arrives_as_utf8_on_windows()
   self:assert_equal(value, result:get("greeting"))
 end
 
-return T
+return require("hecate.core").finalise(T)

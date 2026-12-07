@@ -1,5 +1,5 @@
 ---@diagnostic disable: undefined-field, param-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local http = require("hecate.http")
@@ -491,4 +491,4 @@ function T:test_a_request_that_conforms_logs_nothing()
   self:assert_equal(0, #seen)
 end
 
-return T
+return require("hecate.core").finalise(T)

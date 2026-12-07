@@ -2,13 +2,14 @@
 -- accepting at once, lets a request that is being served finish within the grace period, and cancels it when the period
 -- ends. One process, real sockets on the loopback interface; the slow action waits on a channel the test controls, so no
 -- test depends on how long anything takes.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local net = require("hecate.net")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local kernel = require("hecate.kernel")
 local T = test.Case("ApplicationShutdownTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 local workers = dofile(here .. "/helpers/workers.lua")
@@ -143,4 +144,4 @@ function T:test_requests_in_flight_all_finish_within_the_grace_period()
   self:assert_false(state.cancelled)
 end
 
-return T
+return require("hecate.core").finalise(T)

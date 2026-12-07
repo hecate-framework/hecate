@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:37:37Z
-- last_update: 2026-12-07T06:37:37Z
+- lock_until: 2026-12-07T09:43:45Z
+- last_update: 2026-12-07T06:43:45Z
 
 ## Done
+
+- Step 6: tests of `schema` and `kernel` migrated (needs `build-native http` locally). Beware `sync.py`: a file that merely contains the word "synchronous" was skipped once; fixed.
 
 - Step 5: tests of `json`, `core` and `net` migrated (net: seven files `synchronous`).
 

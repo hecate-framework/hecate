@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field, param-type-mismatch, assign-type-mismatch
 -- The shipped CORS filter (OQ-136): configuration keys, preflight, credentials, refused combinations.
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local core = require("hecate.core")
 local kernel = require("hecate.kernel")
@@ -210,4 +210,4 @@ function T:test_the_filter_runs_before_the_global_filters_of_the_application()
   self:assert_nil(seen, "the preflight is answered before the other filters")
 end
 
-return T
+return require("hecate.core").finalise(T)

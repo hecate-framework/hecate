@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -213,4 +213,4 @@ function T:test_build_in_unions_and_plain_objects()
   self:assert_equal("s", text.item)
 end
 
-return T
+return require("hecate.core").finalise(T)

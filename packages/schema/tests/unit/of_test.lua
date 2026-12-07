@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaOfTest")
@@ -124,4 +124,4 @@ function T:test_module_name_form_refuses_a_non_conforming_class_and_accepts_a_co
   package.loaded["of_test.bare"], package.loaded["of_test.good"] = nil, nil
 end
 
-return T
+return require("hecate.core").finalise(T)

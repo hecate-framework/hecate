@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field, param-type-mismatch, assign-type-mismatch, invisible
 -- The logger built from the `logging.*` keys of a configuration (`hecate.kernel.logging`, configuration.md, "Logging keys").
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local config = require("hecate.config")
 local json = require("hecate.json")
@@ -8,6 +8,7 @@ local log = require("hecate.log")
 local reactor = require("hecate.reactor")
 local logging = require("hecate.kernel.logging")
 local T = test.Case("LoggingTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- A configuration of the `development` environment whose `config/default.lua` sets `logging = <source>`.
 ---@param source string  a Lua table constructor
@@ -163,4 +164,4 @@ function T:test_severities_applies_to_the_logger_named_exactly_as_the_key()
   self:assert_false(others:is_enabled("notice"))
 end
 
-return T
+return require("hecate.core").finalise(T)
