@@ -17,7 +17,7 @@ local FORMAT = 1
 ---@field version string  exact LuaRocks version, for example "0.3.1-1"
 ---@field source string  where the rock was fetched from
 ---@field sha256 string  64 lowercase hexadecimal characters
----@field checksum_of "files"|"rockspec"  what `sha256` covers: the installed files of a pure-Lua rock, the installed rockspec otherwise
+---@field checksum_of "files"|"portable_files"|"rockspec"  what `sha256` covers: the installed files of a pure-Lua rock; for a native rock the installed rockspec and its platform-independent files (`portable_files`: Lua modules and scripts, not the compiled libraries) or, when it has none, the rockspec alone
 ---@field dependencies string[]  names of the rocks it depends on, sorted
 ---@field development boolean  true when only development dependencies need it
 ---@field native boolean  true when it compiles C code, so the build differs per platform
@@ -34,6 +34,13 @@ local M = { FORMAT = FORMAT }
 
 local text = schema.string({ min_length = 1, max_length = 4096 })
 
+-- Lock text is untrusted (it comes from a repository): names, versions and sources end up in command lines, log
+-- lines and terminal output, so control characters, spaces and shell metacharacters are refused.
+local NAME_PATTERN = "^[%w][%w%._%-]*$"
+local name_text = schema.string({ min_length = 1, max_length = 214, pattern = NAME_PATTERN })
+local version_text = schema.string({ min_length = 1, max_length = 128, pattern = "^[%w][%w%._%+%-]*$" })
+local source_text = schema.string({ min_length = 1, max_length = 4096, pattern = "^[^%c%s]+$" })
+
 --- The schema of a lockfile. Every key not declared here is refused.
 ---@type hecate.schema.Schema
 M.schema = schema.object({
@@ -41,15 +48,23 @@ M.schema = schema.object({
   lua = schema.string({ min_length = 1, max_length = 32, pattern = "^%d+%.%d+[%w%.%-]*$" }),
   luarocks = schema.string({ min_length = 1, max_length = 32, pattern = "^%d+%.%d+[%w%.%-]*$" }),
   rocks = schema.map(schema.object({
-    version = text,
-    source = text,
+    version = version_text,
+    source = source_text,
     sha256 = schema.string({ min_length = 64, max_length = 64, pattern = "^%x+$" }),
-    checksum_of = schema.enumeration({ "files", "rockspec" }),
-    dependencies = schema.array(text, { unique_items = true }),
+    checksum_of = schema.enumeration({ "files", "portable_files", "rockspec" }),
+    dependencies = schema.array(name_text, { unique_items = true }),
     development = schema.boolean(),
     native = schema.boolean(),
   })),
 })
+
+--- The text with its control characters written as `\ddd`: the lock is untrusted, and a name or a value that reaches a
+--- message must not drive the terminal of whoever reads it. Line breaks that the messages add themselves are kept.
+---@param value any
+---@return string
+local function printable(value)
+  return (tostring(value):gsub("%c", function(char) return string.format("\\%03d", char:byte()) end))
+end
 
 local function fail(message, path, context)
   context = context or {}
@@ -68,13 +83,16 @@ function M.validate(value, path)
   local lines = {}
   local ok, violations = M.schema:validate(value)
   if not ok then
-    for _, violation in ipairs(violations --[[@as hecate.schema.Violation[] ]]) do lines[#lines + 1] = "  " .. tostring(violation) end
+    for _, violation in ipairs(violations --[[@as hecate.schema.Violation[] ]]) do lines[#lines + 1] = "  " .. printable(violation) end
   else
     for name, rock in pairs(value.rocks) do
-      if rock.sha256 ~= rock.sha256:lower() then lines[#lines + 1] = "  /rocks/" .. name .. "/sha256: must be lowercase hexadecimal" end
+      if type(name) ~= "string" or #name > 214 or not name:find(NAME_PATTERN) then
+        lines[#lines + 1] = "  /rocks: " .. printable(string.format("%q", tostring(name))) .. " is not a rock name"
+      end
+      if rock.sha256 ~= rock.sha256:lower() then lines[#lines + 1] = "  /rocks/" .. printable(name) .. "/sha256: must be lowercase hexadecimal" end
       for _, dependency in ipairs(rock.dependencies) do
         if value.rocks[dependency] == nil then
-          lines[#lines + 1] = "  /rocks/" .. name .. "/dependencies: '" .. dependency .. "' is not in the lockfile"
+          lines[#lines + 1] = "  /rocks/" .. printable(name) .. "/dependencies: '" .. printable(dependency) .. "' is not in the lockfile"
         end
       end
     end

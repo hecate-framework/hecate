@@ -588,19 +588,18 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       architectures) so that a binary built on a recent runner runs on older macOS; resolve the path of the executable with
       `realpath` when it was found through `PATH` (bare `argv[0]`), and match the `.lua` extension of a script argument
       case-insensitively on Windows and macOS.
-- [ ] `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of
-      pull request 231): native rocks are checked only by the digest of their rockspec; `hecate package` ships `config/`
-      whole; stricter parsing of untrusted lock and rockspec text; symlink-aware `inside_project`; `--` before script paths and
-      `git show --end-of-options`; systemd hardening options and a non-root default user; property tests for
-      `manifest_edit`, `constraint` and the lock round trip; negative cases of `constraint` and `manifest_edit`; a real
-      `git show` and a real `hecate package` end to end test; `completion_shells_test` and `runner_test` with the running
-      interpreter; end to end runs in a directory with a space and with non-ASCII characters on the three platforms; the
-      CI strictness of `cli_bundle_test` (the build must succeed in CI, never skip).
-      Two failures seen once each in CI and not explained, both passed on a re-run: the Linux libuv configure of
-      `build-cli` (`CMake Error ... WriteBasicConfigVersionFile.cmake:71 (configure_file): No such file or directory`,
-      CMake 4.5 on the runner, 2026-11-26, run 45816813525) and the Windows kernel `SupervisorTest`
-      "a worker that stops reading its message pipe" ("expected 3, got 6"); find the cause of each when it comes back
-      (keep the log) rather than retrying.
+- [x] `cli`: hardening and test gaps left by the review of the `cli` item (security, cross-platform and test reviews of
+      pull request 231): native rocks are checked by their rockspec and their Lua modules and scripts
+      (`portable_files`; the compiled libraries stay uncovered, OQ-160); `hecate package` leaves secret-looking files of
+      `config/` out; stricter parsing of untrusted lock and rockspec text; `--` before script paths and
+      `git show --end-of-options`; systemd hardening options and a warning when no user is given (no default account is
+      invented); property tests for `manifest_edit`, `constraint` and the lock round trip; negative cases of
+      `constraint` and `manifest_edit`; a real `git show` and a real `hecate package` end to end test;
+      `completion_shells_test` and `runner_test` with the running interpreter; end to end runs in a directory with a
+      space and with non-ASCII characters; the CI strictness of `cli_bundle_test`. A symlink-aware check for
+      `hecate run` through the new `fs.realpath` of `hecate.reactor` (OQ-159, resolved). The compiled libraries of
+      native rocks stay uncovered (OQ-160, accepted by the owner). Watched, not fixed: the Linux libuv configure failure of
+      `build-cli` (OQ-161).
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 

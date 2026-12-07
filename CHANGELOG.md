@@ -11,6 +11,19 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- fix(cli): untrusted lock text is checked more strictly: `hecate.lock` rock names, versions and sources, and the pins of `luarocks.lock`, refuse control characters, spaces and odd characters, and the messages that quote the lock write control characters as `\ddd`.
+- fix(cli): `hecate package` leaves secret-looking files of `config/` (`.env*`, `*.env`, `*secret*`, `*password*`, `*credential*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, SSH key names, `.netrc`, compared without case) and symbolic links out of the archive: it lists `config/` and gives `tar` the files it keeps, with no tar pattern, so nothing outside `config/` is filtered.
+- feat(cli): the unit of `hecate generate systemd` adds `RestrictSUIDSGID`, `LockPersonality`, `ProtectKernelTunables` and `ProtectControlGroups`.
+- feat(cli): `hecate generate systemd` without `--user` warns on stderr and in a comment of the unit that the service runs as root.
+- test(cli): `cli_bundle_test` no longer returns early in CI when there is no Lua to link: the build must succeed there.
+- test(cli): an end to end test of `hecate package` with the real file system and `tar`, in a directory with a space and non-ASCII characters; `runner_test` and `completion_shells_test` use the running interpreter.
+- test(cli): `hecate contract diff <ref>` is tested against a real git repository in a directory with a space.
+- fix(cli): a native rock is checked by its rockspec and its platform-independent files (Lua modules and scripts) when it has some (`checksum_of = "portable_files"` in `hecate.lock`); the compiled libraries stay uncovered. A lock written before keeps working.
+- test(cli): an end to end test runs `hecate test`, `doctor`, `contract` and `generate systemd` in a project whose directory has a space (and non-ASCII characters off Windows).
+- feat(reactor): `reactor.fs.realpath(path)` returns the canonical absolute path (symbolic links followed, `.` and `..` resolved; `IoError` with `errno` `ENOENT` when the path does not exist).
+- fix(cli): `hecate run` refuses a script that leaves the project through a symbolic link (it compares the real path of the script with the real path of the project directory).
+- fix(cli): `hecate contract diff` runs `git show --end-of-options <ref>:<file>`, and `hecate run` passes a script whose path starts with `-` as `./<path>`, so neither is read as an option.
+- test(cli): negative cases and reproducible property tests for `constraint` (order, operators, malformed and odd text) and `manifest_edit` (set and remove round trip, hostile names and constraints, text that is not a manifest).
 - feat(cli): `hecate generate workflow release`: on a pushed tag, builds the `hecate package` archives on Linux, macOS and Windows and drafts a GitHub Release holding them and their checksums (a draft for the project to complete; no rock is published)
 - feat(tools): task `gen-third-party-page` generates the page "Third-party dependencies" of the maintainer site (`website/maintainer/en/third-party-dependencies.md`) from the rockspecs, the licence pages of the Rust native modules, the `VENDORED.md` files and `THIRD_PARTY_NOTICES`, and `--check` (run by `ci.yml`) fails when the page is stale.
 - feat(website): download page of the Hecate website (`/user/download/<locale>/`, English and French): tabs for Linux, macOS and Windows, the Linux distribution choice, the file recommended for the visitor's system and the checksum of every file, built by the task `gen-download-page` from the GitHub releases (`--from-github`; `--fixture` builds a preview from fake data) with the theme of the documentation site, and a "Download" link in the top navigation

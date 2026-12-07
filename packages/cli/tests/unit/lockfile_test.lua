@@ -78,7 +78,7 @@ end
 
 function T:test_special_characters_in_strings_are_escaped()
   local lock = sample()
-  lock.rocks.luv.source = 'https://x.test/a"b\\c\n\1'
+  lock.rocks.luv.source = 'https://x.test/a"b\\c'
   local back = lockfile.parse(lockfile.serialize(lock))
   self:assert_equal(lock.rocks.luv.source, back.rocks.luv.source)
 end
@@ -111,6 +111,88 @@ function T:test_outdated_detects_what_install_frozen_must_refuse()
   local not_dev = sample()
   not_dev.rocks["hecate-test"].development = false
   self:assert_true(lockfile.outdated(not_dev, manifest)[1]:find("only needed for development", 1, true) ~= nil)
+end
+
+function T:test_untrusted_text_in_names_versions_and_sources_is_refused()
+  for _, name in ipairs({ "Bad Name", "a\nb", "../etc", "-x", "a;rm" }) do
+    local lock = sample()
+    lock.rocks[name] = rock()
+    rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+  end
+  for _, version in ipairs({ "1.0\n", "1.0 -1", "$(x)", "1.0\0" }) do
+    local lock = sample()
+    lock.rocks["hecate-core"].version = version
+    rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+  end
+  for _, source in ipairs({ "https://x/\nrm -rf", "a\0b", "https://x/\27[31m" }) do
+    local lock = sample()
+    lock.rocks["hecate-core"].source = source
+    rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+  end
+end
+
+--- A small deterministic generator (a linear congruential sequence): the same locks on every run and platform.
+local function sequence(seed)
+  local state = seed
+  return function(n) state = (state * 1103515245 + 12345) % 2147483648; return state % n + 1 end
+end
+
+function T:test_generated_locks_round_trip_and_serialise_identically()
+  local words = { "core", "kernel", "luv", "http-x", "a.b", "z_9", "A1", "lua-cjson" }
+  for seed = 1, 60 do
+    local pick = sequence(seed)
+    local lock = { format = 1, lua = "5.5." .. pick(9), luarocks = "3." .. pick(20) .. ".0", rocks = {} }
+    local names = {}
+    for index = 1, pick(6) do
+      local name = words[pick(#words)] .. "-" .. index
+      names[#names + 1] = name
+      local dependencies = {}
+      for earlier = 1, index - 1 do
+        if pick(2) == 1 then dependencies[#dependencies + 1] = names[earlier] end
+      end
+      lock.rocks[name] = rock({ version = pick(9) .. "." .. pick(9) .. "-" .. pick(3), dependencies = dependencies,
+        development = pick(2) == 1, native = pick(2) == 1, checksum_of = pick(2) == 1 and "files" or "rockspec",
+        sha256 = string.rep(("0123456789abcdef"):sub(pick(16), pick(16)) == "" and "a" or "b", 64) })
+    end
+    local text = lockfile.serialize(lock)
+    local back = lockfile.parse(text)
+    self:assert_equal(text, lockfile.serialize(back), "seed " .. seed)
+    for name, value in pairs(lock.rocks) do
+      self:assert_equal(value.version, back.rocks[name].version, "seed " .. seed)
+      self:assert_equal(#value.dependencies, #back.rocks[name].dependencies, "seed " .. seed)
+    end
+  end
+end
+
+function T:test_the_portable_files_checksum_is_accepted_and_an_unknown_kind_is_not()
+  local lock = sample()
+  lock.rocks.luv.checksum_of = "portable_files"
+  self:assert_equal("portable_files", lockfile.parse(lockfile.serialize(lock)).rocks.luv.checksum_of)
+  lock.rocks.luv.checksum_of = "everything"
+  rejects(self, function() lockfile.validate(lock) end, "invalid lockfile")
+end
+
+function T:test_a_control_character_of_the_lock_never_reaches_the_message()
+  local function message_of(lock)
+    local err = self:assert_error(function() lockfile.validate(lock) end)
+    return tostring((err --[[@as hecate.core.Error]].message))
+  end
+  local by_key = sample()
+  by_key.rocks["a\27[31mX"] = rock()
+  local by_dependency = sample()
+  by_dependency.rocks["hecate-core"].dependencies = { "b\27[2J" }
+  local by_missing = sample()
+  by_missing.rocks["hecate-core"].dependencies = { "ghost\27]0;x\7" }
+  -- The key is part of the pointer of another violation of the same rock: `/rocks/<key>/version`.
+  local key_in_pointer = sample()
+  key_in_pointer.rocks["a\27[31mX"] = rock({ version = "bad version" })
+  local dependency_of_odd_key = sample()
+  dependency_of_odd_key.rocks["hecate-core"].dependencies = { "b\27[2J", "b\27[2J" }
+  for _, lock in ipairs({ by_key, by_dependency, by_missing, key_in_pointer, dependency_of_odd_key }) do
+    local message = message_of(lock)
+    local flat = message:gsub("\n", " ")
+    self:assert_nil(flat:find("%c"), "a control character in: " .. flat:gsub("%c", "?"))
+  end
 end
 
 return T

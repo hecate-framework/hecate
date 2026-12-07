@@ -15,6 +15,7 @@ local MANIFEST = "hecate.project.lua"
 ---@class hecate.cli.RunDependencies
 ---@field read fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
 ---@field exists fun(path: string): boolean
+---@field realpath? fun(path: string): string?  the canonical path (symbolic links followed), nil when the path does not exist; without it the check stays textual
 ---@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
 ---@field reactor table  the reactor: `scope`, `select`, `sleep`, `deadline`, `spawn`, `watch_signals`
 ---@field interpreter string
@@ -42,6 +43,21 @@ function command.inside_project(path)
     if segment == ".." then return false end
   end
   return true
+end
+
+--- Whether a relative path, once the symbolic links on its way are followed, still ends inside the project: the real path
+--- of the file against the real path of the project directory (which may itself be reached through a link). The text
+--- check `inside_project` comes first; this one catches a link inside the project that points outside it. A path that
+--- does not exist has nothing to follow (`realpath` returns nil): the caller reports it as missing.
+---@param project string  the project directory
+---@param path string  relative to the project
+---@param realpath fun(path: string): string?  the canonical path, nil when it does not exist
+---@return boolean inside
+function command.resolves_inside_project(project, path, realpath)
+  local root, target = realpath(project), realpath(project .. "/" .. path)
+  if root == nil or target == nil then return true end
+  root, target = root:gsub("\\", "/"):gsub("/+$", ""), target:gsub("\\", "/")
+  return target == root or target:sub(1, #root + 1) == root .. "/"
 end
 
 --- The file that `target` stands for: the script of that name in the manifest, else `target` itself when it is a `.lua`
@@ -94,11 +110,15 @@ function command.execute(context, dependencies)
     if not command.inside_project(script) then
       error(core.ConfigurationError({ message = "'" .. script .. "' leaves the project: a script is a relative path inside the project directory" }), 0)
     end
+    if dependencies.realpath and not command.resolves_inside_project(project, script, dependencies.realpath) then
+      error(core.ConfigurationError({ message = "'" .. script .. "' leaves the project through a symbolic link: a script is a file inside the project directory" }), 0)
+    end
     if not dependencies.exists(project .. "/" .. script) then
       error(core.ConfigurationError({ message = script .. " not found in the project" }), 0)
     end
 
-    local arguments = { script }
+    -- A script whose name starts with `-` would be read as an option of the interpreter.
+    local arguments = { script:sub(1, 1) == "-" and ("./" .. script) or script }
     for index = 2, #positionals do arguments[#arguments + 1] = positionals[index] end
     local names = { "sigint", "sigterm" }
     local signals = reactor.watch_signals(table.unpack(names))
@@ -127,6 +147,14 @@ function command.run(context)
       return reactor.fs.read_file(path)
     end,
     exists = function(path) return reactor.fs.stat(path) ~= nil end,
+    realpath = function(path)
+      local found, value = pcall(reactor.fs.realpath, path)
+      if found then return value end
+      -- Only a path that is not there has nothing to follow; any other failure (no permission, a loop of links) stops the run.
+      local errno = core.is_instance_of(value, reactor.IoError) and (value --[[@as hecate.core.Error]]).context.errno or nil
+      if errno == "ENOENT" or errno == "ENOTDIR" then return nil end
+      error(value, 0)
+    end,
     run = function(task) return reactor.run(task) end,
     reactor = reactor,
     interpreter = context.runtime.lua_interpreter or "lua",
