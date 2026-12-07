@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local contract = require("hecate.cli.commands.contract")
 local T = test.Case("CliContractCommandTest")
@@ -261,4 +261,4 @@ function T:test_the_executable_exports_the_contract_in_interpreter_mode()
   self:assert_equal(contract.CHILD_PROGRAM, calls[1].args[3])
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local luarocks = require("hecate.cli.luarocks")
 local T = test.Case("CliLuaRocksTest")
@@ -207,4 +207,4 @@ function T:test_the_executable_runs_luarocks_with_itself_as_the_lua_interpreter(
   self:assert_equal("--luarocks LUA=/bin/hecate --tree lua_modules list", table.concat(calls[1].args, " "))
 end
 
-return T
+return require("hecate.core").finalise(T)

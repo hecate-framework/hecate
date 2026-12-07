@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local resolution = require("hecate.cli.resolution")
 local lockfile = require("hecate.cli.lockfile")
@@ -215,4 +215,4 @@ function T:test_the_real_digest_is_the_default()
   self:assert_true(lock.rocks.luv.sha256:match("^%x+$") ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:46:28Z
-- last_update: 2026-12-07T06:46:28Z
+- lock_until: 2026-12-07T09:46:53Z
+- last_update: 2026-12-07T06:46:53Z
 
 ## Done
+
+- Step 9: tests of `cli` migrated (6 files `synchronous`). `digest_test` and `resolution_test` (3 tests) need the `digest` rock, not installable in this cloud session (github.com/osch/lua-digest blocked): same failure before the migration, verified only by CI.
 
 - Step 8: tests of `http` migrated (14 files `synchronous`).
 

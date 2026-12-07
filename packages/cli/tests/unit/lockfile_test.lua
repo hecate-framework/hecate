@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local lockfile = require("hecate.cli.lockfile")
 local T = test.Case("CliLockfileTest")
@@ -113,4 +113,4 @@ function T:test_outdated_detects_what_install_frozen_must_refuse()
   self:assert_true(lockfile.outdated(not_dev, manifest)[1]:find("only needed for development", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

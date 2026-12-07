@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local new = require("hecate.cli.commands.new")
 local manifest = require("hecate.cli.manifest")
@@ -120,4 +120,4 @@ function T:test_json_output()
   self:assert_equal("json:app", out)
 end
 
-return T
+return require("hecate.core").finalise(T)

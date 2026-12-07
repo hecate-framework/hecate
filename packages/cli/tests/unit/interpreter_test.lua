@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local interpreter = require("hecate.cli.internal.interpreter")
 local T = test.Case("CliInterpreterTest")
 
@@ -15,4 +15,4 @@ function T:test_the_arguments_given_are_not_modified()
   self:assert_equal(1, #args)
 end
 
-return T
+return require("hecate.core").finalise(T)

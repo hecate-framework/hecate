@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local systemd = require("hecate.cli.commands.generate_systemd")
 local T = test.Case("CliGenerateSystemdTest")
@@ -137,4 +137,4 @@ function T:test_a_project_is_required()
   self:assert_true(err:find("hecate.project.lua", 1, true) ~= nil, err)
 end
 
-return T
+return require("hecate.core").finalise(T)

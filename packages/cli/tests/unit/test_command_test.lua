@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local test_command = require("hecate.cli.commands.tests")
 local T = test.Case("CliTestCommandTest")
@@ -152,4 +152,4 @@ function T:test_jobs_is_a_whole_number_of_at_least_one_and_a_failure_is_exit_1()
   self:assert_equal(1, code)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 ---@diagnostic disable-next-line: different-requires
 local digest = require("hecate.cli.digest")
 local T = test.Case("CliDigestTest")
@@ -52,4 +52,4 @@ function T:test_no_installed_backend_gives_an_actionable_error()
   self:assert_true(tostring(err):find("luarocks install digest", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

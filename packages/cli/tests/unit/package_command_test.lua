@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local package_command = require("hecate.cli.commands.package")
 local T = test.Case("CliPackageCommandTest")
@@ -106,4 +106,4 @@ function T:test_a_failing_tar_is_reported_and_release_is_removed_anyway()
   self:assert_equal("/work/shop/RELEASE", removed[1])
 end
 
-return T
+return require("hecate.core").finalise(T)

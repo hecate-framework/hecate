@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local install = require("hecate.cli.commands.install")
 local luarocks = require("hecate.cli.luarocks")
@@ -98,4 +98,4 @@ function T:test_the_directories_to_create_for_a_path()
   self:assert_equal("a a/b", chain("a/b/c"))
 end
 
-return T
+return require("hecate.core").finalise(T)

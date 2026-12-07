@@ -1,7 +1,8 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local runner = require("hecate.cli.runner")
 local T = test.Case("CliRunnerTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local LUA = "lua"
 
@@ -19,4 +20,4 @@ function T:test_reports_the_exit_status()
   self:assert_equal(3, result.code)
 end
 
-return T
+return require("hecate.core").finalise(T)

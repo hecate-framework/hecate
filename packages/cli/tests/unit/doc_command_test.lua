@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local doc_command = require("hecate.cli.commands.doc")
 local T = test.Case("CliDocCommandTest")
@@ -81,4 +81,4 @@ function T:test_the_module_of_the_project_goes_to_the_generator_for_the_configur
   self:assert_equal("my_api", other.module)
 end
 
-return T
+return require("hecate.core").finalise(T)
