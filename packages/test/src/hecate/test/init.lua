@@ -18,6 +18,7 @@ local generate = require("hecate.test.generate")
 ---@field TapReporter hecate.test.TapReporter  TAP 14 reporter
 ---@field JUnitReporter hecate.test.JUnitReporter  JUnit XML reporter, for continuous-integration servers
 ---@field JsonLinesReporter hecate.test.JsonLinesReporter  event stream, one JSON object per line, for IDE adapters
+---@field MultiReporter hecate.test.MultiReporter  gives every event to several reporters
 ---@field Client hecate.test.Client  in-process HTTP client: serves requests to an application's action without a socket
 ---@field RouteCoverage hecate.test.RouteCoverage  the routes of an application that the requests of a test reached (the third result of `boot`)
 ---@field LineCoverage hecate.test.LineCoverage  records and reports the lines of the sources that ran (LCOV)
@@ -27,6 +28,7 @@ local generate = require("hecate.test.generate")
 ---@field of_type fun(name: string): fun(value: any): boolean  a shape predicate: true for a value of that Lua type
 ---@field discover fun(directory: string): string[]  the `*_test.lua` files under a directory (async; raises for an unreadable directory)
 ---@field load fun(path: string): hecate.test.Case  loads the case a test file returns
+---@field build_reporter fun(specs?: string[], options?: hecate.test.SelectOptions): hecate.test.Reporter, fun()  reporters chosen by name (`console`, `tap`, `junit`, `json`, each with an optional `:<file>`) and the function that closes their files
 ---@field parse_arguments fun(args: string[]): hecate.test.ParsedArguments  command-line arguments to runner options and paths
 ---@field run_parallel fun(paths: string[], options?: hecate.test.ParallelOptions): hecate.test.Summary  runs files in worker processes (async)
 ---@field boot fun(options?: hecate.kernel.ApplicationOptions, overrides?: hecate.test.Override[]): hecate.test.Client, hecate.kernel.Application, hecate.test.RouteCoverage  boots an application for a test
@@ -42,6 +44,7 @@ local test = {
   TapReporter = require("hecate.test.reporters.tap"),
   JUnitReporter = require("hecate.test.reporters.junit"),
   JsonLinesReporter = require("hecate.test.reporters.json_lines"),
+  MultiReporter = require("hecate.test.reporters.multi"),
   Client = require("hecate.test.client"),
   RouteCoverage = require("hecate.test.coverage"),
   LineCoverage = require("hecate.test.line_coverage"),
@@ -51,6 +54,7 @@ local test = {
   of_type = assertions.of_type,
   discover = discovery.discover,
   load = discovery.load,
+  build_reporter = require("hecate.test.reporters.select").build,
   parse_arguments = require("hecate.test.selection").parse,
   run_parallel = require("hecate.test.parallel").run,
   boot = require("hecate.test.fixture").boot,

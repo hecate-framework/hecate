@@ -5,10 +5,10 @@ local T = hecate_test.Case("ExportsTest")
 
 local CLASSES = {
   "AssertionFailure", "Client", "ConsoleReporter", "Generator", "JUnitReporter", "JsonLinesReporter", "LineCoverage",
-  "LoadError", "RouteCoverage", "Runner",
+  "LoadError", "MultiReporter", "RouteCoverage", "Runner",
 }
 local FUNCTIONS = {
-  "Case", "boot", "check_property", "discover", "generate", "generate_invalid", "is_case", "load", "of_type",
+  "Case", "boot", "build_reporter", "check_property", "discover", "generate", "generate_invalid", "is_case", "load", "of_type",
   "parse_arguments", "run_parallel",
 }
 

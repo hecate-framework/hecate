@@ -287,4 +287,44 @@ function T:test_the_console_reporter_prints_the_command_that_reruns_the_failed_t
   self:assert_nil((output({}):find("Rerun the failed tests:", 1, true)))
 end
 
+-- Announcements: a hung file leaves no line in a plain run (a suite line is written when the suite ends), so a reporter can
+-- say what is running (owner request, 2026-12-07).
+local function plain_output(options)
+  local out = {}
+  options.write = function(text) out[#out + 1] = text end
+  options.live, options.color = options.live or false, false
+  drive(hecate_test.ConsoleReporter(options))
+  return table.concat(out)
+end
+
+function T:test_the_console_can_name_each_file_when_it_starts()
+  local text = plain_output({ announce = "suite" })
+  local started = text:find("RUN\ttests/unit/beta_test.lua\n", 1, true)
+  local finished = text:find("FAIL\ttests/unit/beta_test.lua", 1, true)
+  self:assert_not_nil(started, text)
+  self:assert_not_nil(finished, text)
+  self:assert_true(started < finished, "the file is named before its result")
+  self:assert_nil(text:find("RUN\tBeta.test_a", 1, true), "tests are not named at the level of files")
+end
+
+function T:test_the_console_can_name_each_test_when_it_starts()
+  local text = plain_output({ announce = "test" })
+  self:assert_not_nil(text:find("RUN\ttests/unit/alpha_test.lua\n", 1, true), text)
+  local first = text:find("RUN\tAlpha.test_a\n", 1, true)
+  local second = text:find("RUN\tAlpha.test_b\n", 1, true)
+  self:assert_not_nil(first, text)
+  self:assert_true(first < second)
+end
+
+function T:test_nothing_is_announced_by_default_nor_on_a_terminal()
+  self:assert_nil(plain_output({}):find("RUN\t", 1, true))
+  self:assert_nil(plain_output({ announce = "test", live = true }):find("RUN\t", 1, true), "a terminal shows its progress line")
+end
+
+function T:test_a_bad_announce_value_is_refused()
+  ---@type any
+  local bad = "everything"
+  self:assert_error(function() hecate_test.ConsoleReporter({ announce = bad }) end, { class = core.ArgumentError })
+end
+
 return core.finalise(T)
