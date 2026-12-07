@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 41f72f2aa8977156
+source_hash: a9e2e5ca74504405
 ---
 
 # La commande `hecate`
@@ -91,6 +91,7 @@ luarocks.org.
   | `--leaks` | fait échouer un test qui laisse un handle libuv ouvert |
   | `--reporter <nom[:fichier]>` | `console`, `tap`, `junit` ou `json`, répétable ; un rapporteur avec fichier l'écrit, un seul écrit dans le terminal |
   | `--announce <none\|suite\|test>` | nomme chaque fichier ou test au moment où il démarre (sortie en texte brut) |
+  | `--module-path <répertoire>`, `--native-path <répertoire>` | placent un répertoire de modules Lua ou natifs sur le chemin des modules, avant ceux du projet (répétable ; `*` remplace n'importe quel nom de répertoire) |
   | `--coverage <fichier>` | enregistre la couverture de lignes et écrit le rapport LCOV dans `<fichier>` |
   | `--coverage-source <répertoire>` | compte les fichiers Lua d'un répertoire même si aucun test ne les charge |
   | `--min-coverage <n>` ou `<motif>=<n>` | échoue quand la couverture, globale ou des fichiers qui correspondent au motif, est sous `n` pour cent |

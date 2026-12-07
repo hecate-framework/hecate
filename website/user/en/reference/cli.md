@@ -85,6 +85,7 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   | `--leaks` | fail a test that leaves a libuv handle open |
   | `--reporter <name[:file]>` | `console`, `tap`, `junit` or `json`, repeatable; a reporter with a file writes it, at most one writes to the terminal |
   | `--announce <none\|suite\|test>` | name each file or test when it starts (plain output) |
+  | `--module-path <directory>`, `--native-path <directory>` | put a directory of Lua or native modules on the module path, before those of the project (repeatable; `*` stands for any directory name) |
   | `--coverage <file>` | record line coverage and write the LCOV report to `<file>` |
   | `--coverage-source <directory>` | count the Lua files of a directory even when no test loads them |
   | `--min-coverage <n>` or `<pattern>=<n>` | fail when coverage, overall or of the files matching the pattern, is below `n` percent |

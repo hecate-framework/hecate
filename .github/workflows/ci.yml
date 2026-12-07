@@ -584,8 +584,10 @@ jobs:
           lua tools/run.lua lint $PACKAGES
           echo "::endgroup::"
 
-      # Unit tests run in a pool of worker processes (HECATE_TEST_JOBS, default min(cores, 4)); the
-      # integration tests and the examples run serially after them (tools/tasks/test.lua).
+      # The tests run with `hecate test`, the command a project uses in its own CI, started from the sources of this checkout
+      # (`packages/cli/bin/hecate.lua`) with the project file at the root: the module path, the stages (the pure tests of
+      # `tests/unit` and `tests/conformance` run four files at a time, the integration tests and the examples one at a time
+      # after them), the timeout. The report is the console one.
       - name: Test
         shell: bash
         env:
@@ -598,8 +600,13 @@ jobs:
           HECATE_REQUIRE_DOC_NATIVE: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && '1' || '' }}
         run: |
           set -e
+          hecate_test() { lua packages/cli/bin/hecate.lua test "$@"; }
+          DIRECTORIES="tools/tests"
+          for package in $PACKAGES; do
+            if [ -d "packages/$package/tests" ]; then DIRECTORIES="$DIRECTORIES packages/$package/tests"; fi
+          done
           echo "::group::test"
-          lua tools/run.lua test tools $PACKAGES
+          hecate_test $DIRECTORIES
           echo "::endgroup::"
           # The Phase 2 example (examples/hello, with two worker processes) runs whenever the kernel is affected;
           # with `doc` affected too, its documentation build runs (the native module of `doc` is built). When only
@@ -608,18 +615,19 @@ jobs:
           case " $PACKAGES " in
             *" kernel "*)
               echo "::group::test examples/hello"
-              lua tools/run.lua test examples/hello
+              hecate_test examples/hello/tests --module-path examples/hello/src
               echo "::endgroup::"
               # The bookshelf projects of the guide (one directory per stage, `examples/bookshelf-*`) run on the same
               # condition: a stage added for the guide is tested without editing this file.
-              BOOKSHELF=$(echo examples/bookshelf-*)
-              echo "::group::test $BOOKSHELF"
-              lua tools/run.lua test $BOOKSHELF
-              echo "::endgroup::"
+              for example in examples/bookshelf-*; do
+                echo "::group::test $example"
+                hecate_test "$example/tests" --module-path "$example/src"
+                echo "::endgroup::"
+              done
               ;;
             *" doc "*)
               echo "::group::test examples/hello:docs_build_test"
-              lua tools/run.lua test examples/hello:docs_build_test
+              hecate_test examples/hello/tests/docs_build_test.lua --module-path examples/hello/src
               echo "::endgroup::"
               ;;
           esac

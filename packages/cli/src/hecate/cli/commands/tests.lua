@@ -35,6 +35,8 @@ local command = {
     { name = "leaks", summary = "Fail a test that leaves a libuv handle open" },
     { name = "reporter", takes_value = true, repeatable = true, summary = "console, tap, junit or json, each with an optional :<file> (repeatable)" },
     { name = "announce", takes_value = true, summary = "Name each file (suite) or each test (test) when it starts: none, suite or test" },
+    { name = "module-path", takes_value = true, repeatable = true, summary = "Put this directory of Lua modules on the module path, before those of the project (repeatable; `*` stands for any directory name)" },
+    { name = "native-path", takes_value = true, repeatable = true, summary = "Put this directory of native modules on the native module path (repeatable)" },
     { name = "coverage", takes_value = true, summary = "Record line coverage and write the LCOV report to this file" },
     { name = "coverage-source", takes_value = true, repeatable = true, summary = "Count the Lua files of this directory even when no test loads them (repeatable)" },
     { name = "min-coverage", takes_value = true, repeatable = true, summary = "Fail below this percentage, overall or for a path: 80 or packages/core/src/=90 (repeatable)" },
@@ -181,7 +183,13 @@ function command.execute(context, dependencies)
   dependencies.set_module_path(project, (context.runtime.lua_version:match("^%d+%.%d+")) or context.runtime.lua_version)
   for _, native in ipairs({ false, true }) do
     local extra = {}
-    for _, pattern in ipairs((native and section.native_path or section.module_path) or {}) do
+    local flag = context.arguments.options[native and "native-path" or "module-path"] --[[@as string[]?]]
+    local patterns = {}
+    for _, pattern in ipairs(flag or {}) do patterns[#patterns + 1] = pattern end
+    local configured = section.module_path
+    if native then configured = section.native_path end
+    for _, pattern in ipairs(configured or {}) do patterns[#patterns + 1] = pattern end
+    for _, pattern in ipairs(patterns) do
       for _, directory in ipairs(command.expand(pattern, dependencies.list_directories or function() return nil end)) do
         extra[#extra + 1] = directory
       end
