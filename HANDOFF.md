@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T16:05:11Z
-- last_update: 2026-12-07T13:05:11Z
+- lock_until: 2026-12-07T16:11:57Z
+- last_update: 2026-12-07T13:11:57Z
 
 ## Done
+
+- Step 6: `tools/test_file.lua` takes over the watchdog of the harness (status 124 when no result is written for `HECATE_TEST_TIMEOUT` + 2 s: count hook on the main thread and every coroutine, luv timer for event-loop waits; line recording replaces the hook, noted in the file) because the runner timeout cannot interrupt a test that never suspends. `watchdog_test` and `leaks_test` now drive `test_file.lua` with `hecate.test` cases (watchdog test written first: red = the busy loop hung).
 
 - Merged `main` into the branch (owner request, 2026-12-07; PR 269 and 271 had landed): conflicts only in tests that main extended in harness style (`contract_command_test`, `lockfile_test`, `package_command_test`, `split_test`): took main's version and re-applied the migration; `CHANGELOG.md` keeps both sides. New tests of main in `cli` and `reactor` pass under `hecate.test`.
 
