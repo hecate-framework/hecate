@@ -297,9 +297,13 @@ function T:test_the_generator_is_deterministic_for_a_seed()
 end
 
 function T:test_a_failure_carries_the_seed()
-  local err = self:assert_error(function() prng.run(42, function() error({ harness_failure = "boom" }, 0) end) end)
-  self:assert_true(err.harness_failure:find("HECATE_TEST_SEED=", 1, true) ~= nil)
-  self:assert_true(err.harness_failure:find("boom", 1, true) ~= nil)
+  local failure = require("hecate.test").AssertionFailure({ message = "boom", context = {} })
+  local err = self:assert_error(function() prng.run(42, function() error(failure, 0) end) end)
+  self:assert_true(err == failure, "the failure itself is raised again")
+  self:assert_match("boom", err.message)
+  self:assert_match("rerun with HECATE_TEST_SEED=42", err.message)
+  local text = self:assert_error(function() prng.run(42, function() error("plain", 0) end) end)
+  self:assert_match("plain.*HECATE_TEST_SEED=42", text)
 end
 
 function T:test_format_is_enforced_by_lua_and_only_an_annotation_when_emitted()

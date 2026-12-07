@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T15:35:40Z
-- last_update: 2026-12-07T12:35:40Z
+- lock_until: 2026-12-07T15:38:23Z
+- last_update: 2026-12-07T12:38:23Z
 
 ## Done
+
+- Step 2: `packages/schema/tests/support/prng.lua` puts the seed into the `message` of an error object (assertion failure of `hecate.test`) instead of the harness field `harness_failure`; test updated.
 
 - Ten-step run, step 1: `coverage` task regression found and fixed. After the migration `router` fell to 84.3 % and `schema` to 77.4 % (baseline on `main`: 93.7 and 92.9): `hecate.test` depends on `schema` and `router`, so their top-level code ran at `require("hecate.test")`, before the recorder started. `hecate.test.main` now starts the recorder first (test: modules loaded while a test file loads count). Now core 93.2, reactor 91.0, router 93.9, schema 92.9.
 
