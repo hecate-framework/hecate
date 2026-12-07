@@ -19,7 +19,7 @@ local M = {}
 
 -- The options a runner accepts that cross a process boundary, and those of the run itself.
 local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true, timeout = true, leaks = true }
-local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = true }
+local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = true, stages = true }
 
 --- Options of `run_parallel`: the options of a runner that cross a process boundary (`filter`, `cases`, `tags`,
 --- `exclude_tags`, `clock`, flat, as for `Runner`) and those of the run itself.
@@ -34,6 +34,7 @@ local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = tru
 ---@field leaks? boolean  as for `Runner`: a test that leaves a libuv handle open fails, in every worker
 ---@field reporter? hecate.test.Reporter  receives the events of the run, live and in the order of the paths
 ---@field coverage? hecate.test.LineCoverage  receives the lines the workers ran (its `include` must be a pattern, not a predicate)
+---@field stages? hecate.test.StagePlan[]  how many of the files, in order, form each stage and how many of them run at once (`hecate.test.stages` arranges them): a stage ends before the next starts. Default: one stage of `jobs`
 ---@field lua? string  Lua interpreter that runs a worker (default: the running one, found in `arg`)
 
 --- The Lua interpreter that started the script: the lowest index of `arg`, which holds the interpreter name followed
@@ -236,8 +237,42 @@ function M.run(paths, options)
     settings = coverage:settings()
   end
 
-  local gate = reactor.Semaphore(jobs)
-  local function within_gate(work)
+  -- The stages: how many files each holds, in order, and how many of its files run at once.
+  local stages = options.stages
+  if stages == nil then
+    stages = { { size = #paths, jobs = jobs } }
+  else
+    if type(stages) ~= "table" or #stages == 0 and #paths > 0 then
+      error(core.ArgumentError("test.run_parallel: stages must be a list of { size, jobs }"), 2)
+    end
+    local count = 0
+    for index, stage in ipairs(stages) do
+      if type(stage) ~= "table" or math.type(stage.size) ~= "integer" or stage.size < 1
+        or math.type(stage.jobs) ~= "integer" or stage.jobs < 1 then
+        error(core.ArgumentError(("test.run_parallel: stage %d of stages needs a size and jobs, whole numbers of at least 1"):format(index)), 2)
+      end
+      count = count + stage.size
+    end
+    if count ~= #paths then
+      error(core.ArgumentError(("test.run_parallel: the stages hold %d file(s) and %d are given"):format(count, #paths)), 2)
+    end
+  end
+  local stage_of, first_of, last_of = {}, {}, {}
+  do
+    local position = 0
+    for number, stage in ipairs(stages) do
+      first_of[number], last_of[number] = position + 1, position + stage.size
+      for index = position + 1, position + stage.size do stage_of[index] = number end
+      position = position + stage.size
+    end
+  end
+  local widest = 1
+  for _, stage in ipairs(stages) do widest = math.max(widest, stage.jobs) end
+  local gates = {}
+  for number, stage in ipairs(stages) do gates[number] = reactor.Semaphore(stage.jobs) end
+  local planning_gate = reactor.Semaphore(widest)
+
+  local function within(gate, work)
     local permit = gate:acquire()
     local ok, result = pcall(work)
     permit:release()
@@ -252,7 +287,7 @@ function M.run(paths, options)
   local planning = {}
   for index, path in ipairs(paths) do
     planning[index] = reactor.fork(function()
-      return within_gate(function() return plan_file(lua, path, runner) end)
+      return within(planning_gate, function() return plan_file(lua, path, runner) end)
     end)
   end
   local plans, total, suites = {}, 0, 0
@@ -275,7 +310,12 @@ function M.run(paths, options)
   local running = {}
   for index, path in ipairs(paths) do
     running[index] = reactor.fork(function()
-      within_gate(function()
+      -- a stage starts when the one before it has ended
+      local number = stage_of[index]
+      if number > 1 then
+        for earlier = first_of[number - 1], last_of[number - 1] do reactor.join(running[earlier]) end
+      end
+      within(gates[number], function()
         local seen = false
         local failure = converse(lua, { mode = "run", path = path, options = runner, coverage = settings },
           function(message)

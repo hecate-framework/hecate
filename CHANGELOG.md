@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): stages: `run_parallel` takes `stages` (the files in order, split into groups that each run up to their `jobs` at once, a group ending before the next starts) and `hecate.test.stages` arranges files into them from patterns (OQ-165, option A, to be confirmed by the owner)
 - feat(test): `LineCoverage:add_sources` (sources that no test loaded count as not covered), `LineCoverage:check` and `LineCoverage.parse_threshold` (minimum coverage overall or by path pattern, `packages/core/src/=90`), and `discovery.sources`
 - feat(test): reporters chosen by name (`test.build_reporter`: `console`, `tap`, `junit`, `json`, each with an optional `:<file>`), `test.MultiReporter`, and the console option `announce` that names each file (or test) when it starts
 - feat(test): `run_parallel` takes `timeout` and `leaks` and applies them in every worker; a bad value is refused before any worker starts

@@ -1,4 +1,4 @@
-global <const> require, ipairs, debug, pairs
+global <const> require, ipairs, debug, pairs, io, os, math, tonumber
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local hecate_test = require("hecate.test")
@@ -189,6 +189,50 @@ function T:test_a_bad_timeout_or_leaks_is_refused_before_any_worker_starts()
     { class = core.ArgumentError })
   self:assert_error(function() reactor.run(hecate_test.run_parallel, { fixtures .. "/a_case.lua" }, { leaks = bad }) end,
     { class = core.ArgumentError })
+end
+
+-- Stages: the files of a stage run together (up to its jobs), and a stage ends before the next one starts.
+local stage_fixtures = here .. "/../fixtures/stages"
+
+local function read_log()
+  local times, file = {}, io.open(stage_fixtures .. "/out/log.txt", "rb")
+  if not file then return times end
+  for line in file:lines() do
+    local name, what, at = line:match("^(%w+) (%w+) ([%d%.]+)$")
+    if name then times[name .. "_" .. what] = tonumber(at) end
+  end
+  file:close()
+  return times
+end
+
+function T:test_stages_overlap_inside_a_stage_and_never_across_stages()
+  os.remove(stage_fixtures .. "/out/log.txt")
+  local paths = {}
+  for index, name in ipairs({ "a", "b", "c", "d" }) do paths[index] = stage_fixtures .. "/" .. name .. "_case.lua" end
+  local summary, events = run(paths, { jobs = 4, stages = { { size = 2, jobs = 2 }, { size = 2, jobs = 1 } } })
+  local at = read_log()
+  os.remove(stage_fixtures .. "/out/log.txt")
+  self:assert_true(summary.ok)
+  self:assert_equal(4, summary.passed)
+  -- a and b run together: each starts before the other ends
+  self:assert_true(at.a_start < at.b_end and at.b_start < at.a_end, "the first stage runs two files at once")
+  -- c waits for the whole first stage, d for c
+  self:assert_true(at.c_start >= math.max(at.a_end, at.b_end), "the second stage starts after the first one ended")
+  self:assert_true(at.d_start >= at.c_end, "a stage of one job runs its files one at a time")
+  -- the events are those of the files in path order, as without stages
+  local suites = {}
+  for _, event in ipairs(events) do if event.type == "suite_started" then suites[#suites + 1] = event.suite end end
+  self:assert_equal(paths, suites) -- a suite is named after its file
+end
+
+function T:test_stages_that_do_not_add_up_to_the_files_are_refused()
+  local paths = { fixtures .. "/a_case.lua", fixtures .. "/b_case.lua" }
+  for _, stages in ipairs({ { { size = 1, jobs = 1 } }, { { size = 3, jobs = 1 } }, {} }) do
+    self:assert_error(function() reactor.run(hecate_test.run_parallel, paths, { stages = stages }) end,
+      { class = core.ArgumentError, pattern = "stages" })
+  end
+  self:assert_error(function() reactor.run(hecate_test.run_parallel, paths, { stages = { { size = 2, jobs = 0 } } }) end,
+    { class = core.ArgumentError, pattern = "stages" })
 end
 
 return core.finalise(T)

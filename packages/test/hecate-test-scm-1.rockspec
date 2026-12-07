@@ -54,5 +54,6 @@ build = {
     ["hecate.test.reporters.terminal"] = "src/hecate/test/reporters/terminal.lua",
     ["hecate.test.runner"] = "src/hecate/test/runner.lua",
     ["hecate.test.selection"] = "src/hecate/test/selection.lua",
+    ["hecate.test.stages"] = "src/hecate/test/stages.lua",
   },
 }
