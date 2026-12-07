@@ -1,6 +1,6 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- The server over a real loopback socket, inside the reactor, with a client written here over hecate.net.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local reactor = require("hecate.reactor")
@@ -12,6 +12,7 @@ local Parser = require("hecate.http.parser")
 -- Without a logger the server writes to the standard error stream (OQ-79): tests keep it quiet.
 local QUIET <const> = require("hecate.log").Logger({ sinks = { require("hecate.log").MemorySink() }, severity = "debug" })
 local T = test.Case("ServerBehaviourTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local Response = http.Response
 
@@ -1069,4 +1070,4 @@ function T:test_on_response_must_be_a_function()
   self:assert_error(function() Server(text_action, { on_response = 1 }) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local core = require("hecate.core")
 local T = test.Case("FieldsTest")
@@ -130,4 +130,4 @@ function T:test_control_characters_other_than_tab_are_refused_in_values()
   self:assert_error(function() http.MediaType.parse("text/plain; charset=a"):set_parameter("x", "a\1b") end)
 end
 
-return T
+return require("hecate.core").finalise(T)

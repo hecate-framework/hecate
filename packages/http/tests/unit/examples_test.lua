@@ -2,9 +2,10 @@
 -- prints is written in a `-- Prints:` block directly under that line (the shared runner
 -- `tools/harness/examples.lua`; `docs/architecture/documentation.md`, "Code examples"). A server example that never
 -- returns says what it answers instead (`-- Answers: <text>`).
-local test = require("harness.test")
-local examples = require("harness.examples")
+local test = require("hecate.test")
+local examples = require("hecate.test.examples")
 local T = test.Case("ExamplesTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local directory = here:match("^(.*)/tests/unit/") .. "/examples"
@@ -72,4 +73,4 @@ function T:test_every_example_runs_and_prints_what_it_says()
   if #problems > 0 then self:fail(table.concat(problems, "\n")) end
 end
 
-return T
+return require("hecate.core").finalise(T)

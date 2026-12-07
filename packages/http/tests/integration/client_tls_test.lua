@@ -1,6 +1,6 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
 -- The client over TLS against the in-repo server, with the local test CA of packages/net/tests/fixtures.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
@@ -252,4 +252,4 @@ function T:test_allow_downgrade_permits_a_redirect_from_https_to_http()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

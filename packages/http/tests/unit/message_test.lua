@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local http = require("hecate.http")
 local T = test.Case("MessageTest")
@@ -102,4 +102,4 @@ function T:test_response_set_cookie_adds_one_line_each()
   self:assert_equal("b=2; Path=/", lines[2])
 end
 
-return T
+return require("hecate.core").finalise(T)

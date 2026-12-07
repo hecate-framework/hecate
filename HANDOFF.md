@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T09:46:00Z
-- last_update: 2026-12-07T06:46:00Z
+- lock_until: 2026-12-07T09:46:28Z
+- last_update: 2026-12-07T06:46:28Z
 
 ## Done
+
+- Step 8: tests of `http` migrated (14 files `synchronous`).
 
 - Step 7: tests of `reactor` migrated (24 files `synchronous`).
 

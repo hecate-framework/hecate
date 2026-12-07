@@ -1,5 +1,5 @@
 ---@diagnostic disable: param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local MediaType = http.MediaType
 local T = test.Case("MediaTypeTest")
@@ -56,4 +56,4 @@ function T:test_constructor_rejects_non_tokens()
   self:assert_error(function() MediaType("text", "plain", { a = "x\r\ny" }) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

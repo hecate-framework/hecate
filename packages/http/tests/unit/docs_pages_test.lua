@@ -1,6 +1,6 @@
 -- The documentation must not drift from the code: the refusal list of the forms page is compared with the real map of
 -- `FormError` reasons and statuses.
-local test = require("harness.test")
+local test = require("hecate.test")
 local form = require("hecate.http.form")
 local T = test.Case("DocsPagesTest")
 
@@ -43,4 +43,4 @@ function T:test_every_reason_builds_an_error_with_its_status_and_an_unknown_one_
   self:assert_error(function() form.failure("not_a_reason", "x") end)
 end
 
-return T
+return require("hecate.core").finalise(T)

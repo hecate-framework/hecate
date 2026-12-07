@@ -1,11 +1,12 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Injection through the client and the server: every refusal has an error class AND nothing reaches the wire.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local http = require("hecate.http")
 local json = require("hecate.json")
 local T = test.Case("InjectionTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -133,4 +134,4 @@ function T:test_an_action_that_sets_a_field_with_a_line_break_gets_a_500_and_no_
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

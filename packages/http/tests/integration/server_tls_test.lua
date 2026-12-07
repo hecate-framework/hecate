@@ -1,7 +1,7 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
 -- The server over TLS on loopback, against the local test CA of packages/net/tests/fixtures: handshakes run in a
 -- forked computation per connection, under a deadline, a byte budget and a concurrency limit.
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local log = require("hecate.log")
@@ -215,4 +215,4 @@ function T:test_defaults_and_settings_of_tls()
   Server(text_action, { tls = net.tls.server_config(TLS) })
 end
 
-return T
+return require("hecate.core").finalise(T)

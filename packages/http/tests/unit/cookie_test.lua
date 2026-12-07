@@ -1,6 +1,6 @@
 ---@diagnostic disable: assign-type-mismatch  -- the tests pass invalid options on purpose
 ---@diagnostic disable: missing-fields, param-type-mismatch  -- the tests pass invalid options on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local Cookie, SetCookie = http.Cookie, http.SetCookie
 local T = test.Case("CookieTest")
@@ -79,4 +79,4 @@ function T:test_injection_is_refused()
   self:assert_equal("a=1; Secure; SameSite=None", SetCookie({ name = "a", value = "1", secure = true, same_site = "None" }):format())
 end
 
-return T
+return require("hecate.core").finalise(T)

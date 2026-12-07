@@ -2,10 +2,11 @@
 -- Every limit of the server: it is enforced, and the server stays healthy afterwards (the next request on a new
 -- connection is served, and no libuv handle is left open: `with_server` checks). Assertions are order-based; the timeouts
 -- are small but never the thing a test measures.
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local http = require("hecate.http")
 local T = test.Case("ServerLimitsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -268,4 +269,4 @@ function T:test_a_long_pipelined_burst_is_answered_in_order_one_request_at_a_tim
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)
