@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local affected = require("lib.affected")
 local T = test.Case("AffectedTest")
 
@@ -53,4 +53,4 @@ function T:test_extra_edges_make_a_package_need_what_it_runs()
   self:assert_equal("core", table.concat(graph.cli, ","))   -- the graph given is not changed
   self:assert_equal("core,http,doc", table.concat(with.cli, ","))
 end
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local fuzz = require("lib.fuzz")
 local T = test.Case("FuzzTest")
 
@@ -90,4 +90,4 @@ function T:test_tail_keeps_the_last_lines_and_says_how_many_were_omitted()
   self:assert_equal("a\nb", fuzz.tail("a\nb\n", 3))
 end
 
-return T
+return require("hecate.core").finalise(T)

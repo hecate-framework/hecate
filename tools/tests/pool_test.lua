@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local pool = require("lib.pool")
 local T = test.Case("PoolTest")
@@ -78,4 +78,4 @@ function T:test_the_number_of_workers_comes_from_the_environment_or_the_cores_ca
   self:assert_equal(4, pool.workers(env("1.5"), 4))
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local bench = require("lib.bench")
 local T = test.Case("BenchTest")
 
@@ -64,4 +64,4 @@ function T:test_valid_cpu_list()
   self:assert_false(bench.valid_cpu_list(""))
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local constructs = require("lib.constructs")
 local T = test.Case("ConstructsTest")
 
@@ -17,4 +17,4 @@ function T:test_table_create_only_in_compat()
 end
 function T:test_collectgarbage_param() self:assert_equal(1, count('collectgarbage("param", "pause", 1)\n')) end
 function T:test_comments_ignored() self:assert_equal(0, count("-- global function f\n")) end
-return T
+return require("hecate.core").finalise(T)

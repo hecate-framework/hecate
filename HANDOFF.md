@@ -4,10 +4,12 @@
 - roadmap_item: `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (docs/roadmap.md, Phase 3)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 - owner: session `session_01Mdjhq5jrrKKPR9Dk5KhDo1`, the project owner asked (2026-12-07) that no other relay run continue this pull request while this session does ten more steps.
-- lock_until: 2026-12-07T15:38:23Z
-- last_update: 2026-12-07T12:38:23Z
+- lock_until: 2026-12-07T15:47:59Z
+- last_update: 2026-12-07T12:47:59Z
 
 ## Done
+
+- Step 3: `tools/tests` (64 files) run under `hecate.test`; `harness_test.lua` stays on the harness (it tests it, deleted with it). `test_runner_test.lua` builds the name of the harness so it does not match itself; `self.clock` (a commit time) renamed `commit_time` because `clock` is a field of `hecate.test` cases.
 
 - Step 2: `packages/schema/tests/support/prng.lua` puts the seed into the `message` of an error object (assertion failure of `hecate.test`) instead of the harness field `harness_failure`; test updated.
 

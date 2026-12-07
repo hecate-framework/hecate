@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local archive = require("lib.archive")
 local util = require("lib.util")
 local T = test.Case("ArchiveTest")
@@ -121,4 +121,4 @@ function T:test_a_pax_extended_header_precedes_its_entry_and_reads_back()
   self:assert_equal(tonumber(record:match("^%d+")), #record)
 end
 
-return T
+return require("hecate.core").finalise(T)

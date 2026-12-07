@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local task = require("tasks.pack_rock")
 local T = test.Case("PackRockTest")
@@ -80,4 +80,4 @@ function T:test_a_missing_built_module_is_refused()
   self:assert_false(report.ok)
 end
 
-return T
+return require("hecate.core").finalise(T)

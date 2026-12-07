@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local archive = require("lib.archive")
 local md5 = require("lib.md5")
@@ -304,4 +304,4 @@ function T:test_an_rpm_is_built_by_rpmbuild_when_it_exists()
   self:assert_equal("\237\171\238\219", rpm:sub(1, 4), "rpm lead magic")
 end
 
-return T
+return require("hecate.core").finalise(T)

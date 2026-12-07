@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local coverage = require("lib.coverage")
 local T = test.Case("CoverageTest")
 
@@ -66,4 +66,4 @@ function T:test_environment_sets_the_directory_per_platform()
   self:assert_equal("set HECATE_TEST_COVERAGE=d&& ", coverage.environment("d", true))
 end
 
-return T
+return require("hecate.core").finalise(T)

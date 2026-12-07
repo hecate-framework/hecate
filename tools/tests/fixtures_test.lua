@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local fixtures = require("lib.fixtures")
 local sha256 = require("lib.sha256")
 local util = require("lib.util")
@@ -302,4 +302,4 @@ function T:test_the_retry_wraps_the_download()
   self:assert_equal(3, tries)
 end
 
-return T
+return require("hecate.core").finalise(T)

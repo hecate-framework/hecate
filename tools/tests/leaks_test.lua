@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local leaks = require("lib.leaks")
 local T = test.Case("LeaksTest")
 
@@ -35,4 +35,4 @@ return C
   os.remove(path)
 end
 
-return T
+return require("hecate.core").finalise(T)

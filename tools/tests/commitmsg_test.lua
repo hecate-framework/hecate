@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local commitmsg = require("lib.commitmsg")
 local T = test.Case("CommitMsgTest")
 
@@ -10,4 +10,4 @@ function T:test_unknown_type() self:assert_equal(1, #commitmsg.check("wip(core):
 function T:test_free_text() self:assert_equal(1, #commitmsg.check("update stuff")) end
 function T:test_empty_scope() self:assert_equal(1, #commitmsg.check("feat(): x")) end
 function T:test_empty_message() self:assert_equal(1, #commitmsg.check("# only comment\n")) end
-return T
+return require("hecate.core").finalise(T)

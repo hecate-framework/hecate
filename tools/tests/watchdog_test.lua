@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local T = test.Case("WatchdogTest")
 
@@ -47,4 +47,4 @@ return C
   self:assert_true(out:find("ok 1 - Fine.test_a", 1, true) ~= nil, out)
 end
 
-return T
+return require("hecate.core").finalise(T)

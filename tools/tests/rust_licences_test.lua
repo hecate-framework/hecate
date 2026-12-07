@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local rust = require("lib.rust_licences")
 local sha256 = require("lib.sha256")
 local T = test.Case("RustLicencesTest")
@@ -307,4 +307,4 @@ function T:test_read_authors()
   self:assert_nil(rust.read_authors('name = "x"\n'))
 end
 
-return T
+return require("hecate.core").finalise(T)

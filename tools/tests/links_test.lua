@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local links = require("lib.links")
 local T = test.Case("LinksTest")
 
@@ -100,4 +100,4 @@ function T:test_the_download_page_is_a_generated_target()
   self:assert_true(links.is_download_page(target))
   self:assert_true(not links.is_download_page("website/user/en/guide/start"))
 end
-return T
+return require("hecate.core").finalise(T)

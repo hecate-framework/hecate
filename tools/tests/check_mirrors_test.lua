@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local split = require("tasks.split")
 local task = require("tasks.check_mirrors")
@@ -15,7 +15,7 @@ end
 
 function T:set_up()
   self.base = absolute(assert(util.make_temp_dir(".hecate/tmp", "check-mirrors-test")))
-  self.clock = 1700000000
+  self.commit_time = 1700000000
   self.repo = self.base .. "/mono"
   self.remotes = self.base .. "/remotes"
   assert(util.mkdir(self.repo))
@@ -41,9 +41,9 @@ function T:commit(files, message)
     f:write(data)
     f:close()
   end
-  self.clock = self.clock + 1
+  self.commit_time = self.commit_time + 1
   self:git(self.repo, "add -A")
-  local env = { GIT_AUTHOR_DATE = self.clock .. " +0000", GIT_COMMITTER_DATE = self.clock .. " +0000" }
+  local env = { GIT_AUTHOR_DATE = self.commit_time .. " +0000", GIT_COMMITTER_DATE = self.commit_time .. " +0000" }
   for k, v in pairs(ENV) do env[k] = v end
   local out, ok = util.capture(split.env_prefix(env, windows) .. "git -c commit.gpgsign=false -C " .. split.q(self.repo) .. " commit -q -m " .. split.q(message) .. " 2>&1")
   assert(ok, out)
@@ -126,4 +126,4 @@ function T:test_settings_are_compared_through_the_api()
   self:assert_true(joined:find("has_issues is true", 1, true) ~= nil, joined)
 end
 
-return T
+return require("hecate.core").finalise(T)

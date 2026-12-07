@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local config_reference = require("lib.config_reference")
 local T = test.Case("ConfigReferenceTest")
 
@@ -143,4 +143,4 @@ function T:test_the_page_is_deterministic_and_marked()
   self:assert_true(page:find("| `limits.name` | string | none (required) | matches `^a\\|b$` |", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local task = require("tasks.gen_maintainer_docs")
 local util = require("lib.util")
 local T = test.Case("GenMaintainerDocsTaskTest")
@@ -80,4 +80,4 @@ function T:test_an_unknown_argument_is_a_usage_error()
   self:assert_true(result.problems[1]:find("usage: gen-maintainer-docs", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

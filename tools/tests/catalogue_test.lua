@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local catalogue = require("lib.catalogue")
 local T = test.Case("CatalogueTest")
 
@@ -20,4 +20,4 @@ function T:test_replace_table()
   local out = catalogue.replace_table("intro\n\n| a |\n|---|\n| b |\n\nafter\n", "| new |")
   self:assert_equal("intro\n\n| new |\n\nafter\n", out)
 end
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local release_version = require("lib.release_version")
 local T = test.Case("ReleaseVersionTest")
 
@@ -47,4 +47,4 @@ function T:test_the_setup_action_uses_the_same_grammar_as_the_validator()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

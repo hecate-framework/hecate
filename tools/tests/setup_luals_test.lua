@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local setup = require("tasks.setup_luals")
 local T = test.Case("SetupLuaLSTest")
 
@@ -36,4 +36,4 @@ function T:test_the_pins_of_ci_yml_are_complete_and_sha256_digests()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

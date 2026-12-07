@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local task = require("tasks.fetch_fixtures")
 local sha256 = require("lib.sha256")
 local util = require("lib.util")
@@ -176,4 +176,4 @@ function T:test_a_git_entry_quotes_the_repository_and_the_commit()
   self:assert_true(fetch:find(quote .. "https://example.org/r.git" .. quote, 1, true) ~= nil, fetch)
 end
 
-return T
+return require("hecate.core").finalise(T)

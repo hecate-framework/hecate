@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local sha256 = require("lib.sha256")
 local archive = require("lib.archive")
@@ -297,4 +297,4 @@ function T:test_the_assets_of_a_release_are_listed_for_the_workflow()
   self:assert_false(task.run({ root = self.root, args = { "--list-assets=1.2.4-1" } }).ok, "must match VERSION")
 end
 
-return T
+return require("hecate.core").finalise(T)

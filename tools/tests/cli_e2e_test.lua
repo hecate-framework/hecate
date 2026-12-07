@@ -2,7 +2,7 @@
 -- lints its contract, generates its unit, serves it and answers a request; the example `hello` is a project that
 -- `hecate test` and `hecate contract` handle. The packages of the repository stand in for the rocks that are not
 -- published yet (`link-modules`). Skipped where there is no Lua to link (the build task says why).
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local T = test.Case("CliEndToEndTest")
 
@@ -335,4 +335,4 @@ function T:test_every_command_of_the_executable_is_on_the_reference_page_of_the_
   self:assert_true(seen >= 18, "the commands of --help were not read: " .. seen)
 end
 
-return T
+return require("hecate.core").finalise(T)

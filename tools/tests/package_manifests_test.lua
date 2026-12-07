@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local pm = require("lib.package_manifests")
 local T = test.Case("PackageManifestsTest")
 
@@ -58,4 +58,4 @@ function T:test_winget_without_the_windows_checksum_fails()
   self:assert_equal(1, #problems)
 end
 
-return T
+return require("hecate.core").finalise(T)

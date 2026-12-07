@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local sha1 = require("lib.sha1")
 local T = test.Case("Sha1Test")
 
@@ -29,4 +29,4 @@ function T:test_a_million_a_and_the_padding_boundaries()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

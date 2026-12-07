@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local diagnostics = require("lib.cmake_diagnostics")
 local util = require("lib.util")
 local T = test.Case("CmakeDiagnosticsTest")
@@ -48,4 +48,4 @@ function T:test_collect_of_a_directory_without_logs_says_so()
   self:assert_not_nil(text:find("no CMake log", 1, true), text)
 end
 
-return T
+return require("hecate.core").finalise(T)
