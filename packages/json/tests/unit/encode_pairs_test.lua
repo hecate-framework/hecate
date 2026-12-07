@@ -6,7 +6,6 @@ local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonEncodePairsTest")
-T.synchronous = true -- NOT because it runs a reactor: macOS CI segfaulted in the native encoder when these `__pairs` encodes ran inside a test coroutine (OQ-162); it ran outside any coroutine under the old harness
 
 --- A table with no entries of its own whose iteration yields `entries`.
 local function proxy(entries)

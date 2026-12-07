@@ -9,6 +9,8 @@
 
 ## Done
 
+- OQ-162 work (owner asked to do it in this PR, 2026-12-07, with as much CI as needed): step 1 of the recommendation. `encode_pairs_test.lua` is no longer `synchronous` (it runs inside coroutines again, so macOS CI shows whether it still crashes) and `encode_pairs_coroutine_test.lua` (8 tests, one situation each: coroutine of its own, coroutine in a coroutine, chain of 40, iterator that yields, iterator that raises, cycle, many encodes with GC, value object built in an ended coroutine). All pass on Linux (3 runs of the old file too); `sanitize json` is clean but does not cover the Rust code. Next: read the macOS TAP output (the runner flushes after each result, so the test after the last printed `ok` is the one that crashed) and fix the native encoder (`packages/json/native/src/lib.rs`, `protected_call` / `pairs_entries`), then `native-code-reviewer`.
+
 - CI found: the first run of `test-pinned` failed on Ubuntu because the matrix job checkout is shallow (the pinned commit was absent). The task now fetches that one commit (`git fetch --depth=1 origin <sha>`) when it is missing; reproduced and verified on a shallow local clone. The other red `ci-ok` notices of the run were cancellations from quick successive pushes.
 
 - Step 10: the macOS encoder crash is OQ-162 (`docs/open-questions.md`, issue #278, label `oq:research`, `due:phase-3`; template headings checked on the created issue).
