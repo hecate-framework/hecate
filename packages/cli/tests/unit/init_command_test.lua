@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local init = require("hecate.cli.commands.init")
 local manifest = require("hecate.cli.manifest")
@@ -62,4 +62,4 @@ function T:test_existing_files_are_kept()
   self:assert_true(written["hecate.project.lua"] ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,10 +1,11 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Request smuggling, end to end: the vectors of the conformance file go through a real server (which must refuse them
 -- before any action runs, whatever follows on the connection), and the response-side vectors go through the client's pool.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local http = require("hecate.http")
 local T = test.Case("SmugglingTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -142,4 +143,4 @@ function T:test_bytes_beyond_the_content_length_do_not_poison_the_next_request()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

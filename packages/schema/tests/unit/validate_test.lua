@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, inject-field, param-type-mismatch, assign-type-mismatch  -- the tests index violations they just asserted exist, and pass wrong types on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -311,4 +311,4 @@ function T:test_marked_arrays_and_objects_are_not_confused()
   self:assert_true((list:validate({})))
 end
 
-return T
+return require("hecate.core").finalise(T)

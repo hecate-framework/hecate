@@ -18,8 +18,8 @@ local discovery = require("hecate.test.discovery")
 local M = {}
 
 -- The options a runner accepts that cross a process boundary, and those of the run itself.
-local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true }
-local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = true }
+local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true, timeout = true, leaks = true }
+local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = true, stages = true }
 
 --- Options of `run_parallel`: the options of a runner that cross a process boundary (`filter`, `cases`, `tags`,
 --- `exclude_tags`, `clock`, flat, as for `Runner`) and those of the run itself.
@@ -30,8 +30,11 @@ local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = tru
 ---@field tags? string[]  as for `Runner`
 ---@field exclude_tags? string[]  as for `Runner`
 ---@field clock? "real"|"virtual"  as for `Runner`
+---@field timeout? number  as for `Runner`: seconds a test may run on the reactor clock, in every worker
+---@field leaks? boolean  as for `Runner`: a test that leaves a libuv handle open fails, in every worker
 ---@field reporter? hecate.test.Reporter  receives the events of the run, live and in the order of the paths
 ---@field coverage? hecate.test.LineCoverage  receives the lines the workers ran (its `include` must be a pattern, not a predicate)
+---@field stages? hecate.test.StagePlan[]  how many of the files, in order, form each stage and how many of them run at once (`hecate.test.stages` arranges them): a stage ends before the next starts. Default: one stage of `jobs`
 ---@field lua? string  Lua interpreter that runs a worker (default: the running one, found in `arg`)
 
 --- The Lua interpreter that started the script: the lowest index of `arg`, which holds the interpreter name followed
@@ -52,8 +55,12 @@ end
 
 --- Body of a worker: reads its job from the message pipe, runs it and sends the results. Called through `lua -e` by
 --- the primary; not meant for other callers.
+---
+--- `recorder` is the line recorder that the command line of the worker started before anything was loaded, so that the
+--- top-level code of the modules the worker loads counts; it is stopped after the run and its hits are sent back.
 ---@private
-function M.work()
+---@param recorder? hecate.test.LineCoverage
+function M.work(recorder)
   local ipc = require("hecate.reactor.ipc")
   local json = require("hecate.json")
   local peer = ipc.parent()
@@ -75,23 +82,19 @@ function M.work()
       for _, test in ipairs(tests) do
         if test.suite ~= last then suites, last = suites + 1, test.suite end
       end
-      send({ t = "plan", total = #tests, suites = suites })
+      send({ t = "plan", total = #tests, suites = suites, collection = case.collection })
       return
-    end
-    local coverage
-    if job.coverage then
-      coverage = require("hecate.test.line_coverage")(job.coverage)
-      options.coverage = coverage
     end
     options.reporter = { handle = function(_, event)
       if event.type ~= "run_started" and event.type ~= "run_finished" then send({ t = "event", event = event }) end
     end }
     Runner(options):run({ case })
     local hits
-    if coverage then
+    if recorder then
+      recorder:stop()
       -- JSON object keys are text: a line number becomes the text of the number
       hits = {}
-      for path, lines in pairs(coverage:hits()) do
+      for path, lines in pairs(recorder:hits()) do
         local copy = {}
         for line, count in pairs(lines) do copy[tostring(line)] = count end
         hits[path] = copy
@@ -117,11 +120,19 @@ end
 ---@param lua string
 ---@param job table
 ---@param on_message fun(message: table): boolean?
+---@param recording? { include: string, exclude: string?, case_insensitive: boolean }  the line recorder the worker starts before it loads anything
 ---@return string? failure
-local function converse(lua, job, on_message)
+local function converse(lua, job, on_message, recording)
   local json = require("hecate.json")
-  local code = ("package.path=%q package.cpath=%q require('hecate.test.parallel').work()"):format(
-    package.path, package.cpath)
+  -- `lua -e` has no script, so `arg[-1]` (the interpreter that runs the file, which tests use to start another) is unset
+  local code = ("arg[-1] = arg[-1] or arg[0] package.path=%q package.cpath=%q "):format(package.path, package.cpath)
+  if recording then
+    code = code .. ("local recorder = require('hecate.test.line_coverage')({ include = %q, exclude = %s, case_insensitive = %s }) "
+      .. "recorder:start() require('hecate.test.parallel').work(recorder)"):format(
+      recording.include, recording.exclude and ("%q"):format(recording.exclude) or "nil", tostring(recording.case_insensitive))
+  else
+    code = code .. "require('hecate.test.parallel').work()"
+  end
   local started, process = pcall(reactor.spawn, lua, { "-e", code }, { ipc = true, stdout = "ignore" }) -- glossary-ok: starts an operating-system process (ADR 0023)
   if not started then return "cannot start a worker: " .. describe(process) end
   local finished = false
@@ -179,13 +190,14 @@ local function synthetic(path, message)
   }
 end
 
--- Plans one file: `{ total, suites }`, or a failure message.
+-- Plans one file: `{ total, suites, collection }`, or a failure message.
 ---@async
 local function plan_file(lua, path, runner)
   local plan
   local failure = converse(lua, { mode = "plan", path = path, options = runner }, function(message)
     if message.t == "plan" and math.type(message.total) == "integer" and math.type(message.suites) == "integer" then
       plan = { total = message.total, suites = message.suites }
+      if type(message.collection) == "string" then plan.collection = message.collection end
     elseif message.t == "failure" then
       plan = { failure = tostring(message.message) }
     else
@@ -216,6 +228,8 @@ function M.run(paths, options)
     if RUNNER_KEYS[key] then runner[key] = value
     elseif not PARALLEL_KEYS[key] then error(core.ArgumentError("test.run_parallel: unknown option " .. tostring(key)), 2) end
   end
+  -- the options of the runner are checked here, once, as `Runner` checks them: a bad value is not found by every worker
+  require("hecate.test.runner")(runner)
   local jobs = options.jobs or 2
   if math.type(jobs) ~= "integer" or jobs < 1 then
     error(core.ArgumentError("test.run_parallel: jobs must be a positive integer"), 2)
@@ -232,8 +246,42 @@ function M.run(paths, options)
     settings = coverage:settings()
   end
 
-  local gate = reactor.Semaphore(jobs)
-  local function within_gate(work)
+  -- The stages: how many files each holds, in order, and how many of its files run at once.
+  local stages = options.stages
+  if stages == nil then
+    stages = { { size = #paths, jobs = jobs } }
+  else
+    if type(stages) ~= "table" or #stages == 0 and #paths > 0 then
+      error(core.ArgumentError("test.run_parallel: stages must be a list of { size, jobs }"), 2)
+    end
+    local count = 0
+    for index, stage in ipairs(stages) do
+      if type(stage) ~= "table" or math.type(stage.size) ~= "integer" or stage.size < 1
+        or math.type(stage.jobs) ~= "integer" or stage.jobs < 1 then
+        error(core.ArgumentError(("test.run_parallel: stage %d of stages needs a size and jobs, whole numbers of at least 1"):format(index)), 2)
+      end
+      count = count + stage.size
+    end
+    if count ~= #paths then
+      error(core.ArgumentError(("test.run_parallel: the stages hold %d file(s) and %d are given"):format(count, #paths)), 2)
+    end
+  end
+  local stage_of, first_of, last_of = {}, {}, {}
+  do
+    local position = 0
+    for number, stage in ipairs(stages) do
+      first_of[number], last_of[number] = position + 1, position + stage.size
+      for index = position + 1, position + stage.size do stage_of[index] = number end
+      position = position + stage.size
+    end
+  end
+  local widest = 1
+  for _, stage in ipairs(stages) do widest = math.max(widest, stage.jobs) end
+  local gates = {}
+  for number, stage in ipairs(stages) do gates[number] = reactor.Semaphore(stage.jobs) end
+  local planning_gate = reactor.Semaphore(widest)
+
+  local function within(gate, work)
     local permit = gate:acquire()
     local ok, result = pcall(work)
     permit:release()
@@ -248,7 +296,7 @@ function M.run(paths, options)
   local planning = {}
   for index, path in ipairs(paths) do
     planning[index] = reactor.fork(function()
-      return within_gate(function() return plan_file(lua, path, runner) end)
+      return within(planning_gate, function() return plan_file(lua, path, runner) end)
     end)
   end
   local plans, total, suites = {}, 0, 0
@@ -269,11 +317,25 @@ function M.run(paths, options)
   -- Run: workers send events as they happen; the first unfinished file is replayed live, the others wait.
   local inbox = reactor.Channel(1 << 30)
   local running = {}
+  -- the files of a collection run one at a time, whatever the stage and the jobs: the permit of a collection is taken before
+  -- the one of the stage, so a file that waits for its collection does not hold a place of the stage
+  local collections = {}
+  for _, plan in ipairs(plans) do
+    if plan.collection and collections[plan.collection] == nil then collections[plan.collection] = reactor.Semaphore(1) end
+  end
   for index, path in ipairs(paths) do
     running[index] = reactor.fork(function()
-      within_gate(function()
+      -- a stage starts when the one before it has ended
+      local number = stage_of[index]
+      if number > 1 then
+        for earlier = first_of[number - 1], last_of[number - 1] do reactor.join(running[earlier]) end
+      end
+      local exclusive = plans[index].collection and collections[plans[index].collection]:acquire() or nil
+      local released = false
+      local function release() if exclusive and not released then released = true exclusive:release() end end
+      local done, problem = pcall(within, gates[number], function()
         local seen = false
-        local failure = converse(lua, { mode = "run", path = path, options = runner, coverage = settings },
+        local failure = converse(lua, { mode = "run", path = path, options = runner },
           function(message)
             if message.t == "event" then
               if valid_event(message.event) then
@@ -289,10 +351,12 @@ function M.run(paths, options)
               error(tostring(message.message), 0)
             end
             error("an unexpected message", 0)
-          end)
+          end, settings)
         inbox:send({ index = index, finished = true, failure = failure, seen = seen })
         return true
       end)
+      release()
+      if not done then error(problem, 0) end
       return true
     end)
   end

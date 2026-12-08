@@ -1,7 +1,8 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local T = test.Case("ContextPropagationTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 -- A logger value captured by the forked closure carries its context across fork and join.
 function T:test_a_child_logger_carries_its_context_into_forked_computations()
@@ -90,4 +91,4 @@ function T:test_a_context_provider_can_read_a_value_set_by_the_running_computati
   self:assert_equal("r2", sink:records()[1].context.request_id)
 end
 
-return T
+return require("hecate.core").finalise(T)

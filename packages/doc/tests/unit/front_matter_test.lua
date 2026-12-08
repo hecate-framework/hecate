@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local front_matter = require("hecate.doc.front_matter")
 local core = require("hecate.core")
 local doc = require("hecate.doc")
@@ -76,4 +76,4 @@ function T:test_malformed_escapes_in_double_quoted_scalars_are_rejected()
   self:assert_equal("t\tn\n", meta.c)
 end
 
-return T
+return require("hecate.core").finalise(T)

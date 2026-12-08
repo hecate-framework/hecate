@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local docs_examples = require("lib.docs_examples")
 local T = test.Case("DocsExamplesTest")
 
@@ -55,4 +55,4 @@ function T:test_several_markers_are_checked_independently()
   self:assert_equal(9, problems[1].line)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -41,6 +41,7 @@ Plus, for every change: unit tests for public behaviour, LuaLS annotations on pu
 
 ## Known pitfalls
 
+- the native encoder is built on `mlua` and must be loaded on a thread that stays alive (`internal/backend.lua`, `on_a_kept_thread`): loaded on first use inside a coroutine that is then collected, the next error returned by the encoder crashes the process (OQ-162, OQ-163). Never `require` `hecate.json.encoder_native` from application code, and never remove the kept thread
 - empty table: object or array?
 - NaN/Infinity are not JSON
 - large integers beyond 2^53 in other languages

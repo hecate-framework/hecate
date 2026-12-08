@@ -1,11 +1,12 @@
 -- Command-line construction of the LuaLS export (pure functions, both platforms) and the temporary
 -- directory of an export.
-local test = require("harness.test")
+local test = require("hecate.test")
 local luals = require("hecate.doc.luals")
 local core = require("hecate.core")
 local doc = require("hecate.doc")
 local reactor = require("hecate.reactor")
 local T = test.Case("LuaLSTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_posix_quoting_wraps_in_single_quotes_and_escapes_embedded_quotes()
   self:assert_equal("'/a b/c'", luals.quote("/a b/c", false))
@@ -103,11 +104,11 @@ function T:test_the_excerpt_of_a_failure_is_short()
   local lines = {}
   for index = 1, 100 do lines[index] = ("line %d %s"):format(index, ("x"):rep(500)) end
   local text = luals.excerpt(table.concat(lines, "\n"))
-  self:assert_true(#text < 2000, #text)
+  self:assert_true(#text < 2000, tostring(#text))
   self:assert_not_nil(text:find("(95 more lines)", 1, true), text)
   self:assert_not_nil(text:find("line 1 ", 1, true))
   self:assert_nil(text:find("line 6 ", 1, true))
   self:assert_equal("", luals.excerpt(""))
 end
 
-return T
+return require("hecate.core").finalise(T)

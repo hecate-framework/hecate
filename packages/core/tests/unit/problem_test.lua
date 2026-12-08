@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("ProblemTest")
 
@@ -58,4 +58,4 @@ function T:test_a_class_that_does_not_declare_it_is_not_a_problem()
   self:assert_false(core.implements(Plain, core.Problem))
 end
 
-return T
+return require("hecate.core").finalise(T)

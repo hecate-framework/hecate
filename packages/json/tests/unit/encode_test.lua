@@ -1,6 +1,6 @@
 -- Behaviour of json.encode: value model, empty-table rule, floats, strings, UTF-8, pretty printing,
 -- canonical order, limits and arguments.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonEncodeTest")
@@ -272,4 +272,4 @@ function T:test_arguments_are_validated()
   bad({ indent = string.rep(" ", 100000) }, "a string of 100000 bytes")
 end
 
-return T
+return require("hecate.core").finalise(T)

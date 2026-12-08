@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local b = require("lib.boundaries")
 local T = test.Case("BoundariesTest")
 
@@ -37,4 +37,4 @@ function T:test_cycle()
   self:assert_equal(nil, b.find_cycle({ a = { "b" }, b = {} }))
   self:assert_equal(4, #b.find_cycle({ a = { "b" }, b = { "a" } }) + 1)
 end
-return T
+return require("hecate.core").finalise(T)

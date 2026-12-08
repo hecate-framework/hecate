@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local main = require("hecate.cli.main")
 local T = test.Case("CliMainTest")
 
@@ -56,4 +56,4 @@ function T:test_the_runtime_carries_the_interpreter_of_the_executable()
   self:assert_equal(_VERSION:match("%d+%.%d+"), runtime.lua_version:match("^%d+%.%d+"))
 end
 
-return T
+return require("hecate.core").finalise(T)

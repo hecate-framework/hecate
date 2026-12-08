@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local completion = require("hecate.cli.completion")
 local T = test.Case("CliCompletionTest")
 
@@ -44,4 +44,4 @@ function T:test_every_shell_has_a_script_that_calls_the_hidden_command()
   self:assert_true(tostring(err):find("bash, zsh, fish, powershell", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

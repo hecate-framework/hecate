@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local retry = require("lib.retry")
 local T = test.Case("RetryTest")
 
@@ -32,4 +32,4 @@ function T:test_a_persistent_failure_gives_up_after_the_tries_with_the_last_outp
   self:assert_equal(3, used)
 end
 
-return T
+return require("hecate.core").finalise(T)

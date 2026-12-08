@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local manifest = require("hecate.cli.manifest")
 local T = test.Case("CliManifestTest")
@@ -79,4 +79,4 @@ function T:test_doc_section_is_closed()
   rejects(self, 'return { name = "x", doc = { guides_dir = "" } }', "/doc/guides_dir")
 end
 
-return T
+return require("hecate.core").finalise(T)

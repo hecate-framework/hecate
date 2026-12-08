@@ -26,7 +26,7 @@ xUnit test framework running inside the reactor: cases, suites, fixtures, assert
 ## Invariants (must hold after every change)
 
 - a failing test never affects another test
-- same API as the bootstrap harness for migration (ADR 0008)
+- the names of the bootstrap harness (ADR 0008), which the repository's tests were migrated from, are kept
 
 ## Test strategy
 

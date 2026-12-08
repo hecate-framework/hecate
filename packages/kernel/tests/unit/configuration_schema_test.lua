@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field
 -- `Application:configuration_schema()`: the read-only accessor that tools such as `hecate.doc` use (by duck-typing).
-local test = require("harness.test")
+local test = require("hecate.test")
 local kernel = require("hecate.kernel")
 local schema = require("hecate.schema")
 local T = test.Case("ConfigurationSchemaTest")
@@ -53,4 +53,4 @@ function T:test_without_a_configuration_returns_nil()
   self:assert_nil(app:configuration_schema())
 end
 
-return T
+return require("hecate.core").finalise(T)

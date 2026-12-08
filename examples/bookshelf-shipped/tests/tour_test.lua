@@ -2,16 +2,19 @@
 -- The scripts of `tour/` print what the pages of the guide show, in
 -- `-- Prints:` blocks under the lines that print. This file runs them and
 -- compares.
--- Repository only: it needs the harness of the repository (`tools/`), so
+-- Repository only: it needs the tools of the repository (`tools/`), so
 -- `hecate test` of the project skips it. The scripts open real sockets, and
 -- `tls` needs the native TLS module of `hecate.net` (`lua tools/run.lua
 -- build-native net`).
-local harness_ok, test = pcall(require, "harness.test")
-if not harness_ok then return require("hecate.test").Case("TourTest (repository only)") end
-local examples = require("harness.examples")
+local test = require("hecate" .. ".test")
+-- the tools of the repository are on the path of its tests only
+if not pcall(require, "lib.util") then return test.Case("TourTest (repository only)") end
+local examples = require("hecate" .. ".test.examples")
 local http = require("hecate.http")
 local tls = require("hecate.net").tls
 local T = test.Case("BookshelfShippedTourTest")
+-- these tests run reactors themselves: no reactor around them
+T.synchronous = true
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local directory = here:match("^(.*)/tests/[^/]+$") .. "/tour"
@@ -31,4 +34,4 @@ function T:test_the_tls_script_prints_what_its_blocks_say()
   examples.check(self, directory, { "tls" })
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -4,7 +4,7 @@
 -- accepted ones, and every constructor refuses a wrong argument with an `ArgumentError`. The accepted names of each
 -- constructor are read from its own refusal (`context.accepted`) and compared with the table below, so that a new option
 -- cannot be added without a row here.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaOptionsTest")
@@ -198,4 +198,4 @@ function T:test_a_module_or_class_that_does_not_resolve_is_refused_when_used_not
   assert_argument_error(self, raised(function() return schema.of({}) end), "of({})")
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -2,12 +2,13 @@
 -- The retry rule of the client pool: a request is repeated on a new connection only when ALL hold: the connection was
 -- reused, it failed before any byte of the response arrived, the method is idempotent, the content can be sent again, the
 -- failure is a network one, and it is the first attempt. Scripted servers count the connections they accept.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local http = require("hecate.http")
 local T = test.Case("ClientRetryTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -153,4 +154,4 @@ function T:test_the_retry_does_not_reset_the_request_timeout()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local translate = require("hecate.schema.pattern")
 local schema = require("hecate.schema")
@@ -125,4 +125,4 @@ function T:test_declaration_without_a_logger_falls_back_on_the_default_logger_of
   if not ok then error(err, 0) end
 end
 
-return T
+return require("hecate.core").finalise(T)

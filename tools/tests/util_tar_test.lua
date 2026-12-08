@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local T = test.Case("UtilTarTest")
 
@@ -25,4 +25,4 @@ function T:test_the_running_platform_is_the_default()
   self:assert_equal(expected, util.tar_command())
 end
 
-return T
+return require("hecate.core").finalise(T)

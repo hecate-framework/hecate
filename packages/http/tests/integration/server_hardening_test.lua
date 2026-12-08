@@ -1,12 +1,13 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Findings of the security review of the server: pending-head detection for bare CRLF, a finite total content deadline and a
 -- bounded drain, Host validation, absolute-form targets and the validation of the response a action returns.
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local http = require("hecate.http")
 -- Without a logger the server writes to the standard error stream (OQ-79): tests keep it quiet.
 local QUIET <const> = require("hecate.log").Logger({ sinks = { require("hecate.log").MemorySink() }, severity = "debug" })
 local T = test.Case("ServerHardeningTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -274,4 +275,4 @@ function T:test_a_205_response_has_a_zero_length_and_no_content()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local reactor = require("hecate.reactor")
@@ -108,4 +108,4 @@ function T:test_a_parse_error_without_status_is_a_500()
   self:assert_equal(500, (problem.of_error(err)))
 end
 
-return T
+return require("hecate.core").finalise(T)

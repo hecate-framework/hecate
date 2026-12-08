@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local constraint = require("hecate.cli.constraint")
 local T = test.Case("CliConstraintTest")
@@ -136,4 +136,4 @@ function T:test_agrees_with_luarocks_when_it_is_installed()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

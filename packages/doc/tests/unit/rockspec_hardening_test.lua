@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil  -- tests index results that a failing assertion would reveal
 -- The rockspec of an installed rock is data of the project: read, never run. The reader is total (it returns a rock or
 -- a problem, it never raises), bounded in time and memory, and refuses every construct that computes.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local licences = require("hecate.doc.licences")
@@ -139,4 +139,4 @@ function T:test_front_matter_parse_returns_a_table_or_raises_a_build_error()
   self:assert_true(parsed > 0 and failed > 0, "the generator reaches both outcomes")
 end
 
-return T
+return require("hecate.core").finalise(T)

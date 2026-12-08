@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local doctor = require("hecate.cli.doctor")
 local command = require("hecate.cli.commands.doctor")
@@ -144,4 +144,4 @@ function T:test_a_manifest_that_does_not_parse_is_reported()
   self:assert_true(out:find("[FAIL] hecate.project.lua", 1, true) ~= nil, out)
 end
 
-return T
+return require("hecate.core").finalise(T)

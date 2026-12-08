@@ -7,7 +7,7 @@
 -- 2. when the pinned official schema is downloaded (`lua tools/run.lua fetch-fixtures openapi`; skipped locally without it,
 --    a failure in CI): the fixed fields table of the self-check must agree exactly with the official schema (its
 --    `required` and `properties` per object), and the golden document must use only the official top-level members.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -194,4 +194,4 @@ function T:test_the_fixed_fields_agree_with_the_official_schema()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

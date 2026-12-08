@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local http = require("hecate.http")
@@ -349,4 +349,4 @@ function T:test_a_problem_without_fields_has_none()
   self:assert_equal(1, response.fields:count()) -- Content-Type alone
 end
 
-return T
+return require("hecate.core").finalise(T)

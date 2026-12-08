@@ -2,7 +2,7 @@
 -- The portability of the names of every file of the site (pages, files next to the guides, `public/`, the files the
 -- site configuration names): Windows rules, Normalization Form C, case-fold collisions over the combined namespace,
 -- length limits, and the case of `.md` and of `exclude_file_names`.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local T = test.Case("SitePortabilityTest")
@@ -218,4 +218,4 @@ function T:test_an_excluded_name_that_differs_only_in_normalisation_is_excluded(
   self:assert_nil(fs:read("o/en/caf\u{E9}.txt"))
 end
 
-return T
+return require("hecate.core").finalise(T)

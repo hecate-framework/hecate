@@ -1,12 +1,13 @@
 -- `Supervisor:local_address` without worker processes: a fake strategy whose `prepare` suspends shows what a caller
 -- sees while the primary's socket is not bound yet.
 ---@diagnostic disable: need-check-nil
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local kernel = require("hecate.kernel")
 local T = test.Case("SupervisorUnitTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- Waits (at most 10 s) until `predicate()` holds.
 local function wait_until(predicate)
@@ -614,7 +615,7 @@ function T:test_the_restart_delay_defaults_to_a_tenth_of_a_second()
     end)
   end)
   self:assert_equal(3, #world.times)
-  for index, expected in ipairs({ 0, 0.1, 0.3 }) do self:assert_true(math.abs(world.times[index] - expected) < 1e-9, index) end
+  for index, expected in ipairs({ 0, 0.1, 0.3 }) do self:assert_true(math.abs(world.times[index] - expected) < 1e-9, tostring(index)) end
 end
 
 function T:test_a_crash_outside_the_window_is_forgotten_and_does_not_count_towards_the_limit()
@@ -1401,4 +1402,4 @@ function T:test_the_worker_role_detects_an_ipv6_host_for_its_listener()
   self:assert_equal(8080, default.port)
 end
 
-return T
+return require("hecate.core").finalise(T)

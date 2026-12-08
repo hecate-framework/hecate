@@ -26,7 +26,7 @@
 -- The modules are looked up on first use, never at `require` time (coding-standards.md, "Modules"). A module that is
 -- absent raises a `JsonError` that names the build command; a module that is present but fails to load raises its own
 -- error, so that a broken build is never mistaken for a missing one.
-global <const> require, pcall, type, error
+global <const> require, pcall, type, error, coroutine, package
 
 local errors = require("hecate.json.errors")
 local markers = require("hecate.json.internal.markers")
@@ -39,6 +39,31 @@ local M = {}
 
 ---@type { decode: function, encode: function }?
 local selected
+
+--- The threads that load the encoder, kept for as long as the process lives (OQ-162). For a module that Lua loaded, the
+--- binding library of the encoder (`mlua`) starts with the thread that ran its `luaopen` as "the current thread"; a native
+--- call puts its own thread there and gives the previous one back when it ends, and a call that returns an error reads that
+--- previous thread once it is back. The module is loaded on first use, most often inside a coroutine (a request, a test):
+--- once that coroutine is collected, the thread read on the next error is freed memory, and the process crashes in
+--- `lua_getallocf`. Loading on a thread of our own that is never collected gives the library one that stays valid. A second
+--- `luaopen` of the same module does not change the thread the library started with. Every thread used is kept, so that a
+--- load that fails half-way leaves nothing unanchored.
+---@type thread[]
+local loaders = {}
+
+--- Runs `fn` on a thread of its own that is kept in `loaders`, and returns what it returns and that thread; what `fn`
+--- raises is raised again, unchanged.
+---@generic R
+---@param fn fun(): R
+---@return R result
+---@return thread thread
+local function on_a_kept_thread(fn)
+  local thread = coroutine.create(fn)
+  loaders[#loaders + 1] = thread
+  local ok, result = coroutine.resume(thread)
+  if not ok then error(result, 0) end
+  return result, thread
+end
 
 --- Requires a native module of the codec.
 ---@param name string
@@ -64,10 +89,17 @@ function M.get()
   if type(native) ~= "table" or type(native.decode) ~= "function" then
     error(("%s does not provide decode"):format(NATIVE), 0)
   end
-  local encoder = load_module(ENCODER)
+  local encoder, thread
+  if package.loaded[ENCODER] ~= nil then
+    encoder = load_module(ENCODER) -- already loaded: on its own first thread, or elsewhere (a test requiring it directly)
+  else
+    encoder, thread = on_a_kept_thread(function() return load_module(ENCODER) end)
+  end
   if type(encoder) ~= "table" or type(encoder.encode) ~= "function" or type(encoder.bind) ~= "function" then
     error(("%s does not provide bind and encode"):format(ENCODER), 0)
   end
+  -- also tied to the module itself, so that the thread lives as long as the library that remembers it
+  if thread ~= nil then encoder._loader = thread end
   if type(native.bind) == "function" then native.bind(markers) end
   encoder.bind(markers)
   selected = { decode = native.decode, encode = encoder.encode }

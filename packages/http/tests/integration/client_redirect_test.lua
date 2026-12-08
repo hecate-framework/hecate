@@ -1,12 +1,13 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Redirects of the client: credentials, origins, methods, bad locations and caps.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local http = require("hecate.http")
 -- Without a logger the server writes to the standard error stream (OQ-79): tests keep it quiet.
 local QUIET <const> = require("hecate.log").Logger({ sinks = { require("hecate.log").MemorySink() }, severity = "debug" })
 local T = test.Case("ClientRedirectTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -198,4 +199,4 @@ function T:test_expect_continue_sends_the_content_only_after_the_interim_respons
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

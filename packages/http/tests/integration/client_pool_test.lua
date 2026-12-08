@@ -1,12 +1,13 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Pool bookkeeping of the client: when a connection is not kept, leases that never leak, isolation of origins, the order of
 -- waiters, and the boundary of `max_content` on both sides.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local http = require("hecate.http")
 local T = test.Case("ClientPoolTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -201,4 +202,4 @@ function T:test_unknown_expectations_are_417_and_the_server_port_is_validated()
   for _, bad in ipairs({ -1, 1.5, "80", 65536, 0x7fffffff, true }) do self:assert_error(build(bad)) end
 end
 
-return T
+return require("hecate.core").finalise(T)

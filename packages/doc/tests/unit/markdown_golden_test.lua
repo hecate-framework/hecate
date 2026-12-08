@@ -1,6 +1,6 @@
 -- Golden file: fixtures/markdown/features.md rendered to fixtures/markdown/features.html.
 -- To accept a deliberate change: HECATE_DOC_UPDATE_GOLDEN=1 lua tools/run.lua test doc
-local test = require("harness.test")
+local test = require("hecate.test")
 local markdown = require("hecate.doc.markdown")
 local T = test.Case("MarkdownGoldenTest")
 
@@ -28,4 +28,4 @@ function T:test_the_feature_sample_renders_to_the_golden_file()
   self:assert_equal(expected, actual)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,7 +1,7 @@
 -- check-examples: no line holding a comment is longer than 80 characters in the code examples
 -- (`packages/*/examples/**`, `examples/**`, the Lua blocks of `website/<locale>/**`), unless the line
 -- above carries the exemption marker. The placement of printed output is checked when the
--- examples run (`tools/harness/examples.lua`).
+-- examples run (`hecate.test.examples`).
 local util = require("lib.util")
 local examples = require("lib.examples")
 

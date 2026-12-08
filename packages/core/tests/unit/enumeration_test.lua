@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("EnumerationTest")
 
@@ -105,4 +105,4 @@ function T:test_values_of_same_named_enumerations_are_not_equal()
   self:assert_false(First:contains(Second.active))
 end
 
-return T
+return require("hecate.core").finalise(T)

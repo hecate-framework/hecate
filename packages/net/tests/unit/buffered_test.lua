@@ -1,9 +1,10 @@
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("BufferedTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- In-memory stream: `chunks` are returned one per read; when they run out, the stream
 --- ends, or raises `fail_after` if set.
@@ -768,4 +769,4 @@ function T:test_a_reader_closed_during_a_suspended_read_raises_and_returns_no_ch
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

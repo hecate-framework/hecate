@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local T = test.Case("NoGlobalsTest")
 
 function T:test_requiring_the_package_defines_no_globals_and_has_no_side_effects()
@@ -13,4 +13,4 @@ function T:test_requiring_the_package_defines_no_globals_and_has_no_side_effects
   self:assert_equal("function", type(doc.markdown.render))
 end
 
-return T
+return require("hecate.core").finalise(T)

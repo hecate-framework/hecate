@@ -2,7 +2,7 @@
 -- the limits it applies and the arguments it checks. The values and failures it gives for texts are pinned by the
 -- fixtures (decode_fixtures_test.lua) and the shared behaviour tests (decode_test.lua).
 -- The native module is required at run time: a module that is not built fails the file with the build command.
-local test = require("harness.test")
+local test = require("hecate.test")
 local backend = require("hecate.json.internal.backend")
 local markers = require("hecate.json.internal.markers")
 local T = test.Case("JsonNativeTest")
@@ -90,4 +90,4 @@ function T:test_the_backend_selects_the_native_modules_and_binds_them_to_the_mar
   backend.reset()
 end
 
-return T
+return require("hecate.core").finalise(T)

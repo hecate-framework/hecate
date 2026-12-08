@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local form = require("hecate.http.form")
 local T = test.Case("FormTest")
@@ -79,4 +79,4 @@ function T:test_a_plus_is_a_space_but_an_encoded_plus_stays_a_plus()
   self:assert_equal("1+2 3", form.parse_urlencoded(form.encode_urlencoded({ { "x", "1+2 3" } })):get("x"), "round trip")
 end
 
-return T
+return require("hecate.core").finalise(T)

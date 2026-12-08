@@ -1,11 +1,12 @@
 -- Persistent signal watcher (`reactor.SignalWatcher`) and the capability queries of the process
 -- primitives. Real signals are raised in this process with `uv.kill`; Windows delivers only the
 -- console signals, so those tests are skipped there.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local uv = require("luv")
 local T = test.Case("SignalTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local is_windows = package.config:sub(1, 1) == "\\"
 
@@ -208,4 +209,4 @@ function T:test_capability_queries_report_a_missing_primitive()
   self:assert_true(why ~= nil and why:find("EMFILE", 1, true) ~= nil, why)
 end
 
-return T
+return require("hecate.core").finalise(T)

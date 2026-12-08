@@ -2,7 +2,7 @@
 -- Algorithmic cost of a recursive `union` of container alternatives (OQ-91): the work of a call is bounded in the
 -- depth of the content (fail-fast alternatives, discriminating properties first) and, whatever the schema, by a work
 -- budget that ends the call with a `complexity_limit` violation.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -337,4 +337,4 @@ function T:test_failed_coerce_of_a_tagged_union_reports_the_selected_variant()
   self:assert_equal("/m", violations[1].path)
 end
 
-return T
+return require("hecate.core").finalise(T)

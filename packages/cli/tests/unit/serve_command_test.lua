@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local real = require("hecate.reactor")
 local serve_command = require("hecate.cli.commands.serve")
 local T = test.Case("CliServeCommandTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local runtime = { hecate_version = "0.1.0", lua_version = "5.5.1", platform = "linux-x86_64", project_dir = "/work/app", lua_interpreter = "/usr/bin/lua5.5" }
 
@@ -163,4 +164,4 @@ function T:test_the_executable_starts_the_project_in_interpreter_mode()
   self:assert_equal("--lua,main.lua", table.concat(calls.spawned[1].args, ","))
 end
 
-return T
+return require("hecate.core").finalise(T)

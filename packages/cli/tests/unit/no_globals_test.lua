@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local T = test.Case("CliNoGlobalsTest")
 
 function T:test_requiring_the_package_defines_no_globals()
@@ -12,4 +12,4 @@ function T:test_requiring_the_package_defines_no_globals()
   self:assert_equal("function", type(cli.run))
 end
 
-return T
+return require("hecate.core").finalise(T)

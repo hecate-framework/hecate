@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local annotations = require("lib.annotations")
 local T = test.Case("AnnotationsTest")
 
@@ -90,4 +90,4 @@ function T:test_crlf_sources()
   self:assert_equal(0, #scan(src))
 end
 
-return T
+return require("hecate.core").finalise(T)

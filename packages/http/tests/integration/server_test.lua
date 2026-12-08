@@ -1,11 +1,12 @@
 -- The HTTP/1.1 server over a loopback listener: keep-alive, pipelining, Host, Expect, HEAD, chunked, shutdown.
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local http = require("hecate.http")
 -- Without a logger the server writes to the standard error stream (OQ-79): tests keep it quiet.
 local QUIET <const> = require("hecate.log").Logger({ sinks = { require("hecate.log").MemorySink() }, severity = "debug" })
 local T = test.Case("HttpServerTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:assert_match(pattern, text)
   self:assert_true(string.find(text, pattern) ~= nil, "expected " .. string.format("%q", text) .. " to match " .. pattern)
@@ -154,7 +155,7 @@ function T:test_shutdown_lets_the_running_request_finish_and_closes_idle_connect
     local idle <close> = net.connect("127.0.0.1", port)
     reactor.sleep(0.01)
     server:shutdown()
-    local text = busy:read()
+    local text = busy:read() or ""
     self:assert_match("done", text)
     self:assert_match("Connection: close", text)
   end)
@@ -166,4 +167,4 @@ function T:test_arguments_are_checked()
   self:assert_error(function() http.Server(echo, { max_content = -1 }) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

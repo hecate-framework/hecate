@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid options and arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local log = require("hecate.log")
 local T = test.Case("FileSinkTest")
@@ -117,4 +117,4 @@ function T:test_the_file_is_created_with_the_umask_and_never_rotated()
   os.remove(path)
 end
 
-return T
+return require("hecate.core").finalise(T)

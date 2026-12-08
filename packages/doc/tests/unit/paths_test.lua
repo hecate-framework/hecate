@@ -1,5 +1,5 @@
 -- Path strings as pure functions: the rules of Windows are tested here on every platform.
-local test = require("harness.test")
+local test = require("hecate.test")
 local paths = require("hecate.doc.internal.paths")
 local T = test.Case("PathsTest")
 
@@ -76,4 +76,4 @@ function T:test_below_returns_the_segments_under_a_base()
   self:assert_nil(paths.below("docs/a", "docs"))
 end
 
-return T
+return require("hecate.core").finalise(T)

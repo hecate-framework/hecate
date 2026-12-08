@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("ClassTest")
 
@@ -302,4 +302,4 @@ function T:test_gc_metamethod_runs_for_value_objects()
   self:assert_equal(1, collected)
 end
 
-return T
+return require("hecate.core").finalise(T)

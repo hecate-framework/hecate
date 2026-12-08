@@ -1,7 +1,7 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
 -- Deterministic property tests (seeded generators, the same sequence on every platform): the parser, URLs, fields,
 -- cookies, forms, media types and the chunk encoder of the server, plus a replay of the fuzz seeds.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local http = require("hecate.http")
 local util = require("lib.util")
@@ -363,4 +363,4 @@ function T:test_form_decode_of_encode_gives_the_pairs_back_for_arbitrary_text_an
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

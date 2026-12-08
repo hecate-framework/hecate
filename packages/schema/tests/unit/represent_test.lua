@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field, invisible
 -- `Schema:represent` (OQ-95): the plain, JSON-ready form of an instance, for a response.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -422,4 +422,4 @@ function T:test_a_value_class_round_trips_an_explicit_null()
   self:assert_true(same(json.decode('{"a":"x","b":"y"}'), json.decode(json.encode(s:represent(sent)))))
 end
 
-return T
+return require("hecate.core").finalise(T)

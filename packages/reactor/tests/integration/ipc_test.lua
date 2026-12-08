@@ -1,11 +1,12 @@
 -- Message pipe (`reactor.ipc`): framing, failure paths and hand-over, tested in one process over
 -- a connected pair of Unix-domain sockets, plus the framing alone over a scripted stream. The pair
 -- needs descriptors libuv can pass handles over: Windows is covered by process_test.lua only.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local T = test.Case("IpcTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local HEADER = ">I4B"
 local is_windows = package.config:sub(1, 1) == "\\"
@@ -318,7 +319,8 @@ function T:test_peer_options_are_validated()
   ---@diagnostic disable-next-line: assign-type-mismatch  -- the point is to pass a wrong type
   local err = self:assert_error(function() reactor.ipc.parent({ max_message = "big" }) end)
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
-  self:assert_nil(reactor.ipc.parent({ max_message = 1 })) -- this process has no parent
+  -- whether this process has a parent peer depends on who runs it (a worker of the test runner has one): the absence of a
+  -- parent is checked in a child of its own (`process_test`, mode "no_pipe")
   handle:close()
 end
 
@@ -385,4 +387,4 @@ function T:test_framing_survives_any_chunking_of_the_byte_stream()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local dockerfile = require("lib.dockerfile")
 local task = require("tasks.check_docker")
 local T = test.Case("DockerfileTest")
@@ -84,4 +84,4 @@ function T:test_the_images_of_the_repository_comply()
   self:assert_equal(4, #report.data)
 end
 
-return T
+return require("hecate.core").finalise(T)

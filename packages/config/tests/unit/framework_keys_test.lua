@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- The framework keys: logging (OQ-62) and limits.max_depth (OQ-92), configuration.md.
-local test = require("harness.test")
+local test = require("hecate.test")
 local config = require("hecate.config")
 local json = require("hecate.json")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
@@ -185,4 +185,4 @@ function T:test_cors_max_age_is_a_non_negative_integer()
   self:assert_equal("cors.max_age", err.context.violations[1].path)
 end
 
-return T
+return require("hecate.core").finalise(T)

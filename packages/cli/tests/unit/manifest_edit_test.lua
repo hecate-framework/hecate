@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local edit = require("hecate.cli.manifest_edit")
 local manifest = require("hecate.cli.manifest")
@@ -171,4 +171,4 @@ function T:test_has_reports_the_presence_of_an_entry()
   self:assert_nil(edit.has("return {", "dependencies", "x"))
 end
 
-return T
+return require("hecate.core").finalise(T)

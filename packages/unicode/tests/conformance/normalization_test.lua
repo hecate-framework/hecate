@@ -2,7 +2,7 @@
 -- `fetch-fixtures unicode`, not vendored, pinned by its SHA-256 in tests/external.lua; ADR 0032): every line of every
 -- part, the NFC and NFD columns at 100%, plus the invariance of each code point that Part 1 does not list.
 -- Locally the suite skips without the file; in CI a missing file is a failure.
-local test = require("harness.test")
+local test = require("hecate.test")
 local unicode = require("hecate.unicode")
 local T = test.Case("NormalizationConformanceTest")
 
@@ -123,4 +123,4 @@ function T:test_every_code_point_that_part_1_does_not_list_is_invariant()
   self:assert_equal(0, failures, ("%d code points not listed in Part 1 change; the first is U+%04X"):format(failures, first or 0))
 end
 
-return T
+return require("hecate.core").finalise(T)

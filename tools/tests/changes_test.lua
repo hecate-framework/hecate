@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local changes = require("lib.changes")
 local T = test.Case("ChangesTest")
 
@@ -29,4 +29,4 @@ function T:test_a_diff_is_code_when_one_file_is_code_or_when_it_is_empty()
   self:assert_true(changes.code_changed({}))
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,8 +1,9 @@
-global <const> require, ipairs, debug, pairs
+global <const> require, ipairs, debug, pairs, io, os, math, tonumber, assert, select
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local hecate_test = require("hecate.test")
 local T = hecate_test.Case("ParallelTest")
+T.synchronous = true -- its tests run a Runner, a reactor or a discovery themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 local fixtures = here .. "/../fixtures/parallel"
@@ -158,6 +159,135 @@ function T:test_workers_report_coverage_with_several_jobs()
   for path, lines in pairs(coverage:hits()) do
     if path:find("sample.lua", 1, true) then self:assert_true(lines[4] >= 2, "both workers must have counted") end
   end
+end
+
+function T:test_a_timeout_reaches_the_workers_and_fails_only_the_slow_test()
+  local summary = run({ fixtures .. "/slow_case.lua" }, { jobs = 1, timeout = 0.2 })
+  self:assert_equal(2, summary.total)
+  self:assert_equal(1, summary.passed)
+  self:assert_equal(1, summary.failed)
+  local slow
+  for _, result in ipairs(summary.results) do if result.name == "ParallelSlow.test_b_slow" then slow = result end end
+  self:assert_equal("failed", slow.status)
+  self:assert_match("timeout of 0.2 s", slow.message)
+end
+
+function T:test_the_leak_check_reaches_the_workers()
+  local without = run({ fixtures .. "/leak_case.lua" }, { jobs = 1 })
+  self:assert_true(without.ok, "a leak goes unseen unless the check is asked for")
+  local with = run({ fixtures .. "/leak_case.lua" }, { jobs = 1, leaks = true })
+  self:assert_equal(1, with.failed)
+  local leaked
+  for _, result in ipairs(with.results) do if result.status == "failed" then leaked = result end end
+  self:assert_match("leaked 1 libuv handle", leaked.message)
+end
+
+function T:test_a_bad_timeout_or_leaks_is_refused_before_any_worker_starts()
+  ---@type any
+  local bad = "soon"
+  self:assert_error(function() reactor.run(hecate_test.run_parallel, { fixtures .. "/a_case.lua" }, { timeout = bad }) end,
+    { class = core.ArgumentError })
+  self:assert_error(function() reactor.run(hecate_test.run_parallel, { fixtures .. "/a_case.lua" }, { leaks = bad }) end,
+    { class = core.ArgumentError })
+end
+
+-- Stages: the files of a stage run together (up to its jobs), and a stage ends before the next one starts.
+local stage_fixtures = here .. "/../fixtures/stages"
+
+local STAGE_NAMES = { "a", "b", "c", "d", "ca", "cb", "cc" }
+
+local function read_log()
+  local times = {}
+  for _, name in ipairs(STAGE_NAMES) do
+    local file = io.open(stage_fixtures .. "/out/" .. name .. ".txt", "rb")
+    if file then
+      for line in file:lines() do
+        local what, at = line:match("^%w+ (%w+) ([%d%.]+)%s*$")
+        if what then times[name .. "_" .. what] = tonumber(at) end
+      end
+      file:close()
+    end
+  end
+  return times
+end
+
+local function clear_log()
+  for _, name in ipairs(STAGE_NAMES) do os.remove(stage_fixtures .. "/out/" .. name .. ".txt") end
+end
+
+function T:test_stages_overlap_inside_a_stage_and_never_across_stages()
+  clear_log()
+  local paths = {}
+  for index, name in ipairs({ "a", "b", "c", "d" }) do paths[index] = stage_fixtures .. "/" .. name .. "_case.lua" end
+  local summary, events = run(paths, { jobs = 4, stages = { { size = 2, jobs = 2 }, { size = 2, jobs = 1 } } })
+  local at = read_log()
+  clear_log()
+  self:assert_true(summary.ok)
+  self:assert_equal(4, summary.passed)
+  -- a and b run together: each starts before the other ends
+  self:assert_true(at.a_start < at.b_end and at.b_start < at.a_end, "the first stage runs two files at once")
+  -- c waits for the whole first stage, d for c
+  self:assert_true(at.c_start >= math.max(at.a_end, at.b_end), "the second stage starts after the first one ended")
+  self:assert_true(at.d_start >= at.c_end, "a stage of one job runs its files one at a time")
+  -- the events are those of the files in path order, as without stages
+  local suites = {}
+  for _, event in ipairs(events) do if event.type == "suite_started" then suites[#suites + 1] = event.suite end end
+  self:assert_equal(paths, suites) -- a suite is named after its file
+end
+
+-- The collection of a case: its files never run at the same time as one another, whatever the jobs; another collection, or none, may.
+function T:test_files_of_a_collection_never_overlap_and_other_files_may()
+  clear_log()
+  local paths = {}
+  for index, name in ipairs({ "ca", "cb", "cc" }) do paths[index] = stage_fixtures .. "/" .. name .. "_case.lua" end
+  local summary = run(paths, { jobs = 3 })
+  local at = read_log()
+  clear_log()
+  self:assert_true(summary.ok)
+  self:assert_equal(3, summary.passed)
+  -- ca and cb share the collection x: one ends before the other starts
+  self:assert_true(at.ca_end <= at.cb_start or at.cb_end <= at.ca_start, "the files of one collection ran at the same time")
+  -- cc is in another collection: it runs while the first of x runs
+  self:assert_true(at.cc_start < at.ca_end and at.cc_start < at.cb_end, "a file of another collection waited for the first one")
+end
+
+function T:test_a_collection_that_is_not_a_text_is_an_errored_file()
+  local path = os.tmpname() .. ".lua"
+  local file = assert(io.open(path, "w"))
+  file:write('local T = require("hecate.test").Case("BadCollection")\nT.collection = 42\nfunction T:test_x() end\nreturn require("hecate.core").finalise(T)\n')
+  file:close()
+  local summary = run({ path }, { jobs = 1 })
+  os.remove(path)
+  self:assert_false(summary.ok)
+  self:assert_equal(1, summary.errored)
+end
+
+function T:test_stages_that_do_not_add_up_to_the_files_are_refused()
+  local paths = { fixtures .. "/a_case.lua", fixtures .. "/b_case.lua" }
+  for _, stages in ipairs({ { { size = 1, jobs = 1 } }, { { size = 3, jobs = 1 } }, {} }) do
+    self:assert_error(function() reactor.run(hecate_test.run_parallel, paths, { stages = stages }) end,
+      { class = core.ArgumentError, pattern = "stages" })
+  end
+  self:assert_error(function() reactor.run(hecate_test.run_parallel, paths, { stages = { { size = 2, jobs = 0 } } }) end,
+    { class = core.ArgumentError, pattern = "stages" })
+end
+
+-- A worker records from the moment it starts: the top-level code of the modules it loads before the test file counts.
+function T:test_a_worker_records_the_code_it_runs_while_it_loads_the_framework()
+  local source = assert(io.open("packages/test/src/hecate/test/parallel.lua", "rb"))
+  local text = source:read("a")
+  source:close()
+  local line = 0
+  for number, content in (text .. "\n"):gmatch("()([^\n]*)\n") do
+    if content == "local M = {}" then line = select(2, text:sub(1, number):gsub("\n", "")) + 1 break end
+  end
+  self:assert_true(line > 0, "the fixture line is in the file")
+  local coverage = hecate_test.LineCoverage({ include = "hecate/test/parallel%.lua$" })
+  run({ fixtures .. "/a_case.lua" }, { jobs = 1, coverage = coverage })
+  local hits
+  for path, lines in pairs(coverage:hits()) do if path:find("hecate/test/parallel.lua", 1, true) then hits = lines end end
+  self:assert_not_nil(hits, "the file is in the hits")
+  self:assert_true(hits[line] ~= nil, "the line `local M = {}`, run when the worker loaded the module, is recorded")
 end
 
 return core.finalise(T)

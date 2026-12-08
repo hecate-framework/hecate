@@ -1,7 +1,7 @@
 -- Option validation of hecate.net.tls: allow-lists, types and messages. Validation happens in Lua
 -- before the native module is touched, so these tests need no native build.
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local net = require("hecate.net")
 local T = test.Case("NetTlsOptionsTest")
@@ -202,4 +202,4 @@ function T:test_tls_failures_carry_the_reason_derived_from_a_native_kind()
   self:assert_nil(err.context.reason)
 end
 
-return T
+return require("hecate.core").finalise(T)

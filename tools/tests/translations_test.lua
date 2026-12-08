@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local translations = require("lib.translations")
 local T = test.Case("TranslationsTest")
 
@@ -38,4 +38,4 @@ function T:test_stamping_replaces_the_former_stamp_and_keeps_the_rest()
   self:assert_nil(translations.stamp("# no front matter\n", "0123"))
 end
 
-return T
+return require("hecate.core").finalise(T)

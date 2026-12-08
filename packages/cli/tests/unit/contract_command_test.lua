@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local app = require("hecate.cli.app")
 local contract = require("hecate.cli.commands.contract")
 local T = test.Case("CliContractCommandTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local nested = dofile(here .. "/../support/nested_guard.lua")
 
@@ -328,4 +329,4 @@ function T:test_diff_with_a_ref_reads_the_contract_from_a_real_git_repository()
   if not ok then error(failure, 0) end
 end
 
-return T
+return require("hecate.core").finalise(T)

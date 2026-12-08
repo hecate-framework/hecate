@@ -1,7 +1,7 @@
 -- Pathological nesting: a native stack overflow cannot be caught, so a document must either render
 -- or be refused with a clean error, quickly, and never take the process down. The risky inputs run
 -- in a child interpreter so that a crash is a failed assertion, not a dead test runner.
-local test = require("harness.test")
+local test = require("hecate.test")
 local markdown = require("hecate.doc.markdown")
 local core = require("hecate.core")
 local T = test.Case("MarkdownNestingTest")
@@ -105,4 +105,4 @@ function T:test_the_limit_is_exact_and_ignores_text()
   self:assert_true(has(markdown.render("1 - " .. string.rep("- ", 500) .. "b\n").html, "b"))
 end
 
-return T
+return require("hecate.core").finalise(T)

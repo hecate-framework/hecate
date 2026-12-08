@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("TraitTest")
 
@@ -243,4 +243,4 @@ function T:test_a_trait_cannot_be_finalised()
   self:assert_equal("hecate.core.ArgumentError", err.code)
 end
 
-return T
+return require("hecate.core").finalise(T)

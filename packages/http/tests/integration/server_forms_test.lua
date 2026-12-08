@@ -1,9 +1,10 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
 -- Form content through the server and the client: urlencoded and multipart, the status of every refusal, and streaming.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local http = require("hecate.http")
 local T = test.Case("ServerFormsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -126,4 +127,4 @@ function T:test_a_large_part_is_streamed_in_bounded_chunks_and_content_over_the_
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

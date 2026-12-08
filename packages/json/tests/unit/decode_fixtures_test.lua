@@ -2,7 +2,7 @@
 -- the pure-Lua reference backend before it was removed, OQ-53): the same value for every valid text, and the same
 -- reason, offset and message for every rejected one. The native module is required at run time: a module that is not
 -- built fails the file with the build command.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local T = test.Case("JsonDecodeFixturesTest")
 
@@ -79,4 +79,4 @@ function T:test_a_native_caller_that_asks_for_more_than_the_ceiling_gets_the_cei
   self:assert_not_nil(native.decode(("["):rep(1000) .. ("]"):rep(1000), { max_depth = 5000, max_size = #text }))
 end
 
-return T
+return require("hecate.core").finalise(T)

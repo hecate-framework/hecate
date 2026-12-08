@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field, invisible
 -- Hardening of the validation core (review of the `schema` item, findings S1 to S4 and s1 to s4): every probe of the
 -- security review is reproduced here and bounded by a count of steps, violations or bytes, never by a clock.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -397,4 +397,4 @@ function T:test_email_rejects_control_characters_and_long_texts()
   self:assert_false((s:validate(("a"):rep(250) .. "@b.co"))) -- 255 bytes
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local wire = require("hecate.http.wire")
 local T = test.Case("WireTest")
@@ -48,4 +48,4 @@ function T:test_a_whitespace_heavy_connection_value_is_matched_in_linear_time()
   self:assert_true(elapsed < 0.5, ("took %.3f s"):format(elapsed))
 end
 
-return T
+return require("hecate.core").finalise(T)

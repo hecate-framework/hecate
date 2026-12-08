@@ -2,7 +2,7 @@
 -- The invariants of the generated tables (ADR 0032): they equal what `gen-unicode` generates from the pinned inputs, every
 -- file carries the Unicode License v3 notice, the version and the names of its sources, the pins are well formed, and the
 -- version of the loader is the version of the URLs of both inputs (and of the conformance file of `hecate-unicode`).
-local test = require("harness.test")
+local test = require("hecate.test")
 local data = require("hecate.unicode_data")
 local ucd = require("lib.unicode_ucd")
 local sha256 = require("lib.sha256")
@@ -116,4 +116,4 @@ function T:test_the_committed_tables_equal_the_generated_ones_when_the_pinned_in
   self:assert_equal(0, #(report.data.stale or {}))
 end
 
-return T
+return require("hecate.core").finalise(T)

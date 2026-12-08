@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local task = require("tasks.split")
 local T = test.Case("SplitTest")
@@ -21,7 +21,7 @@ end
 -- A scratch directory per test under .hecate/tmp (git-ignored); removed afterwards.
 function T:set_up()
   self.base = absolute(assert(util.make_temp_dir(".hecate/tmp", "split-test")))
-  self.clock = 1700000000
+  self.commit_time = 1700000000
   self.repo = self.base .. "/mono"
   assert(util.mkdir(self.repo))
   self:git(self.repo, "init -q -b main")
@@ -47,10 +47,10 @@ function T:commit(files, message)
     util.mkdir((full:match("^(.*)/[^/]*$")))
     write(full, data)
   end
-  self.clock = self.clock + 1
-  local _, ok = self:git(self.repo, "add -A", self.clock)
+  self.commit_time = self.commit_time + 1
+  local _, ok = self:git(self.repo, "add -A", self.commit_time)
   assert(ok)
-  local out, committed = self:git(self.repo, "commit -q -m " .. task.q(message), self.clock)
+  local out, committed = self:git(self.repo, "commit -q -m " .. task.q(message), self.commit_time)
   assert(committed, out)
 end
 
@@ -286,4 +286,4 @@ function T:test_the_mirror_commit_is_authored_as_the_mirror_app()
   self:assert_equal("364794788+hecate-mirrors[bot]@users.noreply.github.com", task.MIRROR_IDENTITY.email)
 end
 
-return T
+return require("hecate.core").finalise(T)

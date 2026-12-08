@@ -29,7 +29,7 @@
 --   the checker's binary-float `multipleOf` with a fractional divisor is counted per case as a gap, only where the checker
 --   disagrees with the suite and a number meets such a divisor;
 -- - the number of cases per gap, per run and per skip reason is pinned below (MAX_GAPS, EXPECTED_RUN, EXPECTED_SKIPS).
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaJsonSchemaSuiteTest")
@@ -527,4 +527,4 @@ function T:test_the_official_cases_agree_with_the_checker_validation_and_emissio
   if os.getenv("HECATE_TEST_VERBOSE") then io.stderr:write("# json_schema_suite: " .. summary(report) .. "\n") end
 end
 
-return T
+return require("hecate.core").finalise(T)

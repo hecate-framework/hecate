@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local parser = require("hecate.cli.parser")
 local version = require("hecate.cli.commands.version")
@@ -204,4 +204,4 @@ function T:test_two_word_commands_win_over_one_word_commands()
   self:assert_equal("toolchain", parser.parse({ "toolchain" }, { plain, install }).command.name)
 end
 
-return T
+return require("hecate.core").finalise(T)

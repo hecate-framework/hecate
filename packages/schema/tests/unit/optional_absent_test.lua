@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaOptionalAbsentTest")
@@ -45,4 +45,4 @@ function T:test_a_required_schema_still_refuses_an_absent_value()
   self:assert_false((schema.object({}):validate(nil)))
 end
 
-return T
+return require("hecate.core").finalise(T)

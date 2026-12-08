@@ -2,7 +2,7 @@
 -- and the malformed-request corpus (request smuggling, RFC 9112 sections 6.1, 6.2, 6.3 and 2.2; field value
 -- characters, RFC 9110 section 5.5). Every malformed message must end in a ParseError, never in a request.
 -- The native module is required at run time: a module that is not built fails the file with the build command.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local function core_is(err, name) return core.is_instance_of(err, core[name]) end
 local T = test.Case("ParserTest")
@@ -607,4 +607,4 @@ function T:test_a_malformed_response_gives_a_parse_error_without_status()
   self:assert_equal(400, refused.context.status)
 end
 
-return T
+return require("hecate.core").finalise(T)

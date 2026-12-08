@@ -2,6 +2,7 @@ local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local hecate_test = require("hecate.test")
 local T = hecate_test.Case("RunnerTest")
+T.synchronous = true -- its tests run a Runner, a reactor or a discovery themselves, which cannot nest in the reactor of a test
 
 local function run(cases, options)
   return hecate_test.Runner(options):run(cases)
@@ -420,6 +421,57 @@ function T:test_a_runner_inside_a_test_leaves_the_outer_counter_and_clock_alone(
   self:assert_equal(1, summary.results[2].assertions)
 end
 
+-- A nested run must leave the `synchronous` state of the outer case as it found it: the tests after the one that ran a
+-- Runner still run outside a reactor.
+function T:test_a_nested_run_leaves_the_synchronous_state_of_the_outer_case()
+  local Outer = hecate_test.Case("OuterState")
+  Outer.synchronous = true
+  function Outer:test_a_runs_a_runner()
+    local Inner = hecate_test.Case("InnerState")
+    function Inner:test_y() self:assert_true(true) end
+    hecate_test.Runner():run({ Inner })
+  end
+  function Outer:test_b_runs_a_reactor_after_it()
+    self:assert_equal(7, require("hecate.reactor").run(function() return 7 end))
+  end
+  local summary = run({ Outer })
+  self:assert_equal("passed", summary.results[1].status)
+  self:assert_equal("passed", summary.results[2].status)
+end
+
+-- A case with `synchronous = true` runs its tests (and hooks) outside a reactor, so a test may run a Runner itself.
+function T:test_a_synchronous_case_runs_outside_a_reactor_so_it_can_run_a_runner()
+  local Outer = hecate_test.Case("Outer")
+  Outer.synchronous = true
+  local order = {}
+  function Outer:set_up_case() order[#order + 1] = "set_up_case" end
+  function Outer:test_a_nested()
+    local Inner = hecate_test.Case("Inner")
+    function Inner:test_y() self:assert_true(true) end
+    local inner = hecate_test.Runner():run({ Inner })
+    self:assert_equal("passed", inner.results[1].status)
+    self:assert_equal(1, inner.results[1].assertions)
+    self:assert_true(true)
+  end
+  function Outer:test_b_failure_is_still_reported() self:assert_equal(1, 2) end
+  function Outer:test_c_error_is_still_reported() error("kaput", 0) end
+  local summary = run({ Outer })
+  self:assert_equal("passed", summary.results[1].status)
+  self:assert_equal(3, summary.results[1].assertions)
+  self:assert_equal("failed", summary.results[2].status)
+  self:assert_equal("errored", summary.results[3].status)
+  self:assert_equal("kaput", summary.results[3].message)
+  self:assert_equal("set_up_case", order[1])
+end
+
+function T:test_the_synchronous_field_must_be_a_boolean()
+  local C = hecate_test.Case("C")
+  local fields = C --[[@as table]]
+  fields.synchronous = "yes"
+  function C:test_x() end
+  self:assert_error(function() run({ C }) end, { class = core.ArgumentError })
+end
+
 function T:test_a_run_without_tests_is_marked_empty()
   self:assert_true(run({}).empty)
   local C = hecate_test.Case("C")
@@ -513,6 +565,54 @@ end
 function T:test_a_malformed_filter_pattern_is_refused_when_the_runner_is_made()
   self:assert_error(function() hecate_test.Runner({ filter = "[a" }) end, { class = core.ArgumentError })
   self:assert_error(function() hecate_test.Runner({ filter = "%" }) end, { class = core.ArgumentError })
+end
+
+function T:test_a_test_that_exceeds_the_timeout_fails_and_the_others_still_run()
+  local C = hecate_test.Case("C")
+  function C:test_slow() reactor.sleep(5) end
+  function C:test_fast() self:assert_true(true) end
+  local started = os.time()
+  local summary = run({ C }, { timeout = 0.05 })
+  self:assert_true(os.time() - started < 4)
+  local by_name = statuses(summary)
+  self:assert_equal("failed", by_name["C.test_slow"])
+  self:assert_equal("passed", by_name["C.test_fast"])
+  self:assert_match("timeout of 0.05 s", summary.results[2].message)
+end
+
+function T:test_a_test_within_the_timeout_passes()
+  local C = hecate_test.Case("C")
+  function C:test_quick() reactor.sleep(0.001) end
+  self:assert_true(run({ C }, { timeout = 5 }).ok)
+end
+
+function T:test_the_timeout_must_be_a_positive_finite_number()
+  ---@type any[]
+  local values = { "1", 0, -1, math.huge, 0 / 0 }
+  for _, bad in ipairs(values) do
+    self:assert_error(function() hecate_test.Runner({ timeout = bad }) end, { class = core.ArgumentError })
+  end
+end
+
+function T:test_the_leak_check_fails_a_test_that_leaves_a_libuv_handle_open()
+  local uv = require("luv")
+  local kept = {}
+  local C = hecate_test.Case("C")
+  function C:test_leaks() kept[#kept + 1] = uv.new_timer() end
+  function C:test_clean() local timer = uv.new_timer(); timer:close() end
+  local summary = run({ C }, { leaks = true })
+  local by_name = statuses(summary)
+  self:assert_equal("failed", by_name["C.test_leaks"])
+  self:assert_equal("passed", by_name["C.test_clean"])
+  self:assert_match("leaked 1 libuv handle", summary.results[2].message)
+  for _, handle in ipairs(kept) do handle:close() end
+  self:assert_true(run({ C }, { leaks = false }).failed == 0)
+end
+
+function T:test_the_leaks_option_must_be_a_boolean()
+  ---@type any
+  local value = "yes"
+  self:assert_error(function() hecate_test.Runner({ leaks = value }) end, { class = core.ArgumentError })
 end
 
 return require("hecate.core").finalise(T)

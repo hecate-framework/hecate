@@ -1,10 +1,11 @@
 -- A program whose offloaded function outlives its cancelled caller exits cleanly: `Reactor:run` waits for
 -- the function before returning, because luv crashes when the Lua state closes with work in flight
 -- (concurrency.md, "Offload").
-local test = require("harness.test")
+local test = require("hecate.test")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local T = test.Case("OffloadExitTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 local child_script = uv.fs_realpath(here .. "/fixtures/offload_exit_child.lua") or here .. "/fixtures/offload_exit_child.lua"
@@ -48,4 +49,4 @@ function T:test_an_offloaded_function_requires_a_module_through_lua_path()
   self:assert_equal(0, status.code, ("the child exited with code %s, signal %s"):format(status.code, status.signal))
 end
 
-return T
+return require("hecate.core").finalise(T)

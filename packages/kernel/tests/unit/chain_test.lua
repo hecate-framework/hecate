@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local chain = require("hecate.kernel.chain")
 local T = test.Case("ChainTest")
@@ -130,4 +130,4 @@ function T:test_is_filter()
   self:assert_false(chain.is_filter(nil))
 end
 
-return T
+return require("hecate.core").finalise(T)

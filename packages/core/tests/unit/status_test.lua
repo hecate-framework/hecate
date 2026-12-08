@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local status = require("hecate.core.status")
 local core = require("hecate.core")
 local T = test.Case("StatusTest")
@@ -65,12 +65,12 @@ function T:test_class_of_a_code()
 end
 
 function T:test_forbids_content()
-  for _, code in ipairs({ 100, 101, 204, 205, 304 }) do self:assert_true(status.forbids_content(code), code) end
-  for _, code in ipairs({ 200, 206, 301, 404, 500 }) do self:assert_false(status.forbids_content(code), code) end
+  for _, code in ipairs({ 100, 101, 204, 205, 304 }) do self:assert_true(status.forbids_content(code), tostring(code)) end
+  for _, code in ipairs({ 200, 206, 301, 404, 500 }) do self:assert_false(status.forbids_content(code), tostring(code)) end
 end
 
 function T:test_exported_on_the_core_module()
   self:assert_equal(status, core.status)
 end
 
-return T
+return require("hecate.core").finalise(T)

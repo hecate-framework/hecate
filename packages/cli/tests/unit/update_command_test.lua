@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local update = require("hecate.cli.commands.update")
 local luarocks = require("hecate.cli.luarocks")
@@ -89,4 +89,4 @@ function T:test_a_missing_manifest_and_two_names()
   self:assert_equal(2, (run({ "update", "a", "b" }, dependencies)))
 end
 
-return T
+return require("hecate.core").finalise(T)

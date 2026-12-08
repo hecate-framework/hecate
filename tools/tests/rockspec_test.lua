@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local rockspec = require("lib.rockspec")
 local T = test.Case("RockspecTest")
 
@@ -148,4 +148,4 @@ function T:test_missing_external_names_a_dependency_the_rockspec_lacks()
   self:assert_equal(0, #rockspec.missing_external("core", "\n" .. without))
 end
 
-return T
+return require("hecate.core").finalise(T)

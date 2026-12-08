@@ -1,9 +1,10 @@
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("NetPipeTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local IS_WINDOWS = package.config:sub(1, 1) == "\\"
 
@@ -229,4 +230,4 @@ function T:test_fifty_concurrent_connections_each_get_their_own_answer()
   self:assert_equal(before, reactor.Reactor.open_handles())
 end
 
-return T
+return require("hecate.core").finalise(T)

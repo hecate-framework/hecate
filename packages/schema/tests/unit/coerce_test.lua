@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests index violations they just asserted exist
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaCoerceTest")
@@ -113,4 +113,4 @@ function T:test_empty_delimiter_is_refused()
   self:assert_error(function() schema.array(schema.string(), { delimiter = "" }) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

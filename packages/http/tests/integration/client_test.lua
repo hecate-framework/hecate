@@ -1,7 +1,7 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil, assign-type-mismatch  -- the tests pass invalid arguments on purpose
 -- The client against the in-repo server on port 0 (and small scripted servers for what a real server never does).
 -- Order-based assertions; timeouts are small but never what a test measures.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local reactor = require("hecate.reactor")
@@ -10,6 +10,7 @@ local http = require("hecate.http")
 -- Without a logger the server writes to the standard error stream (OQ-79): tests keep it quiet.
 local QUIET <const> = require("hecate.log").Logger({ sinks = { require("hecate.log").MemorySink() }, severity = "debug" })
 local T = test.Case("ClientTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "")
 local support = dofile(dir .. "/../fixtures/client.lua")
@@ -887,4 +888,4 @@ function T:test_error_messages_do_not_echo_field_names_or_values_or_urls()
   self:assert_nil(message(function() Client():get("http://user:SECRET-SIX@example.org/") end):find("SECRET", 1, true))
 end
 
-return T
+return require("hecate.core").finalise(T)

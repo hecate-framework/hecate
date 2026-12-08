@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -155,4 +155,4 @@ function T:test_validate_stays_pure()
   self:assert_nil(input.role)
 end
 
-return T
+return require("hecate.core").finalise(T)

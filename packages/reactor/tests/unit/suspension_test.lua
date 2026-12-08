@@ -11,10 +11,11 @@
 -- is the one that waits.
 -- The scan of the sources also fails the test when a function tagged `---@async` has no case
 -- and is not in `ALLOWLIST`, or when a case names a function that no longer exists.
-local test = require("harness.test")
+local test = require("hecate.test")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local T = test.Case("SuspensionTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local is_windows = package.config:sub(1, 1) == "\\"
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
@@ -449,4 +450,4 @@ function T:test_every_documented_suspension_is_observed_and_nothing_else_suspend
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

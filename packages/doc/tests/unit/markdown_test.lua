@@ -1,6 +1,6 @@
 -- The Lua contract of the renderer (comrak behind hecate.doc.markdown, ADR 0022). CommonMark and
 -- GFM conformance is comrak's; what is tested here is what hecate.doc adds on top of it.
-local test = require("harness.test")
+local test = require("hecate.test")
 local markdown = require("hecate.doc.markdown")
 local core = require("hecate.core")
 local T = test.Case("MarkdownTest")
@@ -107,4 +107,4 @@ function T:test_only_the_safe_renderer_is_reachable_from_lua()
   self:assert_nil(html:find("javascript:", 1, true))
 end
 
-return T
+return require("hecate.core").finalise(T)

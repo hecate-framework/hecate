@@ -1,7 +1,7 @@
 -- The vocabulary rule of OQ-143 (every name says what it is; `_dir` a directory, `_path` a file; British spelling
 -- `licence` for our own identifiers), applied to the whole public API with no alias: the new names work, the old ones
 -- do nothing, and `internal.renamed_options` records old to new.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local config = require("hecate.doc.config")
 local core = require("hecate.core")
@@ -195,4 +195,4 @@ function T:test_the_code_reference_asks_for_the_new_names()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

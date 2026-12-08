@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local bundle = require("lib.cli_bundle")
 local T = test.Case("CliBundleTest")
 
@@ -144,4 +144,4 @@ function T:test_sanitized_host_survives_hard_inputs()
   self:assert_false(select(2, util.capture(exe .. " --lua --bogus 2>&1")))
 end
 
-return T
+return require("hecate.core").finalise(T)

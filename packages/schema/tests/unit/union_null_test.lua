@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- OQ-99 (3): a union must not contain null; `nullable` is the only way to accept null.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -157,4 +157,4 @@ function T:test_nullable_union_is_any_of_with_the_null_type()
   self:assert_equal("null", doc.anyOf[2].type)
 end
 
-return T
+return require("hecate.core").finalise(T)

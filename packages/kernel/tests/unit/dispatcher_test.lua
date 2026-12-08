@@ -1,5 +1,5 @@
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local http = require("hecate.http")
@@ -8,6 +8,7 @@ local container = require("hecate.container")
 local kernel = require("hecate.kernel")
 local dispatcher = require("hecate.kernel.dispatcher")
 local T = test.Case("DispatcherTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function request(method, target)
   return http.Request({ method = method, target = target, fields = http.Fields() })
@@ -367,4 +368,4 @@ function T:test_the_fields_of_a_problem_returned_or_raised_by_an_action_reach_th
   self:assert_nil(raised.content:find("Retry-After", 1, true), "never in the content")
 end
 
-return T
+return require("hecate.core").finalise(T)

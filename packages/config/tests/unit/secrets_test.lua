@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- Secrets are wrapped and never rendered (configuration.md, "Secrets"; invariant "secrets are never logged").
-local test = require("harness.test")
+local test = require("hecate.test")
 local config = require("hecate.config")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local fixture = dofile(here .. "/../support/fixture.lua")
@@ -274,4 +274,4 @@ function T:test_without_wrap_secret_the_loaded_log_secret_is_used_else_the_confi
   if not ok then error(failure, 0) end
 end
 
-return T
+return require("hecate.core").finalise(T)

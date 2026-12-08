@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("AllocateTest")
 
@@ -171,4 +171,4 @@ function T:test_is_value_class()
   self:assert_false(core.is_value_class(3))
 end
 
-return T
+return require("hecate.core").finalise(T)

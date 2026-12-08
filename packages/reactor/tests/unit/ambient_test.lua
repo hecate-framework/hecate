@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("AmbientTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local KEY = {}
 local OTHER = {}
@@ -169,4 +170,4 @@ function T:test_binding_survives_suspension_with_the_virtual_clock()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)
