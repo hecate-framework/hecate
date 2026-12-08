@@ -25,7 +25,7 @@ global <const> require, type, error, pairs
 ---@field supervisor hecate.kernel.supervisors  multi-process serving: `Supervisor` in the primary, `worker_role()` in a worker
 ---@field RouteDeclarationError hecate.kernel.RouteDeclarationError  an invalid route declaration
 local kernel = {}
-kernel.version = "0.1.0rc1"
+kernel.version = "0.1.0rc2"
 
 local core = require("hecate.core")
 local config = require("hecate.config")

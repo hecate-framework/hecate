@@ -20,7 +20,7 @@ local errors = require("hecate.container.errors")
 ---@field GraphError hecate.container.GraphError  everything `validate` found
 ---@field ConstructionError hecate.container.ConstructionError  a constructor or factory raised
 local M = {}
-M.version = "0.1.0rc1"
+M.version = "0.1.0rc2"
 M.Container = container.Container
 M.ServiceScope = container.ServiceScope
 M.Lifetime = require("hecate.container.lifetime")

@@ -12,7 +12,7 @@ local app = require("hecate.cli.app")
 ---@field exit_codes hecate.cli.exit_codes
 ---@field completion hecate.cli.completion  candidates and scripts of shell completion
 local cli = {
-  version = "0.1.0rc1",
+  version = "0.1.0rc2",
   run = app.run,
   parse = require("hecate.cli.parser").parse,
   commands = {

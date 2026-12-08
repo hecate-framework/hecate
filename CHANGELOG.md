@@ -9,6 +9,8 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.1.0rc2] — 2026-12-08 — Lua 5.5
+
 ### Added
 
 - feat(tools): `release prepare` of a version without a pre-release part (`0.1.0`) folds into its section the sections of the pre-releases since the last stable version (`[0.1.0rc2]`, `[0.1.0rc1]`), merged by kind and removed, so that the release notes of the stable version describe everything since the previous stable version; `[Unreleased]` may then be empty.
