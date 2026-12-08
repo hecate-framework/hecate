@@ -54,6 +54,53 @@ function T:test_the_notes_task_writes_the_file_of_the_version()
   self:assert_true(body:find("#### core", 1, true) ~= nil, body)
 end
 
+function T:test_limit_notes_keeps_a_short_text_and_cuts_a_long_one_at_an_entry()
+  local short = "### Added\n\n#### core\n\n- one.\n"
+  local kept, cut = task.limit_notes(short, 1000)
+  self:assert_equal(short, kept)
+  self:assert_true(not cut)
+  local entries = {}
+  for i = 1, 40 do entries[i] = "- entry number " .. i .. " of the list." end
+  local long = "### Added\n\n#### core\n\n" .. table.concat(entries, "\n") .. "\n\n### Fixed\n\n#### kernel\n\n- last.\n"
+  local limited, truncated = task.limit_notes(long, 400)
+  self:assert_true(truncated)
+  self:assert_true(#limited <= 400, tostring(#limited))
+  self:assert_true(limited:find("CHANGELOG.md", 1, true) ~= nil, limited)
+  self:assert_true(not limited:find("last.", 1, true), limited)
+  -- The cut is at a whole entry: the text before the notice ends with "of the list." and never with a half line.
+  self:assert_true(limited:find("of the list%.\n\n_") ~= nil, limited)
+end
+
+function T:test_limit_notes_does_not_leave_a_heading_without_entries()
+  local text = "### Added\n\n#### core\n\n- " .. string.rep("a", 60) .. "\n\n#### router\n\n- " .. string.rep("b", 200) .. "\n"
+  local limited, truncated = task.limit_notes(text, 300)
+  self:assert_true(truncated)
+  self:assert_true(not limited:find("#### router", 1, true), limited)
+  self:assert_true(limited:find("#### core", 1, true) ~= nil, limited)
+end
+
+function T:test_the_notes_task_stays_under_the_limit_of_github()
+  local entries = {}
+  for i = 1, 3000 do entries[i] = "- feat(core): a long enough entry number " .. i .. " to fill the section of the changelog." end
+  write(self.root .. "/CHANGELOG.md", "# Changelog\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n### Added\n\n" .. table.concat(entries, "\n") .. "\n")
+  local report = task.run({ root = self.root, args = { "notes", "--out=notes.md" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_true(report.data.truncated)
+  local f = assert(io.open(self.root .. "/notes.md", "rb"))
+  local body = f:read("a")
+  f:close()
+  self:assert_true(#body <= 100000, tostring(#body))
+  self:assert_true(body:find("CHANGELOG.md", 1, true) ~= nil)
+  local custom = task.run({ root = self.root, args = { "notes", "--out=small.md", "--max-bytes=2000" } })
+  self:assert_true(custom.ok and custom.data.truncated)
+  local g = assert(io.open(self.root .. "/small.md", "rb"))
+  local small = g:read("a")
+  g:close()
+  self:assert_true(#small <= 2001, tostring(#small))
+  local bad = task.run({ root = self.root, args = { "notes", "--max-bytes=ten" } })
+  self:assert_true(not bad.ok)
+end
+
 function T:test_a_releasable_tree_passes()
   local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
@@ -92,6 +139,45 @@ function T:test_prepare_moves_the_unreleased_entries_to_a_dated_section()
   self:assert_true(changelog:find("## [Unreleased] — Lua 5.5\n\n## [0.2.0] — 2026-12-24 — Lua 5.5\n\n### Added\n\n- `core`: pending.", 1, true) ~= nil)
   self:assert_equal("0.2.0\n", assert(io.open(self.root .. "/VERSION", "rb")):read("a"))
   self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
+end
+
+local WITH_CANDIDATES = "# Changelog\n\n## [Unreleased] — Lua 5.5\n\n### Fixed\n\n- `kernel`: newest.\n\n"
+  .. "## [0.1.0rc2] — 2026-12-09 — Lua 5.5\n\n### Added\n\n- `core`: second candidate.\n\n### Fixed\n\n- `tools`: a fix of rc2.\n\n"
+  .. "## [0.1.0rc1] — 2026-12-08 — Lua 5.5\n\n### Added\n\n- `core`: first candidate,\n  on two lines.\n\n"
+  .. "## [0.0.9] — 2026-11-01 — Lua 5.5\n\n### Added\n\n- `core`: older.\n\n## [0.0.9rc1] — 2026-10-30 — Lua 5.5\n\n### Added\n\n- `core`: older candidate.\n"
+
+function T:test_a_stable_version_folds_the_candidates_since_the_last_stable_version()
+  write(self.root .. "/VERSION", "0.1.0rc2\n")
+  write(self.root .. "/CHANGELOG.md", WITH_CANDIDATES)
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  local expected = "## [Unreleased] — Lua 5.5\n\n## [0.1.0] — 2026-12-24 — Lua 5.5\n\n"
+    .. "### Fixed\n\n- `kernel`: newest.\n- `tools`: a fix of rc2.\n\n"
+    .. "### Added\n\n- `core`: second candidate.\n- `core`: first candidate,\n  on two lines.\n\n"
+    .. "## [0.0.9] — 2026-11-01"
+  self:assert_true(changelog:find(expected, 1, true) ~= nil, changelog)
+  self:assert_true(not changelog:find("## [0.1.0rc", 1, true), changelog)
+  -- A candidate below the last stable version belongs to that version and stays.
+  self:assert_true(changelog:find("## [0.0.9rc1]", 1, true) ~= nil, changelog)
+  self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
+end
+
+function T:test_a_stable_version_can_be_prepared_from_the_candidates_alone()
+  write(self.root .. "/VERSION", "0.1.0rc1\n")
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n## [0.1.0rc1] — 2026-12-08 — Lua 5.5\n\n### Added\n\n- `core`: first candidate.\n")
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  self:assert_true(changelog:find("## [0.1.0] — 2026-12-24 — Lua 5.5\n\n### Added\n\n- `core`: first candidate.", 1, true) ~= nil, changelog)
+end
+
+function T:test_a_candidate_does_not_fold_the_earlier_candidates()
+  write(self.root .. "/CHANGELOG.md", WITH_CANDIDATES)
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0rc3" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  self:assert_true(changelog:find("## [0.1.0rc3] — 2026-12-24 — Lua 5.5\n\n### Fixed\n\n- `kernel`: newest.\n\n## [0.1.0rc2]", 1, true) ~= nil, changelog)
 end
 
 function T:test_prepare_sets_the_version_field_of_the_modules()
