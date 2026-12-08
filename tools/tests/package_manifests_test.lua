@@ -30,6 +30,22 @@ function T:test_a_missing_checksum_is_a_problem_not_a_gap()
   self:assert_true(problems[1]:find("linux-aarch64", 1, true) ~= nil)
 end
 
+function T:test_the_formula_has_no_block_for_an_intel_mac_whose_archive_is_not_built()
+  -- The release builds the macOS archive for arm64 only (`macos-latest`): no checksum of darwin-x86_64 exists, and the
+  -- formula must not ask for one (the first release, 0.1.0rc2, failed on it).
+  local s = sums()
+  s[pm.archive_name(V, "darwin", "x86_64")] = nil
+  local text, problems = pm.homebrew_formula(V, s)
+  self:assert_equal(0, #problems, table.concat(problems, "\n"))
+  text = assert(text)
+  self:assert_true(text:find("darwin-aarch64", 1, true) ~= nil)
+  self:assert_true(text:find("darwin-x86_64", 1, true) == nil, text)
+  self:assert_true(text:find("Hardware::CPU.intel?", 1, true) ~= nil, "Linux Intel stays")
+  local arm = sums()
+  arm[pm.archive_name(V, "darwin", "aarch64")] = nil
+  self:assert_equal(nil, (pm.homebrew_formula(V, arm)), "a missing macOS arm64 checksum is still a problem")
+end
+
 function T:test_winget_writes_three_manifests_with_an_uppercase_digest()
   local files, problems = pm.winget_manifests(V, sums())
   self:assert_equal(0, #problems)

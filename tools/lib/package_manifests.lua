@@ -5,6 +5,9 @@ local M = {}
 
 M.REPOSITORY = "hecate-framework/hecate"
 
+--- The platforms that `release.yml` builds no archive for (`macos-latest` is arm64 only), as `<os>-<arch>`.
+M.NOT_BUILT = { ["darwin-x86_64"] = true }
+
 ---@param version string `X.Y.Z[pre]-R`, the tag
 ---@param os string
 ---@param arch string
@@ -30,6 +33,9 @@ end
 function M.homebrew_formula(version, sums)
   local problems = {}
   local function block(cond, os, arch)
+    -- A platform whose archive the release does not build gets no block: no checksum exists, and a formula that names
+    -- none for it tells Homebrew that the platform is not supported (an Intel Mac, for now).
+    if M.NOT_BUILT[os .. "-" .. arch] then return "" end
     local name = M.archive_name(version, os, arch)
     local sha = sums[name]
     if not sha then

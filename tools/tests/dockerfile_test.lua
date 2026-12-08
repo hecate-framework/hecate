@@ -21,6 +21,15 @@ USER hecate
 
 function T:test_a_compliant_dockerfile_has_no_problem() self:assert_equal(0, #dockerfile.check("d", GOOD)) end
 
+function T:test_a_release_archive_name_must_carry_the_revision()
+  local with = GOOD .. 'RUN asset="hecate-${HECATE_VERSION}-${HECATE_REVISION}-linux-${arch}.tar.gz"\n'
+  local without = GOOD .. 'RUN asset="hecate-${HECATE_VERSION}-linux-${arch}.tar.gz"\n'
+  self:assert_equal(0, #dockerfile.check("d", with))
+  local problems = dockerfile.check("d", without)
+  self:assert_equal(1, #problems)
+  matches(self, problems[1], "revision")
+end
+
 function T:test_parse_joins_continuations_and_splits_stages()
   local parsed = dockerfile.parse(GOOD)
   self:assert_equal(2, #parsed.stages)

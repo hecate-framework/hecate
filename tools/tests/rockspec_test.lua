@@ -24,6 +24,16 @@ function T:test_the_rockspec_of_a_release_can_prefix_the_module_paths_when_the_s
   self:assert_true(again:find("packages/hecate/packages/hecate/", 1, true) == nil, "a path that has the prefix keeps it once")
 end
 
+function T:test_a_summary_must_fit_the_column_of_luarocks_org()
+  local function spec(summary) return ('package = "hecate-x"\n\ndescription = {\n  summary = "%s",\n  license = "MIT",\n}\n'):format(summary) end
+  self:assert_equal(0, #rockspec.summary_problems("hecate-x", spec(("a"):rep(255))))
+  local problems = rockspec.summary_problems("hecate-x", spec(("a"):rep(256)))
+  self:assert_equal(1, #problems)
+  self:assert_true(problems[1]:find("256", 1, true) ~= nil and problems[1]:find("255", 1, true) ~= nil, problems[1])
+  self:assert_equal(0, #rockspec.summary_problems("hecate-x", spec(("é"):rep(255))), "characters, not bytes")
+  self:assert_equal(0, #rockspec.summary_problems("hecate-x", 'package = "hecate-x"\n'), "no summary, no problem here")
+end
+
 function T:test_the_default_build_is_kept_when_nothing_was_edited()
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, GENERATED))
   self:assert_equal(GENERATED, rockspec.keep_build(GENERATED, nil))
