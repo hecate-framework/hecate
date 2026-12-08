@@ -259,6 +259,77 @@ function T:test_a_virtual_clock_makes_sleeps_instant_and_a_case_can_choose_it()
   self:assert_error(function() hecate_test.Runner({ clock = fast }) end, { class = core.ArgumentError })
 end
 
+function T:test_a_test_that_outlives_the_timeout_errors_and_the_next_test_still_runs()
+  local C = hecate_test.Case("Slow")
+  function C:test_a_hangs() reactor.sleep(30) end
+  function C:test_b_runs() self:assert_true(true) end
+  local started = os.clock()
+  local summary = run({ C }, { timeout = 0.05 })
+  self:assert_true(os.clock() - started < 5, "the test was not interrupted")
+  self:assert_equal("errored", summary.results[1].status)
+  self:assert_match("timed out after 0%.05 seconds", summary.results[1].message)
+  self:assert_equal("passed", summary.results[2].status)
+  self:assert_false(summary.ok)
+end
+
+function T:test_a_test_within_the_timeout_passes_and_the_default_is_no_timeout()
+  local C = hecate_test.Case("Quick")
+  function C:test_sleeps() reactor.sleep(0.01) end
+  self:assert_true(run({ C }, { timeout = 5 }).ok)
+  self:assert_true(run({ C }).ok)
+end
+
+function T:test_the_timeout_counts_real_time_not_the_virtual_clock()
+  local C = hecate_test.Case("Virtual")
+  C.clock = "virtual"
+  function C:test_sleeps_an_hour() reactor.sleep(3600) end
+  self:assert_true(run({ C }, { timeout = 1 }).ok)
+end
+
+function T:test_timeout_must_be_a_positive_finite_number()
+  for _, bad in ipairs({ 0, -1, math.huge, "5" }) do
+    ---@type any
+    local value = bad
+    self:assert_error(function() hecate_test.Runner({ timeout = value }) end, { class = core.ArgumentError })
+  end
+end
+
+-- The libuv handles are counted through `Reactor.open_handles`; the test replaces it to leave a handle open.
+local function with_open_handles(counter, body)
+  local original = reactor.Reactor.open_handles
+  reactor.Reactor.open_handles = counter
+  local ok, err = pcall(body)
+  reactor.Reactor.open_handles = original
+  if not ok then error(err, 0) end
+end
+
+function T:test_a_test_that_leaves_a_libuv_handle_open_fails_when_leaks_is_on()
+  local C = hecate_test.Case("Leaky")
+  local open = 0
+  function C:test_leaks() open = open + 1 end
+  function C:test_clean() end
+  local summary
+  with_open_handles(function() return open end, function() summary = run({ C }, { leaks = true }) end)
+  local by_name = statuses(summary)
+  self:assert_equal("failed", by_name["Leaky.test_leaks"])
+  self:assert_equal("passed", by_name["Leaky.test_clean"])
+  for _, r in ipairs(summary.results) do
+    if r.name == "Leaky.test_leaks" then self:assert_match("leaked 1 libuv handle%(s%)", r.message) end
+  end
+end
+
+function T:test_handles_are_not_checked_unless_leaks_is_on()
+  local C = hecate_test.Case("Leaky")
+  local open = 0
+  function C:test_leaks() open = open + 1 end
+  local summary
+  with_open_handles(function() return open end, function() summary = run({ C }) end)
+  self:assert_true(summary.ok)
+  ---@type any
+  local flag = "yes"
+  self:assert_error(function() hecate_test.Runner({ leaks = flag }) end, { class = core.ArgumentError })
+end
+
 function T:test_the_filter_selects_tests_by_full_name()
   local C = hecate_test.Case("C")
   function C:test_alpha() end

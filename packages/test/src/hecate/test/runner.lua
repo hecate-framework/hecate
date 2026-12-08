@@ -4,7 +4,7 @@
 --   * Every raise is contained: a failing test never affects another test (invariant).
 -- Outcomes follow the xUnit taxonomy (Meszaros 2007): passed, failed (an assertion did not
 -- hold) and errored (anything else was raised, including a failure of set_up or tear_down).
-global <const> type, xpcall, tostring, ipairs, pairs, require, os, debug, error, rawequal, pcall, string
+global <const> type, xpcall, tostring, ipairs, pairs, require, os, debug, error, rawequal, pcall, string, math
 
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -62,6 +62,8 @@ local AssertionFailure = failure.AssertionFailure
 ---@field coverage? hecate.test.LineCoverage  records the lines that run while `run` executes (started before the first test, stopped after the last)
 ---@field tags? string[]  only tests carrying at least one of these tags are run
 ---@field exclude_tags? string[]  tests carrying any of these tags are not run (wins over `tags`)
+---@field timeout? number  seconds (finite, positive) a test, `set_up` and `tear_down` included, may run on the real clock before it errors with "timed out" (default: no limit). It is delivered at suspension points, as a reactor deadline: a test that loops in Lua without suspending is not interrupted. A test on the virtual clock is not bounded (a wait that nothing can end is reported as a deadlock)
+---@field leaks? boolean  when true, a test that passed but left more libuv handles open than it found (a stream, timer or process handle not closed) fails with "leaked N libuv handle(s)" (default false)
 
 --- One event of a run, delivered to `Reporter:handle` as it happens. `type` is one of:
 ---
@@ -95,7 +97,7 @@ local Runner = core.class("Runner")
 
 -- The options a runner accepts; `run_parallel` forwards the same ones (except `reporter` and `coverage`) to its workers.
 local RUNNER_OPTIONS = { reporter = true, filter = true, clock = true, tags = true, exclude_tags = true, cases = true,
-  coverage = true }
+  coverage = true, timeout = true, leaks = true }
 
 --- Creates a runner.
 ---@param options? hecate.test.RunnerOptions
@@ -129,6 +131,14 @@ function Runner:init(options)
   if options.clock ~= nil and options.clock ~= "real" and options.clock ~= "virtual" then
     error(core.ArgumentError("test.Runner: clock must be \"real\" or \"virtual\""), 2)
   end
+  if options.timeout ~= nil and not (type(options.timeout) == "number" and options.timeout > 0 and options.timeout < math.huge) then
+    error(core.ArgumentError("test.Runner: timeout must be a finite number of seconds greater than 0"), 2)
+  end
+  if options.leaks ~= nil and type(options.leaks) ~= "boolean" then
+    error(core.ArgumentError("test.Runner: leaks must be a boolean, got " .. type(options.leaks)), 2)
+  end
+  self._timeout = options.timeout
+  self._leaks = options.leaks == true
   self._clock = options.clock or "real"
   self._reporter = options.reporter
   self._filter = options.filter
@@ -190,6 +200,32 @@ local function classify(captured, stage)
 end
 
 local clock_kind = "real" -- set by `Runner:run` for the case being run
+local timeout_limit -- seconds, set by `Runner:run` (nil: no limit)
+local check_leaks = false -- set by `Runner:run`
+
+--- Runs `fn(scope)` under the timeout of the runner. The limit is a reactor deadline on the real clock, so it is
+--- delivered at suspension points; on expiry the test is cancelled and the outcome is an error naming the limit.
+---@param fn fun(scope: hecate.reactor.Scope): table?
+---@param scope hecate.reactor.Scope
+---@return table? outcome
+local function bounded(fn, scope)
+  local limit = timeout_limit
+  if limit == nil or clock_kind ~= "real" then return fn(scope) end
+  local started = reactor.now()
+  local ok, result = pcall(reactor.deadline, limit, fn, scope)
+  local expired = reactor.now() - started >= limit
+  if ok then
+    -- the body usually absorbs the cancellation (its raise is captured into an outcome), so the deadline does not raise
+    if expired and type(result) == "table" and result.cancelled then
+      return { status = "errored", message = ("timed out after %s seconds (timeout)"):format(limit) }
+    end
+    return result
+  end
+  if core.is_instance_of(result, core.DeadlineExceededError) then
+    return { status = "errored", message = ("timed out after %s seconds (timeout)"):format(limit) }
+  end
+  error(result, 0)
+end
 
 --- Runs `fn` in a reactor of its own, inside its own scope; `fn(scope)` returns an outcome (or
 --- nothing). Returns the outcome with the failure of the reactor, or a leak, folded in.
@@ -200,7 +236,7 @@ local function in_reactor(fn)
   local outcome, leaked
   local ok, err = xpcall(rt.run, capture, rt, function()
     local scope_ok, scope_err = xpcall(reactor.scope, capture, function(scope)
-      outcome = fn(scope)
+      outcome = bounded(fn, scope)
       local live = scope:live()
       if live > 0 then
         leaked = live
@@ -248,6 +284,8 @@ local function run_test(class, case_instance, name, arguments)
   for key, value in pairs(case_instance) do instance[key] = value end
   local counter = { assertions = 0 }
   local outer_counter = assertions.count_into(counter)
+  -- The reactor of the test closes its own handles when it ends, so what is open afterwards is a leak.
+  local handles_before = check_leaks and Reactor.open_handles() or 0
   local outcome = in_reactor(function()
     if instance.set_up then
       local ok, err = xpcall(instance.set_up, capture, instance)
@@ -263,6 +301,12 @@ local function run_test(class, case_instance, name, arguments)
     return outcome
   end)
   assertions.count_into(outer_counter)
+  if check_leaks and outcome.status == "passed" then
+    local leaked = Reactor.open_handles() - handles_before
+    if leaked > 0 then
+      outcome = { status = "failed", message = ("leaked %d libuv handle(s): the test left them open"):format(leaked) }
+    end
+  end
   outcome.assertions = counter.assertions
   return outcome
 end
@@ -421,12 +465,13 @@ end
 ---@return hecate.test.Summary summary
 function Runner:run(cases)
   -- a runner used inside a test (the framework tests itself) must leave the clock of the outer case as it was
-  local outer_clock = clock_kind
+  local outer_clock, outer_timeout, outer_leaks = clock_kind, timeout_limit, check_leaks
+  timeout_limit, check_leaks = self._timeout, self._leaks
   local coverage = self._coverage
   if coverage then coverage:start() end
   local ok, result = pcall(run_tests, self, cases)
   if coverage then coverage:stop() end
-  clock_kind = outer_clock
+  clock_kind, timeout_limit, check_leaks = outer_clock, outer_timeout, outer_leaks
   if not ok then error(result, 0) end
   return result
 end

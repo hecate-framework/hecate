@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): `Runner` and `run_parallel` take `timeout` (a test that runs longer than that many seconds on the real clock errors with `timed out`, as a reactor deadline) and `leaks` (a passing test that leaves libuv handles open fails); `hecate test` gets `--timeout=<seconds>` and `--leaks`, forwarded to the `--jobs` workers (first step to retire the bootstrap harness, ADR 0008).
 - fix(cli): untrusted lock text is checked more strictly: `hecate.lock` rock names, versions and sources, and the pins of `luarocks.lock`, refuse control characters, spaces and odd characters, and the messages that quote the lock write control characters as `\ddd`.
 - fix(cli): `hecate package` leaves secret-looking files of `config/` (`.env*`, `*.env`, `*secret*`, `*password*`, `*credential*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, SSH key names, `.netrc`, compared without case) and symbolic links out of the archive: it lists `config/` and gives `tar` the files it keeps, with no tar pattern, so nothing outside `config/` is filtered.
 - feat(cli): the unit of `hecate generate systemd` adds `RestrictSUIDSGID`, `LockPersonality`, `ProtectKernelTunables` and `ProtectControlGroups`.

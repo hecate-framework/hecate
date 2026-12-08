@@ -1,4 +1,4 @@
--- `hecate test [paths] [--filter=<pattern>] [--case=<name>] [--tag=<tag>] [--exclude-tag=<tag>] [--jobs=<n>]`: runs the tests of the
+-- `hecate test [paths] [--filter=<pattern>] [--case=<name>] [--tag=<tag>] [--exclude-tag=<tag>] [--jobs=<n>] [--timeout=<seconds>] [--leaks]`: runs the tests of the
 -- project with `hecate.test`, inside the reactor, with the dependencies of `lua_modules` and the sources of the project
 -- on the module path.
 global <const> require, error, ipairs, package, table, type, pcall, tostring, tonumber, math
@@ -27,6 +27,8 @@ local command = {
     { name = "tag", takes_value = true, repeatable = true, summary = "Run only the tests carrying this tag (repeatable)" },
     { name = "exclude-tag", takes_value = true, repeatable = true, summary = "Skip the tests carrying this tag (repeatable)" },
     { name = "jobs", takes_value = true, summary = "Run the test files in this many worker processes at once (default: one process, in order)" },
+    { name = "timeout", takes_value = true, summary = "Fail a test that runs longer than this many seconds on the real clock (default: no limit)" },
+    { name = "leaks", summary = "Fail a test that leaves a libuv handle open" },
   },
 }
 
@@ -92,6 +94,16 @@ function command.execute(context, dependencies)
     end
     jobs = number
   end
+  local timeout ---@type number?
+  if options.timeout ~= nil then
+    local number = tonumber(options.timeout)
+    if number == nil or number ~= number or number <= 0 or number == math.huge then
+      context.print_error("hecate test: --timeout takes a number of seconds greater than 0 (got '" .. tostring(options.timeout) .. "')")
+      return 2
+    end
+    timeout = number
+  end
+  local leaks = options.leaks == true or nil
   dependencies.set_module_path((context.runtime.project_dir or "."):gsub("/+$", ""), (context.runtime.lua_version:match("^%d+%.%d+")) or context.runtime.lua_version)
   local loaded, test = pcall(dependencies.load_test)
   if not loaded then
@@ -124,6 +136,7 @@ function command.execute(context, dependencies)
         jobs = jobs, lua = context.runtime.lua_interpreter, reporter = reporter, filter = filter,
         cases = options.case --[[@as string[]?]], tags = options.tag --[[@as string[]?]],
         exclude_tags = options["exclude-tag"] --[[@as string[]?]],
+        timeout = timeout, leaks = leaks,
       })
     end)
     for _, message in ipairs(found.load_errors) do context.print_error("hecate test: " .. message) end
@@ -140,6 +153,7 @@ function command.execute(context, dependencies)
     cases = options.case --[[@as string[]?]],
     tags = options.tag --[[@as string[]?]],
     exclude_tags = options["exclude-tag"] --[[@as string[]?]],
+    timeout = timeout, leaks = leaks,
   })
   local summary = { summary = runner:run(found.cases), files = #found.files, load_errors = found.load_errors }
 

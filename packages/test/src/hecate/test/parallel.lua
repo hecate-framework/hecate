@@ -18,11 +18,12 @@ local discovery = require("hecate.test.discovery")
 local M = {}
 
 -- The options a runner accepts that cross a process boundary, and those of the run itself.
-local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true }
+local RUNNER_KEYS = { filter = true, cases = true, tags = true, exclude_tags = true, clock = true, timeout = true,
+  leaks = true }
 local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = true }
 
 --- Options of `run_parallel`: the options of a runner that cross a process boundary (`filter`, `cases`, `tags`,
---- `exclude_tags`, `clock`, flat, as for `Runner`) and those of the run itself.
+--- `exclude_tags`, `clock`, `timeout`, `leaks`, flat, as for `Runner`) and those of the run itself.
 ---@class hecate.test.ParallelOptions
 ---@field jobs? integer  workers running at once (default 2)
 ---@field filter? string  as for `Runner`: Lua pattern on the full test name
@@ -30,6 +31,8 @@ local PARALLEL_KEYS = { jobs = true, lua = true, reporter = true, coverage = tru
 ---@field tags? string[]  as for `Runner`
 ---@field exclude_tags? string[]  as for `Runner`
 ---@field clock? "real"|"virtual"  as for `Runner`
+---@field timeout? number  as for `Runner`: seconds a test may run on the real clock
+---@field leaks? boolean  as for `Runner`: a test that leaves a libuv handle open fails
 ---@field reporter? hecate.test.Reporter  receives the events of the run, live and in the order of the paths
 ---@field coverage? hecate.test.LineCoverage  receives the lines the workers ran (its `include` must be a pattern, not a predicate)
 ---@field lua? string  Lua interpreter that runs a worker (default: the running one, found in `arg`)

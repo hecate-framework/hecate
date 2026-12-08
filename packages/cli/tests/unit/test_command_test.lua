@@ -142,6 +142,25 @@ function T:test_jobs_runs_the_files_in_worker_processes_of_the_interpreter()
   self:assert_equal("console", seen.parallel.options.reporter.kind)
 end
 
+function T:test_timeout_and_leaks_reach_the_runner_and_the_workers()
+  local _, _, seen = run({ "test", "--timeout=2.5", "--leaks" })
+  self:assert_equal(2.5, seen.options.timeout)
+  self:assert_equal(true, seen.options.leaks)
+  local _, _, parallel = run({ "test", "--jobs=2", "--timeout=30", "--leaks" })
+  self:assert_equal(30, parallel.parallel.options.timeout)
+  self:assert_equal(true, parallel.parallel.options.leaks)
+  local _, _, plain = run({ "test" })
+  self:assert_true(plain.options.timeout == nil and plain.options.leaks == nil, "no limit and no leak check by default")
+end
+
+function T:test_timeout_is_a_positive_number_of_seconds()
+  for _, bad in ipairs({ "0", "-1", "soon", "inf", "nan" }) do
+    local code, err = run({ "test", "--timeout=" .. bad })
+    self:assert_equal(2, code, bad)
+    self:assert_true(err:find("--timeout", 1, true) ~= nil, err)
+  end
+end
+
 function T:test_jobs_is_a_whole_number_of_at_least_one_and_a_failure_is_exit_1()
   for _, bad in ipairs({ "0", "-2", "1.5", "many" }) do
     local code, err = run({ "test", "--jobs=" .. bad })

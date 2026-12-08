@@ -74,9 +74,9 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   - Ctrl+C and `SIGTERM` stop the application gracefully.
 - **`hecate run <script> [--env <name>] [-- <arguments>]`** runs a script of the project: a name from `scripts` in the
   manifest, or a `.lua` file inside the project. Arguments for it follow `--`.
-- **`hecate test [<path>...] [--filter <pattern>] [--case <name>] [--tag <tag>] [--exclude-tag <tag>] [--jobs <n>]`** runs
+- **`hecate test [<path>...] [--filter <pattern>] [--case <name>] [--tag <tag>] [--exclude-tag <tag>] [--jobs <n>] [--timeout <seconds>] [--leaks]`** runs
   the tests of the project (default `tests/`) with the project's dependencies on the module path. `--jobs` runs the test
-  files in that many worker processes.
+  files in that many worker processes. `--timeout` errors a test that runs longer than that many seconds (checked where the test waits, so a loop that never waits is not interrupted); `--leaks` fails a test that leaves a libuv handle open.
 
 ## Contract and documentation
 

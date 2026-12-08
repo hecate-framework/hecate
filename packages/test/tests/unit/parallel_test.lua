@@ -36,6 +36,13 @@ function T:test_runner_options_reach_the_workers()
   self:assert_true(summary.ok)
 end
 
+function T:test_timeout_and_leaks_reach_the_workers()
+  local summary = run({ fixtures .. "/slow_case.lua" }, { timeout = 0.1, leaks = true })
+  self:assert_equal("errored", summary.results[2].status)
+  self:assert_match("timed out after 0%.1 seconds", summary.results[2].message)
+  self:assert_equal("passed", summary.results[1].status)
+end
+
 function T:test_a_file_that_does_not_load_is_an_errored_suite()
   local summary = run({ fixtures .. "/c_case.lua" })
   self:assert_equal(1, summary.errored)
