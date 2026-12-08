@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local T = test.Case("SystemTest")
@@ -108,4 +108,4 @@ function T:test_random_refuses_a_count_that_is_not_a_non_negative_integer()
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

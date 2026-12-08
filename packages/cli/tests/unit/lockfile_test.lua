@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local lockfile = require("hecate.cli.lockfile")
 local T = test.Case("CliLockfileTest")
@@ -195,4 +195,4 @@ function T:test_a_control_character_of_the_lock_never_reaches_the_message()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

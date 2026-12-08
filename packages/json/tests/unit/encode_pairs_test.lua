@@ -2,7 +2,7 @@
 -- protocol, so that a frozen value object (attributes in a hidden table behind `__pairs`) and any user-built proxy
 -- encode as the entries they iterate. A table without `__pairs` keeps the raw fast path. The rules for keys, arrays,
 -- limits and failures are those of raw tables.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonEncodePairsTest")
@@ -383,4 +383,4 @@ function T:test_round_trip_of_a_value_object()
   self:assert_equal(2, decoded.y)
 end
 
-return T
+return require("hecate.core").finalise(T)

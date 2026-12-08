@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- Integration: `config.load` with its default `read_file` on real files (configuration.md, "Files" and "Secret files").
-local test = require("harness.test")
+local test = require("hecate.test")
 local config = require("hecate.config")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
@@ -133,4 +133,4 @@ function T:test_an_unreadable_named_secret_file_is_an_error()
   self:assert_true(core.is_instance_of(err, core.ConfigurationError), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

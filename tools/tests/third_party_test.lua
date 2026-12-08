@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local third_party = require("lib.third_party")
 local T = test.Case("ThirdPartyTest")
 
@@ -57,4 +57,4 @@ function T:test_render_is_deterministic_and_marked()
   self:assert_true(page:find("none requires a Lua rock", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

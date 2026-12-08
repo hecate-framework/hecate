@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local generated_page = require("lib.generated_page")
 local T = test.Case("GeneratedPageTest")
 
@@ -54,4 +54,4 @@ function T:test_a_page_without_the_marker_is_left_alone()
   os.remove(path)
 end
 
-return T
+return require("hecate.core").finalise(T)

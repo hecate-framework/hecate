@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local mirrors = require("lib.mirrors")
 local task = require("tasks.mirrors")
 local T = test.Case("MirrorsTest")
@@ -118,4 +118,4 @@ function T:test_ensure_repairs_settings_and_dry_run_changes_nothing()
   self:assert_equal(api.calls[1], "patch hecate-router has_wiki")
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -171,8 +171,8 @@ jobs:
     concurrency:
       group: ci-code-${{ github.ref }}-${{ matrix.os }}
       cancel-in-progress: true
-    # A hung test must fail the job within minutes, not after the default six hours. The harness
-    # watchdog (HECATE_TEST_TIMEOUT) names the test; this is the backstop for a blocking call.
+    # A hung test must fail the job within minutes, not after the default six hours. The timeout of a test
+    # (`timeout` of hecate.project.lua) fails it; this is the backstop for a blocking call.
     timeout-minutes: 30
     env:
       # The single LuaLS pin: read by this job (cache key) and by tools/tasks/setup_luals.lua, which also reads
@@ -274,8 +274,8 @@ jobs:
             !.hecate/rocks/lib/lua/5.5/hecate
           key: rocks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**', '.github/workflows/ci.yml') }}
 
-      # Native rocks (luv) for the reactor tests; `tools/harness/run_file.lua` puts
-      # `.hecate/rocks` on package.path and package.cpath, so no further environment is needed.
+      # Native rocks (luv) for the reactor tests; `hecate.project.lua` puts
+      # `.hecate/rocks` on the module path and the native module path, so no further environment is needed.
       # Pinned: TCP `reuseport` support (OQ-43) and the process/pipe behaviour the tests assert depend on
       # the luv (and bundled libuv) version; bump it deliberately. 1.53.0-1 is what the jobs install (OQ-1, OQ-153).
       - name: Install luv
@@ -584,8 +584,10 @@ jobs:
           lua tools/run.lua lint $PACKAGES
           echo "::endgroup::"
 
-      # Unit tests run in a pool of worker processes (HECATE_TEST_JOBS, default min(cores, 4)); the
-      # integration tests and the examples run serially after them (tools/tasks/test.lua).
+      # The tests run with `hecate test`, the command a project uses in its own CI, started from the sources of this checkout
+      # (`packages/cli/bin/hecate.lua`) with the project file at the root: the module path, the stages (the pure tests of
+      # `tests/unit` and `tests/conformance` run four files at a time, the integration tests and the examples one at a time
+      # after them), the timeout. The report is the console one.
       - name: Test
         shell: bash
         env:
@@ -598,8 +600,13 @@ jobs:
           HECATE_REQUIRE_DOC_NATIVE: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && '1' || '' }}
         run: |
           set -e
+          hecate_test() { lua packages/cli/bin/hecate.lua test "$@"; }
+          DIRECTORIES="tools/tests"
+          for package in $PACKAGES; do
+            if [ -d "packages/$package/tests" ]; then DIRECTORIES="$DIRECTORIES packages/$package/tests"; fi
+          done
           echo "::group::test"
-          lua tools/run.lua test tools $PACKAGES
+          hecate_test $DIRECTORIES
           echo "::endgroup::"
           # The Phase 2 example (examples/hello, with two worker processes) runs whenever the kernel is affected;
           # with `doc` affected too, its documentation build runs (the native module of `doc` is built). When only
@@ -608,21 +615,52 @@ jobs:
           case " $PACKAGES " in
             *" kernel "*)
               echo "::group::test examples/hello"
-              lua tools/run.lua test examples/hello
+              hecate_test examples/hello/tests --module-path examples/hello/src
               echo "::endgroup::"
               # The bookshelf projects of the guide (one directory per stage, `examples/bookshelf-*`) run on the same
               # condition: a stage added for the guide is tested without editing this file.
-              BOOKSHELF=$(echo examples/bookshelf-*)
-              echo "::group::test $BOOKSHELF"
-              lua tools/run.lua test $BOOKSHELF
-              echo "::endgroup::"
+              for example in examples/bookshelf-*; do
+                echo "::group::test $example"
+                hecate_test "$example/tests" --module-path "$example/src"
+                echo "::endgroup::"
+              done
               ;;
             *" doc "*)
               echo "::group::test examples/hello:docs_build_test"
-              lua tools/run.lua test examples/hello:docs_build_test
+              hecate_test examples/hello/tests/docs_build_test.lua --module-path examples/hello/src
               echo "::endgroup::"
               ;;
           esac
+
+      # The suite of the affected packages also runs under the pinned earlier build of `hecate.test`
+      # (`tools/pinned-hecate-test`): a disagreement with the run above is a finding (testing.md, "Self-hosting").
+      # Linux only: it checks the framework, not the platform.
+      - name: Test under the pinned hecate.test
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          PACKAGES: ${{ needs.plan.outputs.packages }}
+        run: lua tools/run.lua test-pinned $PACKAGES
+
+      # A process that crashed (a segmentation fault in a test) leaves a report on macOS: print it, so that the log names the
+      # function that crashed (OQ-162). Only when a step failed, only on macOS.
+      - name: Crash reports (macOS)
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          sleep 10
+          for directory in "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports; do
+            echo "::group::$directory"
+            ls -la "$directory" 2>/dev/null || true
+            echo "::endgroup::"
+            for report in "$directory"/*.ips "$directory"/*.crash; do
+              [ -f "$report" ] || continue
+              echo "::group::$report"
+              head -c 60000 "$report"
+              echo
+              echo "::endgroup::"
+            done
+          done
 
       # Development-only validation of the OpenAPI documents against the official OpenAPI 3.1 JSON Schema with Python
       # `jsonschema` (ADR 0031). Steps of this matrix job, not a job of their own: a dedicated job would repeat the

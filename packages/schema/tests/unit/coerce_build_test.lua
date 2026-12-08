@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaCoerceBuildTest")
@@ -137,4 +137,4 @@ function T:test_coerce_option_is_validated_and_absent_changes_nothing()
   self:assert_equal(2, f.page)
 end
 
-return T
+return require("hecate.core").finalise(T)

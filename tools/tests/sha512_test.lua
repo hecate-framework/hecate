@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local sha512 = require("lib.sha512")
 local T = test.Case("Sha512Test")
 
@@ -45,4 +45,4 @@ function T:test_base64_and_the_integrity_string_of_npm()
     sha512.integrity(("a"):rep(3)))
 end
 
-return T
+return require("hecate.core").finalise(T)

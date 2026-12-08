@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- Layer precedence (configuration.md, "Layers and precedence"): schema defaults < default.lua < <environment>.lua <
 -- environment variables < secret files.
-local test = require("harness.test")
+local test = require("hecate.test")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local fixture = dofile(here .. "/../support/fixture.lua")
 local T = test.Case("ConfigLayersTest")
@@ -219,4 +219,4 @@ function T:test_secret_file_named_by_the_file_variable_wins_over_environment_var
   self:assert_equal("secret file /mnt/password", configuration:source("database.password"))
 end
 
-return T
+return require("hecate.core").finalise(T)

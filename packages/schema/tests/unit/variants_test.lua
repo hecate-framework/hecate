@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests index violations they just asserted exist
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaVariantsTest")
@@ -128,4 +128,4 @@ function T:test_default_at_top_level_replaces_an_absent_value()
   self:assert_equal(4, select(2, s:coerce("4")))
 end
 
-return T
+return require("hecate.core").finalise(T)

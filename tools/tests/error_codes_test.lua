@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local error_codes = require("lib.error_codes")
 local T = test.Case("ErrorCodesTest")
 
@@ -212,4 +212,4 @@ function T:test_the_page_is_deterministic_and_marked()
     .. "No description in the source. |", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

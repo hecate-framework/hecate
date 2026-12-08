@@ -1,11 +1,12 @@
 -- The documentation must not drift from the code: the refusal list of the forms page is compared with the real map of
 -- `FormError` reasons and statuses.
-local test = require("harness.test")
+local test = require("hecate.test")
 local form = require("hecate.http.form")
 local T = test.Case("DocsPagesTest")
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
-local root = here:match("^(.*)/packages/http/tests/unit/")
+-- the repository root: the path of this file is relative when `hecate test` is given a relative path
+local root = here:match("^(.*)/packages/http/tests/unit/") or (here:find("^packages/http/tests/unit/") and ".")
 
 local function read(path)
   local file = assert(io.open(root .. "/" .. path, "rb"), "missing " .. path)
@@ -43,4 +44,4 @@ function T:test_every_reason_builds_an_error_with_its_status_and_an_unknown_one_
   self:assert_error(function() form.failure("not_a_reason", "x") end)
 end
 
-return T
+return require("hecate.core").finalise(T)

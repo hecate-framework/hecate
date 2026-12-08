@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local log = require("hecate.log")
 local T = test.Case("SecretTest")
 
@@ -35,4 +35,4 @@ function T:test_two_secrets_are_distinct_objects()
   self:assert_false(secret == log.Secret("hunter2"))
 end
 
-return T
+return require("hecate.core").finalise(T)

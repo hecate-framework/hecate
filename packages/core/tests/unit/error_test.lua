@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("ErrorTest")
 
@@ -182,4 +182,4 @@ function T:test_error_class_validates_name_code_and_superclass()
   self:assert_equal("hecate.core.ArgumentError", err.code)
 end
 
-return T
+return require("hecate.core").finalise(T)

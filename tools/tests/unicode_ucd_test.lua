@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local ucd = require("lib.unicode_ucd")
 local util = require("lib.util")
 local T = test.Case("UnicodeUcdTest")
@@ -238,4 +238,4 @@ function T:test_the_online_check_fails_on_a_failed_empty_or_oversized_download()
   self:assert_equal(before, #scratch_directories(), "every failure removes the scratch directory")
 end
 
-return T
+return require("hecate.core").finalise(T)

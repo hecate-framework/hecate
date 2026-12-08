@@ -2,13 +2,14 @@
 -- (tests/fixtures/worker_app.lua): one worker at a time, the replacement ready before the old one stops, a failed
 -- replacement leaves the old worker in service, a second reload is refused and a `stop` ends it.
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local uv = require("luv")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local kernel = require("hecate.kernel")
 local T = test.Case("SupervisorReloadTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 local workers = dofile(here .. "/helpers/workers.lua")
@@ -289,4 +290,4 @@ function T:test_reload_checks_its_arguments_and_needs_a_running_supervisor()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

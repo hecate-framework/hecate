@@ -1,7 +1,7 @@
 -- The Canonical Ordering Algorithm (Unicode Standard 3.11, D108 and D109) and its two code paths: a run of at most
 -- `algorithm.INSERTION_LIMIT` non-starters is ordered by insertion, a longer one by a sort of integer keys, so that a
 -- hostile string of thousands of marks costs n log n and not n squared.
-local test = require("harness.test")
+local test = require("hecate.test")
 local unicode = require("hecate.unicode")
 local algorithm = require("hecate.unicode.internal.algorithm")
 local tables = require("hecate.unicode.internal.tables")
@@ -152,4 +152,4 @@ function T:test_the_instrument_detects_a_quadratic_path()
   self:assert_true(tostring(err):find("not n log n", 1, true) ~= nil, tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

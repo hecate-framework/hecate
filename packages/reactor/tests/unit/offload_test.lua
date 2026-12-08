@@ -1,12 +1,13 @@
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch, invisible  -- invalid arguments on purpose; `_work` is internal
 -- `reactor.offload` (concurrency.md, "Offload"; OQ-119): self-contained functions on the libuv
 -- thread pool, values copied between Lua states, errors, cancellation and the reactor clock.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local context = require("hecate.reactor.internal.context")
 local offload_module = require("hecate.reactor.offload") -- `_work`, the pool-thread body
 local T = test.Case("OffloadTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- Runs `fn` on a real-clock reactor and returns its results.
 local function run(fn, ...) return reactor.run(fn, ...) end
@@ -561,4 +562,4 @@ function T:test_max_offloads_is_validated()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

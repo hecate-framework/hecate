@@ -3,7 +3,7 @@
 -- `kind`). Differences between llhttp and the RFCs are asserted as they are (and listed in packages/http/README.md,
 -- "Known limits"): a vector marked `llhttp = "..."` names the RFC behaviour that the parser does not have.
 -- Every message is also fed byte by byte: the result must be the same as for the whole buffer.
-local test = require("harness.test")
+local test = require("hecate.test")
 local T = test.Case("Rfc9112ConformanceTest")
 
 local built, parser_module = pcall(require, "hecate.http.parser")
@@ -833,4 +833,4 @@ function T:test_request_smuggling_vectors_are_refused()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

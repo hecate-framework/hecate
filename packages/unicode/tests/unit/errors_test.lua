@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local unicode = require("hecate.unicode")
 local T = test.Case("UnicodeErrorsTest")
@@ -27,4 +27,4 @@ function T:test_a_value_that_is_not_a_string_is_an_argument_error()
   self:assert_true(core.is_instance_of(self:assert_error(function() unicode.nfd(nil) end), core.ArgumentError))
 end
 
-return T
+return require("hecate.core").finalise(T)

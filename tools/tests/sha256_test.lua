@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local sha256 = require("lib.sha256")
 local T = test.Case("Sha256Test")
 
@@ -45,4 +45,4 @@ function T:test_the_padding_boundary_of_the_second_block()
   for length, digest in pairs(expected) do self:assert_equal(digest, sha256.hex(("a"):rep(length)), tostring(length)) end
 end
 
-return T
+return require("hecate.core").finalise(T)

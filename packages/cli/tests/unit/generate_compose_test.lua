@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local generate_compose = require("hecate.cli.commands.generate_compose")
 local compose = require("hecate.cli.templates.compose")
@@ -83,4 +83,4 @@ function T:test_the_templates_equal_the_examples_of_the_documentation()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

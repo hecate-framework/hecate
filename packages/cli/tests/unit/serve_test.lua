@@ -1,7 +1,8 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local serve = require("hecate.cli.serve")
 local T = test.Case("CliServeTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- A child that lives until `exit` is called (or until it reacts to a signal, as `on_kill` says).
 local function fake_child(log, name, on_kill)
@@ -279,4 +280,4 @@ function T:test_the_poller_returns_after_a_file_changes()
   self:assert_true(waited)
 end
 
-return T
+return require("hecate.core").finalise(T)

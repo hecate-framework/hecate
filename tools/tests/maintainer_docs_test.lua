@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local maintainer_docs = require("lib.maintainer_docs")
 local T = test.Case("MaintainerDocsTest")
 
@@ -120,4 +120,4 @@ function T:test_the_roadmap_the_open_questions_and_the_reviews_are_published_nex
   self:assert_true(top:find("[p](https://github.com/hecate-framework/hecate/blob/main/packages/core/README.md)", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

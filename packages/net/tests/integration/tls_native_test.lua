@@ -1,6 +1,6 @@
 -- The native TLS module is the security boundary: it must refuse by itself what the Lua layer refuses, because it
 -- can be called without that layer. Needs the native module (see tls_test.lua).
-local test = require("harness.test")
+local test = require("hecate.test")
 local net = require("hecate.net")
 local T = test.Case("NetTlsNativeTest")
 
@@ -51,4 +51,4 @@ function T:test_a_pem_without_a_revocation_list_is_refused()
   self:assert_true(tostring(err):find("revocation list", 1, true) ~= nil, tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

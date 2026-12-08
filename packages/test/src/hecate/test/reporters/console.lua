@@ -15,6 +15,7 @@ local terminal = require("hecate.test.reporters.terminal")
 ---@field bar_width? integer  most cells of a loading bar (default 40)
 ---@field rerun_command? string  the command that runs the tests (for example `hecate test`): after the failures the reporter prints it with a `--filter` for each failed test (default: nothing printed)
 ---@field full_trace? boolean  keep the frames of the framework in the traceback of an error (default false: only the frames of your code)
+---@field announce? "none"|"suite"|"test"  in the plain mode, write a line `RUN<TAB>name` when a suite (a test file) starts, or when a test starts too, so that a failure or a hang names what was running (default `"none"`; a terminal shows its live progress line instead)
 
 --- Writes the events of a run for a person.
 ---@class hecate.test.ConsoleReporter : hecate.test.Reporter
@@ -33,7 +34,8 @@ local STATUS_COLOR = { passed = "green", failed = "red", errored = "red" }
 function ConsoleReporter:init(options)
   local reporter_options = require("hecate.test.reporters.options")
   options = reporter_options.check("ConsoleReporter", options,
-    { color = true, live = true, width = true, is_tty = true, getenv = true, bar_width = true, full_trace = true, rerun_command = true })
+    { color = true, live = true, width = true, is_tty = true, getenv = true, bar_width = true, full_trace = true, rerun_command = true,
+      announce = true })
   self._write = reporter_options.writer(options, true)
   local resolved = terminal.resolve(options)
   self._color, self._live, self._width = resolved.color, resolved.live, resolved.width
@@ -43,6 +45,11 @@ function ConsoleReporter:init(options)
     error(core.ArgumentError("test.ConsoleReporter: rerun_command must be a string"), 3)
   end
   self._rerun_command = options.rerun_command
+  local announce = options.announce or "none"
+  if announce ~= "none" and announce ~= "suite" and announce ~= "test" then
+    error(core.ArgumentError("test.ConsoleReporter: announce must be \"none\", \"suite\" or \"test\""), 3)
+  end
+  self._announce = announce
   self._problems = {}
   self._suite = nil
 end
@@ -154,7 +161,10 @@ function ConsoleReporter:handle(event)
     self._write(("Running %d test(s)\n"):format(event.total))
   elseif kind == "suite_started" then
     self._suite = { name = event.suite, total = event.total, statuses = {} }
-    if self._live then self._write(progress_line(self)) end
+    if self._live then self._write(progress_line(self))
+    elseif self._announce ~= "none" then self._write("RUN\t" .. tostring(event.suite) .. "\n") end
+  elseif kind == "test_started" then
+    if not self._live and self._announce == "test" then self._write("RUN\t" .. tostring(event.test) .. "\n") end
   elseif kind == "test_finished" then
     local result = event.result --[[@as hecate.test.Result]]
     self._suite.statuses[event.index] = result.status

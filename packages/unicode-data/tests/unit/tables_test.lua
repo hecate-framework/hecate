@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local data = require("hecate.unicode_data")
 local T = test.Case("UnicodeDataTest")
 
@@ -67,4 +67,4 @@ function T:test_every_composite_expands_back_to_its_pair()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 -- `json.set_max_depth`: the process-wide default depth, lowering only (OQ-101).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonMaxDepthTest")
@@ -30,4 +30,4 @@ function T:test_refuses_a_value_above_the_ceiling_or_not_an_integer()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

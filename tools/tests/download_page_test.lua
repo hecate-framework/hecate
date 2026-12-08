@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local page = require("lib.download_page")
 local T = test.Case("DownloadPageTest")
 
@@ -80,4 +80,4 @@ function T:test_render_escapes_and_handles_no_release()
   local html = page.render({ { name = "<x>", assets = {} } })
   self:assert_true(html:find("<x>", 1, true) == nil)
 end
-return T
+return require("hecate.core").finalise(T)

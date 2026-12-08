@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, inject-field
 -- Hostile depth (OQ-50): incoming content is a tree whose depth `json.decode` bounds (`max_depth`, at most 1000);
 -- a hand-built table is not bounded, so the compiled validators carry their own guard.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -95,4 +95,4 @@ function T:test_hand_built_table_far_deeper_than_the_maximum_is_a_violation()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -2,10 +2,11 @@
 -- OQ-148: a built site is static files that open from the file system (file://) and from any static host. Every local `href`,
 -- `src` and `url(...)` of every page and stylesheet is a path relative to the file that holds it and leads to a file of the
 -- output; no root-relative reference is left, whatever `base_path` and `site_origin` say. The search index is a script.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local reactor = require("hecate.reactor")
 local T = test.Case("RelativeLinksTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local package_dir = here:match("^(.*)/tests/unit/")
@@ -223,4 +224,4 @@ function T:test_the_sites_of_a_project_and_its_root_redirect_resolve()
   self:assert_not_nil(files["index.html"]:find('<link rel="canonical" href="https://x.test/shop/user/en/">', 1, true))
 end
 
-return T
+return require("hecate.core").finalise(T)

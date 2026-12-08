@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests read the fields of a URL they have just parsed
-local test = require("harness.test")
+local test = require("hecate.test")
 local url = require("hecate.http.url")
 local T = test.Case("UrlTest")
 
@@ -53,4 +53,4 @@ function T:test_resolve_locations()
   self:assert_nil((url.resolve(base, "")))
 end
 
-return T
+return require("hecate.core").finalise(T)

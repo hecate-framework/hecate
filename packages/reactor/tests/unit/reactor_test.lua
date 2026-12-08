@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("ReactorTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_run_returns_the_results_of_the_main_function()
   local a, b = reactor.run(function(x, y) return x, y end, 1, 2)
@@ -184,4 +185,4 @@ function T:test_stress_ten_thousand_concurrent_coroutines_real_clock()
   self:assert_equal(10000, total)
 end
 
-return T
+return require("hecate.core").finalise(T)

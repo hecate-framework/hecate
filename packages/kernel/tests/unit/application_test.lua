@@ -1,8 +1,9 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field, param-type-mismatch, assign-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local kernel = require("hecate.kernel")
 local T = test.Case("ApplicationTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function get(serve, path)
   return serve(http.Request({ method = "GET", target = path, fields = http.Fields() }))
@@ -1209,4 +1210,4 @@ function T:test_a_filter_may_add_a_field_to_a_streaming_response_and_it_keeps_st
   self:assert_true(response.content == writer)
 end
 
-return T
+return require("hecate.core").finalise(T)

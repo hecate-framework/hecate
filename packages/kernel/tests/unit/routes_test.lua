@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid declarations on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local router = require("hecate.router")
@@ -574,4 +574,4 @@ function T:test_a_whole_api_answers_the_same_in_both_styles()
   self:assert_true(#trace_a > 0, "the default filter ran")
 end
 
-return T
+return require("hecate.core").finalise(T)

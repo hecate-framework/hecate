@@ -2,7 +2,7 @@
 -- Details of the theme in the generated pages, checked on each of the three layouts (a documentation page, the home page and
 -- the 404 page) and not on one of them: the marker of the sidebar, the favicons, the order of the stylesheets. And the
 -- wrapper of the tables of the Markdown renderer in the places a table can be in.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local markdown = require("hecate.doc.markdown")
 local T = test.Case("ThemeDetailsTest")
@@ -227,4 +227,4 @@ function T:test_the_wrapper_is_in_the_page_around_a_table_of_a_guide()
   self:assert_equal(2, count(html, "<table>"))
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local T = test.Case("LinkModulesTest")
 
@@ -19,4 +19,4 @@ function T:test_a_missing_argument_is_reported()
   self:assert_false(ok)
 end
 
-return T
+return require("hecate.core").finalise(T)

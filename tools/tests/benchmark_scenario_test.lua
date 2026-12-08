@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local T = test.Case("BenchmarkScenarioTest")
 
@@ -121,4 +121,4 @@ function T:test_list_shows_the_scenarios_next_to_the_micro_benchmarks()
   self:assert_true(text:find("core/dispatch", 1, true) ~= nil, text)
 end
 
-return T
+return require("hecate.core").finalise(T)

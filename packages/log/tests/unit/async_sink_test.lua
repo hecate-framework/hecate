@@ -1,9 +1,10 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid options and arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local T = test.Case("AsyncSinkTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function run(fn)
   return reactor.Reactor({ clock = "virtual" }):run(fn)
@@ -191,4 +192,4 @@ function T:test_the_stop_marker_after_a_raising_write_still_ends_the_drain()
   self:assert_equal(1, async:failures())
 end
 
-return T
+return require("hecate.core").finalise(T)

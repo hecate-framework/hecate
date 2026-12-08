@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid options and arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local log = require("hecate.log")
 local T = test.Case("LimitedSinkTest")
 
@@ -56,4 +56,4 @@ function T:test_invalid_options_raise()
   self:assert_error(function() log.LimitedSink({ sink = log.MemorySink(), exempt = "loud" }) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -2,7 +2,7 @@
 -- The reference generator: the nine-section template, the marks of generated pages, links,
 -- determinism, the golden pages of the fixture package, and the writer that replaces them.
 -- To accept a deliberate change of the output: HECATE_DOC_UPDATE_GOLDEN=1 lua tools/run.lua test doc
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local reactor = require("hecate.reactor")
 local reference = require("hecate.doc.reference")
@@ -10,6 +10,7 @@ local reference_site = require("hecate.doc.reference_site")
 local json = require("hecate.json")
 local core = require("hecate.core")
 local T = test.Case("ReferenceTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local fixtures = (debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/unit/")) .. "/fixtures/reference"
 local fs = doc.SystemFileSystem()
@@ -441,4 +442,4 @@ function T:test_the_meta_package_gets_its_pages_and_its_type_names()
   self:assert_equal(0, #result.problems, table.concat(result.problems, "\n"))
 end
 
-return T
+return require("hecate.core").finalise(T)

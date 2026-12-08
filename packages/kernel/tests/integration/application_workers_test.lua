@@ -4,7 +4,7 @@
 -- three platforms of the CI; a platform that reports no spawn or handle passing skips the tests, any other failure to
 -- start a worker fails the test).
 ---@diagnostic disable: need-check-nil, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local uv = require("luv")
 local core = require("hecate.core")
 local net = require("hecate.net")
@@ -12,6 +12,7 @@ local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local kernel = require("hecate.kernel")
 local T = test.Case("ApplicationWorkersTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 local workers = dofile(here .. "/helpers/workers.lua")
@@ -360,4 +361,4 @@ function T:test_sighup_is_ignored_by_a_single_process()
   self:assert_false(contains(codes_of(memory), "reload_started"), "a single process does not reload")
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 -- json.null, json.array and json.object: identity, immutability and the marker functions.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonMarkersTest")
@@ -62,4 +62,4 @@ function T:test_markers_do_not_add_keys_to_the_table()
   self:assert_equal(3, #items)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
--- Shared runner for the examples tests of every package (owner request, 2026-11-12;
+-- Runner for the examples tests of every package (owner request, 2026-11-12;
 -- `docs/architecture/documentation.md`, "Code examples"). An example is a tested file: it runs without error, and
 -- what a line prints is written in a `-- Prints:` block directly under that line (the comment lines that follow
 -- it, each starting with `-- `, continue the expected output). Output is never gathered at the end of the example.
@@ -7,8 +7,108 @@
 -- block expects the output of exactly one line, the last line printing before the block, and that line is followed
 -- by the block with only the rest of its statement in between: the remaining arguments of a call spanning several
 -- lines, or closing lines such as `end)`. Examples write through `print` only: `io.write` and `io.stdout` are refused.
-local lexer = require("lib.examples")
+global <const> require, ipairs, table, io, string, tostring, assert, load, xpcall, debug, pairs, _G, error, _VERSION
+
+---@class hecate.test.examples
 local M = {}
+
+--- Line numbers (1-based) of a Lua source that hold comment text, found by a tolerant lexer: strings, long
+--- strings and long comments are honoured, so `--` inside a string is not a comment. Never fails on invalid code.
+---@param source string
+---@return table<integer, true> lines
+---@return table<integer, string> comments  comment text per line (concatenated when a line holds several)
+---@return table<integer, true> inner  lines inside a long comment or long string, after its first line
+local function comment_lines(source)
+  local lines, comments, inner = {}, {}, {}
+  local function within(from, spanned)
+    for number = from + 1, from + spanned do inner[number] = true end
+  end
+  local function mark(from, to, text)
+    local first = 1
+    for number = from, to do
+      lines[number] = true
+      local stop = text:find("\n", first, true)
+      local piece = text:sub(first, (stop or #text + 1) - 1)
+      comments[number] = (comments[number] or "") .. piece
+      first = (stop or #text) + 1
+    end
+  end
+  local position, line, length = 1, 1, #source
+  local function count(from, to)
+    local _, newlines = source:sub(from, to):gsub("\n", "")
+    return newlines
+  end
+  while position <= length do
+    local c = source:sub(position, position)
+    if c == "\n" then
+      line = line + 1
+      position = position + 1
+    elseif c == "-" and source:sub(position + 1, position + 1) == "-" then
+      local level = source:match("^%[(=*)%[", position + 2)
+      if level then
+        local close = "]" .. level .. "]"
+        local stop = source:find(close, position + 4 + #level, true)
+        local last = stop and stop + #close - 1 or length
+        local text = source:sub(position, last)
+        local spanned = count(position, last)
+        mark(line, line + spanned, text)
+        within(line, spanned)
+        line = line + spanned
+        position = last + 1
+      else
+        local stop = source:find("\n", position, true) or length + 1
+        mark(line, line, (source:sub(position, stop - 1):gsub("\r$", "")))
+        position = stop
+      end
+    elseif c == "[" and source:match("^%[=*%[", position) then
+      local level = source:match("^%[(=*)%[", position)
+      local close = "]" .. level .. "]"
+      local stop = source:find(close, position + 2 + #level, true)
+      local last = stop and stop + #close - 1 or length
+      local spanned = count(position, last)
+      within(line, spanned)
+      line = line + spanned
+      position = last + 1
+    elseif c == '"' or c == "'" then
+      local cursor = position + 1
+      while cursor <= length do
+        local d = source:sub(cursor, cursor)
+        if d == "\\" then
+          local escaped = source:sub(cursor + 1, cursor + 2)
+          if escaped == "\r\n" or escaped == "\n\r" then
+            line = line + 1 -- an escaped line break of two characters
+            cursor = cursor + 3
+          elseif escaped:sub(1, 1) == "\n" or escaped:sub(1, 1) == "\r" then
+            line = line + 1
+            cursor = cursor + 2
+          elseif escaped:sub(1, 1) == "z" then
+            -- `\z` skips the following white space, line breaks included
+            local blank = source:match("^%s*", cursor + 2)
+            line = line + count(cursor + 2, cursor + 1 + #blank)
+            cursor = cursor + 2 + #blank
+          else
+            cursor = cursor + 2
+          end
+        elseif d == c then
+          break
+        elseif d == "\n" then
+          break -- unfinished string: stop at the end of the line, as Lua would report it
+        else
+          cursor = cursor + 1
+        end
+      end
+      position = cursor + 1
+      if source:sub(cursor, cursor) == "\n" then
+        position = cursor
+      end
+    else
+      position = position + 1
+    end
+  end
+  return lines, comments, inner
+end
+
+
 
 --- The `-- Prints:` blocks of a source.
 ---@param source string
@@ -16,7 +116,7 @@ local M = {}
 function M.expectations(source)
   local blocks, current = {}, nil
   local number = 0
-  local _, _, inner = lexer.comment_lines(source)
+  local _, _, inner = comment_lines(source)
   for line in (source .. "\n"):gmatch("(.-)\r?\n") do
     number = number + 1
     local first = not inner[number]
@@ -156,9 +256,15 @@ function M.run(path, globals)
   end
   environment._G = environment
   local function refused() error("an example writes through `print` only, never `io.write` or `io.stdout`", 2) end
-  environment.io = setmetatable({ write = refused, stdout = setmetatable({}, { __index = refused }) },
-    { __index = io })
-  setmetatable(environment, { __index = _G })
+  -- a copy of the globals, not a metatable (the object model owns metatables): the example sees the same functions
+  local sandboxed_io = {}
+  for key, value in pairs(io) do sandboxed_io[key] = value end
+  sandboxed_io.write = refused
+  sandboxed_io.stdout = { write = refused, flush = refused, setvbuf = refused, close = refused }
+  environment.io = sandboxed_io
+  for key, value in pairs(_G) do
+    if environment[key] == nil then environment[key] = value end
+  end
   local chunk, message = load(source, chunkname, "t", environment)
   if not chunk then return message end
   local ok, failure = xpcall(chunk, debug.traceback)

@@ -1,11 +1,12 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field, param-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local net = require("hecate.net")
 local reactor = require("hecate.reactor")
 local log = require("hecate.log")
 local listening = require("hecate.kernel.listening")
 local T = test.Case("ListeningTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- Reads a stream to its end.
 local function read_all(stream)
@@ -667,4 +668,4 @@ function T:test_round_robin_needs_prepare_and_a_hand_over_context()
   self:assert_true(core.is_instance_of(err, core.StateError), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

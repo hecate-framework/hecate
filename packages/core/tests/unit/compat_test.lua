@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local compat = require("hecate.core.compat")
 local T = test.Case("CompatTest")
 
@@ -22,4 +22,4 @@ function T:test_lua_version_is_reported()
   self:assert_equal("5.5", compat.lua_version)
 end
 
-return T
+return require("hecate.core").finalise(T)

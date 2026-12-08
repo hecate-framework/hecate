@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local package_kind = require("lib.package_kind")
 local affected = require("lib.affected")
@@ -118,4 +118,4 @@ function T:test_the_real_actions_package_is_declared_as_actions()
   self:assert_false(util.exists(ROOT .. "/actions"))
 end
 
-return T
+return require("hecate.core").finalise(T)

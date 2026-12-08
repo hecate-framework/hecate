@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local task = require("tasks.gen_unicode")
 local sha256 = require("lib.sha256")
 local util = require("lib.util")
@@ -186,4 +186,4 @@ function T:test_an_unknown_argument_is_a_usage_error()
   self:assert_false(util.exists(self.root .. "/" .. OUT))
 end
 
-return T
+return require("hecate.core").finalise(T)

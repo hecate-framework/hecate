@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil  -- tests read files they have just built; a nil fails the assertion that follows
 -- Diagrams (ADR 0033, OQ-128): a fenced block whose info string is `mermaid` stays a readable code block, the
 -- renderer flags the page, and only a flagged page loads the vendored library and the initialiser.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local markdown = require("hecate.doc.markdown")
 local T = test.Case("DiagramTest")
@@ -213,4 +213,4 @@ function T:test_the_stylesheet_locks_the_page_on_the_root_element_only_and_the_t
   self:assert_nil(INIT:find("behavior", 1, true), "no smooth scrolling")
 end
 
-return T
+return require("hecate.core").finalise(T)

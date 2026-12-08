@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local licenses = require("lib.licenses")
 local T = test.Case("LicensesTest")
 
@@ -131,4 +131,4 @@ function T:test_the_licence_file_of_a_directory_may_be_named_in_its_table()
   self:assert_equal(1, #licenses.check({ "packages/a/fonts" }, no_plain_licence, notices, nil, {}),
     "no LICENSE and no other file named: one problem")
 end
-return T
+return require("hecate.core").finalise(T)

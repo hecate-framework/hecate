@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local T = test.Case("CliCompletionShellsTest")
 
 -- The completion scripts are run by the real shells, where the shell exists (a shell that is not installed skips its
@@ -120,4 +120,4 @@ if ($PSVersionTable.PSVersion.Major -ge 7 -and $PSVersionTable.PSVersion.Minor -
   self:assert_true(after:find("version", 1, true) ~= nil and after:find("%.editorconfig") == nil, output)
 end
 
-return T
+return require("hecate.core").finalise(T)

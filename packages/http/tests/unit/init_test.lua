@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests hide a module on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local T = test.Case("InitTest")
 
 function T:test_the_message_model_loads_without_the_native_module()
@@ -46,4 +46,4 @@ function T:test_with_the_native_module_the_server_the_client_and_the_parser_exis
   self:assert_true(core.is_instance_of(http.Parser.request():feed("x\r\n\r\n") and select(2, http.Parser.request():feed("x\r\n\r\n")) or http.ParseError({ message = "x" }), core.ProtocolError))
 end
 
-return T
+return require("hecate.core").finalise(T)

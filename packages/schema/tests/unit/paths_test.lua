@@ -4,7 +4,7 @@
 -- the JSON Pointers (RFC 6901) of the node, whatever was visited before: nested objects, arrays (0-based indices), maps,
 -- unions, tagged unions, tokens that need escaping (`~` and `/`), a long key cut to the echo maximum, siblings that fail
 -- after a sibling that descended deep, and the order of the violations of undeclared properties.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -223,4 +223,4 @@ function T:test_json_null_and_empty_path_are_unchanged()
   assert_paths(self, { "/n type" }, nulls)
 end
 
-return T
+return require("hecate.core").finalise(T)

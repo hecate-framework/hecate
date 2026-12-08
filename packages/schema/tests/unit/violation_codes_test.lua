@@ -3,7 +3,7 @@
 -- the path, the message and the context fields the table documents (review finding q1): the table of the document is
 -- parsed here, compared with the codes of the Lua table below and with the `hecate.schema.ViolationCode` alias, so that
 -- neither the document, the annotation nor the tests can drift from the others.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -281,4 +281,4 @@ function T:test_the_violation_is_a_value_that_encodes()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

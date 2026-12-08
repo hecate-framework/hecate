@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local agent = require("lib.agent")
 local T = test.Case("AgentTest")
@@ -78,4 +78,4 @@ function T:test_new_package_writes_the_template_agent()
   }), written)
 end
 
-return T
+return require("hecate.core").finalise(T)

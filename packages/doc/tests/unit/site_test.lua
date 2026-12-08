@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil  -- tests read files they have just built; a nil fails the assertion that follows
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local T = test.Case("SiteTest")
@@ -915,4 +915,4 @@ function T:test_a_file_of_public_named_like_a_llms_file_collides_when_llms_is_on
   self:assert_not_nil(tostring(err):find("llms-full.txt", 1, true), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

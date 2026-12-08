@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local workflow = require("hecate.cli.commands.generate_workflow")
 local workflows = require("hecate.cli.templates.workflows")
@@ -222,4 +222,4 @@ function T:test_a_version_that_is_not_plain_is_refused()
   self:assert_false(ok)
 end
 
-return T
+return require("hecate.core").finalise(T)

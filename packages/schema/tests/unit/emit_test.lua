@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests index emitted tables they just asserted exist
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -187,4 +187,4 @@ function T:test_format_is_emitted()
   self:assert_equal("uuid", schema.string({ format = "uuid" }):to_json_schema().format)
 end
 
-return T
+return require("hecate.core").finalise(T)

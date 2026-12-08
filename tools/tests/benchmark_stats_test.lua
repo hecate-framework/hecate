@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local stats = dofile("benchmarks/lib/stats.lua")
 local T = test.Case("BenchmarkStatsTest")
 
@@ -53,4 +53,4 @@ function T:test_mann_whitney_falls_back_on_the_normal_approximation_with_ties()
   self:assert_true(p < 0.001, tostring(p))
 end
 
-return T
+return require("hecate.core").finalise(T)

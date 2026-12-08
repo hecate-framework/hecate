@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local task = require("tasks.release")
 local T = test.Case("ReleaseTest")
@@ -361,4 +361,4 @@ function T:test_packages_without_checksums_fails()
   self:assert_false(report.ok)
 end
 
-return T
+return require("hecate.core").finalise(T)

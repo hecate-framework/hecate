@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local http = require("hecate.http")
 local T = test.Case("ContentTest")
@@ -96,4 +96,4 @@ function T:test_invalid_arguments()
   self:assert_error(function() http.ContentStream(chunks({}), { client = "yes" }) end)
   self:assert_error(function() http.ContentStream.of("a"):read_all("x") end)
 end
-return T
+return require("hecate.core").finalise(T)

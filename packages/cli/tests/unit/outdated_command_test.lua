@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local outdated = require("hecate.cli.commands.outdated")
 local luarocks = require("hecate.cli.luarocks")
@@ -75,4 +75,4 @@ function T:test_failures_name_what_to_do()
   self:assert_true(err3:find("LuaRocks was not found", 1, true) ~= nil, err3)
 end
 
-return T
+return require("hecate.core").finalise(T)

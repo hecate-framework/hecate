@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("ScopeTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_scope_does_not_complete_before_its_children()
   local log = {}
@@ -195,4 +196,4 @@ function T:test_a_close_metamethod_error_replaces_the_cancellation()
   self:assert_equal("body", err)
 end
 
-return T
+return require("hecate.core").finalise(T)

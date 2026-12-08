@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local config = require("hecate.doc.config")
 local core = require("hecate.core")
 local T = test.Case("ConfigTest")
@@ -184,4 +184,4 @@ function T:test_llms_is_off_unless_asked_and_must_be_a_boolean()
   invalid(self, { title = "t", generate_llms_txt = {} }, "generate_llms_txt")
 end
 
-return T
+return require("hecate.core").finalise(T)

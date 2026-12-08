@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local uv = require("luv")
 local T = test.Case("IoTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function tmp(name) return uv.os_tmpdir() .. "/hecate-reactor-" .. uv.os_getpid() .. "-" .. name end
 
@@ -264,4 +265,4 @@ function T:test_io_on_a_virtual_clock_is_refused()
   self:assert_true(core.is_instance_of(err, core.Error))
 end
 
-return T
+return require("hecate.core").finalise(T)

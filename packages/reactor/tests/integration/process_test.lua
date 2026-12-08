@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local uv = require("luv")
 local reactor = require("hecate.reactor")
 local T = test.Case("ProcessTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]integration[/\\][^/\\]+$") or "."
 -- Absolute: a test sets the working directory of the child.
@@ -251,8 +252,8 @@ end
 
 function T:test_a_process_without_a_message_pipe_has_no_parent_peer()
   local status = run(self, function() return child("no_pipe"):wait() end)
+  -- the child exits 0 only when it has no parent peer; this process may have one itself (a worker of the test runner)
   self:assert_equal(0, status.code)
-  self:assert_equal(nil, reactor.ipc.parent())
 end
 
 function T:test_messages_round_trip_through_the_message_pipe()
@@ -620,4 +621,4 @@ function T:test_own_group_must_be_a_boolean()
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
 end
 
-return T
+return require("hecate.core").finalise(T)

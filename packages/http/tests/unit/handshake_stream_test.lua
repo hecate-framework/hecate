@@ -1,9 +1,10 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local HandshakeStream = require("hecate.http.handshake_stream")
 local T = test.Case("HandshakeStreamTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- An in-memory stream: `read` hands out the chunks in turn.
 local function memory(chunks)
@@ -57,4 +58,4 @@ function T:test_the_budget_is_a_positive_integer()
   self:assert_error(function() HandshakeStream(memory({}), 1.5) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

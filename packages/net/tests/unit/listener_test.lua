@@ -1,11 +1,12 @@
 ---@diagnostic disable: undefined-field, param-type-mismatch  -- scripted fake sockets and streams
 -- `TcpListener` over several scripted reactor sockets, and `net.listen` over a scripted `reactor.listen_tcp`:
 -- no live socket, so the interleavings are deterministic.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("ListenerTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function failure(errno)
   return reactor.TransportError({
@@ -151,4 +152,4 @@ function T:test_listen_closes_the_sockets_bound_when_local_address_raises()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

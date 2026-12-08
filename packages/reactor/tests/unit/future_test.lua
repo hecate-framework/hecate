@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("FutureTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_fork_returns_a_pending_future_that_completes()
   support.run_virtual(function()
@@ -120,4 +121,4 @@ function T:test_a_computation_that_ignores_cancellation_completes_normally()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -4,7 +4,7 @@
 --      comment included. Code lines may be longer. A line is exempted when the line just above it is a comment
 --      holding `M.EXEMPTION`.
 --   2. What a line makes the reader see is written in a `-- Prints:` block directly under that line; checked when
---      the examples run, by `tools/harness/examples.lua`.
+--      the examples run, by `hecate.test.examples`.
 local M = {}
 
 --- Maximum width, in characters (UTF-8 code points), of a line that holds a comment.

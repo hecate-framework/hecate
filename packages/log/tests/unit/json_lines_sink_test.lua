@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid options and arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local log = require("hecate.log")
 local T = test.Case("JsonLinesSinkTest")
@@ -115,4 +115,4 @@ function T:test_a_table_with_a_metatable_is_written_as_it_is()
   self:assert_equal("x", object.fields.fields.authorization)
 end
 
-return T
+return require("hecate.core").finalise(T)

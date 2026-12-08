@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local log = require("hecate.log")
 local T = test.Case("DefaultLoggerTest")
 
@@ -103,4 +103,4 @@ function T:test_default_redact_holds_the_names_the_production_guide_lists()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

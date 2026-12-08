@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local log = require("hecate.log")
 local Severity = log.Severity
 local T = test.Case("SeverityTest")
@@ -21,4 +21,4 @@ function T:test_a_more_urgent_severity_has_a_smaller_code()
   self:assert_true(log.severity_code(Severity.alert) < log.severity_code(Severity.warning))
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -319,4 +319,4 @@ function T:test_the_chain_without_messages_names_each_cause_by_class_and_code()
   self:assert_equal("plain", problems.chain_without_messages("plain"))
 end
 
-return T
+return require("hecate.core").finalise(T)

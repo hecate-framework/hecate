@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local highlight = require("hecate.doc.highlight")
 local T = test.Case("HighlightTest")
 
@@ -22,4 +22,4 @@ function T:test_markup_in_code_cannot_escape()
   self:assert_nil(out:find("<script", 1, true))
 end
 
-return T
+return require("hecate.core").finalise(T)

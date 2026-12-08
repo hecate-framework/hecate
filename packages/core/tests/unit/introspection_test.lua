@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("IntrospectionTest")
 
@@ -98,4 +98,4 @@ function T:test_is_instance_of_gives_false_for_a_value_of_any_type()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

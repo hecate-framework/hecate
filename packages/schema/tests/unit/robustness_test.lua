@@ -9,7 +9,7 @@
 -- subjects the output accepts exactly what Lua accepts (the matcher of tests/support/ecma.lua).
 -- Formats: on random byte strings (invalid UTF-8, control characters, near misses of valid samples) `validate` never raises and
 -- gives a boolean verdict; a list of known good and known bad samples fixes the verdict of each format.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local translate = require("hecate.schema.pattern")
@@ -303,4 +303,4 @@ function T:test_a_format_verdict_does_not_depend_on_what_was_validated_before()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

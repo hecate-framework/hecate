@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local app = require("hecate.cli.app")
 local add = require("hecate.cli.commands.add")
@@ -206,4 +206,4 @@ function T:test_remove_names_what_is_wrong()
   self:assert_true(err2:find("hecate new", 1, true) ~= nil, err2)
 end
 
-return T
+return require("hecate.core").finalise(T)

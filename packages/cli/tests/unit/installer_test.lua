@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local luarocks = require("hecate.cli.luarocks")
 local installer = require("hecate.cli.installer")
 local T = test.Case("CliInstallerTest")
@@ -137,4 +137,4 @@ function T:test_frozen_fails_when_the_tree_holds_a_rock_the_lock_does_not_name()
   self:assert_true(tostring(err.message):find("'extra' is installed but not in hecate.lock", 1, true) ~= nil, err.message)
 end
 
-return T
+return require("hecate.core").finalise(T)

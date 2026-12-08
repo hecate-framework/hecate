@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil  -- tests read files they have just built; a nil fails the assertion that follows
 -- The content tree is data of the project: links, depth, hidden directories, reserved ids, empty sites.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local Site = require("hecate.doc.site")
@@ -200,4 +200,4 @@ function T:test_a_site_without_a_home_page_is_a_problem()
   self:assert_equal(0, #with_home.problems)
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -13,7 +13,7 @@
 --   point 11, documented in `emit_test.lua`); the generator only produces floats with a fractional part;
 -- - fractional `multiple_of`: refused at declaration (OQ-87), so the generator only declares whole divisors;
 -- - invalid UTF-8: Lua checks it only where a length is declared, the checker everywhere; the generator writes valid UTF-8.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaDifferentialTest")
@@ -297,9 +297,13 @@ function T:test_the_generator_is_deterministic_for_a_seed()
 end
 
 function T:test_a_failure_carries_the_seed()
-  local err = self:assert_error(function() prng.run(42, function() error({ harness_failure = "boom" }, 0) end) end)
-  self:assert_true(err.harness_failure:find("HECATE_TEST_SEED=", 1, true) ~= nil)
-  self:assert_true(err.harness_failure:find("boom", 1, true) ~= nil)
+  local failure = require("hecate.test").AssertionFailure({ message = "boom", context = {} })
+  local err = self:assert_error(function() prng.run(42, function() error(failure, 0) end) end)
+  self:assert_true(err == failure, "the failure itself is raised again")
+  self:assert_match("boom", err.message)
+  self:assert_match("rerun with HECATE_TEST_SEED=42", err.message)
+  local text = self:assert_error(function() prng.run(42, function() error("plain", 0) end) end)
+  self:assert_match("plain.*HECATE_TEST_SEED=42", text)
 end
 
 function T:test_format_is_enforced_by_lua_and_only_an_annotation_when_emitted()
@@ -317,4 +321,4 @@ function T:test_format_is_enforced_by_lua_and_only_an_annotation_when_emitted()
   self:assert_true(conforms(emitted, "123e4567-e89b-12d3-a456-426614174000"))
 end
 
-return T
+return require("hecate.core").finalise(T)

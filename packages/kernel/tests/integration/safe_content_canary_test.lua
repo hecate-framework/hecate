@@ -10,7 +10,7 @@
 -- the message of an unhandled action error is logged as it is (OQ-111 (3)), a free-text log field is not scanned,
 -- `errors.expose_details = true` forwards the text of a 500 in `debug`, and `on_response` receives the request target
 -- with its query (before-going-to-production.md, "The access log").
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local http = require("hecate.http")
@@ -18,6 +18,7 @@ local log = require("hecate.log")
 local schema = require("hecate.schema")
 local kernel = require("hecate.kernel")
 local T = test.Case("SafeContentCanaryTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local CANARY <const> = "CANARY-7f3a9c"
 
@@ -499,4 +500,4 @@ function T:test_over_a_socket_nothing_of_the_request_is_echoed_or_logged()
   self:assert_true(with_query, "on_response receives the query of the target")
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,6 +1,6 @@
 -- The marker of a generated page: the notice as the first line after the front matter, or `generated: true`.
 -- A hand-written page that quotes the notice is not generated: it is never overwritten and never removed.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local generated_page = require("hecate.doc.internal.generated_page")
@@ -116,4 +116,4 @@ function T:test_a_reference_directory_with_a_quoting_guide_is_left_alone()
   self:assert_equal(text, fs:read("en/reference/demo/mine.md"))
 end
 
-return T
+return require("hecate.core").finalise(T)

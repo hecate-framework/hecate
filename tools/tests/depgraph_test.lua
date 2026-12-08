@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local depgraph = require("lib.depgraph")
 local T = test.Case("DepgraphTest")
 
@@ -11,4 +11,4 @@ function T:test_render()
   self:assert_true(out:find("a --> b", 1, true) ~= nil)
   self:assert_true(out:find("subgraph G[Group]", 1, true) ~= nil)
 end
-return T
+return require("hecate.core").finalise(T)

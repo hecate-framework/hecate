@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local line_diff = require("hecate.cli.internal.line_diff")
 local T = test.Case("CliLineDiffTest")
 
@@ -34,4 +34,4 @@ function T:test_a_missing_final_line_break_is_marked()
   self:assert_equal("--- a\n+++ b\n@@ -1 +1 @@\n-x\n\\ No newline at end of file\n+x", line_diff.unified("x", "x\n", "a", "b"))
 end
 
-return T
+return require("hecate.core").finalise(T)

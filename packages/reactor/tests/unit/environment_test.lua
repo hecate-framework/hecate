@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local environment = require("hecate.reactor.internal.environment")
 local T = test.Case("EnvironmentTest")
 
@@ -27,4 +27,4 @@ function T:test_the_dropped_variable_is_removed_unless_added_again()
   self:assert_equal("HECATE_IPC_FD=3", table.concat(windows, ","))
 end
 
-return T
+return require("hecate.core").finalise(T)

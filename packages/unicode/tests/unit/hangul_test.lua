@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local hangul = require("hecate.unicode.internal.hangul")
 local T = test.Case("HangulTest")
 
@@ -42,4 +42,4 @@ function T:test_pairs_that_do_not_compose()
   self:assert_nil(hangul.compose(0x41, 0x42))
 end
 
-return T
+return require("hecate.core").finalise(T)

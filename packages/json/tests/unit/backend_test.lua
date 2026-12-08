@@ -1,7 +1,7 @@
 -- The backend seam: lazy loading of the two native modules (the decoder `hecate.json.native`, the encoder
 -- `hecate.json.encoder_native`), the clear error of a module that is not built, and the shared contract
 -- (markers, failures as values). There is no fallback backend (OQ-53).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local backend = require("hecate.json.internal.backend")
@@ -153,4 +153,4 @@ function T:test_the_real_modules_return_failures_instead_of_raising()
   self:assert_equal("", encode_failure.path)
 end
 
-return T
+return require("hecate.core").finalise(T)

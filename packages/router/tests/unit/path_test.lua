@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests pass invalid arguments on purpose
 -- The request path as the router reads it: percent-decoded per segment (RFC 3986 section 2.1: %2F is not a separator),
 -- dot segments resolved (RFC 3986 section 5.2.4).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local path = require("hecate.router.path")
 local T = test.Case("PathTest")
@@ -137,4 +137,4 @@ function T:test_split_defaults_to_the_ignore_policy_and_refuses_an_unknown_one()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

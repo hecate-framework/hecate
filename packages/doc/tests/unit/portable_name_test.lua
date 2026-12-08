@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil  -- tests read results they have just checked
 -- `portable_name`: the one check applied to page ids, the files next to the guides, the files of `public/` and the
 -- files the site configuration names; the case folding behind its key; the namespace of output paths.
-local test = require("harness.test")
+local test = require("hecate.test")
 local portable = require("hecate.doc.internal.portable_name")
 local case_fold = require("hecate.doc.internal.case_fold")
 local T = test.Case("PortableNameTest")
@@ -171,4 +171,4 @@ function T:test_a_namespace_reports_a_file_and_a_directory_of_one_name()
   self:assert_equal("directory", (second:claim("en/a/b.html", "again")))
 end
 
-return T
+return require("hecate.core").finalise(T)

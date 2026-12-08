@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local http = require("hecate.http")
 local form = require("hecate.http.form")
@@ -369,4 +369,4 @@ function T:test_boundaries_differ_between_messages()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

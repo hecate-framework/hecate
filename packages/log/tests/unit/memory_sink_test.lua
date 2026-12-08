@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local log = require("hecate.log")
 local T = test.Case("MemorySinkTest")
 
@@ -55,4 +55,4 @@ function T:test_the_ring_keeps_the_newest_records_in_order_over_several_laps()
   self:assert_equal(1, #sink:records())
 end
 
-return T
+return require("hecate.core").finalise(T)

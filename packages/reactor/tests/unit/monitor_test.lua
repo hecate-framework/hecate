@@ -1,10 +1,11 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local support = {
   run_virtual = function(fn, ...) return reactor.Reactor({ clock = "virtual" }):run(fn, ...) end,
 }
 local T = test.Case("MonitorTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_monitor_excludes_and_is_not_reentrant()
   local err
@@ -239,4 +240,4 @@ function T:test_bounded_buffer_built_from_a_monitor()
   self:assert_equal("1,2,3,4,5,6", table.concat(consumed, ","))
 end
 
-return T
+return require("hecate.core").finalise(T)

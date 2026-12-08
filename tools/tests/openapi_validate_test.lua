@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local util = require("lib.util")
 local openapi_validate = require("lib.openapi_validate")
 local T = test.Case("OpenApiValidateTest")
@@ -174,4 +174,4 @@ function T:test_the_real_validator_accepts_a_good_document_and_rejects_a_broken_
   os.remove((directory:gsub("-docs$", "")))
 end
 
-return T
+return require("hecate.core").finalise(T)

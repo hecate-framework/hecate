@@ -5,7 +5,7 @@
 -- Default: a fixed seed and a fixed number of iterations (a regression test). For a longer search:
 --   HECATE_FUZZ_SECONDS=60 HECATE_FUZZ_SEED=1234 lua tools/run.lua test json
 -- A failure names the seed and the text, so that it can be replayed and added to the fixtures.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonFuzzTest")
@@ -172,4 +172,4 @@ function T:test_random_values_encode_to_valid_utf8_or_raise_an_encode_error_and_
   self:assert_true(encoded_count > 1000)
 end
 
-return T
+return require("hecate.core").finalise(T)

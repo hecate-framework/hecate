@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local Status = require("hecate.http").Status
 local T = test.Case("StatusTest")
 
@@ -31,4 +31,4 @@ function T:test_forbids_content()
   for _, code in ipairs({ 200, 206, 301, 404, 500 }) do self:assert_false(Status.forbids_content(code)) end
 end
 
-return T
+return require("hecate.core").finalise(T)

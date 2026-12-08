@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local unicode = require("hecate.unicode")
 local tables = require("hecate.unicode.internal.tables")
@@ -31,4 +31,4 @@ function T:test_the_installed_data_has_a_supported_layout_and_expands_to_lookups
   self:assert_true(tables.get() == loaded, "loaded once")
 end
 
-return T
+return require("hecate.core").finalise(T)

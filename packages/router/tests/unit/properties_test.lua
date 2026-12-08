@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields  -- the tests build tables the annotations do not describe
 -- Deterministic property tests (seeded generators, the same sequence on every platform): generated route tables are
 -- matched against a brute-force oracle, and the cost of matching a static path is shown not to depend on the table.
-local test = require("harness.test")
+local test = require("hecate.test")
 local router = require("hecate.router")
 local T = test.Case("RouterPropertiesTest")
 
@@ -203,4 +203,4 @@ function T:test_a_static_segment_costs_the_same_whatever_the_affixed_siblings_of
   self:assert_equal(hit(small), hit(large), "a static hit beside 5 and 500 affixed siblings")
 end
 
-return T
+return require("hecate.core").finalise(T)

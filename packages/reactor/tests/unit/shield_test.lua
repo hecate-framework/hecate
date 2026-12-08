@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 
 local T = test.Case("ShieldTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local function run_virtual(fn) return reactor.Reactor({ clock = "virtual" }):run(fn) end
 
@@ -168,4 +169,4 @@ function T:test_outside_a_managed_coroutine_raises()
   self:assert_true(core.is_instance_of(err, core.NonYieldableContextError))
 end
 
-return T
+return require("hecate.core").finalise(T)

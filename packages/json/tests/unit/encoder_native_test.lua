@@ -2,7 +2,7 @@
 -- pure-Lua reference backend before it was removed, OQ-53): the same text for every value it encodes, and the same
 -- failure (reason, message, JSON Pointer path) for every value it rejects, `canonical` and `rfc8785` included.
 -- The native modules are required at run time: a module that is not built fails the file with the build command.
-local test = require("harness.test")
+local test = require("hecate.test")
 local markers = require("hecate.json.internal.markers")
 local T = test.Case("JsonEncoderNativeTest")
 
@@ -129,4 +129,4 @@ function T:test_arguments_are_checked()
   self:assert_error(function() encoder.bind(nil) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

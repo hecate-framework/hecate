@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields, undefined-field, assign-type-mismatch, inject-field  -- the tests pass invalid arguments on purpose
 -- Binding, lifetimes, resolution, construction, disposal, overrides and errors (container.md).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local container = require("hecate.container")
 local T = test.Case("ContainerTest")
@@ -951,4 +951,4 @@ function T:test_override_after_validate_raises_state_error()
   raises(self, core.StateError, function() c:override_with_instance("a", {}) end)
 end
 
-return T
+return require("hecate.core").finalise(T)

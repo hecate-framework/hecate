@@ -48,8 +48,9 @@ function M.run(default, fn)
   local ok, err = pcall(fn, M.new(seed))
   if ok then return end
   local note = ("\n[seed %d: rerun with HECATE_TEST_SEED=%d]"):format(seed, seed)
-  if type(err) == "table" and err.harness_failure then
-    err.harness_failure = err.harness_failure .. note
+  if type(err) == "table" and type(err.message) == "string" then
+    -- an error object (an assertion failure of `hecate.test`): the seed goes into its message, the object stays
+    err.message = err.message .. note
     error(err, 0)
   end
   error(tostring(err) .. note, 0)

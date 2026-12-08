@@ -1,11 +1,12 @@
 ---@diagnostic disable: need-check-nil  -- tests read files they have just built; a nil fails the assertion that follows
 -- Integration: builds the fixture site on the real file system, through the library and
 -- through the `bin/build.lua` runner.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local reactor = require("hecate.reactor")
 local core = require("hecate.core")
 local T = test.Case("BuildIntegrationTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local package_dir = here:match("^(.*)/tests/integration/")
@@ -418,4 +419,4 @@ for name, method in pairs(T) do
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

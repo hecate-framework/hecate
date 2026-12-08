@@ -1,6 +1,6 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local examples = require("lib.examples")
-local runner = require("harness.examples")
+local runner = require("hecate.test.examples")
 local util = require("lib.util")
 local T = test.Case("ExamplesTest")
 
@@ -263,4 +263,4 @@ function T:test_the_task_reports_examples_and_pages_with_their_lines()
   self:assert_not_nil(report.problems[3]:find("^website/user/fr/how%-to/p%.md:4: "), report.problems[3])
 end
 
-return T
+return require("hecate.core").finalise(T)

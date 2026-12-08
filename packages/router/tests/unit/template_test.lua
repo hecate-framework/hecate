@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests pass invalid arguments on purpose
 -- Path templates: a subset of RFC 6570 level 1 (a whole segment is one `{name}`), plus a trailing `{name...}` wildcard.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local template = require("hecate.router.template")
 local T = test.Case("TemplateTest")
@@ -135,4 +135,4 @@ function T:test_parse_defaults_to_the_ignore_policy_and_refuses_an_unknown_one()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
 -- Diagnostics, unknown keys and option checks (configuration.md, "Validation" and "Errors and messages").
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
@@ -286,4 +286,4 @@ function T:test_evaluation_limits_that_are_not_valid_are_refused()
   refused({ kilobytes = -1 }, "kilobytes must be a positive integer")
 end
 
-return T
+return require("hecate.core").finalise(T)

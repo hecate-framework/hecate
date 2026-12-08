@@ -1,5 +1,5 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch  -- the tests pass invalid options and arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local log = require("hecate.log")
 local Severity = log.Severity
@@ -246,4 +246,4 @@ function T:test_a_table_with_a_metatable_is_not_inspected_by_redaction()
   self:assert_true(core.is_instance_of(fields.headers.authorization, log.Secret))
 end
 
-return T
+return require("hecate.core").finalise(T)

@@ -1,5 +1,5 @@
 -- Error classes and the precise position (offset, line, column) of decoding failures.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local T = test.Case("JsonErrorsTest")
@@ -91,4 +91,4 @@ function T:test_encode_errors_carry_a_json_pointer()
   self:assert_equal("", top.context.path)
 end
 
-return T
+return require("hecate.core").finalise(T)

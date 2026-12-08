@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 
 local T = test.Case("UnobservedFailureTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 --- Runs `fn` on a virtual reactor with the hook installed; returns the reports.
 local function run(hook_options, fn)
@@ -76,4 +77,4 @@ function T:test_without_a_hook_the_failure_stays_silent()
   end)
 end
 
-return T
+return require("hecate.core").finalise(T)

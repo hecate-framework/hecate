@@ -2,11 +2,12 @@
 -- Happy Eyeballs (RFC 8305) in `net.connect`: attempts start 250 ms apart, or at once after a
 -- failure; the first success wins and the others are cancelled. Deterministic: a virtual clock and
 -- scripted `reactor.resolve` and `reactor.connect_tcp`.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local net = require("hecate.net")
 local T = test.Case("HappyEyeballsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local ADDRESSES = {
   { ip = "192.0.2.1", family = "inet" },
@@ -181,4 +182,4 @@ function T:test_at_most_16_addresses_are_tried_and_the_attempts_stay_truthful()
   self:assert_nil(state.started["192.0.2.17"])
 end
 
-return T
+return require("hecate.core").finalise(T)

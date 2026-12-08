@@ -1,8 +1,9 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local app = require("hecate.cli.app")
 local package_command = require("hecate.cli.commands.package")
 local T = test.Case("CliPackageCommandTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 local nested = dofile(here .. "/../support/nested_guard.lua")
 
@@ -230,4 +231,4 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
   if not ok then error(failure, 0) end
 end
 
-return T
+return require("hecate.core").finalise(T)

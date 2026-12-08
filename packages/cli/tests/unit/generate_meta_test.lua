@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local app = require("hecate.cli.app")
 local generate_meta = require("hecate.cli.commands.generate_meta")
 local T = test.Case("CliGenerateMetaTest")
@@ -85,4 +85,4 @@ function T:test_a_contract_section_is_required_and_a_failing_child_is_reported()
   self:assert_true(err2:find("application(options)", 1, true) ~= nil, err2)
 end
 
-return T
+return require("hecate.core").finalise(T)

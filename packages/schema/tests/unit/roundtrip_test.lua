@@ -4,7 +4,7 @@
 -- a nullable attribute sent as an explicit `null`, an optional attribute left out, an enumeration, a nested class, arrays,
 -- a map and a value class; with POST semantics (the default method, defaults filled) and with PATCH semantics (only what
 -- was sent comes back, no default applied).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
@@ -141,4 +141,4 @@ function T:test_a_rejected_document_does_not_round_trip()
   self:assert_equal("/id", violations[1].path)
 end
 
-return T
+return require("hecate.core").finalise(T)

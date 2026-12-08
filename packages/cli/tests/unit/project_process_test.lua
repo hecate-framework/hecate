@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local project_process = require("hecate.cli.internal.project_process")
 local T = test.Case("CliProjectProcessTest")
@@ -57,4 +57,4 @@ function T:test_a_rock_of_the_project_that_is_missing_gets_the_advice_without_th
   self:assert_true(tostring((other --[[@as hecate.core.Error]]).message):find("no file 'a'", 1, true) ~= nil)
 end
 
-return T
+return require("hecate.core").finalise(T)

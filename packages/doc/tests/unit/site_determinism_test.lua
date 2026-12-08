@@ -3,7 +3,7 @@
 -- were created, gives the same files in the same order of writing, the same problems in the same order, and the same
 -- error when two files are broken at once. The tree is created in the sorted order, the reverse order and several
 -- seeded shuffles, with enough files in each directory that an unsorted `pairs` would differ from the sorted order.
-local test = require("harness.test")
+local test = require("hecate.test")
 local doc = require("hecate.doc")
 local core = require("hecate.core")
 local Site = require("hecate.doc.site")
@@ -288,4 +288,4 @@ function T:test_two_broken_files_give_the_same_error_in_every_order()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

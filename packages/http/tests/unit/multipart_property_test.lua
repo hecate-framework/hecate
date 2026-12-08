@@ -2,7 +2,7 @@
 -- A deterministic property test of the multipart parser (the parser is pure Lua, so it is not a libFuzzer target): from a
 -- seeded generator, messages that are valid and messages that are mutated are parsed whole, in random pieces and byte by
 -- byte. The outcomes must agree, and the only failures allowed are `ProtocolError`s (`FormError`, `ContentError`).
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local http = require("hecate.http")
 local multipart = require("hecate.http.multipart")
@@ -147,4 +147,4 @@ function T:test_limits_do_not_change_between_whole_and_pieces()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

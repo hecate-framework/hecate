@@ -1,12 +1,13 @@
 ---@diagnostic disable: missing-fields, param-type-mismatch, assign-type-mismatch, need-check-nil  -- the tests pass invalid arguments on purpose
 -- The in-process request-serving seam (OQ-78): no socket, no native module. And the pure normalisation of a response frame.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local json = require("hecate.json")
 local http = require("hecate.http")
 local responses = require("hecate.http.internal.server_response")
 local T = test.Case("ServeRequestTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 local Response, Request, Fields = http.Response, http.Request, http.Fields
 local serve_request = http.serve_request
@@ -156,4 +157,4 @@ function T:test_normalise_refuses_content_that_is_not_nil_a_string_or_a_function
   response.content = { a = 1 } -- bypasses the constructor
   self:assert_error(function() responses.normalise(info(), response, false) end)
 end
-return T
+return require("hecate.core").finalise(T)

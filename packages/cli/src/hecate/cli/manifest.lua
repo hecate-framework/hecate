@@ -32,6 +32,20 @@ local constraint = require("hecate.cli.constraint")
 ---@field contract? hecate.cli.ManifestContract
 ---@field rocks_servers? string[]
 ---@field doc? hecate.cli.ManifestDoc
+---@field test? hecate.cli.ManifestTest
+
+--- The `test` section: the defaults of `hecate test`, which its flags override.
+---@class hecate.cli.ManifestTest
+---@field paths? string[]  test files and directories (default `tests`)
+---@field module_path? string[]  directories added to the module path; a `*` stands for any directory name (`packages/*/src`)
+---@field native_path? string[]  directories of native modules (`.so`, `.dll`) added to the native module path; a `*` works as in `module_path`
+---@field jobs? integer
+---@field timeout? number
+---@field leaks? boolean
+---@field reporters? string[]
+---@field announce? "none"|"suite"|"test"
+---@field stages? hecate.test.Stage[]
+---@field coverage? hecate.test.CoverageSettings
 
 --- Loading and validation of `hecate.project.lua`.
 ---@class hecate.cli.manifest
@@ -58,6 +72,30 @@ M.schema = schema.object({
     servers = schema.optional(schema.array(text)),
   })),
   rocks_servers = schema.optional(schema.array(text)),
+  test = schema.optional(schema.object({
+    paths = schema.optional(schema.array(text)),
+    module_path = schema.optional(schema.array(text)),
+    native_path = schema.optional(schema.array(text)),
+    jobs = schema.optional(schema.integer({ minimum = 1 })),
+    timeout = schema.optional(schema.number({ exclusive_minimum = 0 })),
+    leaks = schema.optional(schema.boolean()),
+    reporters = schema.optional(schema.array(text)),
+    announce = schema.optional(schema.enumeration({ "none", "suite", "test" })),
+    stages = schema.optional(schema.array(schema.object({
+      match = schema.optional(schema.union({ text, schema.array(text) })),
+      jobs = schema.optional(schema.integer({ minimum = 1 })),
+    }))),
+    coverage = schema.optional(schema.object({
+      lcov = schema.optional(text),
+      include = schema.optional(text),
+      exclude = schema.optional(text),
+      sources = schema.optional(schema.array(text)),
+      minimum = schema.optional(schema.array(schema.object({
+        percent = schema.number({ minimum = 0, maximum = 100 }),
+        pattern = schema.optional(text),
+      }))),
+    })),
+  })),
   doc = schema.optional(schema.object({
     guides_dir = schema.optional(text),
     output_dir = schema.optional(text),

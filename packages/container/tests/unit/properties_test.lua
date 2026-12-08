@@ -3,7 +3,7 @@
 -- `validate` raises one `GraphError`, or every resolution succeeds without a structural error (container.md,
 -- "Boot validation", the invariant), and the verdict agrees with an independent oracle. Root resolution agrees with
 -- an oracle of root-resolvability, and every closable product is closed once, after the products that received it.
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local container = require("hecate.container")
 local T = test.Case("ContainerPropertiesTest")
@@ -198,4 +198,4 @@ function T:test_validate_agrees_with_the_oracle_and_a_validated_graph_never_fail
   self:assert_true(refused > 20 and closed > 100, ("root refusals and closes are covered (%d, %d)"):format(refused, closed))
 end
 
-return T
+return require("hecate.core").finalise(T)

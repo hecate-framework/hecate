@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch
 -- OQ-99 (2): the structural equality behind `unique_items` is bounded at the shared depth limit. A hand-built table
 -- nested far deeper than decoded content can be is DIFFERENT from another one, never a Lua stack overflow.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local schema = require("hecate.schema")
 local T = test.Case("SchemaEqualDepthTest")
@@ -96,4 +96,4 @@ function T:test_the_equality_reads_the_depth_limit_at_call_time()
   self:assert_false((unique:validate({ nested(5, 1), nested(5, 1) }))) -- within the default bound: a duplicate
 end
 
-return T
+return require("hecate.core").finalise(T)

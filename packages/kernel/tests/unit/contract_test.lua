@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field, param-type-mismatch, assign-type-mismatch
-local test = require("harness.test")
+local test = require("hecate.test")
 local http = require("hecate.http")
 local json = require("hecate.json")
 local kernel = require("hecate.kernel")
@@ -69,4 +69,4 @@ function T:test_contract_needs_a_booted_application_and_the_option()
   self:assert_error(function() a:contract() end)
 end
 
-return T
+return require("hecate.core").finalise(T)

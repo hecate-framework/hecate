@@ -1,4 +1,4 @@
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local T = test.Case("InterfaceTest")
 
@@ -117,4 +117,4 @@ function T:test_interface_name_must_be_a_non_empty_string()
   end
 end
 
-return T
+return require("hecate.core").finalise(T)

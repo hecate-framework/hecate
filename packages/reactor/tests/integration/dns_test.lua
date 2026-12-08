@@ -1,8 +1,9 @@
 ---@diagnostic disable: param-type-mismatch, assign-type-mismatch  -- the tests pass invalid arguments on purpose
-local test = require("harness.test")
+local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local T = test.Case("DnsTest")
+T.synchronous = true -- its tests run a reactor themselves, which cannot nest in the reactor of a test
 
 function T:test_a_numeric_address_resolves_to_itself()
   local answer = reactor.run(function() return reactor.resolve("127.0.0.1") end)
@@ -69,4 +70,4 @@ function T:test_resolution_requires_a_managed_coroutine()
   self:assert_true(core.is_instance_of(err, core.NonYieldableContextError))
 end
 
-return T
+return require("hecate.core").finalise(T)

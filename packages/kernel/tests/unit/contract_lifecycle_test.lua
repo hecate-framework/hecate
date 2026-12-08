@@ -1,6 +1,6 @@
 ---@diagnostic disable: need-check-nil, missing-fields, undefined-field, param-type-mismatch, assign-type-mismatch
 -- From the route table of an application to the exported contract, then `openapi.lint` and `openapi.diff`.
-local test = require("harness.test")
+local test = require("hecate.test")
 local json = require("hecate.json")
 local kernel = require("hecate.kernel")
 local openapi = require("hecate.openapi")
@@ -51,4 +51,4 @@ function T:test_a_new_route_is_not_breaking_and_a_removed_one_is()
   self:assert_true(breaking)
 end
 
-return T
+return require("hecate.core").finalise(T)

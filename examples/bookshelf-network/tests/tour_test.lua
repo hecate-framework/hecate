@@ -4,11 +4,14 @@
 -- compares. Loopback networking only. The TLS tour needs the native module
 -- (`lua tools/run.lua build-native net`); without it the test says so and
 -- skips it, unless HECATE_REQUIRE_TLS=1.
--- Repository only: it needs the harness of the repository (`tools/`).
-local harness_ok, test = pcall(require, "harness.test")
-if not harness_ok then return require("hecate.test").Case("NetworkTourTest (repository only)") end
-local examples = require("harness.examples")
+-- Repository only: it needs the tools of the repository (`tools/`).
+local test = require("hecate" .. ".test")
+-- the tools of the repository are on the path of its tests only
+if not pcall(require, "lib.util") then return test.Case("NetworkTourTest (repository only)") end
+local examples = require("hecate" .. ".test.examples")
 local T = test.Case("BookshelfNetworkTourTest")
+-- these tests run reactors themselves: no reactor around them
+T.synchronous = true
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local directory = here:match("^(.*)/tests/[^/]+$") .. "/tour"
@@ -30,4 +33,4 @@ function T:test_every_script_prints_what_its_blocks_say()
   examples.check(self, directory, names)
 end
 
-return T
+return require("hecate.core").finalise(T)

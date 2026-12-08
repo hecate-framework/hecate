@@ -1,5 +1,5 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
-local test = require("harness.test")
+local test = require("hecate.test")
 local vendored = require("lib.vendored")
 local licenses = require("lib.licenses")
 local sha256 = require("lib.sha256")
@@ -303,4 +303,4 @@ function T:test_the_default_extraction_unpacks_a_real_tarball()
   self:assert_equal("verified", ok.data.directories[1].packages[1].state)
 end
 
-return T
+return require("hecate.core").finalise(T)
