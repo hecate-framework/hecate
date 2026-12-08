@@ -58,7 +58,7 @@ copied as they are. Each tree needs its own home page, `index.md`.
 
 The front matter of a page has two keys that you will always write: `description`, the one-line summary that appears in
 search and in link previews, and `order`, the position of the page in its sidebar. A `title` key overrides the title in the
-navigation only.
+navigation only. A page that is not ready carries `draft: true`: the build leaves it out of every output, so you can commit it and publish it later by deleting the key.
 
 ```text
 ---

@@ -290,6 +290,9 @@ home of one site only) and no static file.
   the Hecate website, into `<output_dir>/<audience>/`: its own pages, navigation, search index, sitemap, `llms.txt` and
   `llms-full.txt`, `404.html` and theme files, with the public address `<base_path><audience>/` (canonical links, sitemap; the links of the pages are relative). A page of one tree is in no file
   of the other site. `<output_dir>/` holds a marker file and a redirect to the first site built. The builder knows no
+  draft: a page with `draft: true` in its front matter is left out before anything reads the page set (no page, navigation entry,
+  search entry, sitemap entry or `llms.txt` line; a link to it is a missing-page problem); a draft of the default locale hides the
+  page id in every locale, a draft of another locale falls back to the default locale's page.
   audience: there is no `audience` front matter key (a page that carries it is a `BuildError` naming the file and this layout),
   and `audiences`, `default_audience` and `audience_sites` are no keys of `site.lua` (a `ConfigurationError` says what
   replaced them); there is no merged site.

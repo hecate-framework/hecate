@@ -1,7 +1,7 @@
 ---
 description: Écrire et publier la documentation de votre propre projet avec hecate doc - un site pour les personnes qui appellent votre API et un pour l’équipe qui la maintient, construits à partir de Markdown et de vos annotations, avec le même thème que ce site, sous forme de simples fichiers que vous pouvez héberger n’importe où.
 order: 9
-source_hash: 00722eef950118a7
+source_hash: af20cc79955fc380
 ---
 
 # Documenter votre projet
@@ -54,7 +54,7 @@ copiés tels quels. Chaque arbre a besoin de sa propre page d’accueil, `index.
 
 Le front matter d’une page a deux clés que vous écrirez toujours : `description`, le résumé en une ligne qui apparaît dans la
 recherche et dans les aperçus de liens, et `order`, la position de la page dans sa barre latérale. Une clé `title` remplace le titre dans la
-navigation seulement.
+navigation seulement. Une page qui n’est pas prête porte `draft: true` : la construction l’exclut de toutes les sorties, vous pouvez donc la valider et la publier plus tard en supprimant la clé.
 
 ```text
 ---
