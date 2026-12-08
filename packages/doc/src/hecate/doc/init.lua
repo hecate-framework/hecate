@@ -28,7 +28,7 @@ local build = require("hecate.doc.build")
 ---@field theme hecate.doc.Theme
 ---@field project hecate.doc.project  page generators: the configuration reference and the LuaLS meta files
 local doc = {
-  version = "0.0.0",
+  version = "0.1.0rc1",
   build = build.build,
   generate_project_documentation = require("hecate.doc.internal.project_documentation").generate,
   load_site_configuration = build.load_site_configuration,

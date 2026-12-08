@@ -34,7 +34,7 @@ local violation = require("hecate.schema.violation")
 ---@field private _steps fun(): integer  internal: the steps spent by the last call (read by the step-count tests, not public API)
 ---@field private _limits { max_steps: integer, max_violations: integer, max_pattern_bytes: integer }  internal: the bounds of a call (read by tests, not public API)
 local M = {
-  version = "0.0.0",
+  version = "0.1.0rc1",
   ---@diagnostic disable-next-line: assign-type-mismatch  -- class constructor exported as its class
   Schema = schema.Schema,
   ---@diagnostic disable-next-line: assign-type-mismatch  -- class constructor exported as its class
