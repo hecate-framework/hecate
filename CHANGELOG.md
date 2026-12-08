@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(tools): `release prepare` of a version without a pre-release part (`0.1.0`) folds into its section the sections of the pre-releases since the last stable version (`[0.1.0rc2]`, `[0.1.0rc1]`), merged by kind and removed, so that the release notes of the stable version describe everything since the previous stable version; `[Unreleased]` may then be empty.
+
 ### Fixed
 
 - fix(tools): `release notes` cuts the notes at a whole entry, with a notice that points to `CHANGELOG.md`, when they exceed `--max-bytes` (default 100000), so that the draft release of a first release, whose changelog section holds the whole history, is not refused by GitHub (`body is too long`, 125000 characters; `0.1.0rc1` had 210000).

@@ -141,6 +141,45 @@ function T:test_prepare_moves_the_unreleased_entries_to_a_dated_section()
   self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
 end
 
+local WITH_CANDIDATES = "# Changelog\n\n## [Unreleased] — Lua 5.5\n\n### Fixed\n\n- `kernel`: newest.\n\n"
+  .. "## [0.1.0rc2] — 2026-12-09 — Lua 5.5\n\n### Added\n\n- `core`: second candidate.\n\n### Fixed\n\n- `tools`: a fix of rc2.\n\n"
+  .. "## [0.1.0rc1] — 2026-12-08 — Lua 5.5\n\n### Added\n\n- `core`: first candidate,\n  on two lines.\n\n"
+  .. "## [0.0.9] — 2026-11-01 — Lua 5.5\n\n### Added\n\n- `core`: older.\n\n## [0.0.9rc1] — 2026-10-30 — Lua 5.5\n\n### Added\n\n- `core`: older candidate.\n"
+
+function T:test_a_stable_version_folds_the_candidates_since_the_last_stable_version()
+  write(self.root .. "/VERSION", "0.1.0rc2\n")
+  write(self.root .. "/CHANGELOG.md", WITH_CANDIDATES)
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  local expected = "## [Unreleased] — Lua 5.5\n\n## [0.1.0] — 2026-12-24 — Lua 5.5\n\n"
+    .. "### Fixed\n\n- `kernel`: newest.\n- `tools`: a fix of rc2.\n\n"
+    .. "### Added\n\n- `core`: second candidate.\n- `core`: first candidate,\n  on two lines.\n\n"
+    .. "## [0.0.9] — 2026-11-01"
+  self:assert_true(changelog:find(expected, 1, true) ~= nil, changelog)
+  self:assert_true(not changelog:find("## [0.1.0rc", 1, true), changelog)
+  -- A candidate below the last stable version belongs to that version and stays.
+  self:assert_true(changelog:find("## [0.0.9rc1]", 1, true) ~= nil, changelog)
+  self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
+end
+
+function T:test_a_stable_version_can_be_prepared_from_the_candidates_alone()
+  write(self.root .. "/VERSION", "0.1.0rc1\n")
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n## [0.1.0rc1] — 2026-12-08 — Lua 5.5\n\n### Added\n\n- `core`: first candidate.\n")
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  self:assert_true(changelog:find("## [0.1.0] — 2026-12-24 — Lua 5.5\n\n### Added\n\n- `core`: first candidate.", 1, true) ~= nil, changelog)
+end
+
+function T:test_a_candidate_does_not_fold_the_earlier_candidates()
+  write(self.root .. "/CHANGELOG.md", WITH_CANDIDATES)
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0rc3" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  self:assert_true(changelog:find("## [0.1.0rc3] — 2026-12-24 — Lua 5.5\n\n### Fixed\n\n- `kernel`: newest.\n\n## [0.1.0rc2]", 1, true) ~= nil, changelog)
+end
+
 function T:test_prepare_sets_the_version_field_of_the_modules()
   write(self.root .. "/packages/core/hecate-core-scm-1.rockspec", 'package = "hecate-core"\nversion = "scm-1"\n')
   write(self.root .. "/packages/core/src/hecate/core/init.lua", 'local core = {\n  version = "0.1.0",\n  other = 1,\n}\nreturn core\n')

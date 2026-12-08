@@ -96,13 +96,99 @@ function M.proposed(text)
   return rows
 end
 
---- Turns the `[Unreleased]` section of a changelog into the section of `version`, dated `date`.
+--- Whether a changelog heading names a pre-release version (`0.1.0rc2`: `X.Y.Z` then `alpha`, `beta`, `rc` or `pre` and a number).
+---@param name string
+---@return boolean
+local function is_prerelease_heading(name)
+  local rest = name:match("^%d+%.%d+%.%d+(.+)$")
+  local word = rest and rest:match("^(%a+)%d+$")
+  return word == "alpha" or word == "beta" or word == "rc" or word == "pre"
+end
+
+--- Merges changelog section bodies into one, by kind (`### Added`, ...): the kinds in order of first appearance, and under
+--- each kind the entries of the bodies in the order given.
+---@param bodies string[]
+---@return string body  starts and ends with a line feed, as the body of a section
+local function merge_bodies(bodies)
+  local order, kinds = {}, {}
+  for _, body in ipairs(bodies) do
+    local kind = ""
+    for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+      local heading = line:match("^### (.+)$")
+      if heading then
+        kind = heading
+      elseif line:match("%S") then
+        if not kinds[kind] then
+          kinds[kind] = {}
+          order[#order + 1] = kind
+        end
+        table.insert(kinds[kind], line)
+      end
+    end
+  end
+  local blocks = {}
+  for _, kind in ipairs(order) do
+    local lines = table.concat(kinds[kind], "\n")
+    blocks[#blocks + 1] = kind == "" and lines or ("### %s\n\n%s"):format(kind, lines)
+  end
+  return "\n" .. table.concat(blocks, "\n\n") .. "\n"
+end
+
+--- For the release of a version without a pre-release part, moves into `[Unreleased]` the entries of every pre-release
+--- section (`[0.1.0rc2]`, `[0.1.0rc1]`) between it and the last section of a stable version, merged by kind, and removes those
+--- sections: the section of the stable version then describes everything since the previous stable version. A changelog
+--- without such a section is returned unchanged.
+---@param text string
+---@return string text
+function M.fold_prereleases(text)
+  -- A line feed in front, so that a heading on the first line is found like the others; removed at the end.
+  text = "\n" .. text
+  local starts, names, init = {}, {}, 1
+  while true do
+    local found, _, name = text:find("\n## %[([^%]\n]+)%]", init)
+    if not found then break end
+    starts[#starts + 1], names[#names + 1] = found + 1, name
+    init = found + 1
+  end
+  local unreleased
+  for i, name in ipairs(names) do
+    if name == "Unreleased" then unreleased = i break end
+  end
+  if not unreleased then return text:sub(2) end
+  local folded = {}
+  for i = unreleased + 1, #names do
+    if not is_prerelease_heading(names[i]) then break end
+    folded[#folded + 1] = i
+  end
+  if #folded == 0 then return text:sub(2) end
+  local function section(i) return text:sub(starts[i], (starts[i + 1] or #text + 2) - 1) end
+  local bodies = {}
+  for _, i in ipairs({ unreleased, table.unpack(folded) }) do
+    bodies[#bodies + 1] = (section(i):gsub("^[^\n]*\n?", "", 1)):gsub("\n+$", "")
+  end
+  local drop = {}
+  for _, i in ipairs(folded) do drop[i] = true end
+  local out = { text:sub(1, starts[1] - 1) }
+  for i = 1, #names do
+    if i == unreleased then
+      local heading = section(i):match("^[^\n]*")
+      out[#out + 1] = heading .. "\n" .. merge_bodies(bodies) .. "\n"
+    elseif not drop[i] then
+      out[#out + 1] = section(i)
+    end
+  end
+  return (table.concat(out):sub(2):gsub("\n+$", "\n"))
+end
+
+--- Turns the `[Unreleased]` section of a changelog into the section of `version`, dated `date`. For a version without a
+--- pre-release part, the pre-release sections since the last stable version are folded into it first (`fold_prereleases`).
 ---@param text string
 ---@param version string
 ---@param date string  `YYYY-MM-DD`
 ---@return string? text
 ---@return string? problem
 function M.promote_unreleased(text, version, date)
+  if version:match("^%d+%.%d+%.%d+$") then text = M.fold_prereleases(text) end
   if text:find("\n## %[" .. version:gsub("%p", "%%%0") .. "%]") then
     return nil, ("CHANGELOG.md already has a section [%s]"):format(version)
   end
