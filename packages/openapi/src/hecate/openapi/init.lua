@@ -77,7 +77,7 @@ local problem_details = require("hecate.openapi.internal.problem_details")
 ---@class hecate.openapi
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
 local openapi = {}
-openapi.version = "0.0.0"
+openapi.version = "0.1.0rc1"
 
 --- The version of the OpenAPI Specification the documents follow.
 openapi.VERSION = "3.1.0"
