@@ -15,7 +15,7 @@ if not available then
   return T
 end
 
-local native = require("hecate.net.tls_native")
+local native = require("hecate.core").require_native("hecate.net.tls_native")
 
 local function fixture(name)
   local path = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):gsub("/[^/]*$", "") .. "/../fixtures/" .. name

@@ -13,6 +13,7 @@ local weak_module = require("hecate.core.weak")
 local status = require("hecate.core.status")
 local Problem = require("hecate.core.problem")
 local sandbox = require("hecate.core.sandbox")
+local native = require("hecate.core.native")
 
 --- The object model of hecate: classes, traits, interfaces, enumerations and value classes,
 --- introspection, the error hierarchy and Lua-version shims.
@@ -36,6 +37,7 @@ local sandbox = require("hecate.core.sandbox")
 ---@field compat hecate.core.compat  Lua-version shims (ADR 0001)
 ---@field status hecate.core.status  the table of HTTP status codes and reason phrases (RFC 9110 section 15)
 ---@field sandbox hecate.core.sandbox  bounded run of a chunk that describes data (instruction and memory limits)
+---@field require_native fun(name: string): any  loads a native module built on `mlua` on a thread kept for the life of the process (OQ-163)
 ---@field Problem table  marker interface of a problem class (RFC 9457): declares no member; the class attributes `status` (integer 400..599) and `title` (string) are its documented contract
 local core = {
   version = "0.0.0",
@@ -50,6 +52,7 @@ core.finalise = class_module.finalise
 core.allocate = class_module.allocate
 core.instantiate_value = class_module.instantiate_value
 core.weak_table = weak_module.weak_table
+core.require_native = native.require_native
 core.value_class = value_module.value_class
 core.enumeration = enumeration_module.enumeration
 core.trait = trait_module.trait

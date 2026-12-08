@@ -99,7 +99,7 @@ function T:test_invalid_utf8_is_an_argument_error_not_a_raw_native_error()
 end
 
 function T:test_only_the_safe_renderer_is_reachable_from_lua()
-  local native = require("hecate.doc.native")
+  local native = require("hecate.core").require_native("hecate.doc.native")
   self:assert_nil(native.commonmark, "the unsafe renderer exists only in the spec-tests build")
   self:assert_nil(rawget(markdown, "commonmark"))
   local html = markdown.render("<script>alert(1)</script>\n\n[x](javascript:alert(1))\n").html

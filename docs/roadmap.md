@@ -651,7 +651,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       predates `hecate test`. The tests that failed under the command without a leading path (`docs_pages_test`, `setup_luals_test`)
       no longer assume an absolute path, two reactor tests no longer assume that the test process has no parent peer (a worker
       has one), and `arg[-1]` is set in workers.
-- [ ] `core`, `net`, `doc`: the helper for native modules (OQ-163, resolved by the owner on 2026-12-08: option 1). One
+- [x] `core`, `net`, `doc`: the helper for native modules (OQ-163, resolved by the owner on 2026-12-08: option 1). One
       function in `hecate.core` (for example `core.require_native`) loads a native module built on `mlua` on a thread that
       is kept for the life of the process, so that an error of its own cannot read a thread that a collection freed
       (the cause is OQ-162, fixed for `hecate.json` in `internal/backend.lua`). Apply it to `hecate.net.tls_native` and

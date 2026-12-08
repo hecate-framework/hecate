@@ -6,7 +6,7 @@
 -- Callouts are GFM alerts (`> [!NOTE]`, with an optional title: `> [!NOTE] Title`).
 global <const> pcall, require, error, type, tostring
 
-local ok, native = pcall(require, "hecate.doc.native")
+local ok, native = pcall(require("hecate.core").require_native, "hecate.doc.native")
 if not ok then
   error("the native module hecate.doc.native is not built (run `lua tools/run.lua build-native doc`;"
     .. " it needs a Rust toolchain, or install a prebuilt hecate-doc rock): " .. native, 0)
