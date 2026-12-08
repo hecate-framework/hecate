@@ -9,6 +9,7 @@ local assertions = require("hecate.test.assertions")
 ---@field [string] any  tests, fixtures and attributes that a case declares on itself
 ---@field clock? "real"|"virtual"  clock of the reactors of this case, over the option of the runner
 ---@field synchronous? boolean  run the tests and hooks of this case outside a reactor (default `false`), so a test may run a `Runner` or a reactor itself; such a test cannot suspend, and the runner's `timeout` and coroutine-leak check do not apply to it
+---@field collection? string  the name of a group of cases that never run at the same time as one another (a fixed port, a shared file, a database); cases of different collections, and cases with none, may. Applies to the workers of `run_parallel` (`hecate test --jobs`)
 ---@field tags? string[]  tags of every test of the case, selected by the `tags` and `exclude_tags` options of the runner
 ---@field test_tags? table<string, string[]>  tags of single tests, by method name
 ---@field test_parameters? table<string, any[]>  parametrised tests by method name: the test runs once per entry, which it receives as its argument; an entry that is a table may set `label` (else its index) to name the test `Case.test_x[label]`

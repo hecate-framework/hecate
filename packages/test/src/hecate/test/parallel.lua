@@ -82,7 +82,7 @@ function M.work(recorder)
       for _, test in ipairs(tests) do
         if test.suite ~= last then suites, last = suites + 1, test.suite end
       end
-      send({ t = "plan", total = #tests, suites = suites })
+      send({ t = "plan", total = #tests, suites = suites, collection = case.collection })
       return
     end
     options.reporter = { handle = function(_, event)
@@ -190,13 +190,14 @@ local function synthetic(path, message)
   }
 end
 
--- Plans one file: `{ total, suites }`, or a failure message.
+-- Plans one file: `{ total, suites, collection }`, or a failure message.
 ---@async
 local function plan_file(lua, path, runner)
   local plan
   local failure = converse(lua, { mode = "plan", path = path, options = runner }, function(message)
     if message.t == "plan" and math.type(message.total) == "integer" and math.type(message.suites) == "integer" then
       plan = { total = message.total, suites = message.suites }
+      if type(message.collection) == "string" then plan.collection = message.collection end
     elseif message.t == "failure" then
       plan = { failure = tostring(message.message) }
     else
@@ -316,6 +317,12 @@ function M.run(paths, options)
   -- Run: workers send events as they happen; the first unfinished file is replayed live, the others wait.
   local inbox = reactor.Channel(1 << 30)
   local running = {}
+  -- the files of a collection run one at a time, whatever the stage and the jobs: the permit of a collection is taken before
+  -- the one of the stage, so a file that waits for its collection does not hold a place of the stage
+  local collections = {}
+  for _, plan in ipairs(plans) do
+    if plan.collection and collections[plan.collection] == nil then collections[plan.collection] = reactor.Semaphore(1) end
+  end
   for index, path in ipairs(paths) do
     running[index] = reactor.fork(function()
       -- a stage starts when the one before it has ended
@@ -323,7 +330,10 @@ function M.run(paths, options)
       if number > 1 then
         for earlier = first_of[number - 1], last_of[number - 1] do reactor.join(running[earlier]) end
       end
-      within(gates[number], function()
+      local exclusive = plans[index].collection and collections[plans[index].collection]:acquire() or nil
+      local released = false
+      local function release() if exclusive and not released then released = true exclusive:release() end end
+      local done, problem = pcall(within, gates[number], function()
         local seen = false
         local failure = converse(lua, { mode = "run", path = path, options = runner },
           function(message)
@@ -345,6 +355,8 @@ function M.run(paths, options)
         inbox:send({ index = index, finished = true, failure = failure, seen = seen })
         return true
       end)
+      release()
+      if not done then error(problem, 0) end
       return true
     end)
   end

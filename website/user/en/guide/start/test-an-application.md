@@ -218,8 +218,54 @@ os.remove(path)
 ```
 
 Two limits: each file is loaded twice, once to plan and once to run, and what a test prints to its standard output is
-dropped (its standard error reaches that of the primary). Tests that use a fixed port or a shared database should not
-run in parallel until the rule for them is written.
+dropped (its standard error reaches that of the primary). Tests that use a fixed port or a shared database must not run
+at the same time: the next section says how to keep them apart.
+
+## Keep some tests from running together
+
+`hecate test --jobs 4` runs four test files at once. That is safe for tests that touch nothing shared, and wrong for a test
+that listens on a fixed port, writes a fixed file or uses the one database of the project. There are two ways to say so.
+Use the first one by default, and the second when the rule is about directories, not about tests.
+
+**A collection, on the test case (the first choice).** Give the case the name of what it shares:
+
+```lua
+local DatabaseTest = test.Case("DatabaseTest")
+DatabaseTest.collection = "database"
+```
+
+Files whose cases are in the same collection never run at the same time as one another, whatever `--jobs` says. Files of
+another collection, and files with no collection, run alongside them as usual. The rule lives next to the test that needs
+it, so a new test file that uses the database only has to repeat that one line, and nobody has to remember a list. This is
+the same idea as an xUnit collection.
+
+**Stages, in the project file (for a whole directory).** Stages say which files run together and which run one at a time
+afterwards, by the path of the file. Put them in the `test` section of `hecate.project.lua`:
+
+```lua
+return {
+  name = "shop",
+  test = {
+    jobs = 4,
+    stages = {
+      { match = { "/tests/unit/" }, jobs = 4 },   -- these files run four at a time
+      { match = "/tests/integration/", jobs = 1 }, -- then these, one at a time
+    },
+  },
+}
+```
+
+A file belongs to the first stage whose `match` (a Lua pattern, or a list of them, on the path of the file) fits it. A
+stage without `match` must come last and takes the rest. A stage ends before the next one starts, and a file that no stage
+takes runs last, alone, which is the safe choice for a file nobody described. Collections still apply inside a stage.
+
+| You want to say... | Use |
+| --- | --- |
+| "this test needs the database, or port 8080" | a `collection` on its case |
+| "everything under `tests/integration` runs one at a time" | a stage with `jobs = 1` |
+| "only a few files may run together, the others alone" | stages, with `jobs` set for the first |
+
+Without `--jobs` and without stages, the files run one after the other in one process, and neither applies.
 
 ## Measure line coverage
 

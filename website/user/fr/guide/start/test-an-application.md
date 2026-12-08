@@ -1,7 +1,7 @@
 ---
 description: Tester une application avec hecate.test, écrire des cas de test, démarrer l’application avec des fakes, envoyer des requêtes sans socket, voir quelles routes un test n’a jamais atteintes, et vérifier des propriétés sur des valeurs générées.
 order: 6
-source_hash: 41b63b6c0c3a99e8
+source_hash: 5ef9f756e0c305e3
 ---
 
 # Tester une application
@@ -225,8 +225,58 @@ os.remove(path)
 
 Deux limites : chaque fichier est chargé deux fois, une pour planifier et une pour exécuter, et ce qu’un test affiche
 sur sa sortie standard est perdu (sa sortie d’erreur parvient à celle du primaire). Les tests qui utilisent un port fixe
-ou une base de données partagée ne devraient pas s’exécuter en parallèle tant que la règle qui les concerne n’est pas
-écrite.
+ou une base de données partagée ne doivent pas s’exécuter en même temps : la section suivante dit comment les tenir à
+l’écart.
+
+## Empêcher certains tests de s’exécuter ensemble
+
+`hecate test --jobs 4` exécute quatre fichiers de test à la fois. C’est sûr pour des tests qui ne touchent rien de
+partagé, et faux pour un test qui écoute sur un port fixe, écrit un fichier fixe ou utilise l’unique base de données du
+projet. Il y a deux façons de le dire. Utilisez la première par défaut, et la seconde quand la règle porte sur des
+répertoires et non sur des tests.
+
+**Une collection, sur le cas de test (le premier choix).** Donnez au cas le nom de ce qu’il partage :
+
+```lua
+local DatabaseTest = test.Case("DatabaseTest")
+DatabaseTest.collection = "database"
+```
+
+Les fichiers dont les cas sont dans la même collection ne s’exécutent jamais en même temps les uns que les autres, quoi
+que dise `--jobs`. Les fichiers d’une autre collection, et ceux sans collection, s’exécutent à côté comme d’habitude. La
+règle se trouve à côté du test qui en a besoin : un nouveau fichier de test qui utilise la base de données n’a qu’à
+répéter cette ligne, et personne n’a une liste à retenir. C’est la même idée qu’une collection xUnit.
+
+**Des étapes, dans le fichier de projet (pour tout un répertoire).** Les étapes disent quels fichiers s’exécutent
+ensemble et lesquels s’exécutent un par un ensuite, d’après le chemin du fichier. Placez-les dans la section `test` de
+`hecate.project.lua` :
+
+```lua
+return {
+  name = "shop",
+  test = {
+    jobs = 4,
+    stages = {
+      { match = { "/tests/unit/" }, jobs = 4 },   -- these files run four at a time
+      { match = "/tests/integration/", jobs = 1 }, -- then these, one at a time
+    },
+  },
+}
+```
+
+Un fichier appartient à la première étape dont le `match` (un motif Lua, ou une liste de motifs, sur le chemin du
+fichier) lui convient. Une étape sans `match` doit être la dernière et prend le reste. Une étape se termine avant que la
+suivante commence, et un fichier qu’aucune étape ne prend s’exécute en dernier, seul, ce qui est le choix sûr pour un
+fichier que personne n’a décrit. Les collections s’appliquent encore à l’intérieur d’une étape.
+
+| Vous voulez dire… | Utilisez |
+| --- | --- |
+| « ce test a besoin de la base de données, ou du port 8080 » | une `collection` sur son cas |
+| « tout ce qui est sous `tests/integration` s’exécute un par un » | une étape avec `jobs = 1` |
+| « seuls quelques fichiers peuvent s’exécuter ensemble, les autres seuls » | des étapes, avec `jobs` réglé pour la première |
+
+Sans `--jobs` et sans étapes, les fichiers s’exécutent l’un après l’autre dans un seul processus, et ni l’une ni l’autre
+ne s’applique.
 
 ## Mesurer la couverture de lignes
 

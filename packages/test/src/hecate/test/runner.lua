@@ -319,6 +319,10 @@ function Runner:plan(cases)
       error(core.ArgumentError(("test.Runner: the field synchronous of %s must be a boolean, got %s"):format(
         core.name(class), type(class.synchronous))), 2)
     end
+    if class.collection ~= nil and (type(class.collection) ~= "string" or class.collection == "") then
+      error(core.ArgumentError(("test.Runner: the field collection of %s must be a non-empty text, got %s"):format(
+        core.name(class), tostring(class.collection))), 2)
+    end
     -- a suite is a test script: the file a case was loaded from, else the name of the case
     local suite = discovery.origin(class) or core.name(class)
     local wanted = self._cases == nil or any_of({ [core.name(class)] = true }, self._cases)

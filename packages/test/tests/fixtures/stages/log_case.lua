@@ -4,13 +4,14 @@
 local test = require("hecate.test")
 local reactor = require("hecate.reactor")
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
-return function(name, seconds)
+return function(name, seconds, collection)
   local function stamp(what)
     local file = assert(io.open(here .. "/out/" .. name .. ".txt", "a"))
     file:write(("%s %s %.4f\n"):format(name, what, require("luv").hrtime() / 1e9))
     file:close()
   end
   local T = test.Case("Stage" .. name:upper())
+  T.collection = collection
   function T:test_sleeps()
     stamp("start")
     reactor.sleep(seconds or 1.0)

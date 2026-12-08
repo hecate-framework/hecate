@@ -56,6 +56,7 @@ return RouterTest
 | Coverage | line coverage via debug hooks (`test.LineCoverage`); `hecate test --coverage <file>` writes the LCOV report, `--coverage-include`, `--coverage-exclude` and `--coverage-source` choose the sources (the ones no test loads count as not covered), `--min-coverage [pattern=]percent` fails the run below a minimum; workers record from the start of their process and the primary merges their lines; run nightly with minimums of 90 % for `core`, `reactor`, `router` and `schema` |
 | Leak detection | a test that leaves libuv handles open fails (`hecate test --leaks`, `HECATE_TEST_LEAKS`, runner option `leaks`; nightly) |
 | Targeting | by file, case, test name pattern, tag (`slow`, `integration`, `database:postgresql`) |
+| Collections | the case field `collection = "<name>"`: the files whose cases share a collection never run at the same time in the workers of `run_parallel`, whatever the jobs and the stages (the xUnit collection; the permit of a collection is taken before the one of the stage); stages in the project file cover whole directories |
 | Parallelism | multiple worker processes, each with its own reactor; one process per test file; a planning pass gives the total first, then the events stream over a message pipe and are replayed live in path order (`test.run_parallel`) |
 
 ## Framework test policy

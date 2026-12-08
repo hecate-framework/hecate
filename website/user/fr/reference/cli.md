@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 1fc76d43d6313157
+source_hash: 98d749123bbea9ff
 ---
 
 # La commande `hecate`
@@ -166,7 +166,7 @@ luarocks.org.
 - `test`, les valeurs par défaut de `hecate test` : `paths`, `module_path` et `native_path` (répertoires ajoutés de modules Lua et de modules natifs ; un `*` remplace n'importe
   quel nom de répertoire, `packages/*/src`), `jobs`, `timeout`, `leaks`, `reporters`, `announce`, `stages` (une liste de
   `{ match, jobs }` : les fichiers dont le chemin correspond s'exécutent ensemble, `jobs` à la fois ; les fichiers qu'aucune
-  étape ne décrit passent en dernier, un par un) et `coverage` (`lcov`, `include`, `exclude`, `sources`, `minimum`, une liste
+  étape ne décrit passent en dernier, un par un ; une `collection` sur un cas de test garde ses fichiers à l'écart les uns des autres, voir [Tester une application](../guide/start/test-an-application.md)) et `coverage` (`lcov`, `include`, `exclude`, `sources`, `minimum`, une liste
   de `{ percent, pattern }`) ; les options de la ligne de commande les remplacent ;
 - `doc`, avec `guides_dir`, `output_dir`, `sources_dir`, `package_name` et `site_configuration_path`.
 

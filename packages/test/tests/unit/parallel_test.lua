@@ -194,7 +194,7 @@ end
 -- Stages: the files of a stage run together (up to its jobs), and a stage ends before the next one starts.
 local stage_fixtures = here .. "/../fixtures/stages"
 
-local STAGE_NAMES = { "a", "b", "c", "d" }
+local STAGE_NAMES = { "a", "b", "c", "d", "ca", "cb", "cc" }
 
 local function read_log()
   local times = {}
@@ -233,6 +233,33 @@ function T:test_stages_overlap_inside_a_stage_and_never_across_stages()
   local suites = {}
   for _, event in ipairs(events) do if event.type == "suite_started" then suites[#suites + 1] = event.suite end end
   self:assert_equal(paths, suites) -- a suite is named after its file
+end
+
+-- The collection of a case: its files never run at the same time as one another, whatever the jobs; another collection, or none, may.
+function T:test_files_of_a_collection_never_overlap_and_other_files_may()
+  clear_log()
+  local paths = {}
+  for index, name in ipairs({ "ca", "cb", "cc" }) do paths[index] = stage_fixtures .. "/" .. name .. "_case.lua" end
+  local summary = run(paths, { jobs = 3 })
+  local at = read_log()
+  clear_log()
+  self:assert_true(summary.ok)
+  self:assert_equal(3, summary.passed)
+  -- ca and cb share the collection x: one ends before the other starts
+  self:assert_true(at.ca_end <= at.cb_start or at.cb_end <= at.ca_start, "the files of one collection ran at the same time")
+  -- cc is in another collection: it runs while the first of x runs
+  self:assert_true(at.cc_start < at.ca_end and at.cc_start < at.cb_end, "a file of another collection waited for the first one")
+end
+
+function T:test_a_collection_that_is_not_a_text_is_an_errored_file()
+  local path = os.tmpname() .. ".lua"
+  local file = assert(io.open(path, "w"))
+  file:write('local T = require("hecate.test").Case("BadCollection")\nT.collection = 42\nfunction T:test_x() end\nreturn require("hecate.core").finalise(T)\n')
+  file:close()
+  local summary = run({ path }, { jobs = 1 })
+  os.remove(path)
+  self:assert_false(summary.ok)
+  self:assert_equal(1, summary.errored)
 end
 
 function T:test_stages_that_do_not_add_up_to_the_files_are_refused()

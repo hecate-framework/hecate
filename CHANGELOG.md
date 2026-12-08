@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(test): the case field `collection`: the files whose cases share a collection never run at the same time in the workers of `run_parallel` (`hecate test --jobs`), whatever the jobs and the stages; the planning pass reports it, and a collection that is not a non-empty text is refused (OQ-165, the xUnit way, next to stages)
 - feat(cli): `hecate test` takes `--module-path`, `--native-path`, `--coverage-include` and `--coverage-exclude`; `*` in a source directory of the coverage report works as in `module_path`
 - ci: the Test step of `ci.yml` and the nightly leak and coverage jobs run `hecate test` (`packages/cli/bin/hecate.lua test`) with the project file at the root of the repository; the examples run with `--module-path <example>/src`
 - feat(cli): the `test` section of `hecate.project.lua` takes `native_path` (directories of native modules, `*` as in `module_path`); the repository has a project file of its own (`hecate.project.lua`) so that `lua packages/cli/bin/hecate.lua test packages/*/tests` runs every test of a checkout
