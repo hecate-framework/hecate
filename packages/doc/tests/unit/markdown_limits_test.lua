@@ -51,7 +51,7 @@ function T:test_invalid_utf8_names_the_position_and_the_file()
 end
 
 function T:test_the_native_entry_point_reports_invalid_utf8_without_raising()
-  local native = require("hecate.doc.native")
+  local native = require("hecate.core").require_native("hecate.doc.native")
   local result, message = native.render("x\xFF", nil)
   self:assert_nil(result)
   self:assert_true(has(message, "not valid UTF-8"), message)

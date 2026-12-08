@@ -29,6 +29,7 @@ build = {
     ["hecate.core.internal.registry"] = "src/hecate/core/internal/registry.lua",
     ["hecate.core.internal.validate"] = "src/hecate/core/internal/validate.lua",
     ["hecate.core.introspection"] = "src/hecate/core/introspection.lua",
+    ["hecate.core.native"] = "src/hecate/core/native.lua",
     ["hecate.core.problem"] = "src/hecate/core/problem.lua",
     ["hecate.core.sandbox"] = "src/hecate/core/sandbox.lua",
     ["hecate.core.status"] = "src/hecate/core/status.lua",

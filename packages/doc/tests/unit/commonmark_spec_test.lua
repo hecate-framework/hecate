@@ -13,7 +13,7 @@ local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\][^/\\]*$") or "."
 -- --target-dir target/spec in packages/doc/native), or the library named by HECATE_DOC_SPEC_LIB; without it these
 -- tests are skipped locally, and fail in CI (CI=1) where the build is a step of the workflow.
 local function spec_native()
-  local shipped = require("hecate.doc.native")
+  local shipped = require("hecate.core").require_native("hecate.doc.native")
   if shipped.commonmark then return shipped end
   local library = os.getenv("HECATE_DOC_SPEC_LIB")
   if not library then

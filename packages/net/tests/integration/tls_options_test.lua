@@ -39,7 +39,7 @@ end
 
 --- Counts the calls of a native function while `fn` runs.
 local function count_native(name, fn)
-  local native = require("hecate.net.tls_native")
+  local native = require("hecate.core").require_native("hecate.net.tls_native")
   local original = native[name]
   local calls = 0
   native[name] = function(...)

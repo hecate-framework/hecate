@@ -14,7 +14,7 @@ local TlsError = errors.TlsError
 local TlsStream = require("hecate.net.tls_stream")
 local tcp = require("hecate.net.tcp")
 
-local loaded, native = pcall(require, "hecate.net.tls_native")
+local loaded, native = pcall(core.require_native, "hecate.net.tls_native")
 local BUILD_HINT = "the native TLS module hecate.net.tls_native is not built (run `lua tools/run.lua build-native net`;"
   .. " installed rocks will ship the module once distribution lands)"
 

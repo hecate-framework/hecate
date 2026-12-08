@@ -5,7 +5,7 @@ global <const> require, pcall, error
 
 local html = require("hecate.doc.internal.html")
 
-local ok, native = pcall(require, "hecate.doc.native")
+local ok, native = pcall(require("hecate.core").require_native, "hecate.doc.native")
 if not ok then
   error("the native module hecate.doc.native is not built (run `lua tools/run.lua build-native doc`): " .. native, 0)
 end
