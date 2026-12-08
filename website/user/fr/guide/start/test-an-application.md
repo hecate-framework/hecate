@@ -1,7 +1,7 @@
 ---
 description: Tester une application avec hecate.test, écrire des cas de test, démarrer l’application avec des fakes, envoyer des requêtes sans socket, voir quelles routes un test n’a jamais atteintes, et vérifier des propriétés sur des valeurs générées.
 order: 6
-source_hash: 5ef9f756e0c305e3
+source_hash: 54c606dfab270d34
 ---
 
 # Tester une application
@@ -257,8 +257,10 @@ return {
   test = {
     jobs = 4,
     stages = {
-      { match = { "/tests/unit/" }, jobs = 4 },   -- these files run four at a time
-      { match = "/tests/integration/", jobs = 1 }, -- then these, one at a time
+      -- these files run four at a time
+      { match = { "/tests/unit/" }, jobs = 4 },
+      -- then these, one at a time
+      { match = "/tests/integration/", jobs = 1 },
     },
   },
 }

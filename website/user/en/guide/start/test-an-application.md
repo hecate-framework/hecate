@@ -248,8 +248,10 @@ return {
   test = {
     jobs = 4,
     stages = {
-      { match = { "/tests/unit/" }, jobs = 4 },   -- these files run four at a time
-      { match = "/tests/integration/", jobs = 1 }, -- then these, one at a time
+      -- these files run four at a time
+      { match = { "/tests/unit/" }, jobs = 4 },
+      -- then these, one at a time
+      { match = "/tests/integration/", jobs = 1 },
     },
   },
 }
