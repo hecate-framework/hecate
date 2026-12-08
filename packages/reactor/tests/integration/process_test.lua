@@ -489,6 +489,10 @@ function T:test_kill_validates_the_signal_and_accepts_a_number()
 end
 
 function T:test_kill_treats_a_vanished_process_as_success_and_reports_other_failures()
+  local tree = require("hecate.reactor.process")._tree_kill
+  local enabled = tree.enabled
+  tree.enabled = false -- the stubs answer the plain kill; the tree command is tested apart
+  local restore <close> = setmetatable({}, { __close = function() tree.enabled = enabled end })
   local function stub(failure)
     return { is_closing = function() return false end, kill = function() return nil, failure end,
       close = function() end }
@@ -619,6 +623,63 @@ function T:test_own_group_must_be_a_boolean()
     reactor.spawn("/bin/sh", {}, { own_group = "yes" }) -- glossary-ok: an operating-system process
   end)
   self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
+end
+
+-- Windows ends a tree with `taskkill /T /F`; the test drives the same code path on Unix with a
+-- stand-in command, `pkill` on the children of the process.
+local function with_tree_kill(fn)
+  local configuration = require("hecate.reactor.process")._tree_kill
+  local saved = { enabled = configuration.enabled, program = configuration.program, arguments = configuration.arguments }
+  configuration.enabled = true
+  configuration.program = "/bin/sh"
+  configuration.arguments = function(pid) return { "-c", "pkill -KILL -P " .. math.tointeger(pid) } end
+  local ok, err = pcall(fn)
+  configuration.enabled, configuration.program, configuration.arguments = saved.enabled, saved.program, saved.arguments
+  if not ok then error(err, 0) end
+end
+
+local function alive(pid)
+  return os.execute("kill -0 " .. math.tointeger(pid) .. " 2>/dev/null") == true
+end
+
+function T:test_kill_ends_what_the_child_started_when_the_tree_is_killed()
+  if is_windows then return end -- the stand-in uses pkill
+  local file = os.tmpname()
+  with_tree_kill(function()
+    run(self, function()
+      local process = reactor.spawn("/bin/sh", { "-c", "sleep 30 & echo $! > " .. file .. "; wait" }, {}) -- glossary-ok: an operating-system process
+      local grandchild
+      for _ = 1, 500 do
+        local f = io.open(file, "rb")
+        grandchild = f and tonumber((f:read("a"):gsub("%s", "")))
+        if f then f:close() end
+        if grandchild then break end
+        reactor.sleep(0.01)
+      end
+      self:assert_true(grandchild ~= nil, "the child did not start its own child")
+      process:kill()
+      process:wait()
+      for _ = 1, 500 do
+        if not alive(grandchild) then break end
+        reactor.sleep(0.01)
+      end
+      self:assert_false(alive(grandchild), "the grandchild survived kill")
+    end)
+  end)
+  os.remove(file)
+end
+
+function T:test_kill_with_a_tree_killer_that_cannot_start_still_ends_the_child()
+  if is_windows then return end
+  with_tree_kill(function()
+    require("hecate.reactor.process")._tree_kill.program = "/nonexistent/taskkill"
+    run(self, function()
+      local process = reactor.spawn("/bin/sh", { "-c", "sleep 30" }, {}) -- glossary-ok: an operating-system process
+      process:kill()
+      local status = process:wait()
+      self:assert_true(status.signal ~= 0 or status.code ~= 0)
+    end)
+  end)
 end
 
 return require("hecate.core").finalise(T)

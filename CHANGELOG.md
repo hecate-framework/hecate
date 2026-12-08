@@ -12,6 +12,7 @@ Each release heading states the supported Lua version.
 ### Added
 
 - feat(core): `core.require_native(name)` loads a native module built on `mlua` on a thread kept for the life of the process; `hecate.net.tls` and `hecate.doc` use it, and so do the tests that load their native modules (OQ-163)
+- fix(reactor): on Windows `Process:kill` (`SIGTERM`, `SIGKILL`, `SIGINT`) ends the processes the child started too, with `taskkill /T /F` and the plain kill as a fallback, so stopping `hecate serve` or `hecate run` no longer leaves the application holding its port (OQ-158, option b; no cover when the supervisor itself dies)
 - feat(test): the case field `collection`: the files whose cases share a collection never run at the same time in the workers of `run_parallel` (`hecate test --jobs`), whatever the jobs and the stages; the planning pass reports it, and a collection that is not a non-empty text is refused (OQ-165, the xUnit way, next to stages)
 - feat(cli): `hecate test` takes `--module-path`, `--native-path`, `--coverage-include` and `--coverage-exclude`; `*` in a source directory of the coverage report works as in `module_path`
 - ci: the Test step of `ci.yml` and the nightly leak and coverage jobs run `hecate test` (`packages/cli/bin/hecate.lua test`) with the project file at the root of the repository; the examples run with `--module-path <example>/src`
