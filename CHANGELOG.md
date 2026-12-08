@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Fixed
+
+- fix(tools): `release notes` cuts the notes at a whole entry, with a notice that points to `CHANGELOG.md`, when they exceed `--max-bytes` (default 100000), so that the draft release of a first release, whose changelog section holds the whole history, is not refused by GitHub (`body is too long`, 125000 characters; `0.1.0rc1` had 210000).
+
 ## [0.1.0rc1] — 2026-12-08 — Lua 5.5
 
 ### Added

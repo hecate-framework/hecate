@@ -413,26 +413,69 @@ function M.release_notes(text, version)
   return table.concat(out, "\n"), nil
 end
 
---- release notes [--out=<file>]: the grouped notes of the version of `VERSION`, written to `--out` (default
---- `.hecate/release/notes.md`).
+--- The default size limit of `release notes`: GitHub refuses a release body above 125000 characters, and the draft job
+--- puts a short header before the notes, so the notes keep a wide margin below it.
+M.DEFAULT_NOTES_LIMIT = 100000
+
+local NOTES_CUT = "\n\n_These notes are cut to fit the size limit of a GitHub release: CHANGELOG.md lists every change._"
+
+--- Cuts `notes` to at most `max` bytes, notice included, at a whole entry: the entry that holds the cut is dropped, and
+--- so is a heading left without an entry. A text within the limit is returned unchanged. The section of a first release
+--- holds the whole history of the project and exceeded the limit of GitHub (0.1.0rc1, 210000 characters).
+---@param notes string
+---@param max integer
+---@return string notes
+---@return boolean truncated
+function M.limit_notes(notes, max)
+  if #notes <= max then return notes, false end
+  local head = notes:sub(1, math.max(max - #NOTES_CUT, 0))
+  local last, init = nil, 1
+  while true do
+    local found = head:find("\n%- ", init)
+    if not found then break end
+    last, init = found, found + 1
+  end
+  head = last and head:sub(1, last - 1) or ""
+  while true do
+    local before = head
+    head = head:gsub("%s+$", ""):gsub("\n#+ [^\n]*$", ""):gsub("^#+ [^\n]*$", "")
+    if head == before then break end
+  end
+  return head .. NOTES_CUT, true
+end
+
+--- release notes [--out=<file>] [--max-bytes=<n>]: the grouped notes of the version of `VERSION`, written to `--out`
+--- (default `.hecate/release/notes.md`), cut at a whole entry when they exceed `--max-bytes` (default
+--- `DEFAULT_NOTES_LIMIT`; `data.truncated` tells).
 ---@param ctx { root: string, args: string[] }
 ---@return table
 function M.notes(ctx)
   local util = require("lib.util")
   local out
-  for i = 2, #ctx.args do out = ctx.args[i]:match("^%-%-out=(.+)$") or out end
+  local max = M.DEFAULT_NOTES_LIMIT
+  for i = 2, #ctx.args do
+    out = ctx.args[i]:match("^%-%-out=(.+)$") or out
+    local value = ctx.args[i]:match("^%-%-max%-bytes=(.*)$")
+    if value then
+      local number = math.tointeger(tonumber(value))
+      if not number or number < 200 then return { ok = false, problems = { "--max-bytes takes a whole number of at least 200: " .. value } } end
+      max = number
+    end
+  end
   local version = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
   local changelog = read(ctx.root .. "/CHANGELOG.md")
   if not version then return { ok = false, problems = { "VERSION is missing or empty" } } end
   if not changelog then return { ok = false, problems = { "CHANGELOG.md is missing" } } end
   local notes, problem = M.release_notes(changelog, version)
   if not notes then return { ok = false, problems = { problem } } end
+  local truncated
+  notes, truncated = M.limit_notes(notes, max)
   local target = out and (out:match("^/") and out or (ctx.root .. "/" .. out)) or (ctx.root .. "/.hecate/release/notes.md")
   util.mkdir(target:match("^(.*)/[^/]*$"))
   local f = assert(io.open(target, "wb"))
   f:write(notes, "\n")
   f:close()
-  return { ok = true, problems = {}, data = { file = target } }
+  return { ok = true, problems = {}, data = { file = target, truncated = truncated } }
 end
 
 --- `release publish-rocks --tag=<X.Y.Z[pre]-R> [--out=<dir>] [--dry-run] [--binary-rocks=<dir>]`: publishes the rocks of the

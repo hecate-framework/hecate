@@ -54,6 +54,53 @@ function T:test_the_notes_task_writes_the_file_of_the_version()
   self:assert_true(body:find("#### core", 1, true) ~= nil, body)
 end
 
+function T:test_limit_notes_keeps_a_short_text_and_cuts_a_long_one_at_an_entry()
+  local short = "### Added\n\n#### core\n\n- one.\n"
+  local kept, cut = task.limit_notes(short, 1000)
+  self:assert_equal(short, kept)
+  self:assert_true(not cut)
+  local entries = {}
+  for i = 1, 40 do entries[i] = "- entry number " .. i .. " of the list." end
+  local long = "### Added\n\n#### core\n\n" .. table.concat(entries, "\n") .. "\n\n### Fixed\n\n#### kernel\n\n- last.\n"
+  local limited, truncated = task.limit_notes(long, 400)
+  self:assert_true(truncated)
+  self:assert_true(#limited <= 400, tostring(#limited))
+  self:assert_true(limited:find("CHANGELOG.md", 1, true) ~= nil, limited)
+  self:assert_true(not limited:find("last.", 1, true), limited)
+  -- The cut is at a whole entry: the text before the notice ends with "of the list." and never with a half line.
+  self:assert_true(limited:find("of the list%.\n\n_") ~= nil, limited)
+end
+
+function T:test_limit_notes_does_not_leave_a_heading_without_entries()
+  local text = "### Added\n\n#### core\n\n- " .. string.rep("a", 60) .. "\n\n#### router\n\n- " .. string.rep("b", 200) .. "\n"
+  local limited, truncated = task.limit_notes(text, 300)
+  self:assert_true(truncated)
+  self:assert_true(not limited:find("#### router", 1, true), limited)
+  self:assert_true(limited:find("#### core", 1, true) ~= nil, limited)
+end
+
+function T:test_the_notes_task_stays_under_the_limit_of_github()
+  local entries = {}
+  for i = 1, 3000 do entries[i] = "- feat(core): a long enough entry number " .. i .. " to fill the section of the changelog." end
+  write(self.root .. "/CHANGELOG.md", "# Changelog\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n### Added\n\n" .. table.concat(entries, "\n") .. "\n")
+  local report = task.run({ root = self.root, args = { "notes", "--out=notes.md" } })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_true(report.data.truncated)
+  local f = assert(io.open(self.root .. "/notes.md", "rb"))
+  local body = f:read("a")
+  f:close()
+  self:assert_true(#body <= 100000, tostring(#body))
+  self:assert_true(body:find("CHANGELOG.md", 1, true) ~= nil)
+  local custom = task.run({ root = self.root, args = { "notes", "--out=small.md", "--max-bytes=2000" } })
+  self:assert_true(custom.ok and custom.data.truncated)
+  local g = assert(io.open(self.root .. "/small.md", "rb"))
+  local small = g:read("a")
+  g:close()
+  self:assert_true(#small <= 2001, tostring(#small))
+  local bad = task.run({ root = self.root, args = { "notes", "--max-bytes=ten" } })
+  self:assert_true(not bad.ok)
+end
+
 function T:test_a_releasable_tree_passes()
   local report = task.run({ root = self.root, args = { "verify", "--skip-gates" } })
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
