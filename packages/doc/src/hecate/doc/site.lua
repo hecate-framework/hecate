@@ -297,6 +297,29 @@ local function read_page(self, file)
   return file
 end
 
+--- Removes the pages whose front matter says `draft: true`, before anything else reads the page set, so that a draft is in
+--- no output (page, navigation, search index, sitemap, `llms.txt`) and a link to it is a missing-page problem. A draft
+--- of the default locale hides the page id in every locale; a draft of another locale falls back to the default
+--- locale's page, as a missing translation does.
+local function drop_drafts(self, default)
+  local function sorted_ids(pages)
+    local ids = {}
+    for id in pairs(pages) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids
+  end
+  local hidden = {}
+  for _, id in ipairs(sorted_ids(self._files[default].pages)) do
+    if read_page(self, self._files[default].pages[id]).meta.draft == true then hidden[id] = true end
+  end
+  for _, code in ipairs(self._locale_codes) do
+    local pages = self._files[code].pages
+    for _, id in ipairs(sorted_ids(pages)) do
+      if hidden[id] or read_page(self, pages[id]).meta.draft == true then pages[id] = nil end
+    end
+  end
+end
+
 --- Returns the file a locale uses for a page id: its own, or the default locale's.
 local function source_for(self, locale, id)
   local own = self._files[locale].pages[id]
@@ -430,6 +453,7 @@ function Site:load()
   self.problems = {}
   local default = self.site_configuration.default_locale
   for _, code in ipairs(self._locale_codes) do self._files[code] = scan(self, code) end
+  drop_drafts(self, default)
   if next(self._files[default].pages) == nil then
     fail(("no pages found in %s/%s"):format(self._guides_dir, default), self._guides_dir .. "/" .. default)
   end

@@ -348,11 +348,11 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       rock. Needs `www.unicode.org` in the cloud allowed domains (`tools/cloud/README.md`, done). **Carried to the
       mirrors item:** the `split` and release tasks do not exist yet; when written, the mirror tag of `unicode-data` is
       the Unicode version (`v18.0.0`) and not `VERSION` (ADR 0032, "Publishing").
-- [ ] `doc` follow-up, audience (owner remarks on pull request #218, 2026-11-17; the part still open is OQ-144, the rest
+- [x] `doc` follow-up, audience (owner remarks on pull request #218, 2026-11-17; the part still open is OQ-144, the rest
       is resolved there). Delivered: the two audiences as two different websites (owner decision of 2026-11-21: one
       content tree per audience, `<guides_dir>/<audience>/<locale>/`, each built by the plain builder into
       `<output_dir>/<audience>/`; option `audiences`, default `{ "maintainer" }`; no front matter key, no `merged` mode),
-      `llms.txt` and `llms-full.txt` of a project, the theme extension points. **To do:** `llms.txt` of other locales (deferred until someone asks); a `draft` page flag. The move of the Hecate website into two trees is done (the `website` item below); there is no `check-audience` gate (the directory is the label) and no switcher feature (`top_links` carries an absolute link). `hecate doc build|serve` and the `doc` section of `hecate.project.lua` belong to the `cli` item below.
+      `llms.txt` and `llms-full.txt` of a project, the theme extension points. The `draft` page flag (`draft: true`, owner go-ahead of 2026-12-08). The move of the Hecate website into two trees is done (the `website` item below); there is no `check-audience` gate (the directory is the label) and no switcher feature (`top_links` carries an absolute link). `hecate doc build|serve` and the `doc` section of `hecate.project.lua` belong to the `cli` item below.
 - [x] `cli` v1: self-contained executable, `new`, `install`, `add`, `remove`, `update`,
       `serve [--watch]`, `test`, `doc`, `contract`, `toolchain`, `doctor`, `version`.
       **Also (from the `test` item, owner go-ahead of 2026-11-16):** `hecate test` takes the options of
