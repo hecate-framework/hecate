@@ -22,7 +22,7 @@
 3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
    Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
 4. Check 3, coherence; check 4, safe content (OQ-111, canary test); check 5, open questions (OQ-18, OQ-45).
-4. Write `docs/reviews/phase-3.md`, triage minors, open or update the `needs-decision` issue, tick the gate only if no gap is open.
+5. Write `docs/reviews/phase-3.md`, triage minors, open or update the `needs-decision` issue, tick the gate only if no gap is open.
 
 ## Decisions taken (and where they are recorded)
 
