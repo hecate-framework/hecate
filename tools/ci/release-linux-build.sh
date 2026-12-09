@@ -112,8 +112,12 @@ if [ "$flavour" = natives-musl ]; then
   find "$natives" -name '*.so' | sort
   [ -n "$(find "$natives" -name '*.so')" ] || { echo "no musl native module was built" >&2; exit 1; }
   # Each module loads into the interpreter of this system (Lua on musl): what the fallback of `core.require_native` relies on.
+  # A native module may require Lua modules of its package when it opens (the decoder of `json` takes its markers): the
+  # sources of the checkout are on the path.
+  lua_path=""
+  for dir in "$root"/packages/*/src; do lua_path="$lua_path$dir/?.lua;$dir/?/init.lua;"; done
   for module in hecate.net.tls_native hecate.json.native hecate.json.encoder_native hecate.doc.native hecate.http.native; do
-    lua -e "package.cpath = '$natives/?.so'; assert(require('$module'))"
+    lua -e "package.path = '$lua_path' .. package.path; package.cpath = '$natives/?.so'; assert(require('$module'))"
     echo "loads: $module"
   done
   exit 0
