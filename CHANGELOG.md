@@ -9,6 +9,8 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.1.0rc4] — 2026-12-09 — Lua 5.5
+
 ### Fixed
 
 - fix(tools): `release publish-rocks` skips `hecate-unicode-data` when luarocks.org already has its revision (`Revision 18.0.0-0 already exists on the server`): the rock is versioned by Unicode, not by the framework, so a release that does not change the Unicode version finds it there; `data.skipped` lists it. For a rock of the lockstep the same answer is still a failure, and so is any other.
