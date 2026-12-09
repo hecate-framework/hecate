@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Fixed
+
+- fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
+
 ## [0.1.0rc4] — 2026-12-09 — Lua 5.5
 
 ### Fixed

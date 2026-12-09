@@ -649,7 +649,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '${{ needs.plan.outputs.version }}'
-          foreach ($package in 'net', 'json') {
+          foreach ($package in 'net', 'json', 'doc') {
             Push-Location "packages/$package/native"
             rustup toolchain install
             if ($LASTEXITCODE -ne 0) { throw 'rustup toolchain install failed' }
