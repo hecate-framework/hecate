@@ -56,6 +56,14 @@ function T:test_it_stages_the_rock_and_packs_it()
   self:assert_equal("rock", read(self.root .. "/.hecate/release/rocks/hecate-net-1.2.3-1.test.rock"))
 end
 
+function T:test_the_licence_of_the_vendored_c_library_ships_in_the_rock()
+  -- `http` and `json` vendor a C library (llhttp, yyjson) whose licence asks to travel with the compiled module.
+  write(self.root .. "/packages/net/csrc/vendor/LICENSE", "MIT License of the library\n")
+  local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal("MIT License of the library\n", read(self.root .. "/.hecate/release/rock/net/licences/LICENSE-vendored"))
+end
+
 function T:test_a_version_that_differs_from_the_version_file_is_refused()
   local report = task.run({ root = self.root, args = { "net", "--no-build", "--version=9.9.9-1" }, run = self.run })
   self:assert_false(report.ok)

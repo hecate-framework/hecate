@@ -114,6 +114,9 @@ function M.run(ctx)
       return { ok = false, problems = { rockspec.licence_page_problems(name, true, false)[1] } }
     end
   end
+  -- A vendored C library (llhttp for `http`, yyjson for `json`): its licence travels with the compiled module.
+  local vendored = package_dir .. "/csrc/vendor/LICENSE"
+  if util.exists(vendored) then copy(vendored, stage .. "/licences/LICENSE-vendored") end
   local source = read(("%s/%s-scm-1.rockspec"):format(package_dir, rock))
   if not source then return { ok = false, problems = { "no rockspec for " .. rock } } end
   copy(ctx.root .. "/LICENSE", stage .. "/licences/LICENSE")

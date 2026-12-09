@@ -9,6 +9,12 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Fixed
+
+- fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
+- fix(http): the release builds the binary rock of `hecate-http` (`pack-rock http`): the source rock of `hecate-http` installs no native module, so the HTTP parser (llhttp) was missing from every install by `luarocks` (`hecate.http.native` not found; the rocks of `0.1.0rc4-0` have none for `http`).
+- fix(tools): `pack-rock` ships the licence of a vendored C library (`csrc/vendor/LICENSE`, llhttp or yyjson) in the binary rock, as `licences/LICENSE-vendored`; the `binary-rocks` job runs `rustup` only for the packages that have a Rust module.
+
 ## [0.1.0rc4] — 2026-12-09 — Lua 5.5
 
 ### Fixed

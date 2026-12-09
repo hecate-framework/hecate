@@ -649,13 +649,18 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '${{ needs.plan.outputs.version }}'
-          foreach ($package in 'net', 'json') {
-            Push-Location "packages/$package/native"
-            rustup toolchain install
-            if ($LASTEXITCODE -ne 0) { throw 'rustup toolchain install failed' }
-            Pop-Location
-            $channel = (Select-String -Path "packages/$package/native/rust-toolchain.toml" -Pattern '^channel\s*=\s*"(.*)"').Matches[0].Groups[1].Value
-            $env:RUSTUP_TOOLCHAIN = $channel
+          # Every package with a native module: Rust (`net`, `json`, `doc`) and C (`http`, llhttp), which has no Rust toolchain.
+          foreach ($package in 'net', 'json', 'doc', 'http') {
+            if (Test-Path "packages/$package/native/rust-toolchain.toml") {
+              Push-Location "packages/$package/native"
+              rustup toolchain install
+              if ($LASTEXITCODE -ne 0) { throw 'rustup toolchain install failed' }
+              Pop-Location
+              $channel = (Select-String -Path "packages/$package/native/rust-toolchain.toml" -Pattern '^channel\s*=\s*"(.*)"').Matches[0].Groups[1].Value
+              $env:RUSTUP_TOOLCHAIN = $channel
+            } else {
+              Remove-Item Env:RUSTUP_TOOLCHAIN -ErrorAction SilentlyContinue
+            }
             lua tools/run.lua pack-rock $package "--version=$version" --out=.hecate/release/rocks
             if ($LASTEXITCODE -ne 0) { throw "pack-rock $package failed" }
           }
