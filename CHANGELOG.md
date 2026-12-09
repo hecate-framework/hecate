@@ -9,6 +9,13 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Fixed
+
+- fix(reactor): the `description.summary` of the rockspec fits the 255 characters that luarocks.org takes (it had 276, and the upload of `hecate-reactor` failed with `API failure: /upload`).
+- fix(tools): `check-rockspecs` refuses a `description.summary` longer than 255 characters, the column of luarocks.org.
+- fix(tools): the formula of the Homebrew tap has no block for an Intel Mac, whose archive the release does not build (`release packages` failed with `no checksum for ...darwin-x86_64.tar.gz`).
+- fix(docker): the debian images download `hecate-<version>-<revision>-linux-<arch>.tar.gz`, the name that the release gives (the name without the revision was a 404); `check-docker` refuses a Dockerfile that names the archive without the revision.
+
 ## [0.1.0rc2] — 2026-12-08 — Lua 5.5
 
 ### Added

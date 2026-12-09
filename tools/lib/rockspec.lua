@@ -189,6 +189,22 @@ function M.constraint_problems(rock, text)
   return problems
 end
 
+--- The longest `description.summary` that luarocks.org takes: its column is `character varying(255)`, and an upload with a
+--- longer summary fails with a bare "API failure: /upload" (found by the upload of `hecate-reactor`, 0.1.0rc2).
+M.SUMMARY_LIMIT = 255
+
+--- The problem of the `description.summary` of a rockspec text when it is longer than `SUMMARY_LIMIT` characters.
+---@param rock string
+---@param text string
+---@return string[]
+function M.summary_problems(rock, text)
+  local summary = text:match('\n%s*summary%s*=%s*"([^\n]*)",%s*\n')
+  if not summary then return {} end
+  local length = utf8.len(summary) or #summary
+  if length <= M.SUMMARY_LIMIT then return {} end
+  return { ("%s: description.summary has %d characters, luarocks.org takes %d at most (the upload fails otherwise)"):format(rock, length, M.SUMMARY_LIMIT) }
+end
+
 --- Problem with the version of a released rockspec, or nil: `scm-1` is the development version; a package in the
 --- lockstep is at `VERSION-<revision>`, an exempt package at `<unicode version>-<revision>`.
 ---@param name string  package name

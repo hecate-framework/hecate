@@ -30,6 +30,7 @@ return {
         local out, ok = util.capture(("luarocks lint %s 2>&1"):format(util.quote(path)))
         if not ok then problems[#problems + 1] = ("%s: luarocks lint: %s"):format(rock, out) end
         for _, problem in ipairs(rockspec.constraint_problems(rock, text)) do problems[#problems + 1] = problem end
+        for _, problem in ipairs(rockspec.summary_problems(rock, text)) do problems[#problems + 1] = problem end
         local files = {}
         local prefix = ("%s/%s/"):format(pkgs, name)
         for _, f in ipairs(util.walk(prefix .. "src", ".lua")) do files[#files + 1] = f:gsub("\\", "/"):sub(#prefix + 1) end

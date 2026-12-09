@@ -81,6 +81,11 @@ function M.check(label, text)
     if line:find("org.hecate.lua-version=", 1, true) then labelled = true end
     if line:find("ca-certificates", 1, true) then ca = true end
   end
+  -- The archives of a release are named `hecate-<version>-<revision>-<os>-<arch>`: a name without the revision is a 404 (the
+  -- debian images of the first release, 0.1.0rc2, failed on it).
+  if text:find('asset="hecate-${HECATE_VERSION}-', 1, true) and not text:find('asset="hecate-${HECATE_VERSION}-${HECATE_REVISION}-', 1, true) then
+    problems[#problems + 1] = label .. ": the release archive name must carry the revision (hecate-${HECATE_VERSION}-${HECATE_REVISION}-<os>-<arch>)"
+  end
   if not user or user == "root" or user:match("^0") then
     problems[#problems + 1] = label .. ": the final stage must end as a non-root user (USER instruction)"
   end

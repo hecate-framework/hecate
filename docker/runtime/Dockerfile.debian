@@ -20,7 +20,7 @@ RUN apt-get update \
 RUN set -eu; \
     case "${TARGETARCH:-amd64}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; esac; \
     base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
-    asset="hecate-${HECATE_VERSION}-linux-${arch}.tar.gz"; \
+    asset="hecate-${HECATE_VERSION}-${HECATE_REVISION}-linux-${arch}.tar.gz"; \
     mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
     curl -fsSLO "${base}/${asset}" && curl -fsSLO "${base}/${asset}.sha256"; \
     sha256sum -c "${asset}.sha256" && tar -xzf "${asset}" && rm "${asset}" "${asset}.sha256"
