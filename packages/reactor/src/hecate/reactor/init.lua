@@ -39,7 +39,7 @@ local uv_call = require("hecate.reactor.internal.uv_call")
 ---@field Peer hecate.reactor.Peer
 ---@field ipc hecate.reactor.ipc
 local reactor = {
-  version = "0.1.0rc2",
+  version = "0.1.0rc3",
   Reactor = Reactor,
   Future = require("hecate.reactor.future"),
   Scope = require("hecate.reactor.scope"),

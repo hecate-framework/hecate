@@ -40,7 +40,7 @@ local native = require("hecate.core.native")
 ---@field require_native fun(name: string): any  loads a native module built on `mlua` on a thread kept for the life of the process (OQ-163)
 ---@field Problem table  marker interface of a problem class (RFC 9457): declares no member; the class attributes `status` (integer 400..599) and `title` (string) are its documented contract
 local core = {
-  version = "0.1.0rc2",
+  version = "0.1.0rc3",
   Error = errors.Error --[[@as hecate.core.Error]],
   compat = compat,
   status = status,

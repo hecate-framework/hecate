@@ -9,7 +9,7 @@ global <const> require
 ---@field path hecate.router.paths  decoding, dot segments and encoding of request paths
 ---@field template hecate.router.templates  parsing and expansion of path templates
 local router = {}
-router.version = "0.1.0rc2"
+router.version = "0.1.0rc3"
 
 router.Router = require("hecate.router.router")
 router.RouteTableError = require("hecate.router.errors").RouteTableError
