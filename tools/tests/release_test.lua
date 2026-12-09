@@ -312,6 +312,42 @@ function T:test_publish_rocks_uploads_each_rock_after_its_dependencies_with_the_
   self:assert_equal(nil, (table.concat(commands, "\n")):find("secret", 1, true))
 end
 
+function T:test_publish_rocks_skips_a_revision_that_the_server_already_has_and_stops_on_any_other_failure()
+  -- The data rock `hecate-unicode-data` is versioned by Unicode (18.0.0-0), not by the framework: a release that does not change
+  -- it finds its revision on luarocks.org, which refuses a second upload, and that is not a failure of the release.
+  rock_tree(self.root)
+  local uploads = {}
+  local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs" },
+    run = function(cmd)
+      if cmd:find("git ls-remote", 1, true) then return "abc\trefs/tags/0.1.0-0", true end
+      uploads[#uploads + 1] = cmd
+      if cmd:find("hecate-unicode-data", 1, true) then return "Error: Revision 18.0.0-0 already exists on the server.", false end
+      return "", true
+    end })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal(4, #uploads, "every rock is tried, the ones after the skipped one too")
+  self:assert_equal(1, #report.data.skipped)
+  self:assert_equal("hecate-unicode-data", report.data.skipped[1])
+  self:assert_equal(3, #report.data.uploaded)
+  local failing = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs" },
+    run = function(cmd)
+      if cmd:find("git ls-remote", 1, true) then return "abc\trefs/tags/0.1.0-0", true end
+      if cmd:find("hecate-net", 1, true) then return "Error: API failure: /upload", false end
+      return "", true
+    end })
+  self:assert_false(failing.ok)
+  self:assert_true(failing.problems[1]:find("hecate-net", 1, true) ~= nil, failing.problems[1])
+  -- A rock of the lockstep is new at every release: a revision that exists is an error for it.
+  local lockstep = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs" },
+    run = function(cmd)
+      if cmd:find("git ls-remote", 1, true) then return "abc\trefs/tags/0.1.0-0", true end
+      if cmd:find("hecate-net", 1, true) then return "Error: Revision 0.1.0-0 already exists on the server.", false end
+      return "", true
+    end })
+  self:assert_false(lockstep.ok)
+  self:assert_true(lockstep.problems[1]:find("hecate-net", 1, true) ~= nil, lockstep.problems[1])
+end
+
 function T:test_publish_rocks_stops_when_a_mirror_has_no_tag_yet_and_dry_run_uploads_nothing()
   rock_tree(self.root)
   local uploads = 0
