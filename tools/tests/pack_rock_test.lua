@@ -86,6 +86,29 @@ function T:test_the_glibc_floor_refuses_a_module_that_needs_a_newer_glibc()
   self:assert_false(bad.ok)
 end
 
+function T:test_the_musl_build_of_each_module_ships_beside_the_glibc_one()
+  -- LuaRocks names the Linux rocks `linux-<cpu>` whatever the libc: the rock holds both builds, `<module>.so` and
+  -- `<module>_musl.so`, and `core.require_native` chooses (OQ-166).
+  write(self.root .. "/musl/hecate/net/tls_native.so", "\127ELF musl build")
+  local report = task.run({ root = self.root, args = { "net", "--no-build", "--musl-dir=musl" }, run = self.run })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local stage = self.root .. "/.hecate/release/rock/net"
+  self:assert_equal("\127ELF musl build", read(stage .. "/native/tls_native_musl.so"))
+  local spec = read(stage .. "/hecate-net-1.2.3-1.rockspec") or ""
+  self:assert_true(spec:find('["hecate.net.tls_native"] = "native/tls_native.', 1, true) ~= nil, spec)
+  self:assert_true(spec:find('["hecate.net.tls_native_musl"] = "native/tls_native_musl.so"', 1, true) ~= nil, spec)
+end
+
+function T:test_a_missing_or_foreign_musl_build_is_refused()
+  local missing = task.run({ root = self.root, args = { "net", "--no-build", "--musl-dir=musl" }, run = self.run })
+  self:assert_false(missing.ok)
+  self:assert_true(missing.problems[1]:find("musl", 1, true) ~= nil, missing.problems[1])
+  write(self.root .. "/musl/hecate/net/tls_native.so", "MZ not an ELF object")
+  local foreign = task.run({ root = self.root, args = { "net", "--no-build", "--musl-dir=musl" }, run = self.run })
+  self:assert_false(foreign.ok)
+  self:assert_true(foreign.problems[1]:find("ELF", 1, true) ~= nil, foreign.problems[1])
+end
+
 function T:test_a_version_that_differs_from_the_version_file_is_refused()
   local report = task.run({ root = self.root, args = { "net", "--no-build", "--version=9.9.9-1" }, run = self.run })
   self:assert_false(report.ok)
