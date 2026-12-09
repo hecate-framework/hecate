@@ -15,6 +15,8 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
+- fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
 - fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
 - fix(http): the release builds the binary rock of `hecate-http` (`pack-rock http`): the source rock of `hecate-http` installs no native module, so the HTTP parser (llhttp) was missing from every install by `luarocks` (`hecate.http.native` not found; the rocks of `0.1.0rc4-0` have none for `http`).
 - fix(tools): the release builds the binary rocks for Linux aarch64 (`ubuntu-24.04-arm`) and Windows arm64 (`windows-11-arm`) next to those of Linux x86_64, macOS arm64 and Windows x86_64, so that every platform that has an executable except the Intel Mac gets the native modules from `luarocks install` (OQ-166).

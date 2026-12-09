@@ -16,14 +16,17 @@ on:
   issues:
     types: [opened, assigned]
 
+# Read-only by default; the one job below declares the write permissions it needs (least privilege).
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  id-token: write
+  contents: read
 
 jobs:
   claude:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
     if: |
       vars.CLAUDE_ACTION_ENABLED == 'true' && (
         (github.event_name == 'issue_comment' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
