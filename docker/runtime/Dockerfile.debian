@@ -37,7 +37,10 @@ LABEL org.opencontainers.image.title="hecateframework/runtime" \
       org.hecate.lua-version="${LUA_VERSION}"
 COPY --from=executable /opt/hecate-bin/hecate /usr/local/bin/hecate
 # System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
+# The security updates that Debian published since the base image was built: the Trivy scan of the release workflow
+# refuses an image with a HIGH or CRITICAL vulnerability that has a fix.
 RUN apt-get update \
+ && apt-get -y upgrade \
  && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 hecate \

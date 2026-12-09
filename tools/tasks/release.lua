@@ -628,7 +628,7 @@ function M.publish_rocks(ctx)
       if not f then return { ok = false, problems = { "cannot write " .. file } } end
       f:write(text)
       f:close()
-      jobs[#jobs + 1] = { name = name, file = file, url = url, tag = tag }
+      jobs[#jobs + 1] = { name = name, file = file, url = url, tag = tag, own_version = name == "hecate-unicode-data" }
     end
   end
   -- Every mirror has its tag, or nothing is uploaded (a half-published release is worse than a late one).
@@ -642,8 +642,16 @@ function M.publish_rocks(ctx)
   if not opts["dry-run"] then
     for _, job in ipairs(opts["binary-only"] and {} or jobs) do
       local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" %s 2>&1'):format(util.quote(job.file)))
-      if not ok then return { ok = false, problems = { ("luarocks upload %s failed (uploaded before: %s): %s"):format(job.name, table.concat(uploaded, ", "), answer) } } end
-      uploaded[#uploaded + 1] = job.name
+      if ok then
+        uploaded[#uploaded + 1] = job.name
+      elseif job.own_version and answer:find("already exists on the server", 1, true) then
+        -- luarocks.org keeps a revision for ever and refuses it a second time. `hecate-unicode-data` is versioned by Unicode,
+        -- not by the framework: a release that does not change the Unicode version finds its revision already there. A rock
+        -- of the lockstep is new at every release, so for it the same answer is a failure.
+        skipped[#skipped + 1] = job.name
+      else
+        return { ok = false, problems = { ("luarocks upload %s failed (uploaded before: %s): %s"):format(job.name, table.concat(uploaded, ", "), answer) } }
+      end
     end
     if opts["binary-rocks"] then
       for _, file in ipairs(util.list_dir(abs(opts["binary-rocks"]))) do
