@@ -122,11 +122,12 @@ function M.run(ctx)
     if musl_dir then
       -- The musl build of the module (built in Alpine, `release-linux-build.sh natives-musl`, same relative path), shipped in
       -- the same rock under `<module>_musl`: `core.require_native` falls back to it when the plain build cannot be loaded.
-      local source = ("%s/%s.%s"):format(abs(musl_dir), target, extension)
+      -- Always a `.so`: the musl builds are Linux objects, whatever the host that packs the rock.
+      local source = ("%s/%s.so"):format(abs(musl_dir), target)
       local bytes = read(source)
       if not bytes then return { ok = false, problems = { ("%s: the musl build of %s is missing: %s"):format(rock, module, source) } } end
       if bytes:sub(1, 4) ~= "\127ELF" then return { ok = false, problems = { ("%s: %s is not an ELF object"):format(rock, source) } } end
-      local musl_relative = relative:gsub("%." .. extension .. "$", "_musl." .. extension)
+      local musl_relative = relative:gsub("%.%w+$", "_musl.so")
       write(stage .. "/" .. musl_relative, bytes)
       libs[module .. "_musl"] = musl_relative
     end
