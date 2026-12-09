@@ -14,6 +14,7 @@ Each release heading states the supported Lua version.
 - fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
 - fix(http): the release builds the binary rock of `hecate-http` (`pack-rock http`): the source rock of `hecate-http` installs no native module, so the HTTP parser (llhttp) was missing from every install by `luarocks` (`hecate.http.native` not found; the rocks of `0.1.0rc4-0` have none for `http`).
 - fix(tools): the release builds the binary rocks for Linux aarch64 (`ubuntu-24.04-arm`) and Windows arm64 (`windows-11-arm`) next to those of Linux x86_64, macOS arm64 and Windows x86_64, so that every platform that has an executable except the Intel Mac gets the native modules from `luarocks install` (OQ-166).
+- fix(tools): the Linux binary rocks are built in AlmaLinux 8 (`tools/ci/release-linux-build.sh rocks-glibc`, job `binary-rocks-linux`) and `pack-rock --max-glibc=<x.y>` refuses a native module that needs a newer glibc, so that they load on Debian 11 and RHEL 8 as the executables do (the rocks of `0.1.0rc4-0`, built on Ubuntu 24.04, needed glibc 2.34).
 - fix(tools): `pack-rock` ships the licence of a vendored C library (`csrc/vendor/LICENSE`, llhttp or yyjson) in the binary rock, as `licences/LICENSE-vendored`; the `binary-rocks` job runs `rustup` only for the packages that have a Rust module.
 
 ## [0.1.0rc4] — 2026-12-09 — Lua 5.5
