@@ -479,7 +479,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] Meta-rock `hecate` (standard edition): the rockspec depends on the twelve packages of ADR 0005 and the meta-module re-exports the kernel surface.
 - [x] Read-only mirrors (ADR 0017): `split`, `mirrors ensure`, `check-mirrors`, the tag of the `unicode-data` mirror is the Unicode version and not `VERSION` (ADR 0032),
       `split.yml`; Homebrew tap repository (applies OQ-17: `splitsh-lite` pinned, `git subtree split` as fallback, see the [spike](spikes/OQ-17-split-tool.md)).
-- [ ] Publish all rocks to luarocks.org (sources from mirrors). The mechanism is built (`publish.yml`, `release publish-rocks`, see the release automation item); the item is ticked when the first release has published the rocks (OQ-157 is verified there).
+- [x] Publish all rocks to luarocks.org (sources from mirrors). The mechanism is built (`publish.yml`, `release publish-rocks`, see the release automation item). Done by the release `0.1.0rc4-0` (2026-12-09, after three attempts, `0.1.0rc1` to `rc3`, that each found a defect of the release machinery: see the changelog): the 31 rocks are on luarocks.org, the binary rocks of `net` and `json` too, and `luarocks install hecate 0.1.0rc4-0` works (OQ-157, resolved).
 - [x] Download page of the website (owner request of 2026-12-05; for Hecate's own site only, not a feature of `hecate.doc`
       for user projects): a proper page in its own section of `website/` where a visitor downloads the `hecate` CLI.
       It lists the published versions (data from the GitHub releases API, fetched at build time or by the page), detects
@@ -529,7 +529,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       covered by `ci.yml`, `website.yml` exists. **Left to the first release, which verifies it** (these steps need a real release
       and the owner's credentials): the first run of the `release` environment with the real keys, OQ-157 (the meta-rock and the
       binary rocks on luarocks.org), the Docker Hub namespace (`RELEASE_DOCKERHUB_USERNAME`), the first `release-prepare` run
-      (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks.
+      (dry run advised). winget stays postponed (owner, 2026-12-05); the Arch package for arm waits until someone asks. **Verified by the release `0.1.0rc4-0` (2026-12-09):** the `release` environment with the real keys, OQ-157, the Docker Hub namespace, the push of the formula to the tap and the first `release-prepare` run all worked, after fixes found by `rc1` to `rc3` (see the changelog).
 - [x] `test`: the repository's own tests run under `hecate.test`, and the bootstrap harness is deleted (ADR 0008,
       verification: "Phase 3 exit: every package's tests run under `hecate test`; the bootstrap harness is deleted";
       owner confirmation of 2026-11-16). After the `test` item. To do: (1) give `hecate.test` what the harness has

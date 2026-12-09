@@ -1,5 +1,5 @@
 # The build of `hecate.test` under which the repository's tests also run (`lua tools/run.lua test-pinned`, a step of the
-# CI job on Linux). Until a first release exists it is a commit; then it becomes a released version. It is bumped on
-# purpose, never by a tool: the first line that is not a comment is the full commit hash.
-# A commit with the command line entry point (`hecate.test.main`), the leak check and the watchdog of the runner:
-e96c594fd0aa20b5aeb72404710bc0dbee67dc6b
+# CI job on Linux): the commit of a released version, here the tag `0.1.0rc4-0` (the first release candidate that was
+# published; the pin follows the framework's releases from here on). It is bumped on purpose, never by a tool: the first
+# line that is not a comment is the full commit hash, checked with `git rev-parse <tag>^{commit}`.
+885e9741647917a09f50cd7a46c88ec5fcdee4e0

@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- chore(tools): `tools/pinned-hecate-test` pins the build of `hecate.test` of the release `0.1.0rc4-0` (the commit of its tag) instead of a development commit; `test-pinned` runs the tests under it.
+
 ## [0.1.0rc4] — 2026-12-09 — Lua 5.5
 
 ### Fixed

@@ -96,7 +96,7 @@ status is `Summary.exit_code`.
 A framework that tests itself can hide its own defects: a bug in the runner can make the tests of the runner pass. The
 repository therefore runs its whole suite twice. The task `test` runs it under the current checkout of `hecate.test`. The
 task `test-pinned` runs the tests of every package but `test` under a pinned earlier build of the framework, recorded in
-`tools/pinned-hecate-test` (a commit until a first release exists, then a released version; it is bumped on purpose, never
+`tools/pinned-hecate-test` (the commit of the tag of a released version, `0.1.0rc4-0` at first; it is bumped on purpose, never
 by a tool). A disagreement between the two runs is a finding: either the current framework changed the verdict of a test
 (a regression, or a fix to confirm), or a test depends on a behaviour of the current framework. The tests of `packages/test`
 run only under the current checkout, because they are about its sources. The CI job runs `test-pinned` on Linux, after
