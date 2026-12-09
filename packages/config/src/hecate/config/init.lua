@@ -16,7 +16,7 @@ local declaration = require("hecate.config.declaration")
 ---@field load fun(options: hecate.config.LoadOptions): hecate.config.Configuration
 ---@field variable_name fun(prefix: string, segments: string[]): string
 local config = {
-  version = "0.1.0rc2",
+  version = "0.1.0rc3",
   ---@diagnostic disable-next-line: assign-type-mismatch  -- class constructor exported as its class
   Configuration = require("hecate.config.configuration"),
   ---@diagnostic disable-next-line: assign-type-mismatch  -- class constructor exported as its class

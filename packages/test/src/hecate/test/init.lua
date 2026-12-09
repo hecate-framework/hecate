@@ -37,7 +37,7 @@ local generate = require("hecate.test.generate")
 ---@field generate fun(schema: hecate.schema.Schema, seed?: integer): any  one value valid for the schema (seed default 1)
 ---@field generate_invalid fun(schema: hecate.schema.Schema, seed?: integer): any, { path: string, code: string }  a valid value broken in one place, and the violation (seed default 1)
 local test = {
-  version = "0.1.0rc2",
+  version = "0.1.0rc3",
   AssertionFailure = failure.AssertionFailure,
   LoadError = discovery.LoadError,
   Runner = require("hecate.test.runner"),

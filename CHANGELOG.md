@@ -9,6 +9,8 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.1.0rc3] — 2026-12-09 — Lua 5.5
+
 ### Fixed
 
 - fix(reactor): the `description.summary` of the rockspec fits the 255 characters that luarocks.org takes (it had 276, and the upload of `hecate-reactor` failed with `API failure: /upload`).
