@@ -9,6 +9,7 @@ local util = require("lib.util")
 local rockspec = require("lib.rockspec")
 local release_version = require("lib.release_version")
 local build_native = require("tasks.build_native")
+local package_cli = require("tasks.package_cli")
 
 local M = {}
 
@@ -66,14 +67,19 @@ M.description = "pack the binary rock of a package with native modules (build-na
 ---@param ctx { root: string, args: string[], run?: fun(cmd: string): string, boolean }
 ---@return table
 function M.run(ctx)
-  local name, version, out, build = nil, nil, nil, true
+  local name, version, out, build, max_glibc, musl_dir = nil, nil, nil, true, "none", nil
   for _, a in ipairs(ctx.args) do
     if a:match("^%-%-version=") then version = a:match("=(.*)$")
     elseif a:match("^%-%-out=") then out = a:match("=(.*)$")
+    elseif a:match("^%-%-max%-glibc=") then max_glibc = a:match("=(.*)$")
+    elseif a:match("^%-%-musl%-dir=") then musl_dir = a:match("=(.*)$")
     elseif a == "--no-build" then build = false
     elseif not name then name = a end
   end
-  if not name then return { ok = false, problems = { "usage: pack-rock <package> [--version=<X.Y.Z[pre]-R>] [--out=<dir>] [--no-build]" } } end
+  if not name then return { ok = false, problems = { "usage: pack-rock <package> [--version=<X.Y.Z[pre]-R>] [--out=<dir>] [--no-build] [--max-glibc=<x.y>|none] [--musl-dir=<dir>]" } } end
+  if max_glibc ~= "none" and not max_glibc:match("^%d+%.%d+$") then
+    return { ok = false, problems = { "--max-glibc takes a glibc version such as 2.28, or none: " .. max_glibc } }
+  end
   local targets = build_native.targets(name)
   if #targets == 0 then return { ok = false, problems = { "package '" .. name .. "' has no native module" } } end
   local lockstep = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
@@ -82,6 +88,7 @@ function M.run(ctx)
   if not base then return { ok = false, problems = { "'" .. tostring(version) .. "' is not a release version (X.Y.Z[pre]-R)" } } end
   if base ~= lockstep then return { ok = false, problems = { ("version %s does not match VERSION (%s)"):format(version, tostring(lockstep)) } } end
   local run = ctx.run or util.capture
+  local function abs(path) return (path:match("^/") or path:match("^%a:[/\\]")) and path or (ctx.root .. "/" .. path) end
   if build then
     local built = build_native.run({ root = ctx.root, args = { name } })
     if not built.ok then return built end
@@ -107,6 +114,23 @@ function M.run(ctx)
       return { ok = false, problems = { "built module not found: " .. built .. " (run build-native " .. name .. ")" } }
     end
     libs[module] = relative
+    -- The glibc floor, as for the executables: a module that needs a newer symbol version cannot be loaded on the
+    -- older distributions (the check is skipped for a file that is not an ELF object, and for `none`).
+    local staged = stage .. "/" .. relative
+    local ok, message = package_cli.check_glibc(staged, read(staged) or "", max_glibc, run)
+    if not ok then return { ok = false, problems = { rock .. ": " .. message } } end
+    if musl_dir then
+      -- The musl build of the module (built in Alpine, `release-linux-build.sh natives-musl`, same relative path), shipped in
+      -- the same rock under `<module>_musl`: `core.require_native` falls back to it when the plain build cannot be loaded.
+      -- Always a `.so`: the musl builds are Linux objects, whatever the host that packs the rock.
+      local source = ("%s/%s.so"):format(abs(musl_dir), target)
+      local bytes = read(source)
+      if not bytes then return { ok = false, problems = { ("%s: the musl build of %s is missing: %s"):format(rock, module, source) } } end
+      if bytes:sub(1, 4) ~= "\127ELF" then return { ok = false, problems = { ("%s: %s is not an ELF object"):format(rock, source) } } end
+      local musl_relative = relative:gsub("%.%w+$", "_musl.so")
+      write(stage .. "/" .. musl_relative, bytes)
+      libs[module .. "_musl"] = musl_relative
+    end
   end
   local has_rust = util.exists(package_dir .. "/native/Cargo.toml")
   if has_rust then
@@ -114,6 +138,9 @@ function M.run(ctx)
       return { ok = false, problems = { rockspec.licence_page_problems(name, true, false)[1] } }
     end
   end
+  -- A vendored C library (llhttp for `http`, yyjson for `json`): its licence travels with the compiled module.
+  local vendored = package_dir .. "/csrc/vendor/LICENSE"
+  if util.exists(vendored) then copy(vendored, stage .. "/licences/LICENSE-vendored") end
   local source = read(("%s/%s-scm-1.rockspec"):format(package_dir, rock))
   if not source then return { ok = false, problems = { "no rockspec for " .. rock } } end
   copy(ctx.root .. "/LICENSE", stage .. "/licences/LICENSE")

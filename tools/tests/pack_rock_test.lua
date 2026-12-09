@@ -56,6 +56,59 @@ function T:test_it_stages_the_rock_and_packs_it()
   self:assert_equal("rock", read(self.root .. "/.hecate/release/rocks/hecate-net-1.2.3-1.test.rock"))
 end
 
+function T:test_the_licence_of_the_vendored_c_library_ships_in_the_rock()
+  -- `http` and `json` vendor a C library (llhttp, yyjson) whose licence asks to travel with the compiled module.
+  write(self.root .. "/packages/net/csrc/vendor/LICENSE", "MIT License of the library\n")
+  local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  self:assert_equal("MIT License of the library\n", read(self.root .. "/.hecate/release/rock/net/licences/LICENSE-vendored"))
+end
+
+function T:test_the_glibc_floor_refuses_a_module_that_needs_a_newer_glibc()
+  -- The Linux binary rocks are built in AlmaLinux 8 (glibc 2.28, as the executables): a module that needs a newer symbol
+  -- version cannot be loaded on the older distributions, and the rock must not ship.
+  local ext = util.is_windows() and "dll" or "so"
+  write(("%s/.hecate/rocks/lib/lua/%s/hecate/net/tls_native.%s"):format(self.root, _VERSION:match("%d+%.%d+"), ext), "\127ELF module")
+  local function with(version)
+    return function(cmd)
+      if cmd:find("objdump", 1, true) then return "0000 g DF .text 0000 (GLIBC_" .. version .. ") memcpy", true end
+      return self.run(cmd)
+    end
+  end
+  local newer = task.run({ root = self.root, args = { "net", "--no-build", "--max-glibc=2.28" }, run = with("2.34") })
+  self:assert_false(newer.ok)
+  self:assert_true(newer.problems[1]:find("2.34", 1, true) ~= nil and newer.problems[1]:find("2.28", 1, true) ~= nil, newer.problems[1])
+  local older = task.run({ root = self.root, args = { "net", "--no-build", "--max-glibc=2.28" }, run = with("2.17") })
+  self:assert_true(older.ok, table.concat(older.problems, "\n"))
+  local none = task.run({ root = self.root, args = { "net", "--no-build" }, run = with("2.34") })
+  self:assert_true(none.ok, "no floor unless asked")
+  local bad = task.run({ root = self.root, args = { "net", "--no-build", "--max-glibc=old" }, run = with("2.17") })
+  self:assert_false(bad.ok)
+end
+
+function T:test_the_musl_build_of_each_module_ships_beside_the_glibc_one()
+  -- LuaRocks names the Linux rocks `linux-<cpu>` whatever the libc: the rock holds both builds, `<module>.so` and
+  -- `<module>_musl.so`, and `core.require_native` chooses (OQ-166).
+  write(self.root .. "/musl/hecate/net/tls_native.so", "\127ELF musl build")
+  local report = task.run({ root = self.root, args = { "net", "--no-build", "--musl-dir=musl" }, run = self.run })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local stage = self.root .. "/.hecate/release/rock/net"
+  self:assert_equal("\127ELF musl build", read(stage .. "/native/tls_native_musl.so"))
+  local spec = read(stage .. "/hecate-net-1.2.3-1.rockspec") or ""
+  self:assert_true(spec:find('["hecate.net.tls_native"] = "native/tls_native.', 1, true) ~= nil, spec)
+  self:assert_true(spec:find('["hecate.net.tls_native_musl"] = "native/tls_native_musl.so"', 1, true) ~= nil, spec)
+end
+
+function T:test_a_missing_or_foreign_musl_build_is_refused()
+  local missing = task.run({ root = self.root, args = { "net", "--no-build", "--musl-dir=musl" }, run = self.run })
+  self:assert_false(missing.ok)
+  self:assert_true(missing.problems[1]:find("musl", 1, true) ~= nil, missing.problems[1])
+  write(self.root .. "/musl/hecate/net/tls_native.so", "MZ not an ELF object")
+  local foreign = task.run({ root = self.root, args = { "net", "--no-build", "--musl-dir=musl" }, run = self.run })
+  self:assert_false(foreign.ok)
+  self:assert_true(foreign.problems[1]:find("ELF", 1, true) ~= nil, foreign.problems[1])
+end
+
 function T:test_a_version_that_differs_from_the_version_file_is_refused()
   local report = task.run({ root = self.root, args = { "net", "--no-build", "--version=9.9.9-1" }, run = self.run })
   self:assert_false(report.ok)
