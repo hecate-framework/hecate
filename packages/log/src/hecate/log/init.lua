@@ -20,7 +20,7 @@ local ambient = require("hecate.log.internal.ambient")
 ---@field AsyncSink hecate.log.AsyncSink  decorator sink that writes from a detached computation, never suspending the caller
 ---@field DEFAULT_REDACT string[]  list of the field names the default logger redacts (do not modify it: copy it to extend it)
 local log = {}
-log.version = "0.1.0rc3"
+log.version = "0.1.0rc4"
 
 log.Severity = require("hecate.log.severity")
 log.Record = require("hecate.log.record")
