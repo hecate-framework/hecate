@@ -8,8 +8,12 @@
 #
 # glibc (AlmaLinux 8, glibc 2.28, the floor of the release: older than every supported Debian, Ubuntu and RHEL): the
 #   dynamic executable, then the archive, the .deb, the .rpm and the Arch package, all of that one executable.
+# natives-musl (Alpine 3.20): the native modules of the rocks (`build-native`) built against musl, collected under
+#   .hecate/release/natives-musl/ (`hecate/<package>/<module>.so`), to ship in the Linux binary rocks beside the glibc builds: LuaRocks
+#   names a Linux rock `linux-<cpu>` whatever the libc, and `core.require_native` falls back to the `_musl` file (OQ-166).
 # rocks-glibc (the same AlmaLinux 8 image): the binary rocks of the packages with a native module (`pack-rock`, with
-#   `--max-glibc=2.28`: a module that needs a newer glibc fails the task), instead of the executable. Output: .hecate/release/rocks/.
+#   `--max-glibc=2.28`: a module that needs a newer glibc fails the task), instead of the executable, with the musl builds of
+#   `natives-musl` (`--musl-dir`; REQUIRE_MUSL=1 makes their absence an error). Output: .hecate/release/rocks/.
 # musl (Alpine 3.20): the executable linked statically (`build-cli --static`), then the .apk.
 #
 # The logic is in the tasks (`build-cli`, `package-cli`); this script only provisions the container. Output:
@@ -17,9 +21,14 @@
 # HOST_UID and HOST_GID (optional: who owns the files written under .hecate/ when the script ends).
 set -eu
 
-flavour="${1:?usage: release-linux-build.sh glibc|musl|rocks-glibc}"
-# The base system of the flavour: the rocks are built on the one of the glibc executable and share its toolchain directory.
-base="${flavour#rocks-}"
+flavour="${1:?usage: release-linux-build.sh glibc|musl|rocks-glibc|natives-musl}"
+# The base system of the flavour: the rocks are built on the one of the glibc executable and the musl natives on the one of
+# the musl executable; each shares the toolchain directory of its base.
+case "$flavour" in
+  rocks-glibc) base=glibc ;;
+  natives-musl) base=musl ;;
+  *) base="$flavour" ;;
+esac
 : "${RELEASE_VERSION:?RELEASE_VERSION is required}"
 root=$(pwd)
 toolchain="$root/.hecate/toolchain-$base"
@@ -36,7 +45,7 @@ case "$flavour" in
     # `--allowerasing`: the image may carry curl-minimal, which conflicts with curl.
     dnf -y install --allowerasing gcc make cmake git curl tar gzip unzip which binutils findutils diffutils zstd rpm-build ca-certificates
     ;;
-  musl)
+  musl|natives-musl)
     # bash: the bootstrap script is a bash script; linux-headers: libuv.
     apk add --no-cache build-base cmake git curl tar gzip unzip bash binutils zstd linux-headers ca-certificates coreutils findutils
     # The Rust encoder is linked into a static executable together with the system musl: it must not carry its own
@@ -80,10 +89,52 @@ echo "::endgroup::"
 
 cc --version | head -n 1
 
+if [ "$flavour" = natives-musl ]; then
+  # Every package with a native module, built against musl and copied to one tree with the layout of `package.cpath`.
+  natives="$root/.hecate/release/natives-musl"
+  rm -rf "$natives"
+  mkdir -p "$natives"
+  luaver=$(lua -e 'io.write(_VERSION:match("%d+%.%d+"))')
+  for package in net json doc http; do
+    echo "::group::build-native $package (musl)"
+    if [ -f "packages/$package/native/rust-toolchain.toml" ]; then
+      (cd "packages/$package/native" && rustup toolchain install)
+      RUSTUP_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "packages/$package/native/rust-toolchain.toml")
+      export RUSTUP_TOOLCHAIN
+    fi
+    lua tools/run.lua build-native "$package"
+    echo "::endgroup::"
+  done
+  (cd "$root/.hecate/rocks/lib/lua/$luaver" && find hecate -name '*.so' | while read -r file; do
+    mkdir -p "$natives/$(dirname "$file")"
+    cp "$file" "$natives/$file"
+  done)
+  find "$natives" -name '*.so' | sort
+  [ -n "$(find "$natives" -name '*.so')" ] || { echo "no musl native module was built" >&2; exit 1; }
+  # Each module loads into the interpreter of this system (Lua on musl): what the fallback of `core.require_native` relies on.
+  # A native module may require Lua modules of its package when it opens (the decoder of `json` takes its markers): the
+  # sources of the checkout are on the path.
+  lua_path=""
+  for dir in "$root"/packages/*/src; do lua_path="$lua_path$dir/?.lua;$dir/?/init.lua;"; done
+  for module in hecate.net.tls_native hecate.json.native hecate.json.encoder_native hecate.doc.native hecate.http.native; do
+    lua -e "package.path = '$lua_path' .. package.path; package.cpath = '$natives/?.so'; assert(require('$module'))"
+    echo "loads: $module"
+  done
+  exit 0
+fi
+
 if [ "$flavour" = rocks-glibc ]; then
   # Every package with a native module: Rust (`net`, `json`, `doc`; each pins its own toolchain) and C (`http`).
   rocks="$root/.hecate/release/rocks"
   rm -rf "$rocks"
+  # The musl builds (job `natives-musl`) go in the same rock; the release requires them, a developer may leave them out.
+  musl_arg=""
+  if [ -d "$root/.hecate/release/natives-musl" ]; then
+    musl_arg="--musl-dir=$root/.hecate/release/natives-musl"
+  elif [ "${REQUIRE_MUSL:-}" = 1 ]; then
+    echo "REQUIRE_MUSL is set and .hecate/release/natives-musl is missing" >&2
+    exit 1
+  fi
   for package in net json doc http; do
     echo "::group::pack-rock $package"
     if [ -f "packages/$package/native/rust-toolchain.toml" ]; then
@@ -91,7 +142,8 @@ if [ "$flavour" = rocks-glibc ]; then
       RUSTUP_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "packages/$package/native/rust-toolchain.toml")
       export RUSTUP_TOOLCHAIN
     fi
-    lua tools/run.lua pack-rock "$package" "--version=$RELEASE_VERSION" --max-glibc=2.28 "--out=$rocks"
+    # shellcheck disable=SC2086
+    lua tools/run.lua pack-rock "$package" "--version=$RELEASE_VERSION" --max-glibc=2.28 "--out=$rocks" $musl_arg
     echo "::endgroup::"
   done
   ls -l "$rocks"

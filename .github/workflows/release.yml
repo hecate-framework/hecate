@@ -678,11 +678,54 @@ jobs:
           include-hidden-files: true
           retention-days: 30 # the owner publishes the draft later: publish.yml takes the binary rocks from this run
 
+  # The native modules built against musl (Alpine 3.20): LuaRocks names a Linux binary rock `linux-<cpu>` whatever the libc, so the
+  # rock of `binary-rocks-linux` holds the musl build of each module beside the glibc one, and `core.require_native` falls back
+  # to it on Alpine (OQ-166). Only the `.so` files leave this job.
+  natives-musl:
+    needs: plan
+    name: native modules (linux, musl, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain-musl
+          key: toolchain-linux-musl-alpine320-${{ matrix.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Build the native modules in Alpine
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
+            --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
+            --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
+            alpine:3.20 sh tools/ci/release-linux-build.sh natives-musl
+
+      - name: Upload the native modules
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: natives-musl-${{ matrix.arch }}
+          path: .hecate/release/natives-musl
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
   # The binary rocks of Linux, glibc: built in AlmaLinux 8 (glibc 2.28, as the executables) so that one rock serves every
   # supported Debian, Ubuntu and RHEL; `pack-rock --max-glibc=2.28` refuses a module that needs a newer glibc (OQ-166: the rocks
   # built on Ubuntu 24.04 needed 2.34).
   binary-rocks-linux:
-    needs: plan
+    needs: [plan, natives-musl]
     name: binary rocks (linux, glibc 2.28, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -705,11 +748,17 @@ jobs:
           path: .hecate/toolchain-glibc
           key: ${{ matrix.cache }}${{ hashFiles('tools/bootstrap/**') }}
 
+      - name: Download the musl builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: natives-musl-${{ matrix.arch }}
+          path: .hecate/release/natives-musl
+
       - name: Pack the binary rocks in AlmaLinux 8
         run: |
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
-            --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
+            --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION --env REQUIRE_MUSL=1 \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
             almalinux:8 sh tools/ci/release-linux-build.sh rocks-glibc
 

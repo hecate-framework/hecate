@@ -28,6 +28,7 @@
 -- error, so that a broken build is never mistaken for a missing one.
 global <const> require, pcall, type, error, coroutine, package
 
+local core = require("hecate.core")
 local errors = require("hecate.json.errors")
 local markers = require("hecate.json.internal.markers")
 
@@ -69,7 +70,8 @@ end
 ---@param name string
 ---@return table module
 local function load_module(name)
-  local loaded, module = pcall(require, name)
+  -- `require_native`: `require`, then the musl build of a Linux binary rock when the plain one cannot be loaded (OQ-166).
+  local loaded, module = pcall(core.require_native, name)
   if loaded then return module end
   if type(module) == "string" and module:find(("module '%s' not found"):format(name), 1, true) then
     error(errors.JsonError({

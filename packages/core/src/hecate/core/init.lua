@@ -37,7 +37,7 @@ local native = require("hecate.core.native")
 ---@field compat hecate.core.compat  Lua-version shims (ADR 0001)
 ---@field status hecate.core.status  the table of HTTP status codes and reason phrases (RFC 9110 section 15)
 ---@field sandbox hecate.core.sandbox  bounded run of a chunk that describes data (instruction and memory limits)
----@field require_native fun(name: string): any  loads a native module built on `mlua` on a thread kept for the life of the process (OQ-163)
+---@field require_native fun(name: string): any  loads a native module built on `mlua` on a thread kept for the life of the process (OQ-163); falls back to the musl build `<name>_musl` of a Linux binary rock when the plain one cannot be loaded (OQ-166)
 ---@field Problem table  marker interface of a problem class (RFC 9457): declares no member; the class attributes `status` (integer 400..599) and `title` (string) are its documented contract
 local core = {
   version = "0.1.0rc4",

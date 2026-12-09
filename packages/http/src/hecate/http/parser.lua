@@ -7,7 +7,8 @@ global <const> require, type, error, ipairs, pcall, tostring, string
 local core = require("hecate.core")
 local Fields = require("hecate.http.fields")
 local errors = require("hecate.http.errors")
-local native = require("hecate.http.native")
+-- `require_native`: the musl build of a Linux binary rock when the plain module cannot be loaded (OQ-166).
+local native = core.require_native("hecate.http.native")
 
 local ParseError = errors.ParseError
 
