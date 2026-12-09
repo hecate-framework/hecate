@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- chore(tools): `tools/pinned-hecate-test` pins the build of `hecate.test` of the release `0.1.0rc4-0` (the commit of its tag) instead of a development commit; `test-pinned` runs the tests under it.
+
 ### Fixed
 
 - fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
