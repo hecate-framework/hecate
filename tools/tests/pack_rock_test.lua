@@ -64,6 +64,28 @@ function T:test_the_licence_of_the_vendored_c_library_ships_in_the_rock()
   self:assert_equal("MIT License of the library\n", read(self.root .. "/.hecate/release/rock/net/licences/LICENSE-vendored"))
 end
 
+function T:test_the_glibc_floor_refuses_a_module_that_needs_a_newer_glibc()
+  -- The Linux binary rocks are built in AlmaLinux 8 (glibc 2.28, as the executables): a module that needs a newer symbol
+  -- version cannot be loaded on the older distributions, and the rock must not ship.
+  local ext = util.is_windows() and "dll" or "so"
+  write(("%s/.hecate/rocks/lib/lua/%s/hecate/net/tls_native.%s"):format(self.root, _VERSION:match("%d+%.%d+"), ext), "\127ELF module")
+  local function with(version)
+    return function(cmd)
+      if cmd:find("objdump", 1, true) then return "0000 g DF .text 0000 (GLIBC_" .. version .. ") memcpy", true end
+      return self.run(cmd)
+    end
+  end
+  local newer = task.run({ root = self.root, args = { "net", "--no-build", "--max-glibc=2.28" }, run = with("2.34") })
+  self:assert_false(newer.ok)
+  self:assert_true(newer.problems[1]:find("2.34", 1, true) ~= nil and newer.problems[1]:find("2.28", 1, true) ~= nil, newer.problems[1])
+  local older = task.run({ root = self.root, args = { "net", "--no-build", "--max-glibc=2.28" }, run = with("2.17") })
+  self:assert_true(older.ok, table.concat(older.problems, "\n"))
+  local none = task.run({ root = self.root, args = { "net", "--no-build" }, run = with("2.34") })
+  self:assert_true(none.ok, "no floor unless asked")
+  local bad = task.run({ root = self.root, args = { "net", "--no-build", "--max-glibc=old" }, run = with("2.17") })
+  self:assert_false(bad.ok)
+end
+
 function T:test_a_version_that_differs_from_the_version_file_is_refused()
   local report = task.run({ root = self.root, args = { "net", "--no-build", "--version=9.9.9-1" }, run = self.run })
   self:assert_false(report.ok)

@@ -9,6 +9,7 @@ local util = require("lib.util")
 local rockspec = require("lib.rockspec")
 local release_version = require("lib.release_version")
 local build_native = require("tasks.build_native")
+local package_cli = require("tasks.package_cli")
 
 local M = {}
 
@@ -66,14 +67,18 @@ M.description = "pack the binary rock of a package with native modules (build-na
 ---@param ctx { root: string, args: string[], run?: fun(cmd: string): string, boolean }
 ---@return table
 function M.run(ctx)
-  local name, version, out, build = nil, nil, nil, true
+  local name, version, out, build, max_glibc = nil, nil, nil, true, "none"
   for _, a in ipairs(ctx.args) do
     if a:match("^%-%-version=") then version = a:match("=(.*)$")
     elseif a:match("^%-%-out=") then out = a:match("=(.*)$")
+    elseif a:match("^%-%-max%-glibc=") then max_glibc = a:match("=(.*)$")
     elseif a == "--no-build" then build = false
     elseif not name then name = a end
   end
-  if not name then return { ok = false, problems = { "usage: pack-rock <package> [--version=<X.Y.Z[pre]-R>] [--out=<dir>] [--no-build]" } } end
+  if not name then return { ok = false, problems = { "usage: pack-rock <package> [--version=<X.Y.Z[pre]-R>] [--out=<dir>] [--no-build] [--max-glibc=<x.y>|none]" } } end
+  if max_glibc ~= "none" and not max_glibc:match("^%d+%.%d+$") then
+    return { ok = false, problems = { "--max-glibc takes a glibc version such as 2.28, or none: " .. max_glibc } }
+  end
   local targets = build_native.targets(name)
   if #targets == 0 then return { ok = false, problems = { "package '" .. name .. "' has no native module" } } end
   local lockstep = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
@@ -107,6 +112,11 @@ function M.run(ctx)
       return { ok = false, problems = { "built module not found: " .. built .. " (run build-native " .. name .. ")" } }
     end
     libs[module] = relative
+    -- The glibc floor, as for the executables: a module that needs a newer symbol version cannot be loaded on the
+    -- older distributions (the check is skipped for a file that is not an ELF object, and for `none`).
+    local staged = stage .. "/" .. relative
+    local ok, message = package_cli.check_glibc(staged, read(staged) or "", max_glibc, run)
+    if not ok then return { ok = false, problems = { rock .. ": " .. message } } end
   end
   local has_rust = util.exists(package_dir .. "/native/Cargo.toml")
   if has_rust then

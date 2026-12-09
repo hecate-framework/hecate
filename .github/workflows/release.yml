@@ -609,8 +609,9 @@ jobs:
       fail-fast: false
       matrix:
         # One binary rock per platform that has an executable (OQ-166, owner decision of 2026-12-09), the Intel Mac apart:
-        # LuaRocks names them `linux-x86_64`, `linux-aarch64`, `macosx-aarch64`, `win32-x86_64` and `win32-arm64`.
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
+        # LuaRocks names them `linux-x86_64`, `linux-aarch64`, `macosx-aarch64`, `win32-x86_64` and `win32-arm64`. The
+        # Linux ones are built in AlmaLinux 8 by the job `binary-rocks-linux`, so that they load on every supported distribution.
+        os: [macos-latest, windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -677,6 +678,50 @@ jobs:
           include-hidden-files: true
           retention-days: 30 # the owner publishes the draft later: publish.yml takes the binary rocks from this run
 
+  # The binary rocks of Linux, glibc: built in AlmaLinux 8 (glibc 2.28, as the executables) so that one rock serves every
+  # supported Debian, Ubuntu and RHEL; `pack-rock --max-glibc=2.28` refuses a module that needs a newer glibc (OQ-166: the rocks
+  # built on Ubuntu 24.04 needed 2.34).
+  binary-rocks-linux:
+    needs: plan
+    name: binary rocks (linux, glibc 2.28, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: x86_64, cache: toolchain-linux-glibc-almalinux8- }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, cache: toolchain-linux-glibc-almalinux8-aarch64- }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The Lua and LuaRocks of the bootstrap, shared with the executable of the same base system.
+      - name: Cache toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain-glibc
+          key: ${{ matrix.cache }}${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Pack the binary rocks in AlmaLinux 8
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
+            --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
+            --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
+            almalinux:8 sh tools/ci/release-linux-build.sh rocks-glibc
+
+      - name: Upload the binary rocks
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rocks-Linux-${{ matrix.arch }}
+          path: .hecate/release/rocks/*.rock
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30 # publish.yml takes the binary rocks from this run, as for the other platforms
+
   # The SPDX bill of materials of the packages (`release sbom`); signing and attaching it belong to the publishing stage.
   sbom:
     needs: plan
@@ -713,7 +758,7 @@ jobs:
           retention-days: 7
 
   draft-release:
-    needs: [plan, build, binary-rocks, sign, sbom, smoke]
+    needs: [plan, build, binary-rocks, binary-rocks-linux, sign, sbom, smoke]
     if: github.event_name == 'push'
     name: draft release
     runs-on: ubuntu-latest

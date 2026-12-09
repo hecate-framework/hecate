@@ -4,9 +4,12 @@
 #
 #   docker run --rm -v "$PWD:/work" -w /work -e CI=true -e RELEASE_VERSION=0.1.0-1 almalinux:8 sh tools/ci/release-linux-build.sh glibc
 #   docker run --rm -v "$PWD:/work" -w /work -e CI=true -e RELEASE_VERSION=0.1.0-1 alpine:3.20  sh tools/ci/release-linux-build.sh musl
+#   docker run --rm -v "$PWD:/work" -w /work -e CI=true -e RELEASE_VERSION=0.1.0-1 almalinux:8 sh tools/ci/release-linux-build.sh rocks-glibc
 #
 # glibc (AlmaLinux 8, glibc 2.28, the floor of the release: older than every supported Debian, Ubuntu and RHEL): the
 #   dynamic executable, then the archive, the .deb, the .rpm and the Arch package, all of that one executable.
+# rocks-glibc (the same AlmaLinux 8 image): the binary rocks of the packages with a native module (`pack-rock`, with
+#   `--max-glibc=2.28`: a module that needs a newer glibc fails the task), instead of the executable. Output: .hecate/release/rocks/.
 # musl (Alpine 3.20): the executable linked statically (`build-cli --static`), then the .apk.
 #
 # The logic is in the tasks (`build-cli`, `package-cli`); this script only provisions the container. Output:
@@ -14,10 +17,12 @@
 # HOST_UID and HOST_GID (optional: who owns the files written under .hecate/ when the script ends).
 set -eu
 
-flavour="${1:?usage: release-linux-build.sh glibc|musl}"
+flavour="${1:?usage: release-linux-build.sh glibc|musl|rocks-glibc}"
+# The base system of the flavour: the rocks are built on the one of the glibc executable and share its toolchain directory.
+base="${flavour#rocks-}"
 : "${RELEASE_VERSION:?RELEASE_VERSION is required}"
 root=$(pwd)
-toolchain="$root/.hecate/toolchain-$flavour"
+toolchain="$root/.hecate/toolchain-$base"
 build="$root/.hecate/release/build-$flavour"
 dist="$root/.hecate/release/dist-$flavour"
 
@@ -27,7 +32,7 @@ if [ -n "${HOST_UID:-}" ]; then
 fi
 
 case "$flavour" in
-  glibc)
+  glibc|rocks-glibc)
     # `--allowerasing`: the image may carry curl-minimal, which conflicts with curl.
     dnf -y install --allowerasing gcc make cmake git curl tar gzip unzip which binutils findutils diffutils zstd rpm-build ca-certificates
     ;;
@@ -74,6 +79,24 @@ cargo --version
 echo "::endgroup::"
 
 cc --version | head -n 1
+
+if [ "$flavour" = rocks-glibc ]; then
+  # Every package with a native module: Rust (`net`, `json`, `doc`; each pins its own toolchain) and C (`http`).
+  rocks="$root/.hecate/release/rocks"
+  rm -rf "$rocks"
+  for package in net json doc http; do
+    echo "::group::pack-rock $package"
+    if [ -f "packages/$package/native/rust-toolchain.toml" ]; then
+      (cd "packages/$package/native" && rustup toolchain install)
+      RUSTUP_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "packages/$package/native/rust-toolchain.toml")
+      export RUSTUP_TOOLCHAIN
+    fi
+    lua tools/run.lua pack-rock "$package" "--version=$RELEASE_VERSION" --max-glibc=2.28 "--out=$rocks"
+    echo "::endgroup::"
+  done
+  ls -l "$rocks"
+  exit 0
+fi
 
 echo "::group::build-cli"
 static=""
