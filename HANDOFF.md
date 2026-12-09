@@ -28,6 +28,9 @@
 
 ## Doubts and questions for the owner
 
+- Scorecard findings (owner pasted 7 of 23 so far): fixed serde_json/serde locks, claude.yml permissions, SECURITY.md (timelines 7/14/90 days are a proposal: owner to confirm). Owner actions: branch ruleset on main (Tier 1-3), CII badge, SAST on all commits, fuzzing (OSS-Fuzz or ClusterFuzzLite: needs an ADR for a new third-party action).
+- Docker base images pinned by tag, not digest (Scorecard Pinned-Dependencies, 11 findings in docker/*, tools/tests/dockerfile_test.lua fixture, examples with `<version>` placeholders cannot be pinned): proposal to pin by manifest-list digest with Dependabot docker updates; `check-docker` accepts digests already. Needs owner decision, then defer to a roadmap item or OQ.
+
 ## Commands to re-run
 
 ```sh
