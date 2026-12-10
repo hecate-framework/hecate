@@ -1,0 +1,50 @@
+# Phase 3 gate report
+
+Work in progress (pull request 300, branch `claude/relay-phase-3-gate`). Date of the first slice: 2026-12-10, Linux
+(Ubuntu 24.04 x86_64, Lua 5.5). The report is written row by row as the checks proceed, so that an interruption
+loses nothing. The gate stays unticked until every row has a disposition (see `HANDOFF.md`).
+
+Scope: completeness (section 1), it works (section 2), coherence (section 3), safe content (section 4, OQ-111),
+open questions (section 5), findings with their disposition (section 6).
+
+## 1. Completeness
+
+Method: each ticked item of "Phase 3" in `docs/roadmap.md` is read against its evidence. Status column:
+**seen** = the files named exist at the paths given (checked 2026-12-10); **to read** = the item still has to be read
+against its specification and the definition of done.
+
+| Roadmap item | Evidence | Status |
+|---|---|---|
+| `openapi` | `packages/openapi/src/hecate/openapi/init.lua` and `internal/`; 4 unit test files; README alpha | seen; to read |
+| `test` | `packages/test/src/hecate/test/` (runner, reporters, client, fixtures, property, coverage, parallel); 27 test files; README alpha | seen; to read |
+| `doc` (projects, audience) | `packages/doc/src` (33 modules), 38 test files; README alpha | seen; to read |
+| `unicode`, `unicode-data` | `packages/unicode/src/hecate/unicode/`, 8 test files; `packages/unicode-data/src`, 2 test files; ADR 0032 | seen; to read |
+| `cli` v1 and follow-ups | `packages/cli/src/hecate/cli/` (`new`, `install`, `add`, `remove`, `update`, `outdated`, `run`, `serve`, `tests`, `doc`, `contract`, `package`, `doctor`, `completion`, `generate_*`); 35 test files | seen; to read |
+| `hecate generate workflow`, `compose`, `systemd`, `meta` | `commands/generate_{workflow,compose,systemd,meta}.lua`; `packages/actions/setup/action.yml` | seen; to read |
+| Meta-rock `hecate` | `packages/hecate` (1 module, 2 tests) | seen; to read (README has no `\| Status \|` row in the usual form) |
+| Docker images | `docker/runtime`, `docker/build` (debian, alpine), `docker/bake.hcl`, `docker/compose/` | seen; images not built here (no Docker daemon) |
+| Release automation, mirrors, publication | `.github/workflows/{release,release-prepare,release-tag,publish,split}.yml` | seen; to read |
+| Website split and download and dependency pages | `website/user/`, `website/maintainer/` | seen; to read |
+| Security tooling added during the gate | ClusterFuzzLite (`cflite_*.yml`, ADR 0034 Proposed), Docker digests (`docker/`) | seen; first CI run to read |
+
+Markers: no `TODO`/`FIXME` in `packages/*/src` (2026-12-10).
+
+Rows for the remaining ticked items (writing style, `kernel` input-step log, CORS filter, `reactor.random`, spikes
+OQ-13 and OQ-17, sandbox for data files, and the `cli`/`test` follow-ups of 2026-12-07) are still to be added.
+
+## 2. It works
+
+Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave
+3866 tests, 4 errored (`digest` rock download blocked by the network allowlist; CI installs it). Rest to do.
+
+## 3. Coherence, 4. Safe content, 5. Open questions
+
+Not started.
+
+## 6. Findings and disposition
+
+| Finding | Disposition |
+|---|---|
+| Nightly `coverage` job lacked the `digest` rock | fixed (`fix(ci)`) |
+| macOS `sanitize` job: ASan stripped `DYLD_INSERT_LIBRARIES` | fixed (`strip_env=0`, roadmap item ticked) |
+| Stale header comment in `openapi/init.lua` | fixed |
