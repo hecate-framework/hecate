@@ -50,3 +50,7 @@
 lua tools/run.lua setup-luals   # once per session: pinned LuaLS into spikes/luals
 lua tools/run.lua typecheck     # required before every push (CI fails on any warning)
 ```
+
+## Owner decisions of 2026-12-10 (chat)
+
+- OQ-18: follow the recommendation (spike first in Phase 4, decide on its report). OQ-45: follow the recommendation (resolved, `docs/open-questions.md`). OQ-66, OQ-74, OQ-71/72, OQ-84, OQ-34: the owner asked for information first; it was given in chat; wait for the answers. New defect found while answering OQ-34: the `hecate-doc` rock ships no theme asset (roadmap item before the gate).

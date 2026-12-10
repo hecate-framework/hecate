@@ -702,6 +702,12 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       commands, `html.escape` (property test) and `safe_write` (refuses a symlinked directory and `..`), property tests for the `openapi` diff
       laws and for `unicode` normalisation (`nfc(nfd(x)) == nfc(x)`, random code points), the drift guard of the compose example failing under
       `CI` when the file is missing, at least one example in each `examples_test`, the virtual clock in `serve_command_test`.
+- [ ] `doc`, `tools`: the rock `hecate-doc` ships its theme assets (found by the Phase 3 gate while gathering the facts of OQ-34): the packed rock of
+      `0.1.0rc4` holds no file under `theme/assets`, so `theme.assets_directory()` points to a directory without `theme.css`, and
+      `hecate doc build` of a project that installed the rock writes a site without styles, fonts, search script or diagrams (the CLI no longer embeds
+      `hecate.doc`, and its bundle walks `.lua` files only). `gen-rockspecs` cannot express non-Lua files yet. Choose how the assets travel (installed
+      files that `assets_directory()` finds, or generated Lua modules that carry them), then test: pack the rock, install it in a scratch tree, build
+      a site, check that the CSS, the fonts and the scripts are in the output. Ships with the next release.
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 
@@ -710,7 +716,7 @@ in under five minutes; tutorial reproducible verbatim.
 
 ## Phase 4 — Data access → `0.2.0`
 
-- [ ] Spike OQ-18 (Data Mapper versus Active Record prototypes), report submitted to the
+- [ ] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
       owner before any `orm` work.
 - [ ] `sql`: driver interfaces, connection pool, transactions and savepoints, type
       mapping, instrumentation. **Also (from the `test` item, owner decision of 2026-11-16):** the database fixtures of
@@ -718,10 +724,10 @@ in under five minutes; tutorial reproducible verbatim.
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
       share a database (one schema per worker process, see `test.run_parallel`).
 - [ ] `query`: relational-algebra query builder, dialects.
-- [ ] `postgresql`: protocol v3, SCRAM-SHA-256, TLS, prepared statements, COPY,
+- [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
-- [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS.
+- [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [ ] `redis`: RESP3, pipelining, publish/subscribe, transactions.
 - [ ] `migration`: versioned, reversible migrations, CLI integration.
 - [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
