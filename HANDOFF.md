@@ -2,11 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T09:47:57Z
-- last_update: 2026-12-10T08:47:57Z
+- lock_until: 2026-12-10T09:50:11Z
+- last_update: 2026-12-10T08:50:11Z
 
 ## Done
 
+- 2026-12-10 (second session): five check-1 steps pushed (509320f, 371f6e9, 7a661ee, 79f2579, 52fab44); each ran the package tests (openapi 85, test 289, unicode 51, doc 523, kernel 454: all green).
 - Claimed the gate after the merge of #294 (the last open Phase 3 item, publication of the rocks, is ticked).
 
 - Check 2 (partial, 2026-12-09, Linux): 22 static and gen gates pass (`check-links` only flagged the HANDOFF anchor, fixed); `typecheck` ok;
@@ -20,7 +21,7 @@
 
 ## Next steps
 
-1. Check 1, completeness: first slice of `docs/reviews/phase-3.md` written (table of 11 grouped rows, status seen/to read; fill the missing rows and read each item against its spec). Earlier notes (started 2026-12-10): no TODO/FIXME in `packages/*/src`; all Phase 3 package READMEs carry a status; one stale header comment fixed in `openapi/init.lua`. Still to do: read each of the 39 ticked items against its evidence and write the table of `docs/reviews/phase-3.md`; `packages/hecate/README.md` has no `| Status |` row in the same form (check).
+1. Check 1, completeness: rows read so far in `docs/reviews/phase-3.md` (2026-12-10): `openapi`, `test`, `unicode`/`unicode-data`, `doc`, meta-rock, writing style, input-step logging, spikes OQ-13/OQ-17, `reactor.random`, CORS. Still to read: the `cli` items (v1, follow-ups, hardening, stop-the-tree, `serve` tests, macOS target), Docker images, website split/download/dependency pages, mirrors, publication and release automation, `generate` commands, repository tests under `hecate.test`, the sandbox for data files, the 2026-12-07 `cli`/`test` follow-ups, the native-module helper. Two points to confirm in section 2: validation of the OpenAPI documents against the official schema (`validate-openapi`, needs Python `jsonschema`), `---@meta` generation (OQ-96) and project `llms.txt`.
 2. Check 2 rest: examples (`check-examples` passes), benchmark scenarios, CI of `main` on three platforms, `hecate` CLI end to end.
 3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
    Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
