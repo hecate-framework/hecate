@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-09T22:24:12Z
-- last_update: 2026-12-09T20:54:12Z
+- lock_until: 2026-12-10T02:18:28Z
+- last_update: 2026-12-10T00:48:28Z
 
 ## Done
 
@@ -14,6 +14,10 @@
   archive download blocked by the cloud allowlist, domain needed: `github.com` for `luarocks install digest`; CI installs it).
 - Defect found and fixed: nightly `coverage` job lacked the `digest` rock (failed 2026-12-09, 4 errored) (commit `fix(ci)`).
 - Latest `main` CI (4f06566) was still in progress at the check; re-read it.
+
+- macOS sanitizer item (2026-12-10): cause found in the CI log: ASan strips `DYLD_INSERT_LIBRARIES` from its own environment (`strip_env=1`), so
+  the workers spawned by `hecate test` start without the runtime. Fix: `strip_env=0` in `tools/lib/sanitize.lua`, with a unit test. Waiting for the
+  macOS `sanitize` job of this push to confirm; then tick the roadmap item. (`cli_e2e_test` fails 3 locally in the cloud session; not related, check CI.)
 
 ## Next steps
 
