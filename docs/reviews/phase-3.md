@@ -48,6 +48,14 @@ Rows added 2026-12-10 (third session) for the `cli` and `generate` items:
 | `cli` v1 and its follow-ups (sandbox for data files, stop-the-tree, `serve` tests, macOS target, hardening) | `lua tools/run.lua test cli` (after `build-native json net http doc`): 286 tests, 5340 assertions, 282 passed, 0 failed, 4 errored (`digest` rock download blocked by the cloud allowlist; CI installs it); 20 command modules in `packages/cli/src/hecate/cli/commands/`, 35 unit test files including `serve_test.lua` and `serve_command_test.lua` | tests read: delivered; the macOS target and the Windows stop-the-tree are verified by CI only (row to confirm in check 2) |
 | `generate workflow`, `compose`, `systemd`, `meta` | `commands/generate_{workflow,compose,systemd,meta}.lua`, each with a `generate_*_test.lua` in the run above | tests pass: delivered; generated output not yet read against the specification |
 
+Rows added 2026-12-10 (fourth session) for Docker, website and release automation:
+
+| Roadmap item | Evidence | Status |
+|---|---|---|
+| Docker images | `lua tools/run.lua check-docker`: ok; `docker/{runtime,build}/Dockerfile.{debian,alpine}` start from one `base` stage pinned by manifest-list digest (`Dockerfile.debian:11`); the executable is downloaded with its `.sha256` and verified (`sha256sum -c`, line 27); `docker/bake.hcl` builds the 2 variants x 2 images for amd64 and arm64; `docker/compose/compose.{dev,prod}.yaml`; guide pages `run-with-docker-compose` and `render-the-contract-with-docker-compose`. `docker.yml` ran on this pull request at 0f072de, 8f5f938 and 70a5dc0: success (the digest pins build) | read: delivered; images are built by CI, not here (no Docker daemon); the push to Docker Hub was verified by release `0.1.0rc4-0` (roadmap) |
+| Release automation, mirrors, publication | workflows `release.yml`, `release-prepare.yml`, `release-tag.yml`, `publish.yml`, `split.yml` exist; the roadmap records the verification by release `0.1.0rc4-0` (2026-12-09); on this pull request the jobs `binary rocks`, `native modules`, `install (7 distributions)`, `sign` are green at 0f072de | seen; workflows not re-read line by line (owner-gated, verified by a real release) |
+| Website split, download and dependency pages | `website/user/en/{guide,reference}` (guide sections start, ship-it, ...), `website/maintainer/en` with `third-party-dependencies.md`, `install-hecate.md`; `check-links` and the website build pass in CI | seen; coherence of the pages is check 3 |
+
 ## 2. It works
 
 Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave
