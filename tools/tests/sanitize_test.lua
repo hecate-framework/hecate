@@ -25,6 +25,11 @@ function T:test_environment_inserts_the_runtime_with_dyld_on_macos()
   self:assert_nil(env:find("LD_PRELOAD", 1, true))
 end
 
+function T:test_environment_keeps_the_preload_for_the_workers()
+  -- AddressSanitizer strips the preload from its own environment unless told not to (macOS workers of `hecate test`)
+  self:assert_true(sanitize.environment("/x/libclang_rt.asan_osx_dynamic.dylib", true):find("strip_env=0", 1, true) ~= nil)
+end
+
 function T:test_environment_preloads_the_runtime()
   self:assert_true(sanitize.environment("/x/libasan.so"):find("LD_PRELOAD=/x/libasan.so", 1, true) == 1)
 end
