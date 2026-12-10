@@ -17,6 +17,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(doc): the theme script checks the URLs it reads from the page before using them: the search index script must come from the origin of the page (or the file system for a local file), and a result link is never a `javascript:` or `data:` URL (CodeQL `js/xss-through-dom`, two alerts on `theme.js`; the risk was low, the page configuration is written by the generator).
 - fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 and `serde` 1.0.230 in the `json` and `doc` locks (the yanked 1.0.229 failed `cargo deny`) (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
 - fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
 - fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
