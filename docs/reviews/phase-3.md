@@ -56,6 +56,16 @@ Rows added 2026-12-10 (fourth session) for Docker, website and release automatio
 | Release automation, mirrors, publication | workflows `release.yml`, `release-prepare.yml`, `release-tag.yml`, `publish.yml`, `split.yml` exist; the roadmap records the verification by release `0.1.0rc4-0` (2026-12-09); on this pull request the jobs `binary rocks`, `native modules`, `install (7 distributions)`, `sign` are green at 0f072de | seen; workflows not re-read line by line (owner-gated, verified by a real release) |
 | Website split, download and dependency pages | `website/user/en/{guide,reference}` (guide sections start, ship-it, ...), `website/maintainer/en` with `third-party-dependencies.md`, `install-hecate.md`; `check-links` and the website build pass in CI | seen; coherence of the pages is check 3 |
 
+Rows added 2026-12-10 (fifth session) for the repository tests, the sandbox and the native-module helper:
+
+| Roadmap item | Evidence | Status |
+|---|---|---|
+| The repository's tests run under `hecate.test`; follow-ups of 2026-12-07 (`--timeout`, `--leaks`, `--jobs` with serial files, reporters, running-file names, coverage, workspace module path) | `tools/harness/` is deleted (`ls` fails); `tools/pinned-hecate-test` exists for `test-pinned`; `lua tools/run.lua test core` and `test config` run through `hecate test`: 173 and 134 tests, 0 failed; the reporters are under `packages/test/src/hecate/test/reporters/`, `line_coverage.lua`, `parallel.lua`; the guide page `test-an-application` documents them | read: delivered |
+| Shared sandbox for data files (`hecate.core.sandbox`) | `packages/core/src/hecate/core/sandbox.lua`; used by `doc/build.lua`, `doc/licences.lua`, `cli/{luarocks,lockfile,resolution,manifest}.lua` and `config/load.lua`; no `internal/sandbox.lua` left in any package | read: delivered |
+| Helper for native modules (`hecate.core.native`, OQ-163) | `packages/core/src/hecate/core/native.lua`, exported by `core/init.lua`; used by `net/tls.lua`, `doc/{markdown,highlight}.lua`, `http/parser.lua` and `json/internal/backend.lua`; tests of `net` and `doc` pass after `build-native` | read: delivered |
+
+Every ticked item of Phase 3 now has a row. Remaining for section 1: the two points to confirm in section 2 (OpenAPI schema validation, `---@meta` generation and project `llms.txt`).
+
 ## 2. It works
 
 Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave

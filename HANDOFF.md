@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T20:10:44Z
-- last_update: 2026-12-10T18:40:44Z
+- lock_until: 2026-12-10T20:11:21Z
+- last_update: 2026-12-10T18:41:21Z
 
 ## Done
 
@@ -21,9 +21,11 @@
 
 - 2026-12-10 (third session): cli and generate rows added (cli tests: 282 passed, 4 digest errors). Fresh container needs `eval "$(luarocks path)"` and `lua tools/run.lua build-native json net http doc` before `test`.
 
+- 2026-12-10 (fifth session): check-1 rows complete (repository tests, sandbox, native helper).
+
 ## Next steps
 
-1. Check 1, completeness: rows read so far in `docs/reviews/phase-3.md` (2026-12-10): `openapi`, `test`, `unicode`/`unicode-data`, `doc`, meta-rock, writing style, input-step logging, spikes OQ-13/OQ-17, `reactor.random`, CORS. `cli` and `generate` rows done. Docker, website and release-automation rows added (fourth session). Still to read: repository tests under `hecate.test`, the sandbox for data files, the 2026-12-07 `cli`/`test` follow-ups, the native-module helper. Two points to confirm in section 2: validation of the OpenAPI documents against the official schema (`validate-openapi`, needs Python `jsonschema`), `---@meta` generation (OQ-96) and project `llms.txt`.
+1. Check 1, completeness: rows read so far in `docs/reviews/phase-3.md` (2026-12-10): `openapi`, `test`, `unicode`/`unicode-data`, `doc`, meta-rock, writing style, input-step logging, spikes OQ-13/OQ-17, `reactor.random`, CORS. `cli` and `generate` rows done. Docker, website and release-automation rows added (fourth session). Repository tests, sandbox, follow-ups and native-module helper rows added (fifth session): check 1 rows are complete. Two points to confirm in section 2: validation of the OpenAPI documents against the official schema (`validate-openapi`, needs Python `jsonschema`), `---@meta` generation (OQ-96) and project `llms.txt`.
 2. Check 2 rest: examples (`check-examples` passes), benchmark scenarios, CI of `main` on three platforms, `hecate` CLI end to end.
 3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
    Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
