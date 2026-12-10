@@ -8,7 +8,7 @@
 | Rock | `hecate-doc` |
 | Layer | Tooling |
 | Roadmap phase | 3 |
-| Status | alpha. The roadmap phase stays 3 because the package is still in progress for it. Implemented: static output that opens from the file system (`file://`) and from any static host (every link and asset is a path relative to its page, the search index is a script file; OQ-148), Markdown (comrak) and highlighting (syntect) through the native module, the site model (locales with fallback, sidebar, previous and next), the original theme and its extension points, the search index, `build`, the code reference from LuaLS, the documentation of a project (`generate_project_documentation`: configuration reference, licences page, LuaLS meta files), audiences (one content tree and one documentation site each, built from `<guides_dir>/<audience>/`), Mermaid diagrams (vendored), and `llms.txt` and `llms-full.txt` (opt-in). Pending (Phase 3): versioned documentation, runnable examples, the `hecate doc build` command and the prebuilt binary rocks of the native module |
+| Status | alpha. The roadmap phase stays 3 because the package is still in progress for it. Implemented: static output that opens from the file system (`file://`) and from any static host (every link and asset is a path relative to its page, the search index is a script file; OQ-148), Markdown (comrak) and highlighting (syntect) through the native module, the site model (locales with fallback, sidebar, previous and next), the original theme and its extension points, the search index, `build`, the code reference from LuaLS, the documentation of a project (`generate_project_documentation`: configuration reference, licences page, LuaLS meta files), audiences (one content tree and one documentation site each, built from `<guides_dir>/<audience>/`), Mermaid diagrams (vendored), and `llms.txt` and `llms-full.txt` (opt-in). The `hecate doc build` command (package `cli`) runs the builder. Pending: versioned documentation and runnable examples. The prebuilt binary rock of the native module is built by the release workflow and is published with the first release that follows `0.1.0rc4`. |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`json`](../json), [`unicode`](../unicode) |
 | Used by | `cli` |
@@ -83,7 +83,7 @@ lua packages/doc/bin/build.lua website/maintainer --config website/site.lua --au
 lua packages/doc/bin/build.lua website/user --config website/site.lua --out /tmp/site --base /hecate/user/ --clean
 ```
 
-The runner is the bootstrap entry point until `hecate doc build` exists
+The runner is the entry point of the repository's own tasks; a project uses `hecate doc build`
 ([automation.md](../../docs/architecture/automation.md)). Options: `--config` (default
 `<source>/site.lua`), `--out` (default `<source>/dist`), `--base` (the absolute path the site is
 published under, for the canonical links, the sitemap and `llms.txt`, never for links between pages),
@@ -230,8 +230,9 @@ runs the build: a `.luarc.json` or `.luarc.jsonc`, a `.vscode/settings.json`, an
 documented sources directory, even when `language_server_config_path` points elsewhere (the file given is only the one
 passed as `--configpath`; with no `language_server_config_path`, no `--configpath` is passed at all). The executable
 `lua-language-server` is found through `PATH` unless `language_server_path` names it, so `PATH` is trusted as well.
-Request a code reference (`package_name`) only for a project you control. Until the command `hecate doc build` warns
-and lets the user stop (roadmap, item `cli`), the library is silent: it does not warn and does not prompt. A plugin-free
+Request a code reference (`package_name`) only for a project you control. The command `hecate doc build` warns
+and lets the user stop before it runs LuaLS (`--yes` answers for CI); the library itself is silent: it does not warn and
+does not prompt. A plugin-free
 `.luarc.json` in a temporary directory is the answer for a project that you do not control.
 
 ### Third-party licences page

@@ -119,6 +119,10 @@ end
 function M.diff(context, dependencies)
   local positionals = context.arguments.positionals
   if #positionals == 1 then return diff_against_ref(context, dependencies) end
+  if #positionals == 2 and context.arguments.options.file ~= nil then
+    context.print_error("hecate contract diff: --file names the contract inside a git ref; with two files there is nothing to name")
+    return 2
+  end
   if #positionals ~= 2 then
     context.print_error("hecate contract diff: name two OpenAPI JSON files (`hecate contract diff old.json new.json`) or a git ref whose commit holds openapi.json (`hecate contract diff main`)")
     return 2

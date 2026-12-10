@@ -136,8 +136,11 @@ local function settings_of(arguments, section)
   settings.exclude_tags = options["exclude-tag"] --[[@as string[]?]]
   if options.leaks then settings.leaks = true end
   if options.announce ~= nil then settings.announce = options.announce --[[@as "none"|"suite"|"test"]] end
+  if arguments.json and options.reporter ~= nil then
+    return nil, "--json is --reporter json: give one of them, not both (--reporter takes a list, files included)"
+  end
   if options.reporter ~= nil then settings.reporters = options.reporter --[[@as string[] ]] end
-  if options.json then settings.reporters = { "json" } end
+  if arguments.json then settings.reporters = { "json" } end
   local coverage = settings.coverage
   if options.coverage ~= nil or options["coverage-include"] ~= nil or options["coverage-exclude"] ~= nil
     or options["coverage-source"] ~= nil or options["min-coverage"] ~= nil then

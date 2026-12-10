@@ -17,6 +17,9 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(cli): `hecate test --json` now writes the JSON-lines report (the flag was read from the wrong place and ignored); `--json` together with `--reporter` is refused (exit 2) instead of one replacing the other; `hecate contract diff old.json new.json --file=x` is refused (exit 2): `--file` names the contract inside a git ref (found by the API review of the Phase 3 gate).
+- fix(ci): the token of the mirrors App is minted only for `main` and release tags; a manual run of `split.yml` from another branch is a rehearsal (security review of the Phase 3 gate). The values interpolated in its scripts go through `env:`.
+- docs(terminology): lifecycle methods, computation and grace period in the sources, the compose example and its guide; the README of `doc` no longer calls `hecate doc build` pending.
 - fix(doc): the theme script checks the URLs it reads from the page before using them: the search index script must come from the origin of the page (or the file system for a local file), and a result link is never a `javascript:` or `data:` URL (CodeQL `js/xss-through-dom`, two alerts on `theme.js`; the risk was low, the page configuration is written by the generator).
 - fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 and `serde` 1.0.230 in the `json` and `doc` locks (the yanked 1.0.229 failed `cargo deny`) (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
 - fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
