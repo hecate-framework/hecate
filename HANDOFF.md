@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T20:11:21Z
-- last_update: 2026-12-10T18:41:21Z
+- lock_until: 2026-12-10T18:46:46Z
+- last_update: 2026-12-10T18:41:46Z
 
 ## Done
 
@@ -26,7 +26,7 @@
 ## Next steps
 
 1. Check 1, completeness: rows read so far in `docs/reviews/phase-3.md` (2026-12-10): `openapi`, `test`, `unicode`/`unicode-data`, `doc`, meta-rock, writing style, input-step logging, spikes OQ-13/OQ-17, `reactor.random`, CORS. `cli` and `generate` rows done. Docker, website and release-automation rows added (fourth session). Repository tests, sandbox, follow-ups and native-module helper rows added (fifth session): check 1 rows are complete. Two points to confirm in section 2: validation of the OpenAPI documents against the official schema (`validate-openapi`, needs Python `jsonschema`), `---@meta` generation (OQ-96) and project `llms.txt`.
-2. Check 2 rest: examples (`check-examples` passes), benchmark scenarios, CI of `main` on three platforms, `hecate` CLI end to end.
+2. Check 2 rest (nightly of `main` 2026-12-10 red only from the digest defect fixed here, 273d341; `validate-openapi` needs Python `jsonschema`, not installed in the cloud session, CI runs it): examples (`check-examples` passes), benchmark scenarios, CI of `main` on three platforms, `hecate` CLI end to end.
 3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
    Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
 4. Check 3, coherence; check 4, safe content (OQ-111, canary test); check 5, open questions (OQ-18, OQ-45).
