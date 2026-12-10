@@ -71,7 +71,7 @@ Every ticked item of Phase 3 now has a row. Remaining for section 1: the two poi
 Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave
 3866 tests, 4 errored (`digest` rock download blocked by the network allowlist; CI installs it). Rest to do.
 
-CI of `main` (2026-12-10): the nightly of 4f06566 failed in `coverage` (`cli/tests/unit/digest_test.lua` errored: the `digest` rock is not installed). This is the defect already fixed on this pull request (273d341, `nightly.yml` installs the rock), so `main` stays red until the pull request merges. Check the first nightly after the merge.
+CI of `main` (2026-12-10; `ci` of 4f06566, run 48398950571: `ci (ubuntu-latest)`, `ci (macos-latest)` and `ci (windows-latest)` success; `split`, `docs`, `website`, `benchmarks` success): the nightly of 4f06566 failed in `coverage` (`cli/tests/unit/digest_test.lua` errored: the `digest` rock is not installed). This is the defect already fixed on this pull request (273d341, `nightly.yml` installs the rock), so `main` stays red until the pull request merges. Check the first nightly after the merge.
 
 Session of 2026-12-10 (evening), Linux, at the head of the pull request:
 
@@ -79,7 +79,21 @@ Session of 2026-12-10 (evening), Linux, at the head of the pull request:
 - **Benchmarks.** `bench json/codec` (5 runs) and `bench plaintext --rounds=3` run clean (plaintext at its configured 1000 requests/s: 0 errors, 0 bad responses, latency p50 1.07 ms, p99 about 7 ms). Phase 3 touched one hot path, the `json` backend (OQ-162, `core.require_native`); the repository keeps no earlier `json/codec` figures to compare with (`phase-2-benchmarks.md` has per-call figures of the encoder only), so no regression can be asserted or excluded. Disposition: deferred to the Phase 4 benchmarks item, which must record a `json/codec` baseline and compare head against head from then on.
 - **The exit criterion, from a clean directory** (`hecate new demo`, `hecate install`, `hecate serve`, run with the CLI of the checkout). `hecate new` creates the project (12 files). `hecate install` from luarocks.org (`hecate ~> 0.1`) installs `hecate` and its 11 dependencies of `0.1.0rc4-0`, with the binary rocks of `net` and `json`. Two findings: (E1) a CLI run from sources writes `hecate = "~> 0.0"` (its version is a development version), which matches nothing published: expected for a source run, and a release executable writes `~> 0.1`, which luarocks matches against `0.1.0rc4` (checked with `luarocks.core.vers`); (E2) **`hecate serve` then fails with `http_unavailable: module 'hecate.http.native' not found`**: the rocks of `0.1.0rc4` contain no binary rock of `hecate-http`, so a user cannot serve an application from the published release. The release workflow already builds that rock (changelog, `fix(http)`, after `rc4`). Disposition: **open gap for the owner's gate**: the exit criterion ("install, `hecate new`, `hecate serve` in under five minutes on each platform") can only be demonstrated with a release that includes the `hecate-http` binary rock (`0.1.0rc5`, tagging is the owner's); the gate then repeats this run on Linux, macOS and Windows. Until then the gate stays unticked. The lockfile step of `hecate install` needs the `digest` rock, whose source is on github.com (blocked in the cloud session; CI installs it).
 
-## 3. Coherence, 4. Safe content, 5. Open questions
+## 3. Coherence
+
+Not started.
+
+## 4. Safe content (OQ-111)
+
+First slice, 2026-12-10 (the packages of the phase: `openapi`, `test`, `doc`, `unicode`, `unicode-data`, `cli`, and the Docker and workflow files):
+
+- **Canary tests.** `packages/kernel/tests/integration/safe_content_canary_test.lua` (error, log fields, configuration secret, refused inputs) and the canary cases of `config` (`declaration_schema_test`, `kernel/configuration_schema_test`) and `doc` (`site_hardening_test`, `project_secrets_test`) exist and run in the full test run. Phase 3 added no new way for a request value to reach a log: `grep` of `log`/`logger` calls in `cli`, `doc`, `openapi`, `test` and `unicode` finds none (these packages print or return values, they do not log requests).
+- **`cli`.** `hecate package` leaves secret-looking files out (`.env*`, `.pem`, `.key`, `.p12`, `.pfx`, `.jks`, names with `secret`, `password` or `credential`, `id_*`, `.netrc`: `commands/package.lua:21-33`, test `package_command_test`, "secret_looking_files_of_config_stay_out_of_the_archive"); the generated `.gitignore` keeps secrets and archives out (`new_command_test`); `generate compose`, `workflow` and `systemd` write no secret value (no `password` or `secrets.` literal in the generators; the systemd unit references an `EnvironmentFile`).
+- **`doc`.** generated sites never contain a project secret (`project_secrets_test`); the theme script now checks the URLs it reads from the page (CodeQL `js/xss-through-dom`, fixed in this pull request, `e695382`).
+- **Production checklist** (`website/user/en/guide/make-it-serious/before-going-to-production.md`) checked against what the phase added: the contract served on purpose, secrets, redaction, access log and limits are covered; **gap S1: the CORS filter (OQ-136, delivered by this phase) had no item. Fixed** (item added in section 7, English and French, `check-translations` ok). The deployment files (`generate systemd`, `compose`, Docker images) have their own pages in `ship-it/`: to read in the coherence check.
+- Still to do: a line-by-line audit of the error messages of `cli` that quote untrusted text (lockfile, rockspec, manifest parsing) for values that could be secrets; a canary run through `hecate serve` output.
+
+## 5. Open questions
 
 Not started.
 
@@ -90,3 +104,6 @@ Not started.
 | Nightly `coverage` job lacked the `digest` rock | fixed (`fix(ci)`) |
 | macOS `sanitize` job: ASan stripped `DYLD_INSERT_LIBRARIES` | fixed (`strip_env=0`, roadmap item ticked) |
 | Stale header comment in `openapi/init.lua` | fixed |
+| Production checklist had no CORS item (S1) | fixed (`before-going-to-production.md`, English and French) |
+| Published `0.1.0rc4` has no binary rock of `hecate-http`: `hecate serve` of a new project fails (E2) | open gap: the exit criterion needs a release with that rock (`0.1.0rc5`, the owner tags); then repeat the run on three platforms |
+| No `json/codec` baseline to compare Phase 3's backend change with | deferred to the Phase 4 benchmarks item |
