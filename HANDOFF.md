@@ -29,6 +29,9 @@
 
 ## Decisions taken (and where they are recorded)
 
+- Plan revised 2026-12-10 after the owner questioned the estimate (4-6 runs was too light; realistic 8-12). One run per check, evidence written row by row into `docs/reviews/phase-3.md` as work proceeds (create the file in the first run, so an interruption loses nothing): (1) check 1, the ticked items of Phase 3 with command/result/file; (2) check 2 on a clean checkout, CI of `main` on three platforms, benchmarks, CLI end to end; (3) reviewer agents (`/review-package`) over the Phase 3 packages, two or three packages per run; (4) check 3 coherence, English and French; (5) check 4 safe content with the canary test; (6) check 5, triage of every minor with its disposition, `needs-decision` issue for OQ-18 and OQ-45; (7) final clean pass on three platforms, then tick. Do not tick before every row has a disposition.
+- Digest pinning of Docker base images: done in the separate pull request #301 (owner go-ahead 2026-12-10).
+
 ## Doubts and questions for the owner
 
 - Scorecard findings (owner pasted 7 of 23 so far): fixed serde_json/serde locks, claude.yml permissions, SECURITY.md (timelines 7/14/90 days are a proposal: owner to confirm). Owner actions: branch ruleset on main (Tier 1-3), CII badge, SAST on all commits, fuzzing (OSS-Fuzz or ClusterFuzzLite: needs an ADR for a new third-party action).
