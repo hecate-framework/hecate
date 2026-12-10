@@ -97,7 +97,7 @@ First slice, 2026-12-10 (the packages of the phase: `openapi`, `test`, `doc`, `u
 
 ## 5. Open questions
 
-The questions of `docs/open-questions.md` that block Phase 4 or that carry the label `due:phase-3` (read on 2026-12-10, from the file and its 21 open mirror issues). The relay decides none of them: the issue labelled `needs-decision` ([#285](https://github.com/hecate-framework/hecate/issues/285)) asks the owner. Recommendations are proposals.
+The questions of `docs/open-questions.md` that block Phase 4 or that carry the label `due:phase-3` (read on 2026-12-10, from the file and its 21 open mirror issues). The relay decides none of them: the issue labelled `needs-decision` ([#302](https://github.com/hecate-framework/hecate/issues/302)) asks the owner. Recommendations are proposals.
 
 | Question | Context | Recommendation |
 |---|---|---|
