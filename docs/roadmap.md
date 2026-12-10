@@ -658,13 +658,14 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       (the cause is OQ-162, fixed for `hecate.json` in `internal/backend.lua`). Apply it to `hecate.net.tls_native` and
       `hecate.doc.native`, and to the tests that load them; `json` may use it too. The report to the `mlua` project and an
       update of it are later (owner).
-- [ ] `tools`, `test`: the macOS sanitizer run works again under `hecate test` (found by the Phase 3 gate, pull request #300, job
+- [x] `tools`, `test`: the macOS sanitizer run works again under `hecate test` (found by the Phase 3 gate, pull request #300, job
       `sanitize (macos-latest, clang)` of `native.yml`: every worker of `hecate test` ends with "Interceptors are not working,
       AddressSanitizer is loaded too late", so the `DYLD_INSERT_LIBRARIES` of `sanitize` does not reach the workers that
       `hecate.test` spawns). Not caused by the gate: the job runs only when native code changes, and the item "the CI runs
       its tests with `hecate test`" (#270) moved the tests into workers. Check on macOS CI: how the environment reaches a
       worker (the parent loads the sanitized modules, the workers do not), then fix in `tools/tasks/sanitize.lua` or in
-      `reactor.spawn`, and keep a test.
+      `reactor.spawn`, and keep a test. Done: ASan strips `DYLD_INSERT_LIBRARIES` from its own environment by default, so `sanitize` sets
+      `strip_env=0` (`tools/lib/sanitize.lua`, unit test); the macOS `sanitize` job is green.
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 

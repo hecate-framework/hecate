@@ -16,8 +16,7 @@
 - Latest `main` CI (4f06566) was still in progress at the check; re-read it.
 
 - macOS sanitizer item (2026-12-10): cause found in the CI log: ASan strips `DYLD_INSERT_LIBRARIES` from its own environment (`strip_env=1`), so
-  the workers spawned by `hecate test` start without the runtime. Fix: `strip_env=0` in `tools/lib/sanitize.lua`, with a unit test. Waiting for the
-  macOS `sanitize` job of this push to confirm; then tick the roadmap item. (`cli_e2e_test` fails 3 locally in the cloud session; not related, check CI.)
+  the workers spawned by `hecate test` start without the runtime. Fix: `strip_env=0` in `tools/lib/sanitize.lua`, with a unit test. Confirmed: the macOS `sanitize` job is green on 88d4ff2; roadmap item ticked. (`cli_e2e_test` fails 3 locally in the cloud session; not related, check CI.)
 
 ## Next steps
 
@@ -31,8 +30,6 @@
 ## Decisions taken (and where they are recorded)
 
 ## Doubts and questions for the owner
-
-- GAP (blocks the tick): `sanitize (macos-latest, clang)` fails on this PR with `hecate test` workers losing DYLD_INSERT_LIBRARIES (since #270); new unticked roadmap item added before the gate. Needs macOS CI to verify a fix.
 
 - Scorecard findings (owner pasted 7 of 23 so far): fixed serde_json/serde locks, claude.yml permissions, SECURITY.md (timelines 7/14/90 days are a proposal: owner to confirm). Owner actions: branch ruleset on main (Tier 1-3), CII badge, SAST on all commits, fuzzing (OSS-Fuzz or ClusterFuzzLite: needs an ADR for a new third-party action).
 - Docker base images pinned by tag, not digest (Scorecard Pinned-Dependencies, 11 findings in docker/*, tools/tests/dockerfile_test.lua fixture, examples with `<version>` placeholders cannot be pinned): proposal to pin by manifest-list digest with Dependabot docker updates; `check-docker` accepts digests already. Needs owner decision, then defer to a roadmap item or OQ.
