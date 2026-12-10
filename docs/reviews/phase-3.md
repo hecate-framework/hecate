@@ -15,7 +15,7 @@ against its specification and the definition of done.
 
 | Roadmap item | Evidence | Status |
 |---|---|---|
-| `openapi` | `packages/openapi/src/hecate/openapi/init.lua` and `internal/`; 4 unit test files; README alpha | seen; to read |
+| `openapi` | `packages/openapi/src/hecate/openapi/init.lua` and `internal/{components,diff,lint,problem_details}.lua`; `lua tools/run.lua test openapi`: 85 tests, 933 assertions, 0 failed; README alpha with its status row; served endpoint `OpenApiOptions` in `kernel/application.lua`, export hook `Application:contract` (`kernel/contract.lua`). Owner answers of OQ-129 found in code: `name` required on a route (`kernel/route.lua`, `controller.lua` refuse a route without one), `content_optional` (`kernel/input.lua`), shared HTTP status table (`core/status.lua`) and `Problem` (`core/problem.lua`), `tags` with `externalDocs` (`openapi/init.lua`). Not checked yet: the controller-level default `tags` (item says later, optional), OpenAPI document validation against the official schema (`validate-openapi` skips without Python `jsonschema`, runs in CI) | read: delivered; two points to confirm in section 2 |
 | `test` | `packages/test/src/hecate/test/` (runner, reporters, client, fixtures, property, coverage, parallel); 27 test files; README alpha | seen; to read |
 | `doc` (projects, audience) | `packages/doc/src` (33 modules), 38 test files; README alpha | seen; to read |
 | `unicode`, `unicode-data` | `packages/unicode/src/hecate/unicode/`, 8 test files; `packages/unicode-data/src`, 2 test files; ADR 0032 | seen; to read |
