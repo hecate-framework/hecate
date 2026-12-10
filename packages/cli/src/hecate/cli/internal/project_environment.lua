@@ -9,7 +9,7 @@ global <const> require, ipairs, pcall, type
 ---@field tree string
 ---@field sha256? fun(data: string): string  default: the digest backend of the CLI (tests inject one)
 ---@field lua_headers? { directory: string, files: table<string, string> }  the headers of the Lua embedded in the executable and where `install` unpacks them (`LUA_INCDIR`); nil when this process is a plain `lua`
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
 
 ---@class hecate.cli.internal.project_environment
 local M = {}

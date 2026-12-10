@@ -10,7 +10,7 @@ local project_environment = require("hecate.cli.internal.project_environment")
 ---@field write fun(path: string, text: string)
 ---@field exists fun(path: string): boolean
 ---@field directory_name fun(): string
----@field run fun(task: fun(): any): any
+---@field run fun(main: fun(): any): any
 
 --- The `init` command.
 ---@class hecate.cli.commands.init: hecate.cli.Command

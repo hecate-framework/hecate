@@ -11,7 +11,7 @@ local DEFAULT_DIRECTORY = "tests"
 
 ---@class hecate.cli.TestDependencies
 ---@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field load_test fun(): hecate.test  loads the test framework, after the module path is set
 ---@field set_module_path fun(project: string, lua: string)  puts the directories of the project on the module path of the process
 ---@field list_directories? fun(path: string): string[]?  the names of the directories in a directory (for `module_path` entries with `*`)

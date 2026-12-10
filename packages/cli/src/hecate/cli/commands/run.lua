@@ -16,7 +16,7 @@ local MANIFEST = "hecate.project.lua"
 ---@field read fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
 ---@field exists fun(path: string): boolean
 ---@field realpath? fun(path: string): string?  the canonical path (symbolic links followed), nil when the path does not exist; without it the check stays textual
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field reactor table  the reactor: `scope`, `select`, `sleep`, `deadline`, `spawn`, `watch_signals`
 ---@field interpreter string
 ---@field interpreter_arguments? string[]

@@ -248,7 +248,7 @@ local function in_reactor(fn)
   return outcome
 end
 
---- Runs a hook (`set_up_case`, ...) in its own reactor; returns nil, or the outcome that failed.
+--- Runs a lifecycle method (`set_up_case`, ...) in its own reactor; returns nil, or the outcome that failed.
 local function run_hook(instance, method, stage)
   local fn = instance[method]
   if fn == nil then return nil end

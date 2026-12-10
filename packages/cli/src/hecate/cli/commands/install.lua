@@ -21,7 +21,7 @@ local command = {
   directories_of = project_environment.directories_of,
 }
 
---- Runs the command with the given file system, LuaRocks and task runner.
+--- Runs the command with the given file system, LuaRocks and the function that runs a computation.
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.InstallDependencies
 ---@return integer exit_code

@@ -97,7 +97,19 @@ First slice, 2026-12-10 (the packages of the phase: `openapi`, `test`, `doc`, `u
 
 ## 5. Open questions
 
-Not started.
+The questions of `docs/open-questions.md` that block Phase 4 or that carry the label `due:phase-3` (read on 2026-12-10, from the file and its 21 open mirror issues). The relay decides none of them: the issue labelled `needs-decision` ([#285](https://github.com/hecate-framework/hecate/issues/285)) asks the owner. Recommendations are proposals.
+
+| Question | Context | Recommendation |
+|---|---|---|
+| OQ-18 ORM pattern (spike, then owner decision) | ADR 0011 (Data Mapper with Unit of Work) is `Proposed`. The roadmap makes the spike the first item of Phase 4 and requires its report to the owner before any `orm` work. | Keep the order of the roadmap: run the spike as the first Phase 4 item, decide on its report. Not a reason to hold the Phase 3 tick. |
+| OQ-45 where hashing and key derivation for database authentication live | Owner direction of 2026-11-14 is recorded (`security` uses `luasodium`, ADR 0030, the drivers must not depend on `security`; the `digest` rock is for the CLI only, ADR 0028). Still open: SCRAM-SHA-256 needs PBKDF2, which libsodium lacks; MD5 and SHA-1 methods (legacy PostgreSQL `md5`, MySQL `mysql_native_password`, MongoDB SCRAM-SHA-1) too. Needed before the `postgresql` item. | Drivers call `luasodium` directly for SHA-256 and HMAC. For PBKDF2, write it in Lua over the HMAC-SHA-256 of `luasodium` (it is a loop of HMACs; no extra rock, no extra ADR; measure at 4096 iterations before accepting). Leave the MD5 and SHA-1 methods unsupported, and say so in the driver READMEs. |
+| OQ-66 `reactor.run_process` buffers the whole output of a child | A Phase 3 consumer exists: `cli` calls `run_process` at 15 places (`runner.lua`, `internal/project_process.lua`, `commands/doctor.lua`, `commands/package.lua`, ...). A child that writes without end exhausts memory. | Decide now: an option `max_output` per stream, with a conservative default of a few MiB, killing the child and raising `IoError`. Small change, test first. |
+| OQ-74 the HTTP client does no address filtering (SSRF) | The README tells the caller to check. The Phase 3 `cli` does not use the HTTP client (no `hecate.http` client call in `packages/cli/src`). | A `connect` option on the client, as the entry recommends, before `0.1.0` final. Defer past the gate, with the owner's acknowledgement. |
+| OQ-71, OQ-72 `http` client and form parser choices taken conservatively | Each was implemented with the most conservative behaviour and documented. | Confirm them as final (a decision, no code), or list the ones to change. |
+| OQ-84 `router` review candidates | None blocking; the French guide page lacks the table "Differences from the standards". | Defer to the first release after `0.1.0`; the table is a `translator-fr` item. |
+| OQ-34 `doc` theme assets and third-party material | Font licence confirmations (SIL OFL files name no Reserved Font Name), the sync procedure for the brand files, `build.copy_directories` for the assets in the rock. | Owner confirms the licences and the brand sync procedure; the rest stays recorded. |
+
+Other open `due:phase-3` entries do not belong to what this phase delivered. The `due:none` entries are known limitations or conservative choices of Phases 1 and 2 (OQ-25 to OQ-47, OQ-65, OQ-67, OQ-110, OQ-161) and stay recorded.
 
 ## 6. Findings and disposition
 
