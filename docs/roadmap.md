@@ -658,6 +658,12 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       (the cause is OQ-162, fixed for `hecate.json` in `internal/backend.lua`). Apply it to `hecate.net.tls_native` and
       `hecate.doc.native`, and to the tests that load them; `json` may use it too. The report to the `mlua` project and an
       update of it are later (owner).
+- [x] `docker`, `ci`: base images pinned by digest (owner go-ahead, 2026-12-10, after the OpenSSF Scorecard findings
+      `Pinned-Dependencies` seen by the Phase 3 gate). The Dockerfiles of `docker/` start from one `base` stage pinned by the
+      digest of its manifest list; the images of `release.yml` are pinned the same way; Dependabot's docker ecosystem updates the
+      Dockerfiles; `docker/README.md` ("Base image pins") says how to refresh the others. `fedora:latest` and
+      `archlinux:base` stay unpinned (rolling by design); the `<version>` placeholders of `examples/bookshelf-shipped` cannot
+      be pinned. Not built locally (no Docker daemon in the cloud session): the first `docker.yml` run after this item is the check.
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 

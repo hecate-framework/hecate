@@ -6,10 +6,12 @@
 # installed by `hecate install` in its own build. The release must exist, so the build fails until it is published.
 # Specification: docs/architecture/versioning-and-distribution.md#docker-images
 
-ARG DEBIAN_TAG=bookworm-slim
+# The base image is pinned by the digest of its multi-architecture manifest list (OpenSSF Scorecard,
+# Pinned-Dependencies): the tag says which release it is, the digest says which bytes. Dependabot proposes the next one.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS base
 
 # Stage 1: the executable of the release, for the architecture of the build.
-FROM debian:${DEBIAN_TAG} AS executable
+FROM base AS executable
 ARG TARGETARCH
 ARG HECATE_VERSION=0.0.0-dev
 ARG HECATE_REVISION=1
@@ -26,7 +28,7 @@ RUN set -eu; \
     sha256sum -c "${asset}.sha256" && tar -xzf "${asset}" && rm "${asset}" "${asset}.sha256"
 
 # Stage 2: the image.
-FROM debian:${DEBIAN_TAG}
+FROM base
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="hecateframework/runtime" \

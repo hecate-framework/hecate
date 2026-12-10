@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- chore(docker): the base images of `docker/` and of `release.yml` are pinned by the digest of their manifest list (OpenSSF Scorecard `Pinned-Dependencies`); the Dockerfiles start from one pinned `base` stage, Dependabot's docker ecosystem updates them, and `docker/README.md` documents the refresh. `fedora:latest` and `archlinux:base` stay rolling.
 - chore(tools): `tools/pinned-hecate-test` pins the build of `hecate.test` of the release `0.1.0rc4-0` (the commit of its tag) instead of a development commit; `test-pinned` runs the tests under it.
 
 ### Fixed
