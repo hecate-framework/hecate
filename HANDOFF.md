@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T20:37:27Z
-- last_update: 2026-12-10T19:07:27Z
+- lock_until: 2026-12-10T20:44:12Z
+- last_update: 2026-12-10T19:14:12Z
 
 ## Done
 
@@ -26,10 +26,10 @@
 ## Next steps
 
 1. Check 1, completeness: rows read so far in `docs/reviews/phase-3.md` (2026-12-10): `openapi`, `test`, `unicode`/`unicode-data`, `doc`, meta-rock, writing style, input-step logging, spikes OQ-13/OQ-17, `reactor.random`, CORS. `cli` and `generate` rows done. Docker, website and release-automation rows added (fourth session). Repository tests, sandbox, follow-ups and native-module helper rows added (fifth session): check 1 rows are complete. Two points to confirm in section 2: validation of the OpenAPI documents against the official schema (`validate-openapi`, needs Python `jsonschema`), `---@meta` generation (OQ-96) and project `llms.txt`.
-2. Check 2 rest (nightly of `main` 2026-12-10 red only from the digest defect fixed here, 273d341; `validate-openapi` needs Python `jsonschema`, not installed in the cloud session, CI runs it): examples (`check-examples` passes), benchmark scenarios, CI of `main` on three platforms, `hecate` CLI end to end.
+2. Check 2 (third session, 2026-12-10 evening, rows in `docs/reviews/phase-3.md` section 2): DONE on Linux: examples (9, all green), benchmarks (`json/codec`, `plaintext`; no earlier `json/codec` baseline, deferred to the Phase 4 benchmarks item), full test run (3867, 4 errored = `digest` rock, github.com blocked here), `validate-openapi` ok, CI of `main` green on three platforms. **OPEN GAP E2 (blocks the tick):** published `0.1.0rc4` has no binary rock of `hecate-http`, so `hecate serve` of a new project fails; needs a release with that rock (`0.1.0rc5`, the owner tags), then repeat `hecate new` / `hecate install` / `hecate serve` on Linux, macOS and Windows. Not done: a clean-machine run on macOS and Windows, and `hecate` CLI sub-commands beyond `new`/`install`/`serve` (`doc build`, `contract`, `generate *`, `package`, `test`) end to end.
 3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
    Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
-4. Check 3, coherence; check 4, safe content (OQ-111, canary test); check 5, open questions (OQ-18, OQ-45).
+4. Check 3, coherence (not started: code vs ADRs and specs, READMEs, glossary, roadmap, open questions, website English and French, `automation.md`, `llms.txt`, `README.md`, `CLAUDE.md`); check 4, safe content (first slice written, section 4 of the report: finish the audit of `cli` error messages that quote untrusted text and the canary through `hecate serve`); check 5, open questions (OQ-18, OQ-45).
 5. Write `docs/reviews/phase-3.md`, triage minors, open or update the `needs-decision` issue, tick the gate only if no gap is open.
 
 ## Decisions taken (and where they are recorded)
