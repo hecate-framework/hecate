@@ -71,6 +71,8 @@ Every ticked item of Phase 3 now has a row. Remaining for section 1: the two poi
 Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave
 3866 tests, 4 errored (`digest` rock download blocked by the network allowlist; CI installs it). Rest to do.
 
+CI of `main` (2026-12-10): the nightly of 4f06566 failed in `coverage` (`cli/tests/unit/digest_test.lua` errored: the `digest` rock is not installed). This is the defect already fixed on this pull request (273d341, `nightly.yml` installs the rock), so `main` stays red until the pull request merges. Check the first nightly after the merge.
+
 ## 3. Coherence, 4. Safe content, 5. Open questions
 
 Not started.
