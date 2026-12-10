@@ -41,6 +41,13 @@ Rows added 2026-12-10 for the first ticked items of the phase (same method: read
 
 Rows for the later ticked items (the `cli` items, Docker images, website, meta-rock, mirrors, publication, download and dependency pages, `generate` commands, release automation, the repository's tests under `hecate.test`, the sandbox for data files, the `cli`/`test` follow-ups of 2026-12-07 and the native-module helper) are still to be added.
 
+Rows added 2026-12-10 (third session) for the `cli` and `generate` items:
+
+| Roadmap item | Evidence | Status |
+|---|---|---|
+| `cli` v1 and its follow-ups (sandbox for data files, stop-the-tree, `serve` tests, macOS target, hardening) | `lua tools/run.lua test cli` (after `build-native json net http doc`): 286 tests, 5340 assertions, 282 passed, 0 failed, 4 errored (`digest` rock download blocked by the cloud allowlist; CI installs it); 20 command modules in `packages/cli/src/hecate/cli/commands/`, 35 unit test files including `serve_test.lua` and `serve_command_test.lua` | tests read: delivered; the macOS target and the Windows stop-the-tree are verified by CI only (row to confirm in check 2) |
+| `generate workflow`, `compose`, `systemd`, `meta` | `commands/generate_{workflow,compose,systemd,meta}.lua`, each with a `generate_*_test.lua` in the run above | tests pass: delivered; generated output not yet read against the specification |
+
 ## 2. It works
 
 Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave
