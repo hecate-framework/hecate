@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- feat(tools): ClusterFuzzLite runs the Rust fuzz targets of `net` on pull requests (`cflite_pr.yml`), every night (`cflite_batch.yml`) and prunes the corpus weekly (`cflite_cron.yml`) ([ADR 0034](docs/adr/0034-clusterfuzzlite-for-continuous-fuzzing.md), Proposed); the OpenSSF Scorecard sees the fuzzing. The C targets of `json` and `http` follow.
 - chore(docker): the base images of `docker/` and of `release.yml` are pinned by the digest of their manifest list (OpenSSF Scorecard `Pinned-Dependencies`); the Dockerfiles start from one pinned `base` stage, Dependabot's docker ecosystem updates them, and `docker/README.md` documents the refresh. `fedora:latest` and `archlinux:base` stay rolling.
 - chore(tools): `tools/pinned-hecate-test` pins the build of `hecate.test` of the release `0.1.0rc4-0` (the commit of its tag) instead of a development commit; `test-pinned` runs the tests under it.
 

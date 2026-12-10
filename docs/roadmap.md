@@ -672,6 +672,13 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       Dockerfiles; `docker/README.md` ("Base image pins") says how to refresh the others. `fedora:latest` and
       `archlinux:base` stay unpinned (rolling by design); the `<version>` placeholders of `examples/bookshelf-shipped` cannot
       be pinned. Not built locally (no Docker daemon in the cloud session): the first `docker.yml` run after this item is the check.
+- [x] `tools`, `ci`: ClusterFuzzLite for the Rust fuzz targets of `net` (owner choice, 2026-12-10, [ADR 0034](adr/0034-clusterfuzzlite-for-continuous-fuzzing.md), Proposed; answers the Scorecard `Fuzzing` finding): `.clusterfuzzlite/`,
+      the workflows `cflite_pr.yml` (pull requests), `cflite_batch.yml` (nightly, 3600 s) and `cflite_cron.yml` (pruning). Not built
+      locally (no Docker daemon in the cloud session): the first `cflite_pr.yml` run on pull request 300 is the check.
+- [ ] `tools`, `ci`: the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`) on ClusterFuzzLite (ADR 0034, first slice
+      covers the Rust targets of `net` only): `.clusterfuzzlite/build.sh` must build them with the C toolchain of
+      `tools/tasks/fuzz.lua` (Lua headers and library, seeds). Also the owner's choice of a storage repository for a persistent
+      corpus (needs a second repository and a token secret). Before the Phase 3 gate is ticked, or deferred by the owner.
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 

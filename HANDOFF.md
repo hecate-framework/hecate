@@ -34,6 +34,8 @@
 
 ## Doubts and questions for the owner
 
+- ClusterFuzzLite (owner choice 2026-12-10, ADR 0034 Proposed, promotion to Accepted is the owner's): added to THIS pull request, Rust targets of `net` only; C targets of `json`/`http` are a new unticked roadmap item before the gate. Unverified (no Docker daemon in the cloud session): the first `cflite_pr.yml` run on this PR must build `.clusterfuzzlite/Dockerfile` (bootstrap of Lua, `LUA_LIB`, nightly cargo-fuzz) and pass; fix there if not. Storage repository (persistent corpus) is the owner's choice.
+
 - Scorecard findings (owner pasted 7 of 23 so far): fixed serde_json/serde locks, claude.yml permissions, SECURITY.md (timelines 7/14/90 days are a proposal: owner to confirm). Owner actions: branch ruleset on main (Tier 1-3), CII badge, SAST on all commits, fuzzing (OSS-Fuzz or ClusterFuzzLite: needs an ADR for a new third-party action).
 - Docker base images pinned by tag, not digest (Scorecard Pinned-Dependencies, 11 findings in docker/*, tools/tests/dockerfile_test.lua fixture, examples with `<version>` placeholders cannot be pinned): proposal to pin by manifest-list digest with Dependabot docker updates; `check-docker` accepts digests already. Needs owner decision, then defer to a roadmap item or OQ.
 
