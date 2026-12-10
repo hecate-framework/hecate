@@ -1,5 +1,5 @@
 # ClusterFuzzLite batch fuzzing (ADR 0034): the long run, every night, on the whole project. The corpus of a run is kept as a
-# workflow artifact and found again by the next one (a storage repository, which needs a token secret, is the owner's choice,
+# workflow artifact and found again by the next one (the owner chose no storage repository on 2026-12-10,
 # see the ADR). `nightly.yml` keeps its own bounded run of every target, C ones included.
 name: ClusterFuzzLite batch fuzzing
 

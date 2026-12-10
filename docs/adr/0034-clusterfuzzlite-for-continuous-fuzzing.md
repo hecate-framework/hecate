@@ -1,8 +1,8 @@
 # 0034 — ClusterFuzzLite runs the fuzz targets in CI and in a nightly batch
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
-- **Deciders:** project owner (choice made in chat on 2026-12-10, on pull request #300, after a comparison with OSS-Fuzz; promotion to Accepted is the owner's)
+- **Deciders:** project owner (choice made in chat on 2026-12-10, on pull request #300, after a comparison with OSS-Fuzz; accepted by the owner in chat on 2026-12-10)
 - **Packages:** net (first targets), tools and CI; later json and http
 - **Related:** [ADR 0021](0021-rust-native-modules.md), the Phase 3 gate (OpenSSF Scorecard finding `Fuzzing`), `packages/net/native/fuzz/README.md`
 
@@ -42,7 +42,7 @@ target, C included, and are the reference until the C targets are on ClusterFuzz
 
 The workflows have read-only permissions (`contents: read`), no SARIF upload and no storage repository. Crashes fail the job
 and are kept as artifacts; the corpus travels as a workflow artifact. A storage repository (persistent corpus and
-coverage reports) needs a second repository and a token secret: that is a separate owner decision.
+coverage reports) needs a second repository and a token secret: the owner decided on 2026-12-10 to do without it; the corpus travels as a workflow artifact.
 
 ## Consequences
 
@@ -51,7 +51,7 @@ coverage reports) needs a second repository and a token secret: that is a separa
 - Harder: one more third-party action, and the builder and runner images are pulled from `gcr.io/oss-fuzz-base` by the
   action by tag (`:v1`), outside our pinning. CI minutes: about 5 minutes per pull request that touches native code and
   one hour per night.
-- To do (roadmap, Phase 3 gate follow-up): the C targets on ClusterFuzzLite; the owner's choice of a storage repository.
+- To do (roadmap, Phase 3 gate follow-up): the C targets on ClusterFuzzLite. No storage repository (owner, 2026-12-10).
 - OSS-Fuzz stays possible later, with the same targets and the same `build.sh`.
 
 ## Verification
