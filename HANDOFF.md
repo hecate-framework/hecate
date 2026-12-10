@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T17:20:00Z
-- last_update: 2026-12-10T15:50:00Z
+- lock_until: 2026-12-10T20:10:44Z
+- last_update: 2026-12-10T18:40:44Z
 
 ## Done
 
