@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T05:10:49Z
-- last_update: 2026-12-10T03:40:49Z
+- lock_until: 2026-12-10T05:13:46Z
+- last_update: 2026-12-10T03:43:46Z
 
 ## Done
 
@@ -20,7 +20,7 @@
 
 ## Next steps
 
-1. Check 1, completeness: list every ticked item of Phase 3 and collect evidence (code, tests, docs, changelog).
+1. Check 1, completeness (started 2026-12-10): no TODO/FIXME in `packages/*/src`; all Phase 3 package READMEs carry a status; one stale header comment fixed in `openapi/init.lua`. Still to do: read each of the 39 ticked items against its evidence and write the table of `docs/reviews/phase-3.md`; `packages/hecate/README.md` has no `| Status |` row in the same form (check).
 2. Check 2 rest: examples (`check-examples` passes), benchmark scenarios, CI of `main` on three platforms, `hecate` CLI end to end.
 3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
    Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
