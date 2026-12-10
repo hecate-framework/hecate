@@ -23,8 +23,11 @@ name: release
 # Platforms: the three that `ci.yml` builds, and aarch64 on Linux (the archive, `.deb`, `.rpm` and the static musl `.apk`, on an
 # arm runner; the Arch package is x86_64 only) and on Windows (the asset names already carry the architecture).
 #
-# Images are pinned by tag, not by digest; `fedora:latest` and `archlinux:base` are the only tags those distributions
-# have for their current release (rolling). Digest pins kept up to date by Dependabot's docker ecosystem are a follow-up.
+# Images are pinned by the digest of their manifest list (OpenSSF Scorecard, Pinned-Dependencies; the `pin` of a matrix entry,
+# so that the name of a job stays the tag); `fedora:latest` and `archlinux:base` are the only tags those distributions
+# have for their current release (rolling) and stay unpinned on purpose: that job tests the current release.
+# Dependabot's docker ecosystem updates the Dockerfiles of `docker/`, not a digest written in this workflow: refreshing
+# these is a step of the release preparation (docker/README.md, "Base image pins").
 
 on:
   push:
@@ -269,7 +272,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-            almalinux:8 sh tools/ci/release-linux-build.sh glibc
+            almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 sh tools/ci/release-linux-build.sh glibc
 
       - name: Attest build provenance
         if: github.event_name == 'push'
@@ -317,7 +320,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-            almalinux:8 sh tools/ci/release-linux-build.sh glibc
+            almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 sh tools/ci/release-linux-build.sh glibc
 
       - name: Attest build provenance
         if: github.event_name == 'push'
@@ -365,7 +368,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-            alpine:3.20 sh tools/ci/release-linux-build.sh musl
+            alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc sh tools/ci/release-linux-build.sh musl
 
       - name: Upload the package and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -404,7 +407,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-            alpine:3.20 sh tools/ci/release-linux-build.sh musl
+            alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc sh tools/ci/release-linux-build.sh musl
 
       - name: Upload the package and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -557,16 +560,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { image: "debian:12", format: deb }
-          - { image: "ubuntu:22.04", format: deb }
-          - { image: "almalinux:9", format: rpm }
+          - { image: "debian:12", pin: "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75", format: deb }
+          - { image: "ubuntu:22.04", pin: "sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb", format: deb }
+          - { image: "almalinux:9", pin: "sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047", format: rpm }
           # Rolling tags: these distributions publish the current release under `latest` and `base` only.
           - { image: "fedora:latest", format: rpm }
           - { image: "archlinux:base", format: archlinux }
-          - { image: "alpine:3.20", format: apk }
-          - { image: "debian:12", format: deb, runner: ubuntu-24.04-arm }
-          - { image: "almalinux:9", format: rpm, runner: ubuntu-24.04-arm }
-          - { image: "alpine:3.20", format: apk, runner: ubuntu-24.04-arm }
+          - { image: "alpine:3.20", pin: "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc", format: apk }
+          - { image: "debian:12", pin: "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75", format: deb, runner: ubuntu-24.04-arm }
+          - { image: "almalinux:9", pin: "sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047", format: rpm, runner: ubuntu-24.04-arm }
+          - { image: "alpine:3.20", pin: "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc", format: apk, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -585,7 +588,7 @@ jobs:
       - name: Install and run in ${{ matrix.image }}
         env:
           HECATE_VERSION: ${{ needs.plan.outputs.core }}
-          IMAGE: ${{ matrix.image }}
+          IMAGE: ${{ matrix.image }}${{ matrix.pin && format('@{0}', matrix.pin) || '' }}
           FORMAT: ${{ matrix.format }}
         run: |
           ls -l packages
@@ -710,7 +713,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-            alpine:3.20 sh tools/ci/release-linux-build.sh natives-musl
+            alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc sh tools/ci/release-linux-build.sh natives-musl
 
       - name: Upload the native modules
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -760,7 +763,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/work" --workdir /work \
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION --env REQUIRE_MUSL=1 \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-            almalinux:8 sh tools/ci/release-linux-build.sh rocks-glibc
+            almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 sh tools/ci/release-linux-build.sh rocks-glibc
 
       - name: Upload the binary rocks
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -22,3 +22,13 @@ updates:
     groups:
       rust-crates:
         patterns: ["*"]
+  # Base images of the Docker images (digest pins, docker/README.md "Base image pins").
+  - package-ecosystem: docker
+    directories:
+      - "/docker/build"
+      - "/docker/runtime"
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
