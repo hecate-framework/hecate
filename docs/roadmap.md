@@ -679,6 +679,29 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [ ] `tools`, `ci`: the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`) on ClusterFuzzLite (ADR 0034, first slice
       covers the Rust targets of `net` only): `.clusterfuzzlite/build.sh` must build them with the C toolchain of
       `tools/tasks/fuzz.lua` (Lua headers and library, seeds). The owner chose no storage repository (2026-12-10: the corpus travels as a workflow artifact). Before the Phase 3 gate is ticked, or deferred by the owner.
+- [ ] `docs`: terminology pass of the website (Phase 3 gate, terminology review, rows T7-T17 of [phase-3.md](reviews/phase-3.md)): "settings" and
+      "options" instead of "configuration" in the English guide (122 occurrences in 33 files) and "réglage" in the French pages, `RunSettings`
+      and `ErrorExpectation` in `test`, and the glossary decisions the review asks for (is "settings" allowed for a test run; entries for
+      manifest, template and project script). English and French together, `check-translations` stamps.
+- [ ] `cli`, `test`, `doc`, `openapi`: API consistency of the Phase 3 commands (Phase 3 gate, API review, rows A4-A21): one meaning for `--output`
+      (file or directory), `reporter` against `reporters`, the default of `jobs` in `run_parallel` against `hecate test`, which of `parse_arguments`
+      and `settings.parse` scripts use, `--audience` validated in the CLI, `sites` in the `--json` result of `doc build`, error levels and
+      constructor shapes, `@async` on `fun` fields, the `SelectOptions` name, help placeholders and defaults, `--min-coverage` without
+      `--coverage`, `--workers` validated. Reproduce A20 and A21 first (suspected). The API is not frozen: a rename is allowed now.
+- [ ] `tools`, `ci`: supply chain of the release (Phase 3 gate, security review, rows S2, S3, S10, S11, S13, S16): `rustup-init` pinned and checked,
+      the binary rocks attested in `release.yml` and verified in `publish.yml` before `luarocks upload`, the API key out of the argument list,
+      the signing secrets in the step that needs them, the checksum of the release archive in the Docker build not read from the archive's own origin,
+      `curl --proto '=https'` in `bootstrap.sh`.
+- [ ] `cli`: install and package hardening (Phase 3 gate, security review, rows S4, S5, S7, S8, S9, S12, S17): `rocks_servers` must be `https://`
+      (with an explicit exception for `file://` and localhost), `install --frozen` verifies the locked sources before it builds (or says that it
+      verifies afterwards), `..` and absolute paths refused in a `rock_manifest`, `hecate package` removes `RELEASE` when tar fails, does not write
+      through a symlink and applies the secret denylist to every packed directory, `%` refused in a project path on Windows; reproduce S8
+      (exponential `contract diff` on a chain of `$ref`) and memoise if it is real.
+- [ ] `test`, `cli`, `doc`, `openapi`, `unicode`: test gaps of the Phase 3 packages (Phase 3 gate, test review, rows Q2-Q17): the real
+      `project_environment` (absolute LuaRocks arguments, one real process), `doctor`, `completion`, `digest` backends, the `doc` and `contract`
+      commands, `html.escape` (property test) and `safe_write` (refuses a symlinked directory and `..`), property tests for the `openapi` diff
+      laws and for `unicode` normalisation (`nfc(nfd(x)) == nfc(x)`, random code points), the drift guard of the compose example failing under
+      `CI` when the file is missing, at least one example in each `examples_test`, the virtual clock in `serve_command_test`.
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 
