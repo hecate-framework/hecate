@@ -29,8 +29,17 @@ against its specification and the definition of done.
 
 Markers: no `TODO`/`FIXME` in `packages/*/src` (2026-12-10).
 
-Rows for the remaining ticked items (writing style, `kernel` input-step log, CORS filter, `reactor.random`, spikes
-OQ-13 and OQ-17, sandbox for data files, and the `cli`/`test` follow-ups of 2026-12-07) are still to be added.
+Rows added 2026-12-10 for the first ticked items of the phase (same method: read the item, find the evidence, run its tests):
+
+| Roadmap item | Evidence | Status |
+|---|---|---|
+| Writing style (first item of the phase) | "Writing style" section in `docs/architecture/documentation.md:175`, referenced by the writing rules (line 173); the owner approved the pilot pages before the next item (roadmap order) | read: delivered; whether the website applies it everywhere is the coherence check (section 3) |
+| `kernel`: log the answers of the input step | `kernel/input.lua` logs the `422`, `400` and `415` through a `logger` option (method, path without query, status, reason, violation codes, never values; line 144 and 171-173); documented at `map-domain-errors-to-problem-details.md:485` and `log-structured-records.md:323`; `lua tools/run.lua test kernel`: 454 tests, 0 failed. The item names the sections "The 422 of the inputs" and "Where the guard logs", which the page no longer has under those titles (it was restructured into numbered sections) | read: delivered; stale section names in the roadmap text only (deferred: historical wording, nothing to fix in the page) |
+| Spikes OQ-13 and OQ-17 | `docs/spikes/OQ-13-standalone-executable.md` (OQ-13 resolved by the owner on 2026-11-14) and `docs/spikes/OQ-17-split-tool.md`; the mirrors and `cli` items that followed are ticked | read: delivered |
+| `reactor.random(n)` | `reactor.random = system.random` (`reactor/init.lua:96`) over `uv_random`; used by `http/multipart.lua:404` for the boundaries; no `math.random` in `packages/http/src` | read: delivered; tested in `reactor/tests/unit/system_test.lua` |
+| `kernel`, `config`: CORS filter by keys (OQ-136) | `kernel/cors.lua`; the `cors` key in `config/declaration.lua:79`; `kernel/tests/unit/cors_test.lua` | read: delivered |
+
+Rows for the later ticked items (the `cli` items, Docker images, website, meta-rock, mirrors, publication, download and dependency pages, `generate` commands, release automation, the repository's tests under `hecate.test`, the sandbox for data files, the `cli`/`test` follow-ups of 2026-12-07 and the native-module helper) are still to be added.
 
 ## 2. It works
 
