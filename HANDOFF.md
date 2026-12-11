@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-11T07:30:00Z
-- last_update: 2026-12-11T06:00:00Z
+- lock_until: 2026-12-11T11:30:00Z
+- last_update: 2026-12-11T09:55:00Z
 
 ## Done
 
@@ -27,6 +27,8 @@
 - 2026-12-11 (sixth session): coherence rows C3, C4 (`automation.md` against `--list`; `cli-e2e` and `gen-meta` status cells fixed); typecheck ok.
 
 ## Next steps
+
+00. (2026-12-11, eighth session) Working the roadmap item "`doc`, `tools`: the rock `hecate-doc` ships its theme assets" inside this pull request. Finding: LuaRocks `build.install.lua = { ["hecate.doc.theme.assets.theme"] = "src/.../theme.css" }` installs a non-Lua file under the module tree with its extension kept (tested with luarocks 3.13), so `assets_directory()` finds it unchanged; only `mermaid/mermaid.min.js` has two dots (rename to `mermaid.js`). Needs: source rockspec generation (`gen-rockspecs`, `check-rockspecs`), `pack-rock` staging (copies `.lua` only), test that packs, installs in a scratch tree and builds a site.
 
 0. Check 3 (coherence) started 2026-12-11: root `README.md` and `CLAUDE.md` status statements fixed; continue with the rows listed in `docs/reviews/phase-3.md` section 3 (ADRs and specs against code, `llms.txt`, French pages; `automation.md` done, C3/C4).
 
