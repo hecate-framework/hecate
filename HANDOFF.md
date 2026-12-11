@@ -2,11 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-11T11:30:00Z
-- last_update: 2026-12-11T09:55:00Z
+- lock_until: 2026-12-11T12:30:00Z
+- last_update: 2026-12-11T10:20:00Z
 
 ## Done
 
+- 2026-12-11 (eighth session): roadmap item "hecate-doc ships its theme assets" done (a213e5a, 1c97da4, 2d417ff, 74bf065; `install.lua` keys with `_` for dots, no rename of mermaid.min.js; tools 569 and doc 523 tests, typecheck, check-rockspecs ok). Not verified: `pack-rock` against real LuaRocks (needs Rust build; CI). Known drift: `gen-rockspecs` rewrites openapi, reactor, test rockspecs (README summaries/module order); committing it makes `check-rockspecs` fail on hecate-reactor (README summary 276 chars, limit 255): fix the README first (next run).
 - 2026-12-10 (second session): five check-1 steps pushed (509320f, 371f6e9, 7a661ee, 79f2579, 52fab44); each ran the package tests (openapi 85, test 289, unicode 51, doc 523, kernel 454: all green).
 - Claimed the gate after the merge of #294 (the last open Phase 3 item, publication of the rocks, is ticked).
 
@@ -27,8 +28,6 @@
 - 2026-12-11 (sixth session): coherence rows C3, C4 (`automation.md` against `--list`; `cli-e2e` and `gen-meta` status cells fixed); typecheck ok.
 
 ## Next steps
-
-00. (2026-12-11, eighth session) Working the roadmap item "`doc`, `tools`: the rock `hecate-doc` ships its theme assets" inside this pull request. Finding: LuaRocks `build.install.lua = { ["hecate.doc.theme.assets.theme"] = "src/.../theme.css" }` installs a non-Lua file under the module tree with its extension kept (tested with luarocks 3.13), so `assets_directory()` finds it unchanged; only `mermaid/mermaid.min.js` has two dots (rename to `mermaid.js`). Needs: source rockspec generation (`gen-rockspecs`, `check-rockspecs`), `pack-rock` staging (copies `.lua` only), test that packs, installs in a scratch tree and builds a site.
 
 0. Check 3 (coherence) started 2026-12-11: root `README.md` and `CLAUDE.md` status statements fixed; continue with the rows listed in `docs/reviews/phase-3.md` section 3 (ADRs and specs against code, `llms.txt`, French pages; `automation.md` done, C3/C4).
 
