@@ -34,6 +34,112 @@ function M.modules_block(files)
   return "{\n" .. table.concat(lines, "\n") .. "\n  }"
 end
 
+--- Whether a path under `src/` is a file the rock installs next to the Lua modules without compiling it (a style sheet,
+--- a font, a script for the browser, a licence text): any file of `src/` that is not Lua source and not hidden.
+---@param path string  path relative to the package, `/` separated
+---@return boolean
+function M.is_data_file(path)
+  if not path:match("^src/.+") or path:match("%.lua$") then return false end
+  return path:match("([^/]+)$"):sub(1, 1) ~= "."
+end
+
+--- Key of a data file in `build.install.lua`. LuaRocks installs the file under the directory the dots of the key
+--- name, with the file name of the source (extension kept), and ignores the last component of the key; the key of
+--- `src/hecate/doc/theme/assets/theme.css` is `hecate.doc.theme.assets.theme`, and the dots of a file name become `_`
+--- (`mermaid.min.js` is `mermaid_min_js`) so that the last component has none.
+---@param path string  path relative to the package, `/` separated
+---@return string?
+function M.data_key(path)
+  if not M.is_data_file(path) then return nil end
+  local directory, leaf = path:match("^src/(.-)/?([^/]+)$")
+  directory = directory:gsub("/", ".")
+  leaf = leaf:gsub("%.", "_")
+  return directory == "" and leaf or (directory .. "." .. leaf)
+end
+
+--- The `install.lua` table of a builtin build: every data file of `src/` (`is_data_file`), sorted by key, or nil.
+---@param files string[]  paths relative to the package
+---@return string?
+function M.data_block(files)
+  local entries = {}
+  for _, file in ipairs(files) do
+    local key = M.data_key(file)
+    if key then entries[#entries + 1] = { key = key, file = file } end
+  end
+  if #entries == 0 then return nil end
+  table.sort(entries, function(a, b) return a.key < b.key end)
+  local lines = {}
+  for _, e in ipairs(entries) do lines[#lines + 1] = ('      ["%s"] = "%s",'):format(e.key, e.file) end
+  return "{\n" .. table.concat(lines, "\n") .. "\n    }"
+end
+
+--- Problems of the `install.lua` of a rockspec compared with the data files of `src/`.
+---@param rock string
+---@param text string
+---@param files string[]
+---@return string[]
+function M.data_problems(rock, text, files)
+  local problems = {}
+  local build = M.build_block(text)
+  local install = build and build:match("install%s*=%s*(%b{})")
+  local block = install and install:match("lua%s*=%s*(%b{})") or "{}"
+  local declared = {}
+  for key, file in block:gmatch('%["([^"]+)"%]%s*=%s*"([^"]+)"') do declared[key] = file end
+  local expected, owner = {}, {}
+  for _, file in ipairs(files) do
+    local key = M.data_key(file)
+    if key then
+      if owner[key] then
+        problems[#problems + 1] = ("%s: %s and %s have the same install key %s"):format(rock, owner[key], file, key)
+      end
+      owner[key] = file
+      expected[key] = file
+    end
+  end
+  for key, file in pairs(expected) do
+    if declared[key] == nil then
+      problems[#problems + 1] = ("%s: %s is missing from build.install.lua (run gen-rockspecs)"):format(rock, file)
+    elseif declared[key] ~= file then
+      problems[#problems + 1] = ("%s: install key %s is %s, expected %s"):format(rock, key, declared[key], file)
+    end
+  end
+  for key in pairs(declared) do
+    if expected[key] == nil then
+      problems[#problems + 1] = ("%s: build.install.lua lists %s, which has no file under src/"):format(rock, key)
+    end
+  end
+  table.sort(problems)
+  return problems
+end
+
+--- The build text with the `lua` table of its `install` table set to `block` (nil: removed).
+---@param build string  a `{ ... }` build table
+---@param block string?  a `{ ... }` table
+---@return string
+local function set_install_lua(build, block)
+  local install = build:match("install%s*=%s*(%b{})")
+  local function escape(s) return (s:gsub("%p", "%%%0")) end
+  if install then
+    local old = install:match("lua%s*=%s*(%b{})")
+    local updated
+    if old and block then
+      local a, b = install:find("lua%s*=%s*" .. escape(old))
+      updated = install:sub(1, a - 1) .. "lua = " .. block .. install:sub(b + 1)
+    elseif old then
+      local a, b = install:find("%s*lua%s*=%s*" .. escape(old) .. ",?")
+      updated = install:sub(1, a - 1) .. install:sub(b + 1)
+    elseif block then
+      updated = install:gsub("^{", function() return "{\n    lua = " .. block .. "," end, 1)
+    else
+      return build
+    end
+    local a, b = build:find("install%s*=%s*" .. escape(install))
+    return build:sub(1, a - 1) .. "install = " .. updated .. build:sub(b + 1)
+  end
+  if not block then return build end
+  return (build:gsub("}$", function() return "  install = {\n    lua = " .. block .. ",\n  },\n}" end, 1))
+end
+
 --- Problems of the `modules` of a rockspec compared with the files of `src/`.
 ---@param rock string
 ---@param text string
@@ -84,6 +190,9 @@ function M.keep_build(generated, existing)
     local a, b = kept:find("modules%s*=%s*" .. old:gsub("%p", "%%%0"))
     merged = kept:sub(1, a - 1) .. "modules = " .. modules .. kept:sub(b + 1)
   end
+  -- `install.lua` lists the data files of `src/`: generated too, while the rest of `install` is hand-made.
+  local data = default:match("install%s*=%s*(%b{})")
+  merged = set_install_lua(merged, data and data:match("lua%s*=%s*(%b{})"))
   if merged == default then return generated end
   local first, last = generated:find("\nbuild = " .. default:gsub("%p", "%%%0"))
   if not first then return generated end
@@ -255,21 +364,34 @@ end
 
 --- The rockspec of a binary rock (ADR 0021, OQ-41): the source rockspec plus `build.install.lib` for the native
 --- modules built on this platform, and `copy_directories` for the directory holding the licence page of the Rust
---- crates (`native/LICENSES-rust.md`). Nil when the rockspec has no `build` table or already installs files by hand.
+--- crates (`native/LICENSES-rust.md`). Nil when the rockspec has no `build` table or already installs native modules or directories by hand
+--- (`install.lua`, the data files of `src/`, stays).
 ---@param text string
 ---@param libs table<string, string>  module name -> built file, relative to the rock's source directory
 ---@param licences string  directory (relative to the source directory) that holds the licence page
 ---@return string?
 function M.binary_text(text, libs, licences)
   local build = M.build_block(text)
-  if not build or build:find("install%s*=") or build:find("copy_directories%s*=") then return nil end
+  if not build or build:find("copy_directories%s*=") then return nil end
+  local install = build:match("install%s*=%s*(%b{})")
+  if build:find("install%s*=") and (not install or install:find("lib%s*=")) then return nil end
   local names = {}
   for name in pairs(libs) do names[#names + 1] = name end
   table.sort(names)
   local entries = {}
   for _, name in ipairs(names) do entries[#entries + 1] = ('["%s"] = "%s"'):format(name, libs[name]) end
-  local extra = ('  install = { lib = { %s } },\n  copy_directories = { "%s" },\n'):format(table.concat(entries, ", "), licences)
-  local patched = build:gsub("}$", function() return extra .. "}" end)
+  local lib = ("lib = { %s }"):format(table.concat(entries, ", "))
+  local extra = ('  copy_directories = { "%s" },\n'):format(licences)
+  local patched
+  if install then
+    -- The data files of the package (`install.lua`) stay; the built modules join them in the same table.
+    local merged = install:gsub("^{", function() return "{\n    " .. lib .. "," end, 1)
+    local a, b = build:find("install%s*=%s*" .. install:gsub("%p", "%%%0"))
+    patched = build:sub(1, a - 1) .. "install = " .. merged .. build:sub(b + 1)
+    patched = patched:gsub("}$", function() return extra .. "}" end)
+  else
+    patched = build:gsub("}$", function() return "  install = { " .. lib .. " },\n" .. extra .. "}" end)
+  end
   local start, stop = text:find(build, 1, true)
   return text:sub(1, start - 1) .. patched .. text:sub(stop + 1)
 end
