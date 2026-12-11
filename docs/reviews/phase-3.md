@@ -94,7 +94,7 @@ Second slice, 2026-12-11 (`automation.md` against `lua tools/run.lua --list`, bo
 
 | Row | Finding | Disposition |
 |---|---|---|
-| C3 | every task of `--list` is documented in `automation.md` (compound rows such as `mirrors ensure`, `release prepare|verify` included); two documented names are not tasks: `cli-e2e` (delivered as `cli_e2e_test` in the CI matrix) and `gen-meta` (delivered as `hecate generate meta`), both still marked `P3` | fixed in this pull request (status cells say what was delivered) |
+| C3 | every task of `--list` is documented in `automation.md` (compound rows such as `mirrors ensure`, `release prepare` and `release verify` included); two documented names are not tasks: `cli-e2e` (delivered as `cli_e2e_test` in the CI matrix) and `gen-meta` (delivered as `hecate generate meta`), both still marked `P3` | fixed in this pull request (status cells say what was delivered) |
 | C4 | the cli roadmap item (OQ-121) asked for `gen-meta` "as a `tools/` task and through the CLI"; only the CLI command exists, and the repository has no application contract for a task to read | conservative reading kept: CLI only; to confirm with the owner when the gate's questions are put (not blocking) |
 
 Still to read: ADRs and specifications against the code, package READMEs, `llms.txt`, the French pages.
