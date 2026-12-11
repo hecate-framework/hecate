@@ -109,6 +109,27 @@ function T:test_a_missing_or_foreign_musl_build_is_refused()
   self:assert_true(foreign.problems[1]:find("ELF", 1, true) ~= nil, foreign.problems[1])
 end
 
+function T:test_the_data_files_of_src_are_staged_and_installed_with_the_built_modules()
+  -- Theme assets of `doc`: LuaRocks installs `build.install.lua` files at the place of the modules (the stage copied
+  -- the Lua sources only, so the rock of 0.1.0rc4 held no asset).
+  local spec_with_data = ROCKSPEC:gsub("\n}\n$", '\n  install = {\n    lua = {\n      ["hecate.net.assets.theme_css"] = "src/hecate/net/assets/theme.css",\n    },\n  },\n}\n')
+  write(self.root .. "/packages/net/hecate-net-scm-1.rockspec", spec_with_data)
+  write(self.root .. "/packages/net/src/hecate/net/assets/theme.css", "body { color: black }\n")
+  write(self.root .. "/packages/net/src/hecate/net/assets/fonts/a.woff2", "\0\1binary\255")
+  write(self.root .. "/packages/net/src/hecate/net/assets/.hidden", "no")
+  local report = task.run({ root = self.root, args = { "net", "--no-build" }, run = self.run })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local stage = self.root .. "/.hecate/release/rock/net"
+  self:assert_equal("body { color: black }\n", read(stage .. "/src/hecate/net/assets/theme.css"))
+  self:assert_equal("\0\1binary\255", read(stage .. "/src/hecate/net/assets/fonts/a.woff2"), "bytes are copied unchanged")
+  self:assert_nil(read(stage .. "/src/hecate/net/assets/.hidden"), "hidden files are not staged")
+  local spec = read(stage .. "/hecate-net-1.2.3-1.rockspec") or ""
+  self:assert_true(spec:find('["hecate.net.assets.theme_css"] = "src/hecate/net/assets/theme.css"', 1, true) ~= nil, spec)
+  self:assert_true(spec:find('["hecate.net.tls_native"] = "native/tls_native.', 1, true) ~= nil, spec)
+  local parsed = assert(load(spec .. "\nreturn build", "rockspec", "t", setmetatable({}, { __index = _G })))()
+  self:assert_equal("src/hecate/net/assets/theme.css", parsed.install.lua["hecate.net.assets.theme_css"])
+end
+
 function T:test_a_version_that_differs_from_the_version_file_is_refused()
   local report = task.run({ root = self.root, args = { "net", "--no-build", "--version=9.9.9-1" }, run = self.run })
   self:assert_false(report.ok)

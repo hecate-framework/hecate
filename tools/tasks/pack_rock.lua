@@ -1,6 +1,6 @@
 -- pack-rock <package> [--version=<X.Y.Z[pre]-R>] [--out=<dir>] [--no-build]: the binary rock of a package that
 -- has native modules (ADR 0021, OQ-41), for the platform this runs on. It builds the modules (`build-native`),
--- stages the sources, the built files and the licence page of the Rust crates (`native/LICENSES-rust.md`) under
+-- stages the sources (Lua and the data files of `src/`, the theme assets of `doc`), the built files and the licence page of the Rust crates (`native/LICENSES-rust.md`) under
 -- `.hecate/release/rock/<package>`, writes the rockspec of the release (`lib/rockspec.binary_text`: `install.lib` and
 -- `copy_directories`), and runs `luarocks make --pack-binary-rock` there. The `.rock` file lands in `--out`
 -- (default `.hecate/release/rocks`) and is named by LuaRocks (`hecate-net-<version>.<platform>.rock`).
@@ -98,9 +98,10 @@ function M.run(ctx)
   local stage = ("%s/.hecate/release/rock/%s"):format(ctx.root, name)
   util.remove_tree(stage)
   util.mkdir(stage)
-  for _, f in ipairs(util.walk(package_dir .. "/src", ".lua")) do
+  -- The Lua sources and the data files `build.install.lua` lists (theme assets): LuaRocks installs from the stage.
+  for _, f in ipairs(util.walk(package_dir .. "/src", "")) do
     local relative = f:gsub("\\", "/"):sub(#package_dir + 2)
-    if not copy(package_dir .. "/" .. relative, stage .. "/" .. relative) then
+    if (relative:match("%.lua$") or rockspec.is_data_file(relative)) and not copy(package_dir .. "/" .. relative, stage .. "/" .. relative) then
       return { ok = false, problems = { "cannot copy " .. relative } }
     end
   end
