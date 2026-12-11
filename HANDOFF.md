@@ -2,8 +2,8 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-10T22:00:47Z
-- last_update: 2026-12-10T20:30:47Z
+- lock_until: 2026-12-11T02:11:29Z
+- last_update: 2026-12-11T00:41:29Z
 
 ## Done
 
@@ -24,6 +24,8 @@
 - 2026-12-10 (fifth session): check-1 rows complete (repository tests, sandbox, native helper).
 
 ## Next steps
+
+0. Check 3 (coherence) started 2026-12-11: root `README.md` and `CLAUDE.md` status statements fixed; continue with the rows listed in `docs/reviews/phase-3.md` section 3 (ADRs and specs against code, package READMEs, `llms.txt`, `automation.md`, French pages).
 
 1. Check 1, completeness: DONE (all ticked items have a row in `docs/reviews/phase-3.md` section 1).
 2. Check 2 (third session, 2026-12-10 evening, rows in `docs/reviews/phase-3.md` section 2): DONE on Linux: examples (9, all green), benchmarks (`json/codec`, `plaintext`; no earlier `json/codec` baseline, deferred to the Phase 4 benchmarks item), full test run (3867, 4 errored = `digest` rock, github.com blocked here), `validate-openapi` ok, CI of `main` green on three platforms. **OPEN GAP E2 (blocks the tick):** published `0.1.0rc4` has no binary rock of `hecate-http`, so `hecate serve` of a new project fails; needs a release with that rock (`0.1.0rc5`, the owner tags), then repeat `hecate new` / `hecate install` / `hecate serve` on Linux, macOS and Windows. Not done: a clean-machine run on macOS and Windows, and `hecate` CLI sub-commands beyond `new`/`install`/`serve` (`doc build`, `contract`, `generate *`, `package`, `test`) end to end.

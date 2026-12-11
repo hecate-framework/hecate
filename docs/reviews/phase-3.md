@@ -83,7 +83,14 @@ Session of 2026-12-10 (evening), Linux, at the head of the pull request:
 
 ## 3. Coherence
 
-Not started.
+First slice, 2026-12-11 (root documents against the state of the repository):
+
+| Row | Finding | Disposition |
+|---|---|---|
+| C1 | `README.md` status note said OpenAPI, the test framework and the CLI were "not written yet" (they are delivered in Phase 3, see the catalogue `packages/README.md`) | fixed in this pull request |
+| C2 | `CLAUDE.md` said "Phases 0 to 2 of the roadmap, the Phase 2 gate in progress" and listed only part of the packages written | fixed in this pull request |
+
+Still to read: ADRs and specifications against the code, package READMEs, `llms.txt`, `automation.md`, the French pages.
 
 ## 4. Safe content (OQ-111)
 
