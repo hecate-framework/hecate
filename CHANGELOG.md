@@ -20,6 +20,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(doc): the rock `hecate-doc` installs its theme assets (style sheet, fonts, scripts, brand files, Mermaid), so `theme.assets_directory()` points to a directory with `theme.css` and `hecate doc build` of a project that installed the rock writes a site with its styles; `gen-rockspecs` lists the non-Lua files of `src/` in `build.install.lua`, `check-rockspecs` fails when one is missing, `pack-rock` stages them in the binary rock, and `tools/tests/doc_rock_test.lua` installs the rock in a scratch tree and builds a site from it (found by the Phase 3 gate, OQ-34).
 - fix(ci): `publish.yml` no longer hides a failed publication of the binary rocks (`continue-on-error` removed: no binary rock of `0.1.0rc5` was published), leaves out the rocks of Windows on ARM64, whose file names equal those of x64 although their DLLs are Aarch64 (OQ-167), and fails on two rocks of the same name.
 - feat(tools): `release publish-rocks` says which rock it uploads (n of N) and `split` which package it splits, on the standard error.
 - fix(http): the default `connect_timeout` of the client is 30 s, as other clients have it (owner decision on OQ-71).

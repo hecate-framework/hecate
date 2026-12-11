@@ -702,7 +702,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       commands, `html.escape` (property test) and `safe_write` (refuses a symlinked directory and `..`), property tests for the `openapi` diff
       laws and for `unicode` normalisation (`nfc(nfd(x)) == nfc(x)`, random code points), the drift guard of the compose example failing under
       `CI` when the file is missing, at least one example in each `examples_test`, the virtual clock in `serve_command_test`.
-- [ ] `doc`, `tools`: the rock `hecate-doc` ships its theme assets (found by the Phase 3 gate while gathering the facts of OQ-34): the packed rock of
+- [x] `doc`, `tools`: the rock `hecate-doc` ships its theme assets (found by the Phase 3 gate while gathering the facts of OQ-34): the packed rock of
       `0.1.0rc4` holds no file under `theme/assets`, so `theme.assets_directory()` points to a directory without `theme.css`, and
       `hecate doc build` of a project that installed the rock writes a site without styles, fonts, search script or diagrams (the CLI no longer embeds
       `hecate.doc`, and its bundle walks `.lua` files only). `gen-rockspecs` cannot express non-Lua files yet. Choose how the assets travel (installed
