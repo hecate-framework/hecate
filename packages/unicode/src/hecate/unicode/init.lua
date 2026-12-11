@@ -18,7 +18,7 @@ local ArgumentError = core.ArgumentError
 ---@field InvalidUtf8Error hecate.unicode.InvalidUtf8Error
 ---@field DataFormatError hecate.unicode.DataFormatError
 local unicode = {
-  version = "0.1.0rc4",
+  version = "0.1.0rc5",
   unicode_version = data.unicode_version,
   UnicodeError = errors.UnicodeError,
   InvalidUtf8Error = errors.InvalidUtf8Error,
