@@ -103,7 +103,14 @@ Third slice, 2026-12-11 (status line of the 32 package READMEs against the ticke
 |---|---|---|
 | C5 | the 32 `Status` cells agree with the roadmap: delivered packages say alpha, implemented or in progress; the 14 undelivered ones say specified or planned | no change needed |
 
-Still to read: ADRs and specifications against the code, `llms.txt`, the French pages.
+Fourth slice, 2026-12-11 (`llms.txt` and the rockspecs against the repository):
+
+| Row | Finding | Disposition |
+|---|---|---|
+| C6 | the hand-written "Website pages" section of `llms.txt` linked 34 pages under `website/en/`, a layout that no longer exists (the sites are `website/user/` and `website/maintainer/`); every link was dead and `check-links` did not see it because the file is outside its scope | fixed in this pull request (links point to `website/user/en/guide/...`; the two maintainer pages to `website/maintainer/en/...`); a check of `llms.txt` links is a candidate for `check-links` (deferred, noted in HANDOFF) |
+| C7 | `gen-rockspecs` drifted from the README summaries (openapi, reactor, test), and the reactor tagline (276 characters) exceeded the 255 limit of `check-rockspecs` | fixed: reactor tagline shortened, rockspecs regenerated, `check-rockspecs` ok |
+
+Still to read: ADRs and specifications against the code, the French pages.
 
 ## 4. Safe content (OQ-111)
 

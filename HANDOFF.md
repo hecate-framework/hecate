@@ -7,6 +7,8 @@
 
 ## Done
 
+- 2026-12-11 (ninth session): coherence rows C6 (`llms.txt` dead website links fixed), C7 (reactor README tagline, rockspecs regenerated; the drift noted by the eighth session is closed); typecheck, check-links, check-rockspecs ok. Idea, not done: make `check-links` cover `llms.txt` (why C6 was missed).
+
 - 2026-12-11 (eighth session): roadmap item "hecate-doc ships its theme assets" done (a213e5a, 1c97da4, 2d417ff, 74bf065; `install.lua` keys with `_` for dots, no rename of mermaid.min.js; tools 569 and doc 523 tests, typecheck, check-rockspecs ok). Not verified: `pack-rock` against real LuaRocks (needs Rust build; CI). Known drift: `gen-rockspecs` rewrites openapi, reactor, test rockspecs (README summaries/module order); committing it makes `check-rockspecs` fail on hecate-reactor (README summary 276 chars, limit 255): fix the README first (next run).
 - 2026-12-10 (second session): five check-1 steps pushed (509320f, 371f6e9, 7a661ee, 79f2579, 52fab44); each ran the package tests (openapi 85, test 289, unicode 51, doc 523, kernel 454: all green).
 - Claimed the gate after the merge of #294 (the last open Phase 3 item, publication of the rocks, is ticked).
@@ -29,7 +31,7 @@
 
 ## Next steps
 
-0. Check 3 (coherence) started 2026-12-11: root `README.md` and `CLAUDE.md` status statements fixed; continue with the rows listed in `docs/reviews/phase-3.md` section 3 (ADRs and specs against code, `llms.txt`, French pages; `automation.md` done, C3/C4).
+0. Check 3 (coherence) started 2026-12-11: root `README.md` and `CLAUDE.md` status statements fixed; continue (C1-C7 done) with the rows listed in `docs/reviews/phase-3.md` section 3 (ADRs and specs against code, `llms.txt`, French pages; `automation.md` done, C3/C4).
 
 1. Check 1, completeness: DONE (all ticked items have a row in `docs/reviews/phase-3.md` section 1).
 2. Check 2 (third session, 2026-12-10 evening, rows in `docs/reviews/phase-3.md` section 2): DONE on Linux: examples (9, all green), benchmarks (`json/codec`, `plaintext`; no earlier `json/codec` baseline, deferred to the Phase 4 benchmarks item), full test run (3867, 4 errored = `digest` rock, github.com blocked here), `validate-openapi` ok, CI of `main` green on three platforms. **OPEN GAP E2 (blocks the tick):** published `0.1.0rc4` has no binary rock of `hecate-http`, so `hecate serve` of a new project fails; needs a release with that rock (`0.1.0rc5`, the owner tags), then repeat `hecate new` / `hecate install` / `hecate serve` on Linux, macOS and Windows. Not done: a clean-machine run on macOS and Windows, and `hecate` CLI sub-commands beyond `new`/`install`/`serve` (`doc build`, `contract`, `generate *`, `package`, `test`) end to end.

@@ -7,7 +7,7 @@ source = {
 }
 
 description = {
-  summary = "The reactor over libuv (luv): coroutine scheduler, futures, structured concurrency, synchronisation primitives, timers, signals, processes, file system, network transport (TCP, UDP, pipes, DNS), ambient context, `offload`.",
+  summary = "The reactor over libuv (luv): coroutine scheduler, futures, structured concurrency, synchronisation primitives, timers, signals, processes, file system, network transport, ambient context, `offload` to the libuv thread pool.",
   homepage = "https://github.com/hecate-framework/hecate",
   license = "MIT",
 }
