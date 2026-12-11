@@ -11,7 +11,7 @@ local project_environment = require("hecate.cli.internal.project_environment")
 ---@class hecate.cli.NewDependencies
 ---@field write fun(path: string, text: string)
 ---@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field run fun(main: fun(): any): any
 
 --- Names that Windows reserves for devices, with or without an extension: a directory so named cannot be created there,
 --- so they are refused on every platform (a project is meant to move between them).

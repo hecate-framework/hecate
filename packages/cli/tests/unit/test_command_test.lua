@@ -116,6 +116,17 @@ function T:test_minimum_coverage_flags_are_parsed_and_a_bad_one_is_refused()
   self:assert_true(err:find("--min-coverage", 1, true) ~= nil, err)
 end
 
+-- Phase 3 gate (API review): `--json` is `--reporter json`; combined with `--reporter` it used to replace the list
+-- silently, reporters that write to files included.
+function T:test_json_and_reporter_together_are_refused_instead_of_one_replacing_the_other()
+  local code, err = run({ "test", "--json", "--reporter=junit:out.xml" })
+  self:assert_equal(2, code)
+  self:assert_true(err:find("--json", 1, true) ~= nil and err:find("--reporter", 1, true) ~= nil, err)
+  local ok_code, _, seen = run({ "test", "--json" })
+  self:assert_equal(0, ok_code)
+  self:assert_equal("json", table.concat(seen.settings.reporters, ","))
+end
+
 function T:test_module_path_entries_with_a_star_stand_for_each_directory()
   local manifest = "return { name = 'app', test = { module_path = { 'packages/*/src', 'tools' }, native_path = { '.hecate/rocks/lib/lua/5.5' } } }"
   local _, _, seen = run({ "test" }, { manifest = manifest, directories = { ["packages"] = { "b", "a", "c" }, ["packages/a/src"] = {}, ["packages/b/src"] = {} } })

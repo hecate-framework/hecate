@@ -15,7 +15,7 @@ local DEFAULT_OUTPUT = "docker-compose.yml"
 ---@field fs { read: fun(path: string): string? }
 ---@field write fun(path: string, text: string)
 ---@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field run fun(main: fun(): any): any
 
 --- The `generate compose` command.
 ---@class hecate.cli.commands.generate_compose: hecate.cli.Command

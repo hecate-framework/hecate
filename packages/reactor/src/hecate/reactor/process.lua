@@ -135,6 +135,12 @@ local M = {}
 --- On cancellation the call waits, uncancellably, for the killed child to be reaped (bounded by the
 --- kill) before it raises, so no process handle outlives it.
 ---
+--- The whole standard output and standard error of the child are kept in memory until it ends, and
+--- there is no limit (OQ-66, decided by the owner on 2026-12-10: no limit, documented): a child that
+--- writes without end, or a very large amount, exhausts the memory of this process. Use the call for
+--- a program whose output is small. For one that can write a lot, have it write to a file (an
+--- argument of the program) and read the file in pieces.
+---
 --- Raises `hecate.core.ArgumentError` if `program` is not a non-empty string, `args` is not a sequence
 --- of strings, either contains a NUL byte, or `options` has an unknown key or an invalid `env` or `cwd`, and
 --- `hecate.reactor.IoError` if the program cannot be started.

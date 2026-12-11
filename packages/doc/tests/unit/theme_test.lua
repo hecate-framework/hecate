@@ -319,6 +319,17 @@ end
 -- Owner report 2026-11-18: `overflow: hidden` on <body> made it a scroll container, so the sticky header left
 -- the viewport when a menu locked the page. Only the root element may be locked. Checked in Chromium with
 -- Playwright (scroll 300px, open the menu: the header stays at top 0); Firefox could not be run.
+-- CodeQL js/xss-through-dom (OpenSSF/CWE-79): the URLs read from the page (`#doc-config`, the search index) reach a script or a
+-- link only through a check that refuses `javascript:` and `data:` URLs and, for a script, any other origin.
+function T:test_a_url_read_from_the_page_is_checked_before_it_becomes_a_script_or_a_link()
+  local js = read(theme_dir .. "/theme.js")
+  self:assert_nil(js:find("script%.src%s*=%s*config%.index"), "the index script is not set from the page directly")
+  self:assert_nil(js:find("link%.href%s*=%s*%(config%.root"), "a result link is not set from the page directly")
+  self:assert_not_nil(js:find("sameOrigin(config.index)", 1, true), "the index script must come from the origin of the page")
+  self:assert_not_nil(js:find("webUrl((config.root", 1, true), "a result link goes through webUrl")
+  self:assert_not_nil(js:find("(https?|file):", 1, true), "only http, https and file URLs are accepted")
+end
+
 function T:test_locking_the_page_never_makes_the_body_a_scroll_container()
   self:assert_true(CSS_CODE:find("html%.scroll%-locked {%s*overflow: hidden;%s*}") ~= nil)
   self:assert_true(CSS_CODE:find("scroll%-locked body") == nil, "the body must not be locked")

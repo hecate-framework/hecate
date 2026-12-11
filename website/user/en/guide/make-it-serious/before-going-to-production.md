@@ -312,6 +312,12 @@ The items below apply to that hook.
 - [ ] **Lower the nesting depth if your documents are shallow.** `limits.max_depth` (default 1000, the ceiling;
   `HECATE_LIMITS__MAX_DEPTH`) bounds the nesting accepted by `hecate.json` and `hecate.schema` together. A lower value
   makes a hostile, deeply nested document cheaper to refuse.
+- [ ] **List the browser origins that may call the API, and no others.** CORS is off until you enable it
+  (`cors.enabled`, `HECATE_CORS__ENABLED`) and allows no origin by default. Enable it only when a browser application
+  served from another origin calls the API. List its origins exactly as the browser writes them
+  (`https://app.example.com`), and only the methods and header fields it needs. Never `*` for an API that uses
+  credentials: boot refuses it. See
+  [Use the shipped CORS filter](../handle-real-traffic/filters.md#use-the-shipped-cors-filter).
 - [ ] **With TLS, bound the handshakes.** `max_handshakes`, `handshake_timeout` and `max_handshake_bytes` limit what a
   silent or slow client can hold before its first request. See the TLS section of
   [the limits page](../ship-it/http-limits-timeouts-and-tls.md).

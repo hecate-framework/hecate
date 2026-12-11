@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: 664a083758b18f22
+source_hash: 0f95bc2b5fc8b401
 ---
 
 # Exécuter une application avec Docker Compose
@@ -283,7 +283,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    # SIGTERM drains the requests in flight (ADR 0023): leave more time than the grace timeout of the application.
+    # SIGTERM drains the requests in flight (ADR 0023): leave more time than the grace period of the application.
     stop_grace_period: 30s
 ```
 

@@ -139,6 +139,84 @@ function T:test_a_binary_rock_refuses_a_rockspec_that_already_installs()
   self:assert_nil(rockspec.binary_text(custom, { a = "b.so" }, "licences"))
 end
 
+local DATA_FILES = {
+  "src/hecate/x/init.lua",
+  "src/hecate/x/assets/theme.css",
+  "src/hecate/x/assets/fonts/a-latin-400-normal.woff2",
+  "src/hecate/x/assets/mermaid/mermaid.min.js",
+  "src/hecate/x/assets/mermaid/LICENSE",
+  "src/hecate/x/assets/.DS_Store",
+}
+
+function T:test_the_data_files_of_src_get_a_key_that_keeps_their_directory_and_no_dot_in_the_last_component()
+  self:assert_equal("hecate.x.assets.theme_css", rockspec.data_key("src/hecate/x/assets/theme.css"))
+  self:assert_equal("hecate.x.assets.mermaid.mermaid_min_js", rockspec.data_key("src/hecate/x/assets/mermaid/mermaid.min.js"))
+  self:assert_equal("hecate.x.assets.mermaid.LICENSE", rockspec.data_key("src/hecate/x/assets/mermaid/LICENSE"))
+  self:assert_nil(rockspec.data_key("src/hecate/x/init.lua"), "Lua sources are modules")
+  self:assert_nil(rockspec.data_key("src/hecate/x/.DS_Store"), "hidden files are not shipped")
+  self:assert_nil(rockspec.data_key("native/x.so"), "only src/")
+end
+
+function T:test_the_install_block_lists_every_data_file_sorted()
+  local block = rockspec.data_block(DATA_FILES) or ""
+  self:assert_true(block:find('["hecate.x.assets.theme_css"] = "src/hecate/x/assets/theme.css"', 1, true) ~= nil, block)
+  self:assert_true(block:find('["hecate.x.assets.mermaid.mermaid_min_js"] = "src/hecate/x/assets/mermaid/mermaid.min.js"', 1, true) ~= nil)
+  self:assert_nil(block:find("DS_Store", 1, true))
+  self:assert_nil(rockspec.data_block({ "src/hecate/x/init.lua" }), "a package without data files has no install block")
+end
+
+local function with_install(block)
+  return 'package = "x"\n\nbuild = {\n  type = "builtin",\n  modules = {},\n  install = {\n    lua = ' .. block .. ',\n  },\n}\n'
+end
+
+function T:test_a_rockspec_that_lacks_a_data_file_is_reported()
+  local good = with_install(rockspec.data_block(DATA_FILES))
+  self:assert_equal(0, #rockspec.data_problems("hecate-x", good, DATA_FILES))
+  local problems = rockspec.data_problems("hecate-x", 'package = "x"\n\nbuild = {\n  type = "builtin",\n  modules = {},\n}\n', DATA_FILES)
+  self:assert_equal(4, #problems)
+  self:assert_true(problems[1]:find("is missing from build.install.lua", 1, true) ~= nil, problems[1])
+  local stale = with_install('{ ["hecate.x.gone"] = "src/hecate/x/gone.css" }')
+  local more = rockspec.data_problems("hecate-x", stale, {})
+  self:assert_equal(1, #more)
+  self:assert_true(more[1]:find("has no file under src/", 1, true) ~= nil, more[1])
+  local moved = with_install('{ ["hecate.x.assets.theme_css"] = "src/hecate/x/other.css" }')
+  self:assert_true(rockspec.data_problems("hecate-x", moved, { "src/hecate/x/assets/theme.css" })[1]:find("expected", 1, true) ~= nil)
+end
+
+function T:test_two_files_with_the_same_key_are_reported()
+  local problems = rockspec.data_problems("hecate-x", with_install("{}"), { "src/hecate/x/a.b", "src/hecate/x/a_b" })
+  local found = false
+  for _, p in ipairs(problems) do if p:find("same install key", 1, true) then found = true end end
+  self:assert_true(found, table.concat(problems, "\n"))
+end
+
+function T:test_regeneration_refreshes_the_install_lua_and_keeps_the_hand_made_install_entries()
+  local data = rockspec.data_block(DATA_FILES)
+  local generated = 'package = "hecate-x"\n\n' .. with_install(data)
+  self:assert_equal(generated, rockspec.keep_build(generated, generated))
+  -- an old rockspec without install.lua
+  local old = 'package = "old"\n\nbuild = {\n  type = "builtin",\n  modules = {},\n  install = { lib = { ["hecate.x.native"] = "native.so" } },\n}\n'
+  local merged = rockspec.keep_build(generated, old)
+  self:assert_true(merged:find("theme_css", 1, true) ~= nil, merged)
+  self:assert_true(merged:find('["hecate.x.native"] = "native.so"', 1, true) ~= nil, "the hand-made lib stays")
+  -- a stale install.lua is replaced
+  local stale = 'package = "old"\n\n' .. with_install('{ ["hecate.x.gone"] = "src/hecate/x/gone.css" }')
+  self:assert_equal(generated, rockspec.keep_build(generated, stale))
+end
+
+function T:test_a_binary_rock_keeps_the_data_files_and_adds_the_built_modules()
+  local source = 'package = "hecate-x"\n\n' .. with_install('{ ["hecate.x.assets.theme_css"] = "src/hecate/x/assets/theme.css" }')
+  local text = rockspec.binary_text(source, { ["hecate.x.native"] = "native/hecate_x.so" }, "licences")
+  self:assert_not_nil(text)
+  local build = rockspec.build_block(text or "") or ""
+  self:assert_true(build:find('["hecate.x.assets.theme_css"] = "src/hecate/x/assets/theme.css"', 1, true) ~= nil, build)
+  self:assert_true(build:find('lib = { ["hecate.x.native"] = "native/hecate_x.so" }', 1, true) ~= nil, build)
+  self:assert_true(build:find('copy_directories = { "licences" }', 1, true) ~= nil, build)
+  local parsed = assert(load("return " .. build))()
+  self:assert_equal("src/hecate/x/assets/theme.css", parsed.install.lua["hecate.x.assets.theme_css"])
+  self:assert_equal("native/hecate_x.so", parsed.install.lib["hecate.x.native"])
+end
+
 function T:test_the_licence_page_of_a_native_module_is_required()
   self:assert_equal(0, #rockspec.licence_page_problems("net", true, true))
   self:assert_equal(1, #rockspec.licence_page_problems("net", true, false))

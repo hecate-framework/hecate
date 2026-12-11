@@ -44,6 +44,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.MIRROR_APP_CLIENT_ID != '' && secrets.MIRROR_APP_PRIVATE_KEY != '' }}
+      # The token of the mirrors App is minted only for the code of `main` or of a release tag. A manual run (`workflow_dispatch`)
+      # of another branch would run that branch's own `tools/` with the token: it is rehearsed only (Phase 3 gate, security review).
+      TRUSTED_REF: ${{ github.ref == 'refs/heads/main' || github.ref_type == 'tag' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -67,11 +70,13 @@ jobs:
       # The packages to split: every package on a tag and on a manual run, the affected ones on a push to `main`.
       - name: Packages to split
         id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           set -eo pipefail
           packages=""
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            base="${{ github.event.before }}"
+            base="$BEFORE"
             git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
             # The task ends with a status line `affected: ok`: a package name never contains a colon.
             packages=$(lua tools/run.lua affected --base "$base" | { grep -v ':' || true; } | tr '\n' ' ' | sed 's/ *$//')
@@ -83,18 +88,20 @@ jobs:
 
       # Without --push nothing leaves the runner: the split is only computed, which proves that it works.
       - name: Split (rehearsal)
-        if: github.event_name == 'pull_request' || env.HAS_TOKEN != 'true'
+        if: github.event_name == 'pull_request' || env.HAS_TOKEN != 'true' || env.TRUSTED_REF != 'true'
+        env:
+          PACKAGES: ${{ steps.plan.outputs.packages }}
         run: |
           set -eo pipefail
           args=(--engine=subtree)
-          for p in ${{ steps.plan.outputs.packages }}; do args+=(--package "$p"); done
+          for p in $PACKAGES; do args+=(--package "$p"); done
           lua tools/run.lua split "${args[@]}"
 
       # The installation token of the App lasts one hour and is revoked when the job ends. `client-id` is the Client ID of
       # the App (`Iv...`, on its settings page), not its numeric App ID.
       - name: Mint the token of the mirrors App
         id: app
-        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
+        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true' && env.TRUSTED_REF == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
@@ -105,12 +112,13 @@ jobs:
 
       # The token is given to git for github.com only and is masked in the logs; it never appears in a URL or an argument.
       - name: Split and push
-        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true'
+        if: github.event_name != 'pull_request' && env.HAS_TOKEN == 'true' && env.TRUSTED_REF == 'true'
         env:
           MIRRORS_TOKEN: ${{ steps.app.outputs.token }}
+          PACKAGES: ${{ steps.plan.outputs.packages }}
         run: |
           set -eo pipefail
-          if [ "${{ github.event_name }}" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ -z "${{ steps.plan.outputs.packages }}" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ -z "$PACKAGES" ]; then
             echo "no package is affected: nothing to push"
             exit 0
           fi
@@ -119,5 +127,5 @@ jobs:
           git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
           args=(--engine=subtree --push)
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then args+=(--ref "$GITHUB_REF_NAME"); fi
-          for p in ${{ steps.plan.outputs.packages }}; do args+=(--package "$p"); done
+          for p in $PACKAGES; do args+=(--package "$p"); done
           lua tools/run.lua split "${args[@]}"

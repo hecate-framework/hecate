@@ -1,6 +1,6 @@
 -- gen-rockspecs: writes packages/<name>/hecate-<name>-scm-1.rockspec and tests/.gitkeep
 -- from the package README (summary line and "Depends on" row). Idempotent; a `build` table that was edited by hand
--- (native modules) is kept.
+-- (native modules) is kept; the data files of `src/` are listed in `build.install.lua`.
 local util = require("lib.util")
 local rockspec = require("lib.rockspec")
 local package_kind = require("lib.package_kind")
@@ -39,6 +39,11 @@ return {
           local prefix = pkgs .. "/" .. name .. "/"
           for _, f in ipairs(util.walk(prefix .. "src", ".lua")) do files[#files + 1] = (f:gsub("\\", "/"):sub(#prefix + 1)) end
           local modules = rockspec.modules_block(files)
+          -- The files of `src/` that are not Lua (theme assets of `doc`) are installed too (`build.install.lua`).
+          local everything = {}
+          for _, f in ipairs(util.walk(prefix .. "src", "")) do everything[#everything + 1] = (f:gsub("\\", "/"):sub(#prefix + 1)) end
+          local data = rockspec.data_block(everything)
+          local install = data and ("  install = {\n    lua = %s,\n  },\n"):format(data) or ""
           local rock = name == "hecate" and "hecate" or "hecate-" .. name
           local spec = ([[
 rockspec_format = "3.0"
@@ -62,8 +67,8 @@ dependencies = {
 build = {
   type = "builtin",
   modules = %s,
-}
-]]):format(rock, rock, (summary:gsub('"', '\\"')), rockspec.license(name), table.concat(deps, ",\n  "), modules)
+%s}
+]]):format(rock, rock, (summary:gsub('"', '\\"')), rockspec.license(name), table.concat(deps, ",\n  "), modules, install)
           local path = pkgs .. "/" .. name .. "/" .. rock .. "-scm-1.rockspec"
           local existing = util.exists(path) and read(path) or nil
           write(path, rockspec.keep_build(spec, existing))

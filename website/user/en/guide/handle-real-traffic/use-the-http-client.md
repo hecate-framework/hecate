@@ -368,7 +368,7 @@ A redirect that fails raises a `ProtocolError`, and its `context.reason` says wh
 
 A [timeout](../../reference/glossary.md#concurrency), a relative duration in seconds, bounds one part of the exchange.
 
-- `connect_timeout`, 10 s: the connect and the TLS handshake.
+- `connect_timeout`, 30 s: the connect and the TLS handshake.
 - `head_timeout`, 30 s: from the end of the request to the end of the response head.
 - `content_timeout`, 60 s: the wait between two reads of content.
 - `write_timeout`, 60 s: one write to the server.

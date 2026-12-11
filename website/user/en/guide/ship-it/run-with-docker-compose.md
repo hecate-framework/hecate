@@ -273,7 +273,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    # SIGTERM drains the requests in flight (ADR 0023): leave more time than the grace timeout of the application.
+    # SIGTERM drains the requests in flight (ADR 0023): leave more time than the grace period of the application.
     stop_grace_period: 30s
 ```
 

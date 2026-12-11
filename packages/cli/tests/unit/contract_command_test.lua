@@ -212,6 +212,14 @@ local function run_diff(args, dependencies)
   return code, table.concat(out, "\n"), table.concat(err, "\n")
 end
 
+-- Phase 3 gate (API review): `--file` names the contract inside a git ref; with two files it was ignored without a word.
+function T:test_file_is_refused_when_two_files_are_compared()
+  local files = { ["old.json"] = "old", ["new.json"] = "new" }
+  local code, _, err = run("diff", { "contract", "diff", "old.json", "new.json", "--file=x.json" }, dependencies(files))
+  self:assert_equal(2, code)
+  self:assert_true((err or ""):find("--file", 1, true) ~= nil, tostring(err))
+end
+
 function T:test_diff_with_a_ref_compares_the_committed_contract_with_the_application_now()
   local calls, dependencies = ref_setup({ code = 0, stdout = "before", stderr = "" }, "after")
   local code, out, err = run_diff({ "contract", "diff", "origin/main" }, dependencies)

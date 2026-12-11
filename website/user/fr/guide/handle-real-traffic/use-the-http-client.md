@@ -1,7 +1,7 @@
 ---
 description: Enrichir un livre de la bibliothèque avec les données d’un autre service grâce à hecate.http.Client - appeler une API JSON, réutiliser des connexions en pool, suivre ou refuser les redirections, borner chaque appel par un délai, et transformer chaque façon dont l’autre service peut échouer en une raison sur laquelle votre code peut agir.
 order: 7
-source_hash: 0ab0fec29694d461
+source_hash: 6e1d4fe9185c19b9
 ---
 
 # Utiliser le client HTTP

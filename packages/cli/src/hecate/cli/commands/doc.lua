@@ -13,7 +13,7 @@ local MANIFEST = "hecate.project.lua"
 
 ---@class hecate.cli.DocDependencies
 ---@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field ask fun(question: string): boolean  asks a yes/no question; false when nothing answers
 ---@field generate fun(options: table, module: string): { files: integer, bytes: integer, problems: string[], sites: { audience: string, files: integer, bytes: integer, directory: string }[] }  builds the site (inside the reactor); the real one runs `hecate.doc` in the interpreter of the project
 

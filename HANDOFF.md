@@ -1,0 +1,64 @@
+# Handoff
+
+- roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
+- status: in-progress
+- lock_until: 2026-12-11T14:15:00Z
+- last_update: 2026-12-11T12:45:00Z
+
+## Done
+
+- 2026-12-11 (ninth session): coherence rows C6 (`llms.txt` dead website links fixed), C7 (reactor README tagline, rockspecs regenerated; the drift noted by the eighth session is closed); typecheck, check-links, check-rockspecs ok. Idea, not done: make `check-links` cover `llms.txt` (why C6 was missed).
+
+- 2026-12-11 (eighth session): roadmap item "hecate-doc ships its theme assets" done (a213e5a, 1c97da4, 2d417ff, 74bf065; `install.lua` keys with `_` for dots, no rename of mermaid.min.js; tools 569 and doc 523 tests, typecheck, check-rockspecs ok). Not verified: `pack-rock` against real LuaRocks (needs Rust build; CI). Known drift: `gen-rockspecs` rewrites openapi, reactor, test rockspecs (README summaries/module order); committing it makes `check-rockspecs` fail on hecate-reactor (README summary 276 chars, limit 255): fix the README first (next run).
+- 2026-12-10 (second session): five check-1 steps pushed (509320f, 371f6e9, 7a661ee, 79f2579, 52fab44); each ran the package tests (openapi 85, test 289, unicode 51, doc 523, kernel 454: all green).
+- Claimed the gate after the merge of #294 (the last open Phase 3 item, publication of the rocks, is ticked).
+
+- Check 2 (partial, 2026-12-09, Linux): 22 static and gen gates pass (`check-links` only flagged the HANDOFF anchor, fixed); `typecheck` ok;
+  native builds net, json, doc, http ok; `lua tools/run.lua test`: 3866 tests, 3862 passed, 4 errored (all `digest` rock: github.com
+  archive download blocked by the cloud allowlist, domain needed: `github.com` for `luarocks install digest`; CI installs it).
+- Defect found and fixed: nightly `coverage` job lacked the `digest` rock (failed 2026-12-09, 4 errored) (commit `fix(ci)`).
+- Latest `main` CI (4f06566) was still in progress at the check; re-read it.
+
+- macOS sanitizer item (2026-12-10): cause found in the CI log: ASan strips `DYLD_INSERT_LIBRARIES` from its own environment (`strip_env=1`), so
+  the workers spawned by `hecate test` start without the runtime. Fix: `strip_env=0` in `tools/lib/sanitize.lua`, with a unit test. Confirmed: the macOS `sanitize` job is green on 88d4ff2; roadmap item ticked. (`cli_e2e_test` fails 3 locally in the cloud session; not related, check CI.)
+
+- 2026-12-10 (third session): cli and generate rows added (cli tests: 282 passed, 4 digest errors). Fresh container needs `eval "$(luarocks path)"` and `lua tools/run.lua build-native json net http doc` before `test`.
+
+- 2026-12-10 (fifth session): check-1 rows complete (repository tests, sandbox, native helper).
+
+- 2026-12-11 (seventh session): coherence row C5 (package README statuses ok). Release `0.1.0rc5` tag pushed; `release.yml` queued: when its draft is published by the owner, redo gap E2.
+- 2026-12-11 (sixth session): coherence rows C3, C4 (`automation.md` against `--list`; `cli-e2e` and `gen-meta` status cells fixed); typecheck ok.
+
+## Next steps
+
+0. Check 3 (coherence) started 2026-12-11: root `README.md` and `CLAUDE.md` status statements fixed; continue (C1-C7 done) with the rows listed in `docs/reviews/phase-3.md` section 3 (ADRs and specs against code, `llms.txt`, French pages; `automation.md` done, C3/C4).
+
+1. Check 1, completeness: DONE (all ticked items have a row in `docs/reviews/phase-3.md` section 1).
+2. Check 2 (third session, 2026-12-10 evening, rows in `docs/reviews/phase-3.md` section 2): DONE on Linux: examples (9, all green), benchmarks (`json/codec`, `plaintext`; no earlier `json/codec` baseline, deferred to the Phase 4 benchmarks item), full test run (3867, 4 errored = `digest` rock, github.com blocked here), `validate-openapi` ok, CI of `main` green on three platforms. **OPEN GAP E2 (blocks the tick):** published `0.1.0rc4` has no binary rock of `hecate-http`, so `hecate serve` of a new project fails; needs a release with that rock (`0.1.0rc5`, the owner tags), then repeat `hecate new` / `hecate install` / `hecate serve` on Linux, macOS and Windows. Not done: a clean-machine run on macOS and Windows, and `hecate` CLI sub-commands beyond `new`/`install`/`serve` (`doc build`, `contract`, `generate *`, `package`, `test`) end to end.
+3. Owner asked (2026-12-09) to address the GitHub "Security" and "Quality" items in this gate: the session cannot read code scanning,
+   Dependabot or secret scanning alerts (403); ask the owner to paste them, then triage each (fix or defer).
+4. Check 3, coherence (not started: ADRs and specs against the code, READMEs, glossary, roadmap, `llms.txt`, `README.md`, `CLAUDE.md`, `automation.md`, French pages; the terminology review already covered vocabulary); check 4: first slice done, finish the audit of `cli` error messages that quote untrusted text and a canary through `hecate serve`; check 5: section 5 of the report is written (OQ-18, OQ-45, OQ-66, OQ-74, OQ-71/72, OQ-84, OQ-34) with recommendations: the `needs-decision` issue is #302 (written 2026-12-10); wait for the owner. Reviewer wave (terminology, API, security, tests) done 2026-12-10, dispositions in the report section 6; five unticked roadmap items added before the gate (terminology pass, API consistency, supply chain of the release, install and package hardening, test gaps): the gate stays unticked until each is done or the owner defers it. Known: `build (macos-latest)` of the release dry-run was never given a runner (twice, infrastructure); owner tags `0.1.0rc5` and then the exit criterion is run on three platforms.
+5. Write `docs/reviews/phase-3.md`, triage minors, open or update the `needs-decision` issue, tick the gate only if no gap is open.
+
+## Decisions taken (and where they are recorded)
+
+- Plan revised 2026-12-10 after the owner questioned the estimate (4-6 runs was too light; realistic 8-12). One run per check, evidence written row by row into `docs/reviews/phase-3.md` as work proceeds (create the file in the first run, so an interruption loses nothing): (1) check 1, the ticked items of Phase 3 with command/result/file; (2) check 2 on a clean checkout, CI of `main` on three platforms, benchmarks, CLI end to end; (3) reviewer agents (`/review-package`) over the Phase 3 packages, two or three packages per run; (4) check 3 coherence, English and French; (5) check 4 safe content with the canary test; (6) check 5, triage of every minor with its disposition, `needs-decision` issue for OQ-18 and OQ-45; (7) final clean pass on three platforms, then tick. Do not tick before every row has a disposition.
+- Digest pinning of Docker base images: part of THIS pull request (owner go-ahead 2026-12-10, and owner correction: not a separate pull request; #301 closed). Check on the first CI run that the images build (no Docker daemon in the cloud session) and that Dependabot reads `Dockerfile.alpine`/`Dockerfile.debian`.
+
+## Doubts and questions for the owner
+
+- ClusterFuzzLite: DONE and verified by CI (ADR 0034 Accepted by the owner 2026-12-10, no storage repository: the corpus is a workflow artifact). Open: the C fuzz targets of `json` and `http` (unticked roadmap item before the gate). Owner confirmations 2026-12-10: SECURITY.md timelines (7/14/90 days) OK; ruleset on `main` with admin bypass for pull requests done; CII badge skipped (the framework is written by AI). Scorecard alerts: the owner pasted them in several messages (maintained, code-review, token-permissions, vulnerabilities, branch protection, pinned dependencies, fuzzing, SAST, security policy, CII); all triaged in this pull request or recorded above; ask the owner only for any further alert.
+
+- Scorecard findings (owner pasted 7 of 23 so far): fixed serde_json/serde locks, claude.yml permissions, SECURITY.md (timelines 7/14/90 days are a proposal: owner to confirm). Owner actions: branch ruleset on main (Tier 1-3), CII badge, SAST on all commits, fuzzing (OSS-Fuzz or ClusterFuzzLite: needs an ADR for a new third-party action).
+- Docker base images pinned by tag, not digest (Scorecard Pinned-Dependencies, 11 findings in docker/*, tools/tests/dockerfile_test.lua fixture, examples with `<version>` placeholders cannot be pinned): proposal to pin by manifest-list digest with Dependabot docker updates; `check-docker` accepts digests already. Needs owner decision, then defer to a roadmap item or OQ.
+
+## Commands to re-run
+
+```sh
+lua tools/run.lua setup-luals   # once per session: pinned LuaLS into spikes/luals
+lua tools/run.lua typecheck     # required before every push (CI fails on any warning)
+```
+
+## Owner decisions of 2026-12-10 (chat)
+
+- OQ-18: follow the recommendation (spike first in Phase 4, decide on its report). OQ-45: follow the recommendation (resolved, `docs/open-questions.md`). OQ-66, OQ-74, OQ-71/72, OQ-84, OQ-34: the owner asked for information first; it was given in chat; wait for the answers. New defect found while answering OQ-34: the `hecate-doc` rock ships no theme asset (roadmap item before the gate).

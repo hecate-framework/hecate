@@ -79,9 +79,9 @@ header of each `LICENSES-rust.md`, which also reproduces the licence texts.
 | `rustc-hash` | 2.1.3 | Apache-2.0 OR MIT | Apache-2.0 |
 | `same-file` | 1.0.6 | Unlicense/MIT | Unlicense |
 | `scopeguard` | 1.2.0 | MIT OR Apache-2.0 | MIT |
-| `serde` | 1.0.229 | MIT OR Apache-2.0 | MIT |
-| `serde_core` | 1.0.229 | MIT OR Apache-2.0 | MIT |
-| `serde_derive` | 1.0.229 | MIT OR Apache-2.0 | MIT |
+| `serde` | 1.0.230 | MIT OR Apache-2.0 | MIT |
+| `serde_core` | 1.0.230 | MIT OR Apache-2.0 | MIT |
+| `serde_derive` | 1.0.230 | MIT OR Apache-2.0 | MIT |
 | `simd-adler32` | 0.3.10 | MIT | MIT |
 | `siphasher` | 1.0.4 | MIT OR Apache-2.0 | MIT |
 | `smallvec` | 1.16.3 | MIT OR Apache-2.0 | MIT |
@@ -124,9 +124,9 @@ header of each `LICENSES-rust.md`, which also reproduces the licence texts.
 | `quote` | 1.0.47 | MIT OR Apache-2.0 | MIT |
 | `rustc-hash` | 2.1.3 | Apache-2.0 OR MIT | Apache-2.0 |
 | `scopeguard` | 1.2.0 | MIT OR Apache-2.0 | MIT |
-| `serde` | 1.0.229 | MIT OR Apache-2.0 | MIT |
-| `serde_core` | 1.0.229 | MIT OR Apache-2.0 | MIT |
-| `serde_json` | 1.0.154 | MIT OR Apache-2.0 | MIT |
+| `serde` | 1.0.230 | MIT OR Apache-2.0 | MIT |
+| `serde_core` | 1.0.230 | MIT OR Apache-2.0 | MIT |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | MIT |
 | `smallvec` | 1.16.3 | MIT OR Apache-2.0 | MIT |
 | `syn` | 2.0.119 | MIT OR Apache-2.0 | MIT |
 | `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT, Unicode-3.0 |

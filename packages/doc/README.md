@@ -8,7 +8,7 @@
 | Rock | `hecate-doc` |
 | Layer | Tooling |
 | Roadmap phase | 3 |
-| Status | alpha. The roadmap phase stays 3 because the package is still in progress for it. Implemented: static output that opens from the file system (`file://`) and from any static host (every link and asset is a path relative to its page, the search index is a script file; OQ-148), Markdown (comrak) and highlighting (syntect) through the native module, the site model (locales with fallback, sidebar, previous and next), the original theme and its extension points, the search index, `build`, the code reference from LuaLS, the documentation of a project (`generate_project_documentation`: configuration reference, licences page, LuaLS meta files), audiences (one content tree and one documentation site each, built from `<guides_dir>/<audience>/`), Mermaid diagrams (vendored), and `llms.txt` and `llms-full.txt` (opt-in). Pending (Phase 3): versioned documentation, runnable examples, the `hecate doc build` command and the prebuilt binary rocks of the native module |
+| Status | alpha. The roadmap phase stays 3 because the package is still in progress for it. Implemented: static output that opens from the file system (`file://`) and from any static host (every link and asset is a path relative to its page, the search index is a script file; OQ-148), Markdown (comrak) and highlighting (syntect) through the native module, the site model (locales with fallback, sidebar, previous and next), the original theme and its extension points, the search index, `build`, the code reference from LuaLS, the documentation of a project (`generate_project_documentation`: configuration reference, licences page, LuaLS meta files), audiences (one content tree and one documentation site each, built from `<guides_dir>/<audience>/`), Mermaid diagrams (vendored), and `llms.txt` and `llms-full.txt` (opt-in). The `hecate doc build` command (package `cli`) runs the builder. Pending: versioned documentation and runnable examples. The prebuilt binary rock of the native module is built by the release workflow and is published with the first release that follows `0.1.0rc4`; the rock installs the theme assets (the rock of `0.1.0rc4` did not). |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`json`](../json), [`unicode`](../unicode) |
 | Used by | `cli` |
@@ -69,7 +69,7 @@ decided in [ADR 0022](../../docs/adr/0022-doc-dependencies.md).
 | `highlight.render(language, code)` | Syntax highlighting by syntect (two-face syntaxes, `hl-` classes); an unknown language is escaped and left plain. |
 | `navigation` | `sidebar`, `reading_order`, `neighbours`, `top_links`, `section_of` (pure functions). |
 | `search.build(locale, pages)`, `search.encode(index)`, `search.script(index)` | The client-side search index. `build` makes one document per section, addressed by a path below the root of the site (`en/guide/index.html#id`); `encode` is its JSON; `script` is the content of `assets/search-<locale>.js`, one assignment to `window.hecateDocSearchIndex[<locale>]`, which `theme.js` loads with a script element (a script loads from `file://`, a `fetch` of JSON does not). |
-| `theme` | `page(context)`, `not_found(context)`, `strings`, `asset_files`, `diagram_files` (written only when a page holds a diagram), `assets_directory()`. |
+| `theme` | `page(context)`, `not_found(context)`, `strings`, `asset_files`, `diagram_files` (written only when a page holds a diagram), `assets_directory()` (the directory `assets/` beside the theme module, found through `package.path`: in an installed rock it holds every file of `src/hecate/doc/theme/assets`, see "Theme assets in the rock"). |
 | `reference` (`hecate.doc.reference`) | `generate(inputs, options)`: pages of the code reference from LuaLS exports (pure; option `pages_dir`, the directory of the pages below the locale root, default `reference`; option `internal` adds the pages of `*.internal` modules and of non-public classes; `split_audiences` limits links and the module page to the audience of the page; the result lists the audience of each page in `audiences`, `maintainer` for those internals and `user` for the rest); `is_generated(text)` (the one test of `internal.generated_page`: `generated: true` or the notice as the first line after the front matter); `GENERATED` (the marker). |
 | `reference_site` (`hecate.doc.reference_site`) | `run(options)`: runs LuaLS on the packages, generates and writes the pages (skips with `report.skipped` without LuaLS). Options: `project_dir`, `locale_dir` (the locale directory of the guides the pages are written into, such as `website/en`), `file_system`, `packages`, `language_server_path`, `language_server_config_path`, `audience_locale_dirs` (`{ user = dir, maintainer = dir }`, instead of `locale_dir`: public pages into the first, internals into the second, links never crossing), `sources_dir_pattern` (a `string.format` pattern of the sources directory of a package below `project_dir`, default `packages/%s/src`), `since`, `internal`; `write(file_system, locale_dir, result, packages, audience?)` (with `audience`, only the pages of that audience); `DEFAULT_PACKAGES`. |
 | `project` (`hecate.doc.project`) | `configuration_page(schema)`: the configuration reference from a JSON Schema, a page for the `maintainer` tree that prints `[redacted]` for the default of a secret key or of any row that holds one (`writeOnly: true` or `format: "password"` on the row or on any subschema reachable from it, or on an object above it); `meta(schemas, namespace)`: a LuaLS `---@meta` declaration file (classes, aliases) from named JSON Schemas; `is_generated(text)`. Text from the schema is escaped, and the expansion of a schema is bounded (500 rows per table, cycles shown as one row). There is no HTTP API reference: the OpenAPI contract is the external documentation of the HTTP API (served by `openapi`), and a viewer is the wiring of the user (owner decision of 2026-11-17). The code reference is a different thing. The generation of the documentation of a project is `hecate.doc.generate_project_documentation` (see "Documentation of a project"); it is not a function of this module. |
@@ -83,7 +83,7 @@ lua packages/doc/bin/build.lua website/maintainer --config website/site.lua --au
 lua packages/doc/bin/build.lua website/user --config website/site.lua --out /tmp/site --base /hecate/user/ --clean
 ```
 
-The runner is the bootstrap entry point until `hecate doc build` exists
+The runner is the entry point of the repository's own tasks; a project uses `hecate doc build`
 ([automation.md](../../docs/architecture/automation.md)). Options: `--config` (default
 `<source>/site.lua`), `--out` (default `<source>/dist`), `--base` (the absolute path the site is
 published under, for the canonical links, the sitemap and `llms.txt`, never for links between pages),
@@ -230,8 +230,9 @@ runs the build: a `.luarc.json` or `.luarc.jsonc`, a `.vscode/settings.json`, an
 documented sources directory, even when `language_server_config_path` points elsewhere (the file given is only the one
 passed as `--configpath`; with no `language_server_config_path`, no `--configpath` is passed at all). The executable
 `lua-language-server` is found through `PATH` unless `language_server_path` names it, so `PATH` is trusted as well.
-Request a code reference (`package_name`) only for a project you control. Until the command `hecate doc build` warns
-and lets the user stop (roadmap, item `cli`), the library is silent: it does not warn and does not prompt. A plugin-free
+Request a code reference (`package_name`) only for a project you control. The command `hecate doc build` warns
+and lets the user stop before it runs LuaLS (`--yes` answers for CI); the library itself is silent: it does not warn and
+does not prompt. A plugin-free
 `.luarc.json` in a temporary directory is the answer for a project that you do not control.
 
 ### Third-party licences page
@@ -408,6 +409,18 @@ template overrides of the theme (not planned until users ask, OQ-38). Markdown i
 Verified on Linux; macOS and Windows are verified by CI only (the shell calls of
 `SystemFileSystem` are the platform-specific part, OQ-33).
 
+## Theme assets in the rock
+
+The style sheet, the fonts, the scripts and the brand files of the theme are plain files under `src/hecate/doc/theme/assets/`,
+and `theme.assets_directory()` finds them next to the theme module through `package.path`. The rock installs them there:
+`gen-rockspecs` lists every file of `src/` that is not Lua source (hidden files excepted) in `build.install.lua`, and
+`check-rockspecs` fails when one is missing. LuaRocks installs a non-Lua file of that table in the directory its key names, under
+its own file name (`["hecate.doc.theme.assets.theme_css"] = "src/hecate/doc/theme/assets/theme.css"` installs
+`<tree>/share/lua/5.5/hecate/doc/theme/assets/theme.css`); the generated key writes the dots of a file name as `_`, because the
+last component of the key is ignored and a dot in it would move the file. The binary rock (`pack-rock`) stages and installs the
+same files. A project that installed the rock therefore builds a site with its styles, fonts, search script and diagrams; the test
+`tools/tests/doc_rock_test.lua` installs the rock in a scratch tree and builds a site from it.
+
 ## Layout
 
 ```text
@@ -423,7 +436,7 @@ src/hecate/doc/licences.lua    the third-party licences page: installed rocks re
 src/hecate/doc/internal/       page_id.lua (Windows names, NFC), portable_name.lua (`portable_name`, case-fold key, length limits, namespace of output paths), case_fold.lua (simple case folding, OQ-145), html.lua, generated_page.lua (notice and front
                                matter of generated pages), project_documentation.lua (`generate_project_documentation`), text.lua,
                                renamed_options.lua (the old names of the options and site keys, old to new, OQ-143)
-src/hecate/doc/theme/          templates (layout.lua), strings, assets/ (css, js, fonts, brand)
+src/hecate/doc/theme/          templates (layout.lua), strings, assets/ (css, js, fonts, brand; installed by the rock, see below)
 bin/build.lua                  build runner (`--reference` generates the code reference first)
 bin/reference.lua              code reference runner (used by `tools/run.lua gen-reference`)
 tests/unit/  tests/integration/  tests/fixtures/ (fixture site, golden Markdown, brand tokens, fixture package, its LuaLS export and golden reference pages)

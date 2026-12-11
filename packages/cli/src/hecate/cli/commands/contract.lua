@@ -119,6 +119,10 @@ end
 function M.diff(context, dependencies)
   local positionals = context.arguments.positionals
   if #positionals == 1 then return diff_against_ref(context, dependencies) end
+  if #positionals == 2 and context.arguments.options.file ~= nil then
+    context.print_error("hecate contract diff: --file names the contract inside a git ref; with two files there is nothing to name")
+    return 2
+  end
   if #positionals ~= 2 then
     context.print_error("hecate contract diff: name two OpenAPI JSON files (`hecate contract diff old.json new.json`) or a git ref whose commit holds openapi.json (`hecate contract diff main`)")
     return 2
@@ -151,7 +155,7 @@ io.stdout:write(application:contract(os.getenv("HECATE_CLI_PRETTY") == "1"))
 ---@class hecate.cli.ContractExportDependencies
 ---@field read fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
 ---@field write fun(path: string, text: string)  writes a file (called inside `run`)
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field run_process fun(program: string, args: string[], options: { env?: table<string, string>, cwd?: string }): { code: integer, stdout: string, stderr: string }
 ---@field interpreter string
 ---@field interpreter_arguments? string[]

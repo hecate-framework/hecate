@@ -25,3 +25,23 @@ Layout: `docker/<image>/Dockerfile.<variant>` (`runtime`, `build`; `dev` planned
 matrix). Build from the repository root: `docker buildx bake -f docker/bake.hcl runtime-debian`.
 
 Compose stack (OQ-135): `docker/compose/` has `compose.dev.yaml` (the build image, reload and Swagger UI reading the contract through the CORS filter, no proxy) and `compose.prod.yaml` (an application image `FROM hecateframework/runtime`); see the how-tos `run-with-docker-compose` and `render-the-contract-with-docker-compose`.
+
+## Base image pins
+
+Every base image is pinned by the digest of its multi-architecture manifest list (OpenSSF Scorecard,
+Pinned-Dependencies): `FROM <image>:<tag>@sha256:<digest> AS base` once per Dockerfile, the stages start `FROM base`.
+Dependabot (`.github/dependabot.yml`, ecosystem `docker`) proposes the next digest of these Dockerfiles in a pull request.
+
+The images of `.github/workflows/release.yml` (`docker run` of the Linux builds, the `pin` of the install matrix) are pinned
+the same way but Dependabot does not read them: refresh them when preparing a release. `fedora:latest` and `archlinux:base`
+are rolling by design and stay unpinned. To resolve the digest of a tag (the `Docker-Content-Digest` of the manifest list):
+
+```sh
+tok=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/alpine:pull" | jq -r .token)
+curl -sI -H "Authorization: Bearer $tok" \
+  -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+  https://registry-1.docker.io/v2/library/alpine/manifests/3.22 | grep -i docker-content-digest
+```
+
+The images `hecateframework/build` and `hecateframework/runtime` in `examples/bookshelf-shipped` carry a `<version>`
+placeholder that the reader replaces; they cannot be pinned in the repository.

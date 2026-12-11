@@ -425,7 +425,7 @@ framework's own behaviour on, without a line of code:
 - `limits.max_depth` (1000) bounds the nesting that `hecate.json` and `hecate.schema` accept. A project can lower it,
   never raise it.
 - `server.workers` (`auto`), `server.strategy` (`auto`) and `server.grace_timeout` (30 seconds) shape how the process
-  serves and stops. Keep the grace timeout shorter than the stop timeout of the platform.
+  serves and stops. Keep the grace period shorter than the stop timeout of the platform.
 - `cors.*` configures the CORS filter, off by default.
 
 The validation of the responses follows the environment too: in `development` and `test` the application checks every

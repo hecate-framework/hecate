@@ -42,7 +42,7 @@ io.write(doc.project.meta((document.components or {}).schemas or {}, os.getenv("
 ---@field fs { read: fun(path: string): string? }
 ---@field write fun(path: string, text: string)
 ---@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field run fun(main: fun(): any): any
 ---@field run_process fun(program: string, args: string[], options: table): { code: integer, stdout: string, stderr: string }
 ---@field interpreter string
 ---@field interpreter_arguments? string[]
