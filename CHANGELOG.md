@@ -20,6 +20,9 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(ci): `publish.yml` no longer hides a failed publication of the binary rocks (`continue-on-error` removed: no binary rock of `0.1.0rc5` was published), leaves out the rocks of Windows on ARM64, whose file names equal those of x64 although their DLLs are Aarch64 (OQ-167), and fails on two rocks of the same name.
+- feat(tools): `release publish-rocks` says which rock it uploads (n of N) and `split` which package it splits, on the standard error.
+- fix(http): the default `connect_timeout` of the client is 30 s, as other clients have it (owner decision on OQ-71).
 - fix(cli): `hecate test --json` now writes the JSON-lines report (the flag was read from the wrong place and ignored); `--json` together with `--reporter` is refused (exit 2) instead of one replacing the other; `hecate contract diff old.json new.json --file=x` is refused (exit 2): `--file` names the contract inside a git ref (found by the API review of the Phase 3 gate).
 - fix(ci): the token of the mirrors App is minted only for `main` and release tags; a manual run of `split.yml` from another branch is a rehearsal (security review of the Phase 3 gate). The values interpolated in its scripts go through `env:`.
 - docs(terminology): lifecycle methods, computation and grace period in the sources, the compose example and its guide; the README of `doc` no longer calls `hecate doc build` pending.

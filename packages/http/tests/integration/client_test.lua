@@ -680,7 +680,7 @@ end
 
 function T:test_defaults_and_validation()
   local d = Client.DEFAULTS
-  self:assert_equal(10, d.connect_timeout)
+  self:assert_equal(30, d.connect_timeout)
   self:assert_equal(30, d.head_timeout)
   self:assert_equal(60, d.content_timeout)
   self:assert_equal(10, d.max_redirects)

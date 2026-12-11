@@ -23,7 +23,7 @@ local redirect = require("hecate.http.internal.client_redirect")
 
 --- Settings of a client and their defaults. Every limit has one.
 ---@class hecate.http.ClientOptions
----@field connect_timeout? number  seconds to connect and, for https, to handshake (default 10)
+---@field connect_timeout? number  seconds to connect and, for https, to handshake (default 30)
 ---@field head_timeout? number  seconds from the end of the request to the end of the response head (default 30)
 ---@field content_timeout? number  seconds between two reads of response content (default 60)
 ---@field write_timeout? number  seconds a write to the server may take (default 60)
@@ -61,7 +61,7 @@ local redirect = require("hecate.http.internal.client_redirect")
 
 ---@type hecate.http.ClientDefaults
 local DEFAULTS <const> = {
-  connect_timeout = 10,
+  connect_timeout = 30,
   head_timeout = 30,
   content_timeout = 60,
   write_timeout = 60,
