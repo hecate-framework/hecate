@@ -110,7 +110,13 @@ Fourth slice, 2026-12-11 (`llms.txt` and the rockspecs against the repository):
 | C6 | the hand-written "Website pages" section of `llms.txt` linked 34 pages under `website/en/`, a layout that no longer exists (the sites are `website/user/` and `website/maintainer/`); every link was dead and `check-links` did not see it because the file is outside its scope | fixed in this pull request (links point to `website/user/en/guide/...`; the two maintainer pages to `website/maintainer/en/...`); a check of `llms.txt` links is a candidate for `check-links` (deferred, noted in HANDOFF) |
 | C7 | `gen-rockspecs` drifted from the README summaries (openapi, reactor, test), and the reactor tagline (276 characters) exceeded the 255 limit of `check-rockspecs` | fixed: reactor tagline shortened, rockspecs regenerated, `check-rockspecs` ok |
 
-Still to read: ADRs and specifications against the code, the French pages.
+Fifth slice, 2026-12-12 (French pages):
+
+| Row | Finding | Disposition |
+|---|---|---|
+| C8 | `check-translations` is ok (every French page has an English source and a current `source_hash`); no English page lacks a French one. `--missing` reported 65 pages because of an off-by-one in its path (`tools/tasks/check_translations.lua`) | fixed in this pull request; a fixture test of `--missing` is deferred (minor tooling) |
+
+Still to read: ADRs and specifications against the code.
 
 ## 4. Safe content (OQ-111)
 

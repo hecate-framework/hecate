@@ -2,10 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-12T23:13:33Z
-- last_update: 2026-12-12T21:43:33Z
+- lock_until: 2026-12-12T23:22:08Z
+- last_update: 2026-12-12T21:52:08Z
 
 ## Done
+
+- 2026-12-12 (tenth session, 2): French pages slice (C8): `check-translations --missing` had an off-by-one (listed 65 pages as untranslated, none is: 62 fr / 61 en user pages, 4/4 maintainer pages); fixed in `tools/tasks/check_translations.lua`. `tools` tests: 566 pass, 3 fail in `cli_e2e_test` (same without the change: doc native/serve in this container, CI is the judge). Idea, not done: a fixture test of `--missing`. Remaining in check 3: ADRs and specs against the code.
 
 - 2026-12-12 (tenth session): CI of 6c3de3b failed only on `gen-catalogue --check` (`packages/README.md` stale after the reactor tagline of C7); catalogue regenerated, typecheck, check-rockspecs, check-links ok. Lesson: after a README tagline change run `gen-catalogue` too.
 
