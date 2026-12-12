@@ -2,10 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-11T14:15:00Z
-- last_update: 2026-12-11T12:45:00Z
+- lock_until: 2026-12-12T23:13:33Z
+- last_update: 2026-12-12T21:43:33Z
 
 ## Done
+
+- 2026-12-12 (tenth session): CI of 6c3de3b failed only on `gen-catalogue --check` (`packages/README.md` stale after the reactor tagline of C7); catalogue regenerated, typecheck, check-rockspecs, check-links ok. Lesson: after a README tagline change run `gen-catalogue` too.
 
 - 2026-12-11 (ninth session): coherence rows C6 (`llms.txt` dead website links fixed), C7 (reactor README tagline, rockspecs regenerated; the drift noted by the eighth session is closed); typecheck, check-links, check-rockspecs ok. Idea, not done: make `check-links` cover `llms.txt` (why C6 was missed).
 

@@ -39,7 +39,7 @@ agent in `.claude/agents/pkg-<name>.md`.
 | [`template`](template) | `hecate-template` | 3 — Framework | 5 | planned | Compiled templates with contextual auto-escaping, for HTML and text responses. |
 | [`mongodb`](mongodb) | `hecate-mongodb` | Data | 5 | planned | MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work vocabulary. |
 | [`sqlserver`](sqlserver) | `hecate-sqlserver` | Data | 5 | planned | Microsoft SQL Server driver implementing TDS in Lua. |
-| [`reactor`](reactor) | `hecate-reactor` | 1 — Runtime | 1 (the transport primitives of ADR 0023: phase 2) | alpha | The reactor over libuv (luv): coroutine scheduler, futures, structured concurrency, synchronisation primitives, timers, signals, processes, file system, network transport (TCP, UDP, pipes, name resolution), ambient context, `offload` of Lua functions to the libuv thread pool. |
+| [`reactor`](reactor) | `hecate-reactor` | 1 — Runtime | 1 (the transport primitives of ADR 0023: phase 2) | alpha | The reactor over libuv (luv): coroutine scheduler, futures, structured concurrency, synchronisation primitives, timers, signals, processes, file system, network transport, ambient context, `offload` to the libuv thread pool. |
 
 Statuses: `specified` (scope written, no code), `planned` (scope sketched, later phase),
 then `in progress`, `alpha`, `stable`.
