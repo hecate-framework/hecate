@@ -88,7 +88,7 @@ check, no redirect, and `/a` = `/a/` by default.
 ### Security note for actions
 
 A `{param}` binds the *decoded* segment, so it may hold `/` or `\` (from `%2F`, `%5C`); a wildcard rejects segments holding `/`.
-An action that maps a parameter to a file must resolve it against a root, reject `\` and `:`, and never trust it as a path.
+An action that maps a parameter to a file reads it with `reactor.fs.read_file_within(root, name)` (or `resolve_within`), which rejects `..`, absolute names, `\` and `:` and checks the real path against the root; never trust the parameter as a path.
 
 ## Layout
 

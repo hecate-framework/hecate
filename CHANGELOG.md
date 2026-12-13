@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- `reactor`: `fs.resolve_within(root, name)` and `fs.read_file_within(root, name)` read a file named by untrusted input inside a trusted directory: unsafe names (absolute, `..`, NUL, backslash, colon, Windows device names) and symbolic links that leave the root are refused (OQ-168).
+
 ### Changed
 
 - `http`: the client has no default `max_content` any more (it was 10 MiB): the content of a response is read whole unless a limit is set on the client or on the request, as for `run_process` (owner decision, OQ-71 and OQ-66).
