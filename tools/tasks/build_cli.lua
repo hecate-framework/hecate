@@ -16,6 +16,7 @@
 local util = require("lib.util")
 local bundle = require("lib.cli_bundle")
 local cmake_diagnostics = require("lib.cmake_diagnostics")
+local licences = require("lib.executable_licences")
 
 -- Each dependency is pinned by tag and by the commit that tag must point to: a tag that moved is refused (supply chain).
 local LUV = { url = "https://github.com/luvit/luv", tag = "1.53.0-1", commit = "61e08e7b6911b43e4b8d9d16c0fee35f76729354" } -- the version `ci.yml` installs
@@ -288,6 +289,15 @@ local function build(ctx, release)
       local _, copied = util.capture(('copy /Y "%s" "%s" >NUL'):format((lua .. "/bin/lua55.dll"):gsub("/", "\\"), (dir .. "/lua55.dll"):gsub("/", "\\")))
       if not copied then return fail("lua55.dll", "cannot copy " .. lua .. "/bin/lua55.dll") end
     end
+    -- The licences of what the executable links: they travel with it (OQ-171), so a missing licence file fails the build.
+    local notices, notice_problems = licences.compose({
+      root = ctx.root, deps = deps, lua_include = lua .. "/include",
+      read = function(path) local f = io.open(path, "rb") if not f then return nil end local text = f:read("a") f:close() return text end,
+    })
+    if #notice_problems > 0 then return { ok = false, problems = notice_problems } end
+    local notice_file = assert(io.open(dir .. "/" .. licences.FILE_NAME, "wb"))
+    notice_file:write(notices)
+    notice_file:close()
     for _, n in ipairs(notes) do io.stderr:write("build-cli: ", n, "\n") end
     if strict_build and #notes > 0 then return { ok = false, problems = notes } end
     return { ok = true, problems = {}, output = output, notes = notes }

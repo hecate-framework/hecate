@@ -41,6 +41,8 @@ LABEL org.opencontainers.image.title="hecateframework/build" \
       org.opencontainers.image.version="${HECATE_VERSION}" \
       org.hecate.lua-version="${LUA_VERSION}"
 COPY --from=executable /opt/hecate-bin/hecate /usr/local/bin/hecate
+# The licences of the executable and of what it links (OQ-171): they travel with it.
+COPY --from=executable /opt/hecate-bin/LICENSE /opt/hecate-bin/THIRD_PARTY_LICENSES.txt /usr/share/licenses/hecate/
 # System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
 # The security updates that Debian published since the base image was built: the Trivy scan of the release workflow
 # refuses an image with a HIGH or CRITICAL vulnerability that has a fix.

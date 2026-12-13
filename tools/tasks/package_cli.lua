@@ -197,6 +197,7 @@ end
 ---@field arch? string   `x86_64` (default) or `aarch64` (apk only)
 ---@field exe string
 ---@field binary string
+---@field notices string   the licences of the components linked into the executable
 ---@field out string
 ---@field run fun(cmd: string): string, boolean
 ---@field glibc? table
@@ -218,7 +219,7 @@ function M.package(ctx, spec)
   end
   local versions, err = linux_package.versions(spec.version)
   if not versions then return { ok = false, problems = { "package-cli: " .. tostring(err) } } end
-  local files = linux_package.files(spec.format, { executable = spec.binary, license = license, completions = completions })
+  local files = linux_package.files(spec.format, { executable = spec.binary, license = license, notices = spec.notices, completions = completions })
   local scratch = ctx.root .. "/.hecate/tmp"
   util.mkdir(scratch)
   if not util.mkdir(spec.out) and not util.is_dir(spec.out) then return { ok = false, problems = { "package-cli: cannot create " .. spec.out } } end
@@ -291,6 +292,12 @@ function M.run(ctx)
   local out_dir = (opts.out or (root .. "/.hecate/release/dist")):gsub("\\", "/")
   local binary = read(exe)
   if not binary or #binary == 0 then return { ok = false, problems = { "package-cli: cannot read the executable " .. exe .. " (run build-cli first)" } } end
+  -- The licences of what the executable links travel with it (OQ-171): `build-cli` writes them beside the executable.
+  local notices_path = (exe:match("^(.*)/[^/]*$") or ".") .. "/THIRD_PARTY_LICENSES.txt"
+  local notices = read(notices_path)
+  if not notices or notices == "" then
+    return { ok = false, problems = { "package-cli: THIRD_PARTY_LICENSES.txt must sit beside the executable (build-cli writes it): " .. notices_path } }
+  end
   local run = ctx.run or util.capture
   local glibc
   if os_name == "linux" then
@@ -298,14 +305,18 @@ function M.run(ctx)
     if not ok then return { ok = false, problems = { "package-cli: " .. message } } end
     glibc = { highest = highest, max = opts["max-glibc"] or M.DEFAULT_MAX_GLIBC, result = message }
   end
-  if format ~= "archive" then return M.package(ctx, { version = version, format = format, arch = arch, exe = exe, binary = binary, out = out_dir, run = run, glibc = glibc }) end
+  if format ~= "archive" then return M.package(ctx, { version = version, format = format, arch = arch, exe = exe, binary = binary, notices = notices, out = out_dir, run = run, glibc = glibc }) end
   local entries = { { name = exe_name, data = binary, mode = 493 } }
+  local license_text = read(root .. "/LICENSE")
+  if not license_text then return { ok = false, problems = { "package-cli: cannot read " .. root .. "/LICENSE" } } end
   if os_name == "windows" then
     local dll_path = (exe:match("^(.*)/[^/]*$") or ".") .. "/lua55.dll"
     local dll = read(dll_path)
     if not dll then return { ok = false, problems = { "package-cli: lua55.dll must sit beside the executable: " .. dll_path } } end
     entries[#entries + 1] = { name = "lua55.dll", data = dll, mode = 420 }
   end
+  entries[#entries + 1] = { name = "LICENSE", data = license_text, mode = 420 }
+  entries[#entries + 1] = { name = "THIRD_PARTY_LICENSES.txt", data = notices, mode = 420 }
 
   if not util.mkdir(out_dir) and not util.is_dir(out_dir) then return { ok = false, problems = { "package-cli: cannot create " .. out_dir } } end
   local name = M.archive_name(version, os_name, arch)

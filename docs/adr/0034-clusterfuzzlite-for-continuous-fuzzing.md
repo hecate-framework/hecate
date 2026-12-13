@@ -51,10 +51,15 @@ coverage reports) needs a second repository and a token secret: the owner decide
 - Harder: one more third-party action, and the builder and runner images are pulled from `gcr.io/oss-fuzz-base` by the
   action by tag (`:v1`), outside our pinning. CI minutes: about 5 minutes per pull request that touches native code and
   one hour per night.
-- To do (roadmap, Phase 3 gate follow-up): the C targets on ClusterFuzzLite. No storage repository (owner, 2026-12-10).
+- No storage repository (owner, 2026-12-10); the C targets are on ClusterFuzzLite too (note below).
 - OSS-Fuzz stays possible later, with the same targets and the same `build.sh`.
 
 ## Verification
 
 `check-workflows` validates the workflow files; `cflite_pr.yml` runs on the pull requests that touch `.clusterfuzzlite/`,
 the workflows or native code, so a broken build fails there. The nightly run reports a crash as a failed job.
+
+## Note (2026-12-13, wording, owner)
+
+The decision is unchanged. The follow-up named in "First slice" is done: `.clusterfuzzlite/build.sh` also builds the C
+targets `json:decode`, `json:decode_limits` and `http:parse`, and the job `cflite (pr, address)` builds and runs them.
