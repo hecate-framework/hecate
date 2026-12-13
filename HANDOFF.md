@@ -74,3 +74,9 @@ lua tools/run.lua typecheck     # required before every push (CI fails on any wa
 ## Owner decisions of 2026-12-10 (chat)
 
 - OQ-18: follow the recommendation (spike first in Phase 4, decide on its report). OQ-45: follow the recommendation (resolved, `docs/open-questions.md`). OQ-66, OQ-74, OQ-71/72, OQ-84, OQ-34: the owner asked for information first; it was given in chat; wait for the answers. New defect found while answering OQ-34: the `hecate-doc` rock ships no theme asset (roadmap item before the gate).
+
+## Owner instruction of 2026-12-13 (chat)
+
+- **The follow-up items before the gate belong to Phase 3 and are done on this branch, not deferred**: terminology pass of the website, API consistency of the commands, supply chain of the release, install and package hardening, test gaps, the C fuzz targets, and the public dependency page (new). The gate is ticked when they are done (or the owner moves one out explicitly). Order proposed: install and package hardening, supply chain, API consistency, test gaps, C fuzz targets, dependency page, terminology pass (largest, last).
+- The `rc5` fix for the binary rocks is in its own pull request (#309, only `publish.yml`, the two task printouts, changelog and OQ-167); the owner merges it and tags `rc6`; this branch then repeats the exit criterion on three platforms with `rc6`.
+- OQ-167 resolved (keep Windows ARM64 unpublished, ask LuaRocks); OQ-169: no answer needed; OQ-71 `max_content` stays at 10 MiB unless the owner says to drop it; OQ-34 and OQ-168: information given, waiting.

@@ -708,6 +708,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       `hecate.doc`, and its bundle walks `.lua` files only). `gen-rockspecs` cannot express non-Lua files yet. Choose how the assets travel (installed
       files that `assets_directory()` finds, or generated Lua modules that carry them), then test: pack the rock, install it in a scratch tree, build
       a site, check that the CSS, the fonts and the scripts are in the output. Ships with the next release.
+- [ ] `website`, `tools`, `doc`: the dependency page becomes public, and a thank-you (owner request of 2026-12-13, on the item "Third-party dependencies page"; the page is `website/maintainer/` only today and lists no font). It moves to the user site, in its own section reachable from the download section, with a short, warm text that thanks the maintainers of what Hecate stands on (Lua, LuaRocks, libuv and `luv`, rustls, comrak, syntect, llhttp, the fonts STIX Two Text, Fira Sans and Fira Code, Mermaid, the Rust crates...) and keeps the list generated from the same sources (`gen-third-party-page`: add the fonts and the vendored browser libraries, which it does not read today, with their licences). English and French together, `check-translations`; the licence texts stay one click away.
 - [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 
