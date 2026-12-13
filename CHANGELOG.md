@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- fix(openapi): `openapi.diff` (and `hecate contract diff`) no longer takes exponential time on a chain of schemas that reference the next one twice at each level: a pair of references already compared with no change is not compared again, and the report stops with a breaking notice after 5000 changes (S8 of the Phase 3 security review; 16 levels took 2 s, each level doubled the time).
 - fix(cli): on Windows the commands that run LuaRocks refuse a project path that contains `%`, which `cmd.exe` expands in the builds of the rocks (S17 of the Phase 3 security review).
 - docs: the status notes of `README.md` and `CLAUDE.md` say that OpenAPI, the test framework and the CLI are written and that the Phase 3 gate is in progress (Phase 3 gate, coherence rows C1, C2).
 - docs(reactor): `reactor.run_process` keeps the whole output of the child in memory, without a limit, and says so (annotation, README, guide, English and French). The owner decided on 2026-12-10 to add no limit (OQ-66, resolved).

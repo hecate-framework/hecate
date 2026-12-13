@@ -692,7 +692,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       the binary rocks attested in `release.yml` and verified in `publish.yml` before `luarocks upload`, the API key out of the argument list,
       the signing secrets in the step that needs them, the checksum of the release archive in the Docker build not read from the archive's own origin,
       `curl --proto '=https'` in `bootstrap.sh`.
-- [ ] `cli`: install and package hardening (Phase 3 gate, security review, rows S4, S5, S7, S8, S9, S12, S17): `rocks_servers` must be `https://`
+- [x] `cli`: install and package hardening (Phase 3 gate, security review, rows S4, S5, S7, S8, S9, S12, S17): `rocks_servers` must be `https://`
       (with an explicit exception for `file://` and localhost), `install --frozen` verifies the locked sources before it builds (or says that it
       verifies afterwards), `..` and absolute paths refused in a `rock_manifest`, `hecate package` removes `RELEASE` when tar fails, does not write
       through a symlink and applies the secret denylist to every packed directory, `%` refused in a project path on Windows; reproduce S8
