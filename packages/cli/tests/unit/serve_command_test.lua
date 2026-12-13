@@ -41,7 +41,7 @@ local function setup(files, behaviour)
   }, { __index = real })
   return calls, {
     exists = function(path) return files[path] == true end,
-    run = function(task) return real.run(task) end,
+    run = function(task) return real.Reactor({ clock = "virtual" }):run(task) end, -- the polling sleeps below jump instead of waiting
     reactor = reactor,
     interpreter = "lua",
     windows = behaviour.windows == true,
