@@ -60,7 +60,13 @@ jobs:
           test "$expected" = "$actual" || { echo "::error::checksum mismatch for $archive"; exit 1; }
           if [ "${{ matrix.extension }}" = "zip" ]; then unzip -q "$archive"; else tar xzf "$archive"; fi
           ls -l
-          echo "$RUNNER_TEMP/hecate-release" >> "$GITHUB_PATH"
+          # The directory that holds the executable (the archive may put it in a folder), in the form the runner reads.
+          found="$(find . -name "${{ matrix.program }}" -type f | head -1)"
+          test -n "$found" || { echo "::error::no ${{ matrix.program }} in the archive"; exit 1; }
+          directory="$(cd "$(dirname "$found")" && pwd)"
+          if command -v cygpath >/dev/null 2>&1; then directory="$(cygpath -w "$directory")"; fi
+          echo "the executable is in $directory"
+          echo "$directory" >> "$GITHUB_PATH"
       - name: hecate version
         run: hecate version
       - name: hecate new

@@ -207,4 +207,15 @@ function T:test_the_executable_runs_luarocks_with_itself_as_the_lua_interpreter(
   self:assert_equal("--luarocks LUA=/bin/hecate --tree lua_modules list", table.concat(calls[1].args, " "))
 end
 
+function T:test_the_variables_of_the_project_go_on_the_command_line_too()
+  -- LuaRocks ignores LUA_INCDIR when it comes from a configuration file and no Lua header is found by its own search (a clean
+  -- machine, `hecate install` of a rock that compiles C): a variable given as `NAME=value` on the command line is honoured.
+  local runner, calls = fake(function() return { code = 0, stdout = "", stderr = "" } end)
+  ---@diagnostic disable-next-line: return-type-mismatch
+  local rocks = luarocks.new({ runner = runner, tree = "lua_modules", config_dir = "c", program = "/bin/hecate", program_arguments = { "--luarocks" },
+    variables = { LUA_INCDIR = "/p/.hecate/lua/include", CC = "cc" } })
+  rocks:run({ "install", "luv" })
+  self:assert_equal("--luarocks LUA=/bin/hecate --tree lua_modules install luv CC=cc LUA_INCDIR=/p/.hecate/lua/include", table.concat(calls[1].args, " "))
+end
+
 return require("hecate.core").finalise(T)
