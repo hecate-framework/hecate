@@ -9,6 +9,8 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.1.0rc7] — 2026-12-13 — Lua 5.5
+
 ### Added
 
 - feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), started by hand with the tag of a release: the exit criterion of Phase 3, checkable by anyone.
