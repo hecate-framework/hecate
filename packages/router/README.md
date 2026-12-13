@@ -45,7 +45,7 @@
     `allow`, `reason`). `raw_path` is `http.Request.path`.
   - `Router:url_for(name, parameters?)`: reverse routing.
   - `Router:routes()` and `Router:route(name)`: route table introspection.
-  - options: `trailing_slash` (`"ignore"` default, or `"strict"`), `automatic_head` (default `true`),
+  - options: `strict_trailing_slash` (default `false`: `/a` and `/a/` are one path; `true`: two), `automatic_head` (default `true`),
     `automatic_options` (default `true`).
 - `router.RouteTableError`: a `ConfigurationError` raised at boot; `context.reason` is `invalid_route`,
   `invalid_method`, `invalid_template`, `duplicate_name` or `ambiguous_route`.
@@ -72,7 +72,7 @@
 - The request path is read as OQ-75 asks: each segment is percent-decoded on its own (`%2F` is data), dot segments are
   resolved first (RFC 3986 section 5.2.4; `%2E` is a dot), a malformed percent sequence or `%00` is status 400, and a
   wildcard never matches a segment whose decoded text holds `/`.
-- `/a` and `/a/` are the same path by default (`trailing_slash = "ignore"`, a documented gap to RFC 3986; `"strict"` follows
+- `/a` and `/a/` are the same path by default (`strict_trailing_slash = false`, a documented gap to RFC 3986; `true` follows
   it); the router never redirects. Under `"strict"`, a wildcard does not match a path ending with a slash.
 - Ambiguous tables (the same method for the same paths, with no precedence between the routes) are rejected at boot,
   naming both routes. A route table is a list with exactly the keys 1..n; anything else is an `ArgumentError`.

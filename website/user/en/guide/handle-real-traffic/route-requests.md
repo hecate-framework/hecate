@@ -301,7 +301,7 @@ Here is the whole list of what the router can say.
 | 405 | the path exists, not for this method, with `Allow` |
 
 A trailing slash does not change the route: by default `/books` and `/books/` are the same path, and two routes that
-differ only by that slash are refused as ambiguous. The option `trailing_slash = "strict"` makes them two paths, as
+differ only by that slash are refused as ambiguous. The option `strict_trailing_slash = true` makes them two paths, as
 RFC 3986 has it. In both modes the router never redirects: one path, one answer.
 
 ## Build URLs from route names
@@ -435,7 +435,7 @@ is listed here with its reason. Only a reason of security or of major performanc
   `mixed_segment`). The split of `x-y-z` between `a` and `b` is ambiguous, and a matcher that tries every split costs
   more than a table access per segment.
 - **Wildcard.** `{path...}` is the router's own notation, in the last segment only, for one or more non-empty segments.
-  RFC 6570 has no notation for several segments. Under `trailing_slash = "strict"` it does not match a path that ends
+  RFC 6570 has no notation for several segments. Under `strict_trailing_slash = true` it does not match a path that ends
   with a slash, because that ends with an empty segment.
 - **Empty value.** `{id}` never matches an empty segment. RFC 6570 allows an empty expansion, but an empty identifier is
   not a value users expect a route to bind, and an empty segment is a classic way to confuse path checks (security).

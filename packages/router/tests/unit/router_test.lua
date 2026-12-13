@@ -187,7 +187,7 @@ end
 
 function T:test_the_strict_policy_makes_the_trailing_slash_significant()
   local r = Router(routes({ method = "GET", path = "/a", name = "a" }, { method = "GET", path = "/b/", name = "b" }, { method = "GET", path = "/", name = "root" }),
-    { trailing_slash = "strict" })
+    { strict_trailing_slash = true })
   self:assert_equal("a", r:match("GET", "/a").route.name)
   self:assert_equal(404, r:match("GET", "/a/").status)
   self:assert_equal("b", r:match("GET", "/b/").route.name)
@@ -206,7 +206,7 @@ function T:test_two_templates_that_differ_by_a_trailing_slash_conflict_by_defaul
   raises(self, router.RouteTableError, function()
     Router(routes({ method = "GET", path = "/a" }, { method = "GET", path = "/a/" }))
   end)
-  Router(routes({ method = "GET", path = "/a" }, { method = "GET", path = "/a/" }), { trailing_slash = "strict" })
+  Router(routes({ method = "GET", path = "/a" }, { method = "GET", path = "/a/" }), { strict_trailing_slash = true })
 end
 
 -- Path normalisation (OQ-75) ---------------------------------------------------------------------------------------
@@ -324,7 +324,7 @@ end
 function T:test_bad_arguments_and_options_are_argument_errors()
   raises(self, core.ArgumentError, function() Router(nil) end)
   raises(self, core.ArgumentError, function() Router("x") end)
-  raises(self, core.ArgumentError, function() Router({}, { trailing_slash = "redirect" }) end)
+  raises(self, core.ArgumentError, function() Router({}, { strict_trailing_slash = "redirect" }) end)
   raises(self, core.ArgumentError, function() Router({}, { automatic_head = "yes" }) end)
   raises(self, core.ArgumentError, function() Router({}, { automatic_heads = true }) end)
   raises(self, core.ArgumentError, function() Router({}, "strict") end)
@@ -591,7 +591,7 @@ end
 
 function T:test_under_the_strict_policy_a_wildcard_does_not_match_a_path_ending_with_a_slash()
   -- R-7: the trailing slash is an empty last segment, and a wildcard takes non-empty segments only.
-  local strict = Router(routes({ method = "GET", path = "/s/{rest...}" }), { trailing_slash = "strict" })
+  local strict = Router(routes({ method = "GET", path = "/s/{rest...}" }), { strict_trailing_slash = true })
   self:assert_equal(200, strict:match("GET", "/s/a/b").status)
   self:assert_equal(404, strict:match("GET", "/s/a/b/").status)
   self:assert_equal(404, strict:match("GET", "/s/a/").status)

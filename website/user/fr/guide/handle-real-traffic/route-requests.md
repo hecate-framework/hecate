@@ -1,7 +1,7 @@
 ---
 description: Faire grandir les routes de la bibliothèque avec des préfixes et une ressource imbriquée, savoir quelle route l’emporte quand plusieurs conviennent, ce que lit un client quand aucune ne convient (404 et 405), comment construire des URL à partir des noms de routes, et quelles erreurs hecate refuse au démarrage.
 order: 1
-source_hash: 29642ec98bbb33a9
+source_hash: 3e709e6d42003897
 ---
 
 # Acheminer les requêtes
@@ -270,7 +270,7 @@ Voici la liste complète de ce que le routeur peut dire.
 | 404 | aucune route n’a ce chemin |
 | 405 | le chemin existe, pas pour cette méthode, avec `Allow` |
 
-Une barre oblique finale ne change pas la route : par défaut `/books` et `/books/` sont le même chemin, et deux routes qui ne diffèrent que par cette barre sont refusées comme ambiguës. L’option `trailing_slash = "strict"` en fait deux chemins, comme le veut la RFC 3986. Dans les deux modes, le routeur ne redirige jamais : un chemin, une réponse.
+Une barre oblique finale ne change pas la route : par défaut `/books` et `/books/` sont le même chemin, et deux routes qui ne diffèrent que par cette barre sont refusées comme ambiguës. L’option `strict_trailing_slash = true` en fait deux chemins, comme le veut la RFC 3986. Dans les deux modes, le routeur ne redirige jamais : un chemin, une réponse.
 
 ## Construire des URL à partir des noms de routes
 
@@ -382,7 +382,7 @@ Le routeur suit la RFC 6570 (gabarits), la RFC 3986 (chemins) et la RFC 9110 (m�
 
 - **RFC 6570, niveaux 2 à 4.** Seulement des expressions de niveau 1 : pas de `{+path}`, `{/path*}`, `{?query}`, pas de modificateurs. Retrouver un gabarit à partir d’une requête n’est pas défini par la RFC 6570, et la chaîne de requête ne fait pas partie d’une route (les schémas la valident). Le niveau 1 est ce qu’un arbre radix peut mettre en correspondance sans ambiguïté.
 - **Plusieurs expressions dans un segment.** `{a}-{b}` est refusé au démarrage (`invalid_template`, avec `template_reason` valant `mixed_segment`). Le partage de `x-y-z` entre `a` et `b` est ambigu, et un algorithme qui essaie tous les partages coûte plus qu’un accès de table par segment.
-- **Joker.** `{path...}` est la notation propre au routeur, dans le dernier segment seulement, pour un ou plusieurs segments non vides. La RFC 6570 n’a pas de notation pour plusieurs segments. Sous `trailing_slash = "strict"`, il ne correspond pas à un chemin qui se termine par une barre oblique, car cela finit par un segment vide.
+- **Joker.** `{path...}` est la notation propre au routeur, dans le dernier segment seulement, pour un ou plusieurs segments non vides. La RFC 6570 n’a pas de notation pour plusieurs segments. Sous `strict_trailing_slash = true`, il ne correspond pas à un chemin qui se termine par une barre oblique, car cela finit par un segment vide.
 - **Valeur vide.** `{id}` ne correspond jamais à un segment vide. La RFC 6570 autorise une expansion vide, mais un identifiant vide n’est pas une valeur qu’on attend d’une route, et un segment vide est une façon classique de brouiller les vérifications de chemin (sécurité).
 - **Barre oblique encodée dans un joker.** Un joker refuse un segment dont le texte décodé contient `/` ; `{id}` l’accepte. La RFC 3986 dit que `%2F` est une donnée. L’accepter dans un joker ferait ressembler `..%2F..%2Fsecret` à un chemin qu’une action de fichier prendrait ensuite pour sûr (sécurité).
 - **Chemin illisible.** Une séquence de pourcentage malformée ou `%00` donne le statut 400, pas 404. NUL tronque les chaînes en code C et dans les systèmes de fichiers (sécurité).

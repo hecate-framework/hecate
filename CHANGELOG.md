@@ -15,6 +15,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- `router`: the option `trailing_slash` (`"ignore"` or `"strict"`) of `Router` is replaced by the boolean `strict_trailing_slash` (default `false`), like `automatic_head` and `automatic_options` (breaking, owner decision on OQ-84). `router.path.split` and `router.template.parse` keep their policy argument.
 - `router`: `Match.allow_field` is removed (breaking, owner decision on OQ-84): `Match.allow` is the list of methods; `kernel` writes the `Allow` header from it.
 - `http`: the client has no default `max_content` any more (it was 10 MiB): the content of a response is read whole unless a limit is set on the client or on the request, as for `run_process` (owner decision, OQ-71 and OQ-66).
 - fix(openapi): `openapi.diff` (and `hecate contract diff`) no longer takes exponential time on a chain of schemas that reference the next one twice at each level: a pair of references already compared with no change is not compared again, and the report stops with a breaking notice after 5000 changes (S8 of the Phase 3 security review; 16 levels took 2 s, each level doubled the time).

@@ -19,7 +19,7 @@ local RouteTableError = errors.RouteTableError
 
 --- Options of a router.
 ---@class hecate.router.RouterOptions
----@field trailing_slash? "strict"|"ignore"  `ignore` (default): `/a` and `/a/` are the same path; `strict`: they are different paths
+---@field strict_trailing_slash? boolean  `false` (default): `/a` and `/a/` are the same path; `true`: they are different paths
 ---@field automatic_head? boolean  default `true`: `HEAD` is served by the `GET` route unless a `HEAD` route exists
 ---@field automatic_options? boolean  default `true`: `OPTIONS` answers 204 with `Allow` unless an `OPTIONS` route exists
 
@@ -40,7 +40,7 @@ local RouteTableError = errors.RouteTableError
 ---@overload fun(routes: hecate.router.Route[], options?: hecate.router.RouterOptions): hecate.router.Router
 local Router = core.class("Router")
 
-local OPTION_NAMES <const> = { "trailing_slash", "automatic_head", "automatic_options" }
+local OPTION_NAMES <const> = { "strict_trailing_slash", "automatic_head", "automatic_options" }
 local METHOD_TOKEN <const> = "^[%w!#$%%&'*+%-.^_`|~]+$"
 
 local function argument_error(message) error(core.ArgumentError("router.Router: " .. message), 3) end
@@ -59,20 +59,18 @@ local function describe(route)
 end
 
 local function check_options(options)
-  if options == nil then return { trailing_slash = "ignore", automatic_head = true, automatic_options = true } end
+  if options == nil then return { strict_trailing_slash = false, automatic_head = true, automatic_options = true } end
   if type(options) ~= "table" then argument_error("options must be a table") end
   for key in pairs(options) do
     local known = false
     for _, name in ipairs(OPTION_NAMES) do if name == key then known = true end end
     if not known then argument_error(("unknown option %s (known: %s)"):format(tostring(key), table.concat(OPTION_NAMES, ", "))) end
   end
-  local slash = options.trailing_slash or "ignore"
-  if slash ~= "strict" and slash ~= "ignore" then argument_error("option trailing_slash must be \"strict\" or \"ignore\"") end
-  for _, flag in ipairs({ "automatic_head", "automatic_options" }) do
+  for _, flag in ipairs({ "strict_trailing_slash", "automatic_head", "automatic_options" }) do
     if options[flag] ~= nil and type(options[flag]) ~= "boolean" then argument_error(("option %s must be a boolean"):format(flag)) end
   end
   return {
-    trailing_slash = slash,
+    strict_trailing_slash = options.strict_trailing_slash == true,
     automatic_head = options.automatic_head ~= false,
     automatic_options = options.automatic_options ~= false,
   }
@@ -113,7 +111,7 @@ function Router:init(routes, options)
     end
   end
   local settings = check_options(options)
-  self._trailing_slash = settings.trailing_slash
+  self._trailing_slash = settings.strict_trailing_slash and "strict" or "ignore"
   self._head = settings.automatic_head
   self._options = settings.automatic_options
   self._root = tree.new()

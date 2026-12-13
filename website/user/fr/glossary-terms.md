@@ -66,7 +66,7 @@ page (avec un lien vers le glossaire), puis le terme français seul.
 | path template | gabarit de chemin | RFC 6570, sous-ensemble de niveau 1 ; jamais « motif d’URL » |
 | route table | table de routes | liste des déclarations compilée au démarrage |
 | dot segment | segment point | `.` ou `..` ; RFC 3986 section 3.3 |
-| trailing slash | barre oblique finale | politique `trailing_slash` du routeur |
+| trailing slash | barre oblique finale | option `strict_trailing_slash` du routeur |
 | violation | violation (féminin) | un motif de non-conformité avec chemin JSON Pointer, code et message ; `context.violations` en code |
 | class-bound schema | schéma lié à une classe | `schema.of(Class)` en code |
 | presence set | ensemble de présence | `schema.sent` en code |
