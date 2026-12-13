@@ -57,6 +57,8 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 - **`hecate install [--frozen]`** installs the dependencies into `lua_modules` and writes `hecate.lock`.
   - With `--frozen` it installs exactly what the lock says. It fails when the manifest and the lock differ, or when an
     installed file differs from its recorded checksum.
+    The check runs after LuaRocks has built the rocks (it builds while it downloads), so a rock that does not match the
+    lock has already been built, and a build can run code: remove `lua_modules` and investigate the server.
   - Rocks with C code build with the headers of the embedded Lua, so no system Lua is needed.
 - **`hecate add <rock>[@constraint] [--dev]`** adds a dependency to the manifest, installs it and updates the lock. The
   constraint defaults to `~> major.minor` of the installed version. `--dev` adds the rock to `development_dependencies`.

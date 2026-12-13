@@ -2,10 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-13T10:30:00Z
-- last_update: 2026-12-13T09:00:00Z
+- lock_until: 2026-12-13T14:30:00Z
+- last_update: 2026-12-13T12:55:00Z
 
 ## Done
+
+- 2026-12-13 (fifteenth session): item "install and package hardening", rows S5 (already in place: manifest refuses `http://`) and S4 (`--frozen` verifies after the build: said in the message, test and reference; verifying before the build is not possible, LuaRocks builds while it downloads). Next: S7 (`..` and absolute paths in `rock_manifest`), S9 (`hecate package`: RELEASE on tar failure, symlink, denylist on every packed directory), S17 (`%` on Windows), S8 (reproduce exponential `contract diff`), then tick the item.
 
 - 2026-12-13 (fourteenth session): coherence row C12 (`cli-and-packaging.md` against `hecate --help`: 10 documented commands not implemented and unscheduled; spec now lists implemented vs not, new Phase 5 roadmap item `cli` remaining commands). Next: `documentation.md` against `doc` code, then ADRs against the code (check-3 ends), then check 4 and the open gaps (E2).
 
