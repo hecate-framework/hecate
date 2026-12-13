@@ -69,6 +69,15 @@ function T:test_french_page_uses_french_texts_and_the_parent_assets()
   self:assert_true(html:find("../../fr/guide/start/install-hecate/", 1, true) ~= nil)
   self:assert_true(html:find("Preview built", 1, true) == nil)
 end
+function T:test_both_pages_link_to_the_third_party_dependencies_with_a_thank_you()
+  local releases = dofile("website/download/fixture-releases.lua")
+  local en = page.render(releases, false, "en")
+  self:assert_true(en:find('href="../../en/reference/third-party-dependencies/"', 1, true) ~= nil)
+  self:assert_true(en:find("thank you", 1, true) ~= nil)
+  local fr = page.render(releases, false, "fr")
+  self:assert_true(fr:find('href="../../fr/reference/third-party-dependencies/"', 1, true) ~= nil)
+  self:assert_true(fr:find("remercier", 1, true) ~= nil)
+end
 function T:test_script_strings_cannot_close_the_script_element()
   local js = page.STRINGS.en.js
   local out = page.js_strings({ recommended = "a</script>b", choose = "c", distribution = "d", download = "e",

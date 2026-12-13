@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- `doc`, `website`: the third-party dependencies page is public (user site, Reference, English and French), thanks the maintainers of what Hecate stands on, lists the language, LuaRocks, luv and libuv, luafilesystem, lua-digest and the font families next to the rocks, C libraries and Rust crates, and is linked from the download page; `gen-third-party-page` fails when a pin of the executable build or a font family is missing from `tools/lib/third_party_components.lua` (owner request, OQ-34).
 - `router`, `kernel`, `http`: `Match.segments` and `request.segments` give the decoded, dot-resolved segments the router matched, so that a filter tests the path the router used and not the raw path (owner decision on OQ-84); they are decoded once.
 - `reactor`: `fs.resolve_within(root, name)` and `fs.read_file_within(root, name)` read a file named by untrusted input inside a trusted directory: unsafe names (absolute, `..`, NUL, backslash, colon, Windows device names) and symbolic links that leave the root are refused (OQ-168).
 
