@@ -116,7 +116,13 @@ Fifth slice, 2026-12-12 (French pages):
 |---|---|---|
 | C8 | `check-translations` is ok (every French page has an English source and a current `source_hash`); no English page lacks a French one. `--missing` reported 65 pages because of an off-by-one in its path (`tools/tasks/check_translations.lua`) | fixed in this pull request; a fixture test of `--missing` is deferred (minor tooling) |
 
-Still to read: ADRs and specifications against the code.
+Sixth slice, 2026-12-13 (`http-and-routing.md` "Implemented surface" against the code):
+
+| Row | Finding | Disposition |
+|---|---|---|
+| C9 | every method named for `Server`, `Request`, `Router` and `Application` exists in `packages/{http,router,kernel}/src`; the error reasons `ambiguous_route` and `unknown_dependency` are raised where the specification says; `read_json()` is on the client `Response`, not on `Client` (the specification line lists it under `Client`, read as "the client's responses"). `check-boundaries`, `check-adr-index`, `check-glossary`, `check-package-structure` ok | no change needed |
+
+Still to read: the other specifications (`schemas-and-contracts`, `container`, `configuration`, `networking`, `logging`, `testing`, `cli-and-packaging`, `documentation`) and the ADRs against the code.
 
 ## 4. Safe content (OQ-111)
 
