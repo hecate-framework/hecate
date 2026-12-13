@@ -100,7 +100,7 @@ jobs:
           hecate serve --env development > serve.log 2>&1 &
           pid=$!
           status=000
-          for attempt in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             status="$(curl -s -m 3 -o health.json -w '%{http_code}' http://127.0.0.1:8080/health || true)"
             if [ "$status" = "200" ]; then break; fi
             sleep 1
