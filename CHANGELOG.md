@@ -22,13 +22,10 @@ Each release heading states the supported Lua version.
 - docs(reactor): `reactor.run_process` keeps the whole output of the child in memory, without a limit, and says so (annotation, README, guide, English and French). The owner decided on 2026-12-10 to add no limit (OQ-66, resolved).
 - feat(tools): ClusterFuzzLite runs the Rust fuzz targets of `net` on pull requests (`cflite_pr.yml`), every night (`cflite_batch.yml`) and prunes the corpus weekly (`cflite_cron.yml`) ([ADR 0034](docs/adr/0034-clusterfuzzlite-for-continuous-fuzzing.md), Accepted); the OpenSSF Scorecard sees the fuzzing. The C targets of `json` and `http` follow.
 - chore(docker): the base images of `docker/` and of `release.yml` are pinned by the digest of their manifest list (OpenSSF Scorecard `Pinned-Dependencies`); the Dockerfiles start from one pinned `base` stage, Dependabot's docker ecosystem updates them, and `docker/README.md` documents the refresh. `fedora:latest` and `archlinux:base` stay rolling.
-- chore(net): the native TLS module builds with rustls 0.23.48, which deprecates the `ring` provider (no post-quantum key exchange): the deprecation is allowed in one function, the project stays on `ring` (OQ-169); the lock files of `doc` (comrak 1.4.0), `json` (serde, serde_json) and `net` are updated.
 
 ### Fixed
 
 - fix(doc): the rock `hecate-doc` installs its theme assets (style sheet, fonts, scripts, brand files, Mermaid), so `theme.assets_directory()` points to a directory with `theme.css` and `hecate doc build` of a project that installed the rock writes a site with its styles; `gen-rockspecs` lists the non-Lua files of `src/` in `build.install.lua`, `check-rockspecs` fails when one is missing, `pack-rock` stages them in the binary rock, and `tools/tests/doc_rock_test.lua` installs the rock in a scratch tree and builds a site from it (found by the Phase 3 gate, OQ-34).
-- fix(ci): `publish.yml` no longer hides a failed publication of the binary rocks (`continue-on-error` removed: no binary rock of `0.1.0rc5` was published), leaves out the rocks of Windows on ARM64, whose file names equal those of x64 although their DLLs are Aarch64 (OQ-167), and fails on two rocks of the same name.
-- feat(tools): `release publish-rocks` says which rock it uploads (n of N) and `split` which package it splits, on the standard error.
 - fix(http): the default `connect_timeout` of the client is 30 s, as other clients have it (owner decision on OQ-71).
 - fix(cli): `hecate test --json` now writes the JSON-lines report (the flag was read from the wrong place and ignored); `--json` together with `--reporter` is refused (exit 2) instead of one replacing the other; `hecate contract diff old.json new.json --file=x` is refused (exit 2): `--file` names the contract inside a git ref (found by the API review of the Phase 3 gate).
 - fix(ci): the token of the mirrors App is minted only for `main` and release tags; a manual run of `split.yml` from another branch is a rehearsal (security review of the Phase 3 gate). The values interpolated in its scripts go through `env:`.
@@ -36,6 +33,17 @@ Each release heading states the supported Lua version.
 - fix(doc): the theme script checks the URLs it reads from the page before using them: the search index script must come from the origin of the page (or the file system for a local file), and a result link is never a `javascript:` or `data:` URL (CodeQL `js/xss-through-dom`, two alerts on `theme.js`; the risk was low, the page configuration is written by the generator).
 - fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 and `serde` 1.0.230 in the `json` and `doc` locks (the yanked 1.0.229 failed `cargo deny`) (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
 - fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
+
+## [0.1.0rc6] — 2026-12-13 — Lua 5.5
+
+### Changed
+
+- chore(net): the native TLS module builds with rustls 0.23.48, which deprecates the `ring` provider (no post-quantum key exchange): the deprecation is allowed in one function, the project stays on `ring` (OQ-169); the lock files of `doc` (comrak 1.4.0), `json` (serde, serde_json) and `net` are updated.
+
+### Fixed
+
+- fix(ci): `publish.yml` no longer hides a failed publication of the binary rocks (`continue-on-error` removed: no binary rock of `0.1.0rc5` was published), leaves out the rocks of Windows on ARM64, whose file names equal those of x64 although their DLLs are Aarch64 (OQ-167), and fails on two rocks of the same name.
+- feat(tools): `release publish-rocks` says which rock it uploads (n of N) and `split` which package it splits, on the standard error.
 
 ## [0.1.0rc5] — 2026-12-10 — Lua 5.5
 
