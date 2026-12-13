@@ -219,7 +219,7 @@ end
 --- The routes in the order they were declared: a new list of the route tables as given, which are not to be modified
 --- (route table introspection, for OpenAPI generation, documentation and the CLI).
 ---@return hecate.router.Route[] routes
-function Router:routes()
+function Router:list_routes()
   local copy = {}
   for index, route in ipairs(self._routes) do copy[index] = route end
   return copy
@@ -228,8 +228,8 @@ end
 --- The route called `name`, or nil.
 ---@param name string
 ---@return hecate.router.Route?
-function Router:route(name)
-  if type(name) ~= "string" then error(core.ArgumentError("router.Router:route: the route name must be a string"), 2) end
+function Router:route_by_name(name)
+  if type(name) ~= "string" then error(core.ArgumentError("router.Router:route_by_name: the route name must be a string"), 2) end
   local named = self._by_name[name]
   return named and self._routes[named.index] or nil
 end

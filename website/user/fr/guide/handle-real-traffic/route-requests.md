@@ -1,7 +1,7 @@
 ---
 description: Faire grandir les routes de la bibliothèque avec des préfixes et une ressource imbriquée, savoir quelle route l’emporte quand plusieurs conviennent, ce que lit un client quand aucune ne convient (404 et 405), comment construire des URL à partir des noms de routes, et quelles erreurs hecate refuse au démarrage.
 order: 1
-source_hash: f3f6e6157033460e
+source_hash: ad290ad840801bc2
 ---
 
 # Acheminer les requêtes
@@ -278,7 +278,7 @@ Il faut dire à un client où se trouvent les choses. Si les chemins sont écrit
 
 `url_for` lève une `ArgumentError` pour un nom inconnu, un paramètre manquant ou inconnu, et pour une valeur qu’aucune requête ne pourrait porter : vide, un octet NUL, ou une valeur qui ferait du segment `.` ou `..`.
 
-Pour la documentation et les outils, `router:routes()` liste les routes déclarées dans l’ordre et `router:route(name)` en trouve une par son nom. Dans une application, le routeur est `application.router`, et `application.entries` contient les entrées de routes construites par le noyau, ce qu’a affiché le script.
+Pour la documentation et les outils, `router:list_routes()` liste les routes déclarées dans l’ordre et `router:route_by_name(name)` en trouve une par son nom. Dans une application, le routeur est `application.router`, et `application.entries` contient les entrées de routes construites par le noyau, ce qu’a affiché le script.
 
 ## Erreurs découvertes au démarrage
 

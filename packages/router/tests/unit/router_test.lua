@@ -352,7 +352,7 @@ function T:test_the_router_is_compiled_at_construction_and_does_not_see_later_ch
   local r = Router(list)
   list[2] = { method = "GET", path = "/b", name = "b" }
   self:assert_equal(404, r:match("GET", "/b").status)
-  self:assert_equal(1, #r:routes())
+  self:assert_equal(1, #r:list_routes())
 end
 
 -- Introspection ----------------------------------------------------------------------------------------------------
@@ -360,19 +360,19 @@ end
 function T:test_routes_lists_the_declared_routes_in_order()
   local list = routes({ method = "GET", path = "/b", name = "b" }, { method = "GET", path = "/a", name = "a" }, { method = "POST", path = "/c" })
   local r = Router(list)
-  local out = r:routes()
+  local out = r:list_routes()
   self:assert_equal(3, #out)
   self:assert_true(out[1] == list[1] and out[3] == list[3])
   self:assert_equal("b,a,", names(out) .. ",")
   out[1] = nil -- the list is a copy
-  self:assert_equal(3, #r:routes())
+  self:assert_equal(3, #r:list_routes())
 end
 
-function T:test_route_finds_a_route_by_name()
+function T:test_route_by_name_finds_a_route()
   local list = routes({ method = "GET", path = "/a", name = "a" })
   local r = Router(list)
-  self:assert_true(r:route("a") == list[1])
-  self:assert_nil(r:route("missing"))
+  self:assert_true(r:route_by_name("a") == list[1])
+  self:assert_nil(r:route_by_name("missing"))
 end
 
 -- Reverse routing --------------------------------------------------------------------------------------------------
@@ -425,7 +425,7 @@ end
 
 function T:test_route_and_a_map_of_routes_are_checked()
   local r = Router(routes({ method = "GET", path = "/a", name = "a" }))
-  raises(self, core.ArgumentError, function() r:route(1) end)
+  raises(self, core.ArgumentError, function() r:route_by_name(1) end)
   raises(self, core.ArgumentError, function() Router({ home = { method = "GET", path = "/" } }) end)
 end
 
@@ -582,7 +582,7 @@ function T:test_a_route_list_with_a_hole_or_extra_keys_is_an_argument_error()
   raises(self, core.ArgumentError, function() Router(list) end)
   raises(self, core.ArgumentError, function() Router({ { method = "GET", path = "/a" }, extra = true }) end)
   raises(self, core.ArgumentError, function() Router({ [0] = { method = "GET", path = "/a" }, { method = "GET", path = "/b" } }) end)
-  self:assert_equal(2, #Router({ { method = "GET", path = "/a" }, { method = "GET", path = "/b" } }):routes())
+  self:assert_equal(2, #Router({ { method = "GET", path = "/a" }, { method = "GET", path = "/b" } }):list_routes())
 end
 
 function T:test_url_for_errors_name_url_for()

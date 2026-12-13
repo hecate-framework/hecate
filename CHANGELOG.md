@@ -16,6 +16,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- `router`: `Router:routes()` is renamed `Router:list_routes()` and `Router:route(name)` `Router:route_by_name(name)` (breaking, owner decision on OQ-84).
 - `ci`: supply chain of the release (Phase 3 review, S2, S3, S10, S11, S13, S16): `rustup-init` pinned by checksum, the binary rocks attested by `release.yml` and verified by `publish.yml` before `luarocks upload`, the LuaRocks API key kept out of the argument list and out of the job environment, the signing secrets scoped to their step, the Docker images built against a checksum taken from the verified provenance of the release asset (`tools/ci/docker-asset-sha256.sh`, build argument `HECATE_SHA256`), and `curl --proto '=https'` in `bootstrap.sh`.
 
 - `router`: the option `trailing_slash` (`"ignore"` or `"strict"`) of `Router` is replaced by the boolean `strict_trailing_slash` (default `false`), like `automatic_head` and `automatic_options` (breaking, owner decision on OQ-84). `router.path.split` and `router.template.parse` keep their policy argument.

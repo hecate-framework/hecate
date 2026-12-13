@@ -44,7 +44,7 @@
   - `Router:match(method, raw_path)`: returns a `Match` (`status` 200, 204, 400, 404 or 405, `route`, `parameters`,
     `allow`, `segments`, `reason`). `raw_path` is `http.Request.path`.
   - `Router:url_for(name, parameters?)`: reverse routing.
-  - `Router:routes()` and `Router:route(name)`: route table introspection.
+  - `Router:list_routes()` and `Router:route_by_name(name)`: route table introspection.
   - options: `strict_trailing_slash` (default `false`: `/a` and `/a/` are one path; `true`: two), `automatic_head` (default `true`),
     `automatic_options` (default `true`).
 - `router.RouteTableError`: a `ConfigurationError` raised at boot; `context.reason` is `invalid_route`,

@@ -89,7 +89,7 @@ it expires while the content is being read. A request on a closed client raises 
 What exists in `hecate.router` (the package README has the API; choices taken are recorded in OQ-83, resolved):
 
 - `Router(routes, options)` compiles a route table once; `match(method, raw_path)` returns a `Match` (200, 204 for the
-  automatic `OPTIONS`, 400 for an unreadable path, 404, 405 with a sorted `Allow`); `url_for`, `routes()`, `route(name)`.
+  automatic `OPTIONS`, 400 for an unreadable path, 404, 405 with a sorted `Allow`); `url_for`, `list_routes()`, `route_by_name(name)`.
 - The tree is a radix tree over whole decoded segments: a static child is one hash lookup, so a static step costs the
   same for any number of routes. The affixed siblings of a node (parameters with literal text around them) are scanned
   linearly, and backtracking visits at most the tree nodes the path reaches. Indexing affixed siblings is deferred.

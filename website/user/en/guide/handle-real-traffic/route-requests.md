@@ -314,7 +314,7 @@ cover of book 7.
 `url_for` raises an `ArgumentError` for an unknown name, a missing or an unknown parameter, and for a value that no
 request could carry: empty, a NUL byte, or a value that would make the segment `.` or `..`.
 
-For documentation and tools, `router:routes()` lists the declared routes in order and `router:route(name)` finds one by
+For documentation and tools, `router:list_routes()` lists the declared routes in order and `router:route_by_name(name)` finds one by
 name. In an application, the router is `application.router`, and `application.entries` holds the route entries the
 kernel built, which is what the script printed.
 
