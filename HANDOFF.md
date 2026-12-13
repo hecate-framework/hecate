@@ -2,10 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-13T08:15:00Z
-- last_update: 2026-12-13T06:45:00Z
+- lock_until: 2026-12-13T10:30:00Z
+- last_update: 2026-12-13T09:00:00Z
 
 ## Done
+
+- 2026-12-13 (fourteenth session): coherence row C12 (`cli-and-packaging.md` against `hecate --help`: 10 documented commands not implemented and unscheduled; spec now lists implemented vs not, new Phase 5 roadmap item `cli` remaining commands). Next: `documentation.md` against `doc` code, then ADRs against the code (check-3 ends), then check 4 and the open gaps (E2).
 
 - 2026-12-13 (thirteenth session): coherence row C11 (networking, logging, testing against net, log, test code; no change needed). Next: cli-and-packaging, documentation, then ADRs.
 

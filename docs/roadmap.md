@@ -777,6 +777,13 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 
 - [ ] `schema`: a lazy form of `named` for a recursive schema without a class, only if someone needs it (OQ-89: `schema.of(Class)` already closes cycles).
 
+- [ ] `cli`: the commands of `cli-and-packaging.md` that `hecate --help` does not list yet (Phase 3 gate, coherence row C12; no
+      earlier item schedules them): `check` (format check, lint, LuaLS, configuration and route-table validation), `format`
+      (waits for a formatter on Lua 5.5, OQ-3), `routes`, `repl`, `audit` (needs an advisory database), `publish`,
+      `generate <kind> <name>` (scaffolds), `self update`; `migrate` belongs to the `migration` package (Phase 4) and
+      `toolchain` stays later (owner direction of 2026-11-24, OQ-7). Each command follows the rules of the Phase 3 commands
+      (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
+
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

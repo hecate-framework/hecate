@@ -47,6 +47,11 @@ Status: specification; [ADR 0009](../adr/0009-project-manifest.md) and
 | `hecate version` | `Hecate 0.3.0 (Lua 5.5.1, LuaRocks 3.x, libuv 1.x) — linux-x86_64` |
 | `hecate self update` | update the CLI |
 
+**Implemented at `0.1.0`** (`hecate --help` is the authority): `new`, `init`, `install`, `add`, `remove`, `update`, `outdated`,
+`serve`, `run`, `test`, `contract export|diff|lint`, `doc build`, `generate meta|compose|systemd|workflow`, `package`, `doctor`,
+`version`, `completion`. **Not implemented yet:** `audit`, `repl`, `check`, `format`, `routes`, `migrate`, `generate <kind> <name>`,
+`publish`, `toolchain`, `self update` (planned: Phase 4 for `migrate`, Phase 5 for the others; `toolchain` later, see below).
+
 ## Manifest: `hecate.project.lua`
 
 Evaluated in an empty environment (no globals, no `require`), with an instruction
