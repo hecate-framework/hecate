@@ -1,7 +1,7 @@
 ---
 description: À quoi sert chaque fichier et chaque dossier d’un projet hecate, comment une requête les traverse, ceux que vous modifiez et ceux que hecate crée pour vous.
 order: 4
-source_hash: 245abede20221881
+source_hash: 5d23fda31878fca2
 ---
 
 # Anatomie d’un projet
@@ -41,6 +41,12 @@ return {
   dependencies = {
     hecate = "~> 0.1",
   },
+  -- Needed by `hecate test` and `hecate doc build`, and not part of what the
+  -- application runs on.
+  development_dependencies = {
+    ["hecate-test"] = "~> 0.1",
+    ["hecate-doc"] = "~> 0.1",
+  },
   -- `hecate doc build`: the conventional layout (guides in docs/, sources in
   -- src/, the sites in docs/dist/).
   doc = {
@@ -61,6 +67,8 @@ return {
   version `0.1.x`. `hecate install` les résout, les installe dans `lua_modules/` et écrit les versions exactes dans
   `hecate.lock`. Commitez le verrou : avec `hecate install --frozen`, une autre machine obtient exactement les mêmes
   versions.
+- `development_dependencies` liste ce dont seul le travail autour de l’application a besoin : `hecate-test` pour `hecate test` et
+  `hecate-doc` pour `hecate doc build`. `hecate install` les installe aussi ; l’application ne tourne pas dessus.
 - `doc` dit où vit la documentation. Vous pouvez le laisser tel quel.
 - `contract` donne le titre et la version que `hecate contract export` écrit dans le document OpenAPI.
 

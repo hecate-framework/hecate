@@ -37,6 +37,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(cli): a project made by `hecate new` declares `hecate-test` and `hecate-doc` as development dependencies: with `0.1.0rc6`, `hecate install` then `hecate test` failed in a new project (`hecate.test` was not installed, the `hecate` rock does not depend on it). Found by the Phase 3 exit-criterion run on the released executable.
 - fix(doc): the rock `hecate-doc` installs its theme assets (style sheet, fonts, scripts, brand files, Mermaid), so `theme.assets_directory()` points to a directory with `theme.css` and `hecate doc build` of a project that installed the rock writes a site with its styles; `gen-rockspecs` lists the non-Lua files of `src/` in `build.install.lua`, `check-rockspecs` fails when one is missing, `pack-rock` stages them in the binary rock, and `tools/tests/doc_rock_test.lua` installs the rock in a scratch tree and builds a site from it (found by the Phase 3 gate, OQ-34).
 - fix(http): the default `connect_timeout` of the client is 30 s, as other clients have it (owner decision on OQ-71).
 - fix(cli): `hecate test --json` now writes the JSON-lines report (the flag was read from the wrong place and ignored); `--json` together with `--reporter` is refused (exit 2) instead of one replacing the other; `hecate contract diff old.json new.json --file=x` is refused (exit 2): `--file` names the contract inside a git ref (found by the API review of the Phase 3 gate).
