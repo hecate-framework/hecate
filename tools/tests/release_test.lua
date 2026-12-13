@@ -292,7 +292,7 @@ function T:test_publish_rocks_uploads_each_rock_after_its_dependencies_with_the_
   local uploads = {}
   for _, command in ipairs(commands) do
     -- util.quote uses single quotes on POSIX and double quotes on Windows
-    local file = command:match("^luarocks upload %-%-api%-key=\"%$LUAROCKS_API_KEY\" ['\"]([^'\"]+)['\"]")
+    local file = command:match("^luarocks upload ['\"]([^'\"]+)['\"]")
     if file then uploads[#uploads + 1] = file:match("[^/\\]+$") end
   end
   self:assert_equal("hecate-core-0.1.0-0.rockspec", uploads[1])
@@ -320,6 +320,7 @@ function T:test_publish_rocks_skips_a_revision_that_the_server_already_has_and_s
   local report = task.run({ root = self.root, args = { "publish-rocks", "--tag=0.1.0-0", "--out=rockspecs" },
     run = function(cmd)
       if cmd:find("git ls-remote", 1, true) then return "abc\trefs/tags/0.1.0-0", true end
+      if cmd:find("upload_config.lua", 1, true) then return "", true end
       uploads[#uploads + 1] = cmd
       if cmd:find("hecate-unicode-data", 1, true) then return "Error: Revision 18.0.0-0 already exists on the server.", false end
       return "", true

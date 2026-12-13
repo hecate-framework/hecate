@@ -44,7 +44,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 fetch() { # url sha256 file
-  curl -fsSL "$1" -o "$WORK/$3"
+  curl --proto '=https' --tlsv1.2 -fsSL "$1" -o "$WORK/$3"
   if [ "$(sha256 "$WORK/$3")" != "$2" ]; then
     echo "checksum mismatch for $3" >&2
     exit 1

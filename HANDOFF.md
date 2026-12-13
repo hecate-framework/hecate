@@ -2,11 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-13T17:15:00Z
+- lock_until: 2026-12-13T17:30:00Z
 - last_update: 2026-12-13T15:45:00Z
 
 ## Done
 
+- 2026-12-13 (seventeenth session, relay run): supply-chain item, rows S2 (`rustup-init` 1.28.2 pinned by sha256 per host in `tools/ci/release-linux-build.sh`, hashes checked against static.rust-lang.org), S3 (`release.yml` attests the binary rocks of `binary-rocks` and `binary-rocks-linux`; `publish.yml` runs `gh attestation verify --signer-workflow` on each before `luarocks upload`), S10 (key written by the shell to LuaRocks' `upload_config.lua`, no `--api-key` in argv; test updated), S11 (signing secrets and `LUAROCKS_API_KEY` moved to the step env), S16 (`--proto '=https' --tlsv1.2` in `bootstrap.sh`). typecheck, lint, check-docker, check-versions ok; `ReleaseTest` 32 pass. Left of the item: S13 (checksum of the Docker build not from the archive's origin), then update rows S2-S16 dispositions in `docs/reviews/phase-3.md`, changelog, tick the item. Not verifiable here: the workflows run only on a tag (CI of the PR checks YAML only).
 - 2026-12-13 (sixteenth session): rc6 published (publish run succeeded, binary rocks step ok). Owner decisions recorded in the roadmap: OQ-168 option 2 (`reactor.fs` safe open), OQ-84 tests + French table (no caps), complete public dependency page. `http` client: no default `max_content` (962acd7). Open for the owner: resolved path on `Match`, `allow_field`, `route`/`routes` names, option style.
 - 2026-12-13 (sixteenth session, 2): merged main (rc6 release) into the branch; `reactor.fs.resolve_within` / `read_file_within` (OQ-168, 4e87925); `Match.allow_field` removed and `strict_trailing_slash` (78d38d2, b1b0ff3); router properties (afff520). Still to do before the gate: complete public dependency page, C fuzz targets, supply chain of the release, API consistency, test gaps, terminology pass (`setting`), response helper for files (after OQ-168), rc6 exit-criterion run, owner answers on the resolved path and `route`/`routes` names.
 

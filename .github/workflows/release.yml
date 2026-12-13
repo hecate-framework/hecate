@@ -437,10 +437,6 @@ jobs:
       id-token: write
       attestations: write
     env:
-      RELEASE_APK_SIGNING_KEY: ${{ secrets.RELEASE_APK_SIGNING_KEY }}
-      RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
-      RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-      RELEASE_GPG_KEY_ID: ${{ vars.RELEASE_GPG_KEY_ID }}
       PUSH: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -472,7 +468,14 @@ jobs:
           merge-multiple: true
 
       # The keys: those of the environment on a tag, checked against the public keys of the repository, else throwaway ones.
+      # The secrets are in the environment of this step only (not of the whole job: the steps that install, download and attest
+      # never see them).
       - name: Prepare the keys
+        env:
+          RELEASE_APK_SIGNING_KEY: ${{ secrets.RELEASE_APK_SIGNING_KEY }}
+          RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          RELEASE_GPG_KEY_ID: ${{ vars.RELEASE_GPG_KEY_ID }}
         run: |
           set -eo pipefail
           umask 077
@@ -606,6 +609,11 @@ jobs:
     name: binary rocks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    # Attestations are made on a tag push only (`publish.yml` verifies them before `luarocks upload`, S3).
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       CARGO_INCREMENTAL: "0"
     strategy:
@@ -672,6 +680,12 @@ jobs:
           }
           Get-ChildItem .hecate/release/rocks
 
+      - name: Attest build provenance
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: .hecate/release/rocks/*.rock
+
       - name: Upload the binary rocks
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -732,6 +746,11 @@ jobs:
     name: binary rocks (linux, glibc 2.28, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    # Attestations are made on a tag push only (`publish.yml` verifies them before `luarocks upload`, S3).
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       CARGO_INCREMENTAL: "0"
       RELEASE_VERSION: ${{ needs.plan.outputs.version }}
@@ -764,6 +783,12 @@ jobs:
             --env CI=true --env CARGO_INCREMENTAL --env RELEASE_VERSION --env REQUIRE_MUSL=1 \
             --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
             almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 sh tools/ci/release-linux-build.sh rocks-glibc
+
+      - name: Attest build provenance
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: .hecate/release/rocks/*.rock
 
       - name: Upload the binary rocks
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
