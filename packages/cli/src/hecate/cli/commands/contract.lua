@@ -322,7 +322,7 @@ M.commands = {
     name = "contract diff",
     summary = "List the changes between two OpenAPI documents, or between a git ref and the application now; exit 1 on a breaking change",
     usage = "<old> <new> | <ref>",
-    options = { { name = "file", takes_value = true, summary = "With a git ref: the committed contract (default openapi.json)" } },
+    options = { { name = "file", takes_value = true, value = "path", summary = "With a git ref: the committed contract (default openapi.json)" } },
     run = function(context)
       return M.diff(context, M.real_dependencies(context))
     end,
@@ -331,7 +331,7 @@ M.commands = {
     name = "contract export",
     summary = "Write the OpenAPI document of the application of the project (JSON)",
     options = {
-      { name = "output", takes_value = true, summary = "Write the document to this file instead of standard output" },
+      { name = "output", takes_value = true, value = "file", summary = "Write the document to this file instead of standard output" },
       { name = "pretty", summary = "Indent the document" },
     },
     run = function(context) return M.export(context, M.real_export_dependencies(context)) end,

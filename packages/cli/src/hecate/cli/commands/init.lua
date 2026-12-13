@@ -19,7 +19,7 @@ local command = {
   name = "init",
   summary = "Add Hecate to the current directory",
   usage = "[--name <name>]",
-  options = { { name = "name", takes_value = true, summary = "The project name (default: the directory name)" } },
+  options = { { name = "name", takes_value = true, value = "name", summary = "The project name (default: the directory name)" } },
 }
 
 --- Runs the command with the given dependencies.

@@ -33,8 +33,8 @@ local command = {
   summary = "Create a project from a template",
   usage = "<name> [--template api|minimal] [--ci github]",
   options = {
-    { name = "template", takes_value = true, summary = "The template: api (default) or minimal" },
-    { name = "ci", takes_value = true, summary = "Also write the CI workflow of this provider: github" },
+    { name = "template", takes_value = true, value = "name", summary = "The template: api (default) or minimal" },
+    { name = "ci", takes_value = true, value = "provider", summary = "Also write the CI workflow of this provider: github" },
   },
 }
 

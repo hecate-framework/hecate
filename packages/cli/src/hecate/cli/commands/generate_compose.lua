@@ -25,7 +25,7 @@ local command = {
   summary = "Generate the Docker Compose example of the documentation (dev, prod)",
   usage = "[dev|prod] [--output <file>] [--force]",
   options = {
-    { name = "output", takes_value = true, summary = "Write the file here (default: docker-compose.yml)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the file here (default: docker-compose.yml)" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
 }

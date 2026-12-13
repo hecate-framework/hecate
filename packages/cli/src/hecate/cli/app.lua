@@ -1,5 +1,5 @@
 -- The `hecate` command dispatcher: selects a command, prints help, maps failures to exit codes.
-global <const> require, ipairs, pairs, pcall, table, string, tostring, io, type
+global <const> require, ipairs, pairs, pcall, table, string, tostring, io, type, math
 
 local core = require("hecate.core")
 local parser = require("hecate.cli.parser")
@@ -50,8 +50,13 @@ local function help_for_command(command)
   if command.options and #command.options > 0 then
     lines[#lines + 1] = ""
     lines[#lines + 1] = "Options:"
-    for _, spec in ipairs(command.options) do
-      lines[#lines + 1] = string.format("  --%-16s %s", spec.name .. (spec.takes_value and "=<value>" or ""), spec.summary)
+    local labels, width = {}, 0
+    for index, spec in ipairs(command.options) do
+      labels[index] = spec.name .. (spec.takes_value and ("=<" .. (spec.value or "value") .. ">") or "")
+      width = math.max(width, #labels[index])
+    end
+    for index, spec in ipairs(command.options) do
+      lines[#lines + 1] = string.format("  --%-" .. width .. "s  %s", labels[index], spec.summary)
     end
   end
   return table.concat(lines, "\n")

@@ -95,7 +95,7 @@ local command = {
   name = "package",
   summary = "Write the release archive of the project (for a server without Docker)",
   options = {
-    { name = "output", takes_value = true, summary = "Write the archive here (default: <name>-<version>-<platform>.tar.gz in the project)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the archive here (default: <name>-<version>-<platform>.tar.gz in the project)" },
   },
 }
 

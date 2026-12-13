@@ -17,6 +17,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- `cli`: `hecate <command> --help` names the value of each option (`--jobs=<n>`, `--reporter=<name[:file]>`, `--output=<dir>` for `doc build` and `<file>` for the commands that write one) and aligns the summaries; an option declares its name in the new `value` field (Phase 3 gate, API review).
 - `test`: the annotation class `hecate.test.SelectOptions` (options of `build_reporter`) is renamed `hecate.test.BuildReporterOptions`, so that it no longer looks like `hecate.kernel.SelectOptions` (Phase 3 gate, API review).
 - `cli`: `hecate doc build` refuses an `--audience` other than `user` or `maintainer` with exit 2 before anything runs, and its `--json` result lists the `sites` it built (Phase 3 gate, API review).
 - docs(terminology): the user guide says configuration, key and option where it said "settings" (and "réglage" in French), as `docs/glossary.md` defines them; code identifiers such as the `settings` module of the bookshelf example are unchanged (Phase 3 gate, terminology review T7-T11).

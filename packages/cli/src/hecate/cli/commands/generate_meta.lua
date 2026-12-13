@@ -55,8 +55,8 @@ local command = {
   name = "generate meta",
   summary = "Generate the LuaLS declaration file of the schemas of the application",
   options = {
-    { name = "namespace", takes_value = true, summary = "The module name the types live in (default: <module>.schemas)" },
-    { name = "output", takes_value = true, summary = "Write the file here (default: meta/<namespace>.lua)" },
+    { name = "namespace", takes_value = true, value = "name", summary = "The module name the types live in (default: <module>.schemas)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the file here (default: meta/<namespace>.lua)" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
   PROGRAM = PROGRAM,

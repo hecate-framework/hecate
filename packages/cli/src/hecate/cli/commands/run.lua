@@ -30,7 +30,7 @@ local command = {
   summary = "Run a script of the project: a name from `scripts` of the manifest, or a .lua file",
   usage = "<script> [-- <arguments>...]",
   options = {
-    { name = "env", takes_value = true, summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
+    { name = "env", takes_value = true, value = "name", summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
   },
 }
 

@@ -35,6 +35,28 @@ function T:test_the_version_flag_is_the_version_command()
   self:assert_equal(2, code_option)
 end
 
+function T:test_the_help_of_a_command_names_the_value_of_each_option_and_aligns_the_summaries()
+  local command = { name = "demo", summary = "A demo", run = function() return 0 end, options = {
+    { name = "jobs", takes_value = true, value = "n", summary = "How many" },
+    { name = "reporter", takes_value = true, value = "name[:file]", summary = "Which reporter" },
+    { name = "exclude-tag", takes_value = true, summary = "No placeholder given" },
+    { name = "leaks", summary = "A flag" },
+  } }
+  local code, out = run({ "demo", "--help" }, { command })
+  self:assert_equal(0, code)
+  self:assert_true(out:find("--jobs=<n>", 1, true) ~= nil)
+  self:assert_true(out:find("--reporter=<name[:file]>", 1, true) ~= nil)
+  self:assert_true(out:find("--exclude-tag=<value>", 1, true) ~= nil, "a placeholder defaults to <value>")
+  -- every summary starts in the same column
+  local columns = {}
+  for line in out:gmatch("[^\n]+") do
+    local at = line:match("^  %-%-%S+%s+()%u")
+    if at then columns[#columns + 1] = at end
+  end
+  self:assert_equal(4, #columns)
+  for _, column in ipairs(columns) do self:assert_equal(columns[1], column, "summaries are aligned") end
+end
+
 function T:test_json_flag_switches_to_machine_readable_output()
   local code, out = run({ "version", "--json" })
   self:assert_equal(0, code)

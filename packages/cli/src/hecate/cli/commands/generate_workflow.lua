@@ -27,9 +27,9 @@ local command = {
   summary = "Generate a CI workflow for the project (ci, contract, docs-pages, release)",
   usage = "<kind> [--provider github] [--doc] [--output <file>] [--force]",
   options = {
-    { name = "provider", takes_value = true, summary = "The CI provider: github (default)" },
+    { name = "provider", takes_value = true, value = "name", summary = "The CI provider: github (default)" },
     { name = "doc", summary = "ci: also build the documentation (hecate doc build --yes)" },
-    { name = "output", takes_value = true, summary = "Write the workflow here (default: .github/workflows/<kind>.yml, docs.yml for docs-pages)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the workflow here (default: .github/workflows/<kind>.yml, docs.yml for docs-pages)" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
 }

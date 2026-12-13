@@ -28,8 +28,8 @@ local command = {
   name = "doc build",
   summary = "Build the documentation site of the project",
   options = {
-    { name = "audience", takes_value = true, repeatable = true, summary = "Build this audience tree (`user` or `maintainer`, repeatable; default `maintainer`)" },
-    { name = "output", takes_value = true, summary = "Write the sites to this directory (default `docs/dist`)" },
+    { name = "audience", takes_value = true, value = "name", repeatable = true, summary = "Build this audience tree (`user` or `maintainer`, repeatable; default `maintainer`)" },
+    { name = "output", takes_value = true, value = "dir", summary = "Write the sites to this directory (default `docs/dist`)" },
     { name = "yes", summary = "Run the code reference without asking (for CI)" },
   },
 }

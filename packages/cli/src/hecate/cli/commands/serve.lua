@@ -28,8 +28,8 @@ local command = {
   summary = "Run the application of the project (main.lua); with --watch, restart it when the sources change",
   options = {
     { name = "watch", summary = "Restart the application when a .lua file of src, config or main.lua changes" },
-    { name = "workers", takes_value = true, summary = "Number of worker processes (a number, or auto); sets HECATE_SERVER__WORKERS for the application" },
-    { name = "env", takes_value = true, summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
+    { name = "workers", takes_value = true, value = "n|auto", summary = "Number of worker processes (a number, or auto); sets HECATE_SERVER__WORKERS for the application" },
+    { name = "env", takes_value = true, value = "name", summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
   },
 }
 
