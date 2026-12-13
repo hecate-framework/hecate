@@ -18,6 +18,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- `test`: the module `hecate.test.settings` is `hecate.test.run_options`, and the annotation classes `RunSettings`, `CoverageSettings` and `ErrorExpectation` are `RunOptions`, `CoverageOptions` and `ExpectedError` (breaking; glossary rule: configuration, option and key, never "setting"; owner decision, Phase 3 gate terminology nits).
 - `cli`: `hecate <command> --help` names the value of each option (`--jobs=<n>`, `--reporter=<name[:file]>`, `--output=<dir>` for `doc build` and `<file>` for the commands that write one) and aligns the summaries; an option declares its name in the new `value` field (Phase 3 gate, API review).
 - `test`: the annotation class `hecate.test.SelectOptions` (options of `build_reporter`) is renamed `hecate.test.BuildReporterOptions`, so that it no longer looks like `hecate.kernel.SelectOptions` (Phase 3 gate, API review).
 - `cli`: `hecate doc build` refuses an `--audience` other than `user` or `maintainer` with exit 2 before anything runs, and its `--json` result lists the `sites` it built (Phase 3 gate, API review).

@@ -1,4 +1,4 @@
--- The settings of a test run: what `hecate test` and `hecate.test.main` give to the one function that runs the tests. They
+-- The options of a test run: what `hecate test` and `hecate.test.main` give to the one function that runs the tests. They
 -- come from the command line (`parse`), from the environment (defaults that the flags override) and, for `hecate test`, from
 -- the `test` section of the project file; `validate` checks a table built any other way.
 global <const> require, type, ipairs, pairs, tonumber, tostring, error, math, string
@@ -7,16 +7,16 @@ local core = require("hecate.core")
 local selection = require("hecate.test.selection")
 local LineCoverage = require("hecate.test.line_coverage")
 
---- Coverage settings: a report file, the sources to record, and the minimums that fail the run.
----@class hecate.test.CoverageSettings
+--- Coverage options: a report file, the sources to record, and the minimums that fail the run.
+---@class hecate.test.CoverageOptions
 ---@field lcov? string  file that receives the LCOV report
 ---@field include? string  Lua pattern: the sources to record (default `/src/`)
 ---@field exclude? string  Lua pattern: sources to leave out
 ---@field sources? string[]  directories whose Lua files count as known even when no test loaded them
 ---@field minimum? hecate.test.CoverageThreshold[]  minimum coverage, overall or by path pattern
 
---- The settings of a run.
----@class hecate.test.RunSettings
+--- The options of a run.
+---@class hecate.test.RunOptions
 ---@field paths string[]  test files and directories (the caller supplies a default when it is empty)
 ---@field filter? string
 ---@field cases? string[]
@@ -28,11 +28,11 @@ local LineCoverage = require("hecate.test.line_coverage")
 ---@field reporters? string[]  `console`, `tap`, `junit` or `json`, each with an optional `:<file>` (default `console`)
 ---@field announce? "none"|"suite"|"test"  name each file, or each test, when it starts (plain output only)
 ---@field stages? hecate.test.Stage[]  files that run together and files that run one at a time
----@field coverage? hecate.test.CoverageSettings  present when coverage is on
+---@field coverage? hecate.test.CoverageOptions  present when coverage is on
 ---@field rerun_command? string  the command that runs the tests, for the hint printed after a failure (for example `hecate test`)
 ---@field lua? string  the Lua interpreter that runs the workers (default: the running one)
 
----@class hecate.test.settings
+---@class hecate.test.run_options
 local M = {}
 
 local ANNOUNCE = { none = true, suite = true, test = true }
@@ -82,12 +82,12 @@ end
 --- Raises `hecate.core.ArgumentError` naming the option or variable with the bad value.
 ---@param arguments string[]
 ---@param environment? table<string, string>
----@return hecate.test.RunSettings settings
+---@return hecate.test.RunOptions settings
 function M.parse(arguments, environment)
   environment = environment or {}
   local parsed = selection.parse(arguments, EXTRA)
   local extra = parsed.extra
-  ---@type hecate.test.RunSettings
+  ---@type hecate.test.RunOptions
   local settings = {
     paths = parsed.paths, filter = parsed.options.filter, cases = parsed.options.cases,
     tags = parsed.options.tags, exclude_tags = parsed.options.exclude_tags,
@@ -113,7 +113,7 @@ function M.parse(arguments, environment)
   settings.reporters = extra.reporters --[[@as string[]?]]
 
   if extra.lcov or extra.include or extra.exclude or extra.sources or extra.minimum then
-    ---@type hecate.test.CoverageSettings
+    ---@type hecate.test.CoverageOptions
     local coverage = {
       lcov = extra.lcov --[[@as string?]], include = extra.include --[[@as string?]], exclude = extra.exclude --[[@as string?]],
       sources = extra.sources --[[@as string[]?]],
@@ -139,7 +139,7 @@ local function list_of_text(value, name)
 end
 
 --- Checks settings built any other way (a project file, a script). Raises `hecate.core.ArgumentError` naming what is wrong.
----@param settings hecate.test.RunSettings
+---@param settings hecate.test.RunOptions
 function M.validate(settings)
   check(type(settings) == "table", "settings must be a table")
   if settings.paths ~= nil then list_of_text(settings.paths, "paths") end

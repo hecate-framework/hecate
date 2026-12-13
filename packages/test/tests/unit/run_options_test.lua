@@ -2,7 +2,7 @@
 -- `hecate.test.main` give to the one function that runs the tests.
 local core = require("hecate.core")
 local hecate_test = require("hecate.test")
-local settings = require("hecate.test.settings")
+local settings = require("hecate.test.run_options")
 local T = hecate_test.Case("SettingsTest")
 
 local function parse(arguments, environment) return settings.parse(arguments, environment or {}) end

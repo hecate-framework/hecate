@@ -196,3 +196,10 @@ page (avec un lien vers le glossaire), puis le terme français seul.
 | breaking (change) | incompatible | `openapi.diff`, drapeau `breaking` en code |
 | pattern (Lua) | motif Lua | jamais « expression régulière » ; `pattern` en code |
 | See more / Going further / Going deeper / What you have now | Pour en savoir plus / Pour aller plus loin / Pour approfondir / Ce que vous avez maintenant | titres de section des pages du guide |
+| configuration | configuration | l’arbre validé dont un processus démarre ; jamais « réglages » |
+| key | clé | une entrée de la configuration |
+| option | option | un argument d’une fonction ou d’une commande (`--jobs`) |
+| setting | non utilisé | dire configuration, clé ou option ; jamais « réglage » ni « paramètre de configuration » ; un nom propre à un produit est gardé (`.vscode/settings.json`) |
+| manifest | manifeste | le fichier `hecate.project.lua` |
+| project template | gabarit de projet | les fichiers que `hecate new` écrit |
+| project script | script de projet | une commande déclarée dans le manifeste ou un fichier Lua du projet, lancé par `hecate run` |

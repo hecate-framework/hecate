@@ -45,7 +45,7 @@ local constraint = require("hecate.cli.constraint")
 ---@field reporters? string[]
 ---@field announce? "none"|"suite"|"test"
 ---@field stages? hecate.test.Stage[]
----@field coverage? hecate.test.CoverageSettings
+---@field coverage? hecate.test.CoverageOptions
 
 --- Loading and validation of `hecate.project.lua`.
 ---@class hecate.cli.manifest

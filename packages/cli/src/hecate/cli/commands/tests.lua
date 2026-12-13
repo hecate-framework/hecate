@@ -16,7 +16,7 @@ local DEFAULT_DIRECTORY = "tests"
 ---@field set_module_path fun(project: string, lua: string)  puts the directories of the project on the module path of the process
 ---@field list_directories? fun(path: string): string[]?  the names of the directories in a directory (for `module_path` entries with `*`)
 ---@field add_module_directories? fun(directories: string[], native?: boolean)  puts `<directory>/?.lua` and `<directory>/?/init.lua` on the module path, or with `native` `<directory>/?.so` and `<directory>/?.dll` on the native module path
----@field start_recorder? fun(settings: hecate.test.CoverageSettings): table  creates and starts a line recorder, before the framework loads
+---@field start_recorder? fun(settings: hecate.test.CoverageOptions): table  creates and starts a line recorder, before the framework loads
 
 --- The `test` command.
 ---@class hecate.cli.commands.test: hecate.cli.Command
@@ -103,11 +103,11 @@ end
 --- The settings of a run: the `test` section of the project file, overridden by the flags.
 ---@param arguments hecate.cli.ParsedArguments
 ---@param section hecate.cli.ManifestTest
----@return hecate.test.RunSettings? settings
+---@return hecate.test.RunOptions? settings
 ---@return string? problem
 local function settings_of(arguments, section)
   local options = arguments.options
-  ---@type hecate.test.RunSettings
+  ---@type hecate.test.RunOptions
   local settings = {
     paths = #arguments.positionals > 0 and arguments.positionals or section.paths or { DEFAULT_DIRECTORY },
     jobs = section.jobs, timeout = section.timeout, leaks = section.leaks, reporters = section.reporters,
