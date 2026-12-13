@@ -7,6 +7,8 @@
 
 ## Done
 
+- 2026-12-13 (twelfth session): coherence row C10 (schemas-and-contracts, container, configuration against the code; no change needed). Next: networking, logging, testing, cli-and-packaging, documentation, then ADRs.
+
 - 2026-12-13 (eleventh session): coherence row C9 (`http-and-routing.md` against http, router, kernel code; no change needed). Next: the remaining specifications listed under row C9.
 
 - 2026-12-12 (tenth session, 2): French pages slice (C8): `check-translations --missing` had an off-by-one (listed 65 pages as untranslated, none is: 62 fr / 61 en user pages, 4/4 maintainer pages); fixed in `tools/tasks/check_translations.lua`. `tools` tests: 566 pass, 3 fail in `cli_e2e_test` (same without the change: doc native/serve in this container, CI is the judge). Idea, not done: a fixture test of `--missing`. Remaining in check 3: ADRs and specs against the code.

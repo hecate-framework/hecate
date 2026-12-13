@@ -121,8 +121,9 @@ Sixth slice, 2026-12-13 (`http-and-routing.md` "Implemented surface" against the
 | Row | Finding | Disposition |
 |---|---|---|
 | C9 | every method named for `Server`, `Request`, `Router` and `Application` exists in `packages/{http,router,kernel}/src`; the error reasons `ambiguous_route` and `unknown_dependency` are raised where the specification says; `read_json()` is on the client `Response`, not on `Client` (the specification line lists it under `Client`, read as "the client's responses"). `check-boundaries`, `check-adr-index`, `check-glossary`, `check-package-structure` ok | no change needed |
+| C10 | `schemas-and-contracts.md` (functions of the Types section, violation codes), `container.md` and `configuration.md` (every backticked function name) against `packages/{schema,container,config}/src`: every name and code exists; `refine` is absent on purpose (OQ-97, stated in the specification) | no change needed |
 
-Still to read: the other specifications (`schemas-and-contracts`, `container`, `configuration`, `networking`, `logging`, `testing`, `cli-and-packaging`, `documentation`) and the ADRs against the code.
+Still to read: the other specifications (`networking`, `logging`, `testing`, `cli-and-packaging`, `documentation`) and the ADRs against the code.
 
 ## 4. Safe content (OQ-111)
 
