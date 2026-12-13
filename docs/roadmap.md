@@ -702,8 +702,8 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [x] `doc`, `website`: the dependency page is public (user site, own section reachable from the download section, English and French, short thank-you) and lists ALL direct dependencies of every kind (Lua, rocks, C libraries, Rust crates, fonts, vendored browser libraries); a gate fails when one is missing (OQ-34). Done: the generated page moved to the user Reference (English and French) with the thank-you, linked from the download page; it lists the language, LuaRocks, luv, libuv, luafilesystem, lua-digest and each font family (`tools/lib/third_party_components.lua`); `gen-third-party-page` fails when a pin of `build_cli.lua` or a font family is missing.
 - [ ] `test`, `cli`, `doc`, `openapi`, `unicode`: test gaps of the Phase 3 packages (Phase 3 gate, test review, rows Q2-Q17): the real
       `project_environment` (absolute LuaRocks arguments, one real process), `doctor`, `completion`, `digest` backends, the `doc` and `contract`
-      commands, `html.escape` (property test) and `safe_write` (refuses a symlinked directory and `..`), property tests for the `openapi` diff
-      laws and for `unicode` normalisation (`nfc(nfd(x)) == nfc(x)`, random code points), the drift guard of the compose example failing under
+      commands, `html.escape` (property test, done 2026-12-13) and `safe_write` (refuses a symlinked directory and `..`, done), property tests for the `openapi` diff
+      laws (done) and for `unicode` normalisation (already in `robustness_test`) (`nfc(nfd(x)) == nfc(x)`, random code points), the drift guard of the compose example failing under
       `CI` when the file is missing, at least one example in each `examples_test`, the virtual clock in `serve_command_test`.
 - [x] `doc`, `tools`: the rock `hecate-doc` ships its theme assets (found by the Phase 3 gate while gathering the facts of OQ-34): the packed rock of
       `0.1.0rc4` holds no file under `theme/assets`, so `theme.assets_directory()` points to a directory without `theme.css`, and
