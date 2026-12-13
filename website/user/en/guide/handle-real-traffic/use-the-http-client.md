@@ -322,8 +322,8 @@ nearest valid name when one is close. `strip_on_redirect` and the other settings
 ## Read the response, and give the connection back
 
 A call returns when the [head](../../reference/glossary.md#http) of the response has arrived: its status line and its
-fields. The content is read lazily. `response:read_content(limit?)` returns the whole content (the default bound is
-10 MiB, `max_content`; over it, `http.ContentError` with `context.reason = "too_large"`).
+fields. The content is read lazily. `response:read_content(limit?)` returns the whole content (there is no default bound, and the whole content is held in memory: set `max_content` on the client or on a request to bound it;
+over it, `http.ContentError` with `context.reason = "too_large"`).
 `response:stream_content()` returns a `ContentStream` and nothing is buffered beyond one read: use it for a big answer, as
 [Stream HTTP content](stream-http-content.md) shows.
 
