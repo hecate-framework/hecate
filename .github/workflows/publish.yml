@@ -8,8 +8,8 @@ name: publish
 #
 #   rocks  publishes the rocks on luarocks.org (`release publish-rocks`): each after its dependencies, with the tag of its
 #          mirror (`split.yml` pushed the tags when the release was tagged: nothing is uploaded until every mirror has its tag),
-#          then the binary rocks of `net` and `json` that `release.yml` built (its workflow artifacts, kept 30 days), in a step that
-#          does not fail the job (OQ-157). Secret: `RELEASE_LUAROCKS_API_KEY`.
+#          then the binary rocks that `release.yml` built (its workflow artifacts, kept 30 days; those of Windows on ARM64 are left
+#          out, OQ-167). The step fails the job when it fails. Secret: `RELEASE_LUAROCKS_API_KEY`.
 #   tap    writes the Homebrew formula from the `SHA256SUMS` of the release (`release packages`) and pushes it to
 #          `hecate-framework/homebrew-hecate` with the token of the mirrors GitHub App (`MIRROR_APP_CLIENT_ID`,
 #          `MIRROR_APP_PRIVATE_KEY`, permission Contents write on that repository).
@@ -71,15 +71,27 @@ jobs:
         run: lua tools/run.lua release publish-rocks "--tag=$TAG"
 
       # The binary rocks are the workflow artifacts of the run of `release.yml` that built this release (30 days).
+      #
+      # The step fails the job when it fails (it did not for 0.1.0rc5: `continue-on-error` hid a `mv` that stopped the step, and
+      # no binary rock was published). Re-run the failed jobs of this run to try again, once the cause is fixed.
       - name: Publish the binary rocks
-        continue-on-error: true
         run: |
           set -eo pipefail
           run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$TAG" --event push --status success --json databaseId --jq '.[0].databaseId')
-          if [ -z "$run_id" ]; then echo "::warning::no successful run of release.yml for $TAG: the binary rocks are not published" >&2; exit 1; fi
+          if [ -z "$run_id" ]; then echo "::error::no successful run of release.yml for $TAG: the binary rocks are not published"; exit 1; fi
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --pattern 'rocks-*' --dir rocks-download
+          # LuaRocks cannot tell Windows on ARM64 from Windows on x64: it names the rocks of both jobs `win32-x86_64`, while
+          # the DLLs of the ARM64 job are for another architecture (checked on 0.1.0rc5). Published under one name, an x64 user
+          # could receive an ARM64 DLL. Only the x64 rocks of Windows are published until LuaRocks tells them apart (OQ-167).
+          if [ -d rocks-download/rocks-Windows-ARM64 ]; then
+            echo "::notice::the binary rocks of Windows ARM64 are not published (OQ-167)"
+            rm -rf rocks-download/rocks-Windows-ARM64
+          fi
+          duplicates=$(find rocks-download -name '*.rock' -printf '%f\n' | sort | uniq -d)
+          if [ -n "$duplicates" ]; then echo "::error::two artifacts hold a binary rock of the same name: $duplicates"; exit 1; fi
           mkdir -p rocks
           find rocks-download -name '*.rock' -exec mv -t rocks {} +
+          echo "binary rocks to publish:"
           ls -l rocks
           lua tools/run.lua release publish-rocks "--tag=$TAG" --binary-rocks=rocks --binary-only
 

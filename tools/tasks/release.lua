@@ -640,9 +640,12 @@ function M.publish_rocks(ctx)
   if #problems > 0 then return { ok = false, problems = problems } end
   local uploaded = {}
   if not opts["dry-run"] then
-    for _, job in ipairs(opts["binary-only"] and {} or jobs) do
+    local to_upload = opts["binary-only"] and {} or jobs
+    for index, job in ipairs(to_upload) do
+      io.stderr:write(("publish-rocks: uploading %s (%d of %d)\n"):format(job.name, index, #to_upload))
       local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" %s 2>&1'):format(util.quote(job.file)))
       if ok then
+        io.stderr:write(("publish-rocks: uploaded %s\n"):format(job.name))
         uploaded[#uploaded + 1] = job.name
       elseif job.own_version and answer:find("already exists on the server", 1, true) then
         -- luarocks.org keeps a revision for ever and refuses it a second time. `hecate-unicode-data` is versioned by Unicode,
@@ -654,8 +657,12 @@ function M.publish_rocks(ctx)
       end
     end
     if opts["binary-rocks"] then
+      local binary_files = {}
       for _, file in ipairs(util.list_dir(abs(opts["binary-rocks"]))) do
-        if file:match("%.rock$") then
+        if file:match("%.rock$") then binary_files[#binary_files + 1] = file end
+      end
+      for index, file in ipairs(binary_files) do
+        do
           -- `luarocks upload <rockspec> [<rock>]`: the file after the rockspec is sent to the server as the rock of that
           -- version (the command names it a source rock, it is not checked); the rockspec is already there from the source
           -- upload, hence `--force`. The rockspec is the one written above for the package of the file name.
@@ -664,8 +671,10 @@ function M.publish_rocks(ctx)
           if not (spec and util.exists(spec)) then
             return { ok = false, problems = { ("the binary rock %s has no rockspec of this release in %s"):format(file, out) } }
           end
+          io.stderr:write(("publish-rocks: uploading the binary rock %s (%d of %d)\n"):format(file, index, #binary_files))
           local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" --force %s %s 2>&1'):format(util.quote(spec), util.quote(abs(opts["binary-rocks"]) .. "/" .. file)))
           if not ok then return { ok = false, problems = { ("luarocks upload of the binary rock %s failed (source rocks uploaded: %s): %s"):format(file, table.concat(uploaded, ", "), answer) } } end
+          io.stderr:write(("publish-rocks: uploaded the binary rock %s\n"):format(file))
           uploaded[#uploaded + 1] = file
         end
       end

@@ -13,6 +13,11 @@ Each release heading states the supported Lua version.
 
 - chore(net): the native TLS module builds with rustls 0.23.48, which deprecates the `ring` provider (no post-quantum key exchange): the deprecation is allowed in one function, the project stays on `ring` (OQ-169); the lock files of `doc` (comrak 1.4.0), `json` (serde, serde_json) and `net` are updated.
 
+### Fixed
+
+- fix(ci): `publish.yml` no longer hides a failed publication of the binary rocks (`continue-on-error` removed: no binary rock of `0.1.0rc5` was published), leaves out the rocks of Windows on ARM64, whose file names equal those of x64 although their DLLs are Aarch64 (OQ-167), and fails on two rocks of the same name.
+- feat(tools): `release publish-rocks` says which rock it uploads (n of N) and `split` which package it splits, on the standard error.
+
 ## [0.1.0rc5] — 2026-12-10 — Lua 5.5
 
 ### Changed

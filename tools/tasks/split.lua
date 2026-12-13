@@ -316,9 +316,10 @@ function M.execute(ctx)
   local problems = {}
   local lines = {}
   for _, name in ipairs(skipped) do lines[#lines + 1] = ("%-16s no mirror (built from the monorepo, ADR 0017)"):format(name) end
-  for _, name in ipairs(packages) do
+  for index, name in ipairs(packages) do
     local entry = { package = name, mirror = M.mirror_name(name), pushed = false, status = "split" }
     data.packages[#data.packages + 1] = entry
+    io.stderr:write(("split: package %d of %d: %s (mirror %s)\n"):format(index, #packages, name, entry.mirror))
     local label = name
     local unicode_version
     if mode == "tag" and name == M.UNICODE_PACKAGE then
@@ -358,6 +359,7 @@ function M.execute(ctx)
         end
       end
     end
+    io.stderr:write(("split: %s: %s%s\n"):format(name, entry.status, entry.url and (" (" .. entry.url .. ")") or ""))
     lines[#lines + 1] = ("%-16s %s  %s%s"):format(label, entry.commit or "-", entry.tag and ("tag " .. entry.tag) or "branch main", entry.status ~= "split" and (" (" .. entry.status .. ")") or "")
   end
   local header = ("split %s at %s with %s%s"):format(options.ref, commit:sub(1, 12), engine, engine == "subtree" and " (fallback, same SHAs as splitsh-lite)" or "")
