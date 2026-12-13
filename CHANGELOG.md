@@ -9,6 +9,15 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), started by hand with the tag of a release: the exit criterion of Phase 3, checkable by anyone.
+
+### Fixed
+
+- fix(cli): `hecate install` on a machine with no Lua headers of its own (a clean machine, a CI runner): a rock that compiles C (`luv`, hence `hecate-reactor` and `hecate`) failed with "Failed finding Lua header lua.h", because LuaRocks ignores `LUA_INCDIR` from a configuration file when it finds no header by itself. The variables of the project are now also given on the command line. The end-to-end test of the native rock now runs with the executable alone in a directory and a PATH without any Lua, so it fails on `0.1.0rc6` and passes with the fix.
+- fix(cli): a project made by `hecate new` declares `hecate-test` and `hecate-doc` as development dependencies: with `0.1.0rc6`, `hecate install` then `hecate test` failed in a new project (`hecate.test` was not installed, the `hecate` rock does not depend on it).
+
 ## [0.1.0rc6] — 2026-12-13 — Lua 5.5
 
 ### Changed

@@ -44,6 +44,11 @@ return {
   dependencies = {
     hecate = %q,
   },
+  -- Needed by `hecate test` and `hecate doc build`, and not part of what the application runs on.
+  development_dependencies = {
+    ["hecate-test"] = %q,
+    ["hecate-doc"] = %q,
+  },
   -- `hecate doc build`: the conventional layout (guides in docs/, sources in src/, the sites in docs/dist/).
   doc = {
     guides_dir = "docs",
@@ -52,7 +57,7 @@ return {
     package_name = %q,
   },
 }
-]], parameters.name, parameters.hecate_constraint, parameters.name)
+]], parameters.name, parameters.hecate_constraint, parameters.hecate_constraint, parameters.hecate_constraint, parameters.name)
 
   files["main.lua"] = string.format([[
 -- Starts the application: `hecate serve`, or `lua main.lua` from this directory (port from PORT, default 8080).
