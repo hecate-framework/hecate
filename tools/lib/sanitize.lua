@@ -30,13 +30,15 @@ end
 --- Environment prefix of a command run under the sanitizers: the interpreter is not instrumented, so the
 --- runtime is preloaded (`LD_PRELOAD`, `DYLD_INSERT_LIBRARIES` on macOS), and leaks of the interpreter itself
 --- are not reported. The prefix is set on the command itself, not exported by a shell: macOS drops
---- `DYLD_*` variables when a protected system binary such as `/bin/sh` starts a program.
+--- `DYLD_*` variables when a protected system binary such as `/bin/sh` starts a program. `strip_env=0` keeps the
+--- preload in the environment of the interpreter: AddressSanitizer removes it by default, so the workers that
+--- `hecate test` spawns would start without the runtime ("Interceptors are not working").
 ---@param runtime string
 ---@param darwin? boolean
 ---@return string
 function M.environment(runtime, darwin)
   local preload = darwin and "DYLD_INSERT_LIBRARIES" or "LD_PRELOAD"
-  return ("%s=%s ASAN_OPTIONS=detect_leaks=0:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1"):format(preload, runtime)
+  return ("%s=%s ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:strip_env=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1"):format(preload, runtime)
 end
 
 return M
