@@ -133,7 +133,13 @@ Seventh slice, 2026-12-13 (`documentation.md` and ADRs 0001-0017, read by report
 | C14 | `documentation.md` (about 70 claims: tasks, defaults, option names, limits, renamed options, drafts, search and Mermaid files) agrees with `packages/doc`, `hecate doc build` and the tasks, except four statements: `rocks_tree_dir` is a key of `licences_page` and not a top-level option; the `doc` section of the manifest and `hecate doc build` already exist (the text said "will hold"); the reference is still built by `bin/build.lua` for the Hecate website (and `hecate doc build` is for projects), with more flags than the sample shows; the search script is about 200 lines, not 150 | fixed in `documentation.md` |
 | C15 | `documentation.md` said every page states the Hecate version, and `website/CLAUDE.md` says no page does (one version exists, the documentation will be versioned as a whole) | fixed: `documentation.md` follows `website/CLAUDE.md` |
 
-Still to read: ADRs 0018-0034 against the code.
+Eighth slice, 2026-12-13 (ADRs 0018-0034, about 63 decisions checked by a report-only agent; the findings below were verified in the files before use):
+
+| Row | Finding | Disposition |
+|---|---|---|
+| C16 | 0019, 0020, 0023-0027, 0029-0031 and 0033 agree with the repository (pins, unmodified vendored libraries, the layering of `query`/`sql`, the supervisor and strategies, the pip hashes of the OpenAPI validator, Mermaid's SHA-256). Disagreements: **ADR 0018** forbids public `nil, message` returns and promises a lint rule: the rule is absent and 88 places return `nil, reason` (OQ-170); **ADR 0028 and 0029**: the notices of what the executable links are not in `THIRD_PARTY_NOTICES` and the release archive carries no licence text, and `hecate-cli` lacks the `digest` dependency (OQ-171); four ADR texts are outdated: 0021 (toolchain pin, `cargo-deny`), 0032 (the meta-rock does not bring `hecate-unicode-data`), 0034 (C targets now on ClusterFuzzLite), 0022 (Pagefind and wasm had no roadmap item: added in Phase 5) (OQ-172) | OQ-170, OQ-171 and OQ-172 opened for the owner ([#311](https://github.com/hecate-framework/hecate/issues/311), [#312](https://github.com/hecate-framework/hecate/issues/312), [#313](https://github.com/hecate-framework/hecate/issues/313)); roadmap item added for Pagefind |
+
+Check 3 is complete: C1-C16 have a disposition.
 
 ## 4. Safe content (OQ-111)
 

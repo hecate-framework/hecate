@@ -789,6 +789,7 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       `toolchain` stays later (owner direction of 2026-11-24, OQ-7). Each command follows the rules of the Phase 3 commands
       (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
 
+- [ ] `doc`: Pagefind search and the Lua 5.5 wasm component for runnable examples (ADR 0022, OQ-39; owner decision C of OQ-36: the in-house search index is what ships until then).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 
