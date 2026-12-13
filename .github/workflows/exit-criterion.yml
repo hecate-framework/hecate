@@ -76,6 +76,13 @@ jobs:
           start=$(date +%s)
           hecate install
           echo "installed in $(( $(date +%s) - start )) s"
+      - name: What the install had to work with
+        if: ${{ failure() }}
+        working-directory: ${{ runner.temp }}/work/demo
+        run: |
+          echo "--- .hecate"; ls -la .hecate .hecate/lua .hecate/lua/include 2>&1 | head -40
+          echo "--- .hecate/luarocks/config.lua"; cat .hecate/luarocks/config.lua 2>&1 | head -40
+          echo "--- compilers"; command -v cc gcc clang cmake make 2>&1 || true
       - name: hecate test (off unless asked)
         if: ${{ env.WITH_TEST == 'true' }}
         working-directory: ${{ runner.temp }}/work/demo
