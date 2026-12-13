@@ -7,7 +7,7 @@
 
 ## Done
 
-- 2026-12-13 (fifteenth session, 2): S7 (`rock_manifest` entry outside the rock refused) and S9 (RELEASE link removed first and removed when tar cannot start, denylist and links on `src/` too; `lua_modules/` whole) with tests, English and French reference. Left of the item: S17 (`%` in a project path on Windows), S8 (reproduce exponential `contract diff` on a `$ref` chain and memoise if real), then tick the item.
+- 2026-12-13 (fifteenth session, 2): S7 (`rock_manifest` entry outside the rock refused) and S9 (RELEASE link removed first and removed when tar cannot start, denylist and links on `src/` too; `lua_modules/` whole) with tests, English and French reference. S17 done too (`project_environment.check_project_path`, unit test; Windows behaviour itself is verified by CI only). Left of the item: S8 (reproduce exponential `contract diff` on a `$ref` chain and memoise if real), then tick the item.
 
 - 2026-12-13 (fifteenth session): item "install and package hardening", rows S5 (already in place: manifest refuses `http://`) and S4 (`--frozen` verifies after the build: said in the message, test and reference; verifying before the build is not possible, LuaRocks builds while it downloads). Next: S7 (`..` and absolute paths in `rock_manifest`), S9 (`hecate package`: RELEASE on tar failure, symlink, denylist on every packed directory), S17 (`%` on Windows), S8 (reproduce exponential `contract diff`), then tick the item.
 

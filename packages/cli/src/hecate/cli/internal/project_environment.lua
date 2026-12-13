@@ -1,6 +1,6 @@
 -- The real file system, process runner and paths that the commands working on a project share: everything LuaRocks
 -- receives is absolute (it runs in the work directory for the pin), built on the project directory.
-global <const> require, ipairs, pcall, type
+global <const> require, ipairs, pcall, type, error
 
 ---@class hecate.cli.ProjectEnvironment
 ---@field fs hecate.cli.InstallFileSystem
@@ -43,11 +43,26 @@ function M.lua_headers(project)
   return { directory = project .. "/.hecate/lua/include", files = files }
 end
 
+--- Refuses a project path that holds `%` on Windows: `cmd.exe` expands `%NAME%` in the command lines of the builds that
+--- LuaRocks starts (`make`, batch files), so a directory called `%PATH%` would change what runs (S17 of the Phase 3
+--- security review). Raises `hecate.core.ConfigurationError`.
+---@param runtime { platform?: string, project_dir?: string }
+function M.check_project_path(runtime)
+  local path = runtime.project_dir or ""
+  if (runtime.platform or ""):match("^windows") and path:find("%", 1, true) then
+    error(require("hecate.core").ConfigurationError({
+      message = "the project path '" .. path .. "' contains '%', which cmd.exe expands in the builds of the rocks: move the project to a directory whose path has no '%'",
+      context = { path = path },
+    }), 0)
+  end
+end
+
 --- The real dependencies: the reactor file system and process runner. LuaRocks runs in the work directory for the pin,
 --- so every path it receives is absolute, built on the project directory.
 ---@param runtime hecate.cli.Runtime
 ---@return hecate.cli.ProjectEnvironment
 function M.real(runtime)
+  M.check_project_path(runtime)
   local reactor = require("hecate.reactor")
   local runner = require("hecate.cli.runner")
   local luarocks = require("hecate.cli.luarocks")

@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- fix(cli): on Windows the commands that run LuaRocks refuse a project path that contains `%`, which `cmd.exe` expands in the builds of the rocks (S17 of the Phase 3 security review).
 - docs: the status notes of `README.md` and `CLAUDE.md` say that OpenAPI, the test framework and the CLI are written and that the Phase 3 gate is in progress (Phase 3 gate, coherence rows C1, C2).
 - docs(reactor): `reactor.run_process` keeps the whole output of the child in memory, without a limit, and says so (annotation, README, guide, English and French). The owner decided on 2026-12-10 to add no limit (OQ-66, resolved).
 - feat(tools): ClusterFuzzLite runs the Rust fuzz targets of `net` on pull requests (`cflite_pr.yml`), every night (`cflite_batch.yml`) and prunes the corpus weekly (`cflite_cron.yml`) ([ADR 0034](docs/adr/0034-clusterfuzzlite-for-continuous-fuzzing.md), Accepted); the OpenSSF Scorecard sees the fuzzing. The C targets of `json` and `http` follow.
