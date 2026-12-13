@@ -28,7 +28,7 @@ local generate = require("hecate.test.generate")
 ---@field of_type fun(name: string): fun(value: any): boolean  a shape predicate: true for a value of that Lua type
 ---@field discover fun(directory: string): string[]  the `*_test.lua` files under a directory (async; raises for an unreadable directory)
 ---@field load fun(path: string): hecate.test.Case  loads the case a test file returns
----@field build_reporter fun(specs?: string[], options?: hecate.test.SelectOptions): hecate.test.Reporter, fun()  reporters chosen by name (`console`, `tap`, `junit`, `json`, each with an optional `:<file>`) and the function that closes their files
+---@field build_reporter fun(specs?: string[], options?: hecate.test.BuildReporterOptions): hecate.test.Reporter, fun()  reporters chosen by name (`console`, `tap`, `junit`, `json`, each with an optional `:<file>`) and the function that closes their files
 ---@field parse_arguments fun(args: string[]): hecate.test.ParsedArguments  command-line arguments to runner options and paths
 ---@field main hecate.test.main  the entry point that runs the tests of a settings table (`execute`) or of command-line arguments (`run`)
 ---@field run_parallel fun(paths: string[], options?: hecate.test.ParallelOptions): hecate.test.Summary  runs files in worker processes (async)
