@@ -36,6 +36,9 @@ function T:test_the_minimal_template_writes_a_valid_project()
   local loaded = manifest.parse(written["my-api/hecate.project.lua"])
   self:assert_equal("my-api", loaded.name)
   self:assert_equal("~> 0.1", loaded.dependencies.hecate)
+  -- the project has tests and a `doc` section: `hecate test` and `hecate doc build` need these rocks, which the `hecate` rock does not bring
+  self:assert_equal("~> 0.1", loaded.development_dependencies["hecate-test"])
+  self:assert_equal("~> 0.1", loaded.development_dependencies["hecate-doc"])
   self:assert_equal("docs", loaded.doc.guides_dir) -- the conventional layout of `hecate doc build`
   self:assert_equal("docs/dist", loaded.doc.output_dir)
   self:assert_equal("my-api", loaded.doc.package_name)

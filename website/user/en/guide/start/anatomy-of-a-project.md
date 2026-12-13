@@ -40,6 +40,12 @@ return {
   dependencies = {
     hecate = "~> 0.1",
   },
+  -- Needed by `hecate test` and `hecate doc build`, and not part of what the
+  -- application runs on.
+  development_dependencies = {
+    ["hecate-test"] = "~> 0.1",
+    ["hecate-doc"] = "~> 0.1",
+  },
   -- `hecate doc build`: the conventional layout (guides in docs/, sources in
   -- src/, the sites in docs/dist/).
   doc = {
@@ -59,6 +65,8 @@ return {
 - `dependencies` lists the libraries the project needs, as constraints. `"~> 0.1"` accepts any version `0.1.x`.
   `hecate install` resolves them, installs them in `lua_modules/` and writes the exact versions to `hecate.lock`. Commit
   the lock: with `hecate install --frozen`, another machine gets exactly the same versions.
+- `development_dependencies` lists what only the work around the application needs: `hecate-test` for `hecate test` and
+  `hecate-doc` for `hecate doc build`. `hecate install` installs them too; the application does not run on them.
 - `doc` says where the documentation lives. You can leave it as it is.
 - `contract` gives the title and the version that `hecate contract export` writes in the OpenAPI document.
 

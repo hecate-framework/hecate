@@ -1,0 +1,119 @@
+# The exit criterion of Phase 3, from a clean machine on each platform: install the released `hecate` executable, make a
+# project, install its rocks from luarocks.org, serve it and ask it for its health check. It uses nothing of this
+# repository but the published release (no checkout, no third-party action), so a green run says what a user gets.
+#
+# Runs by hand (`workflow_dispatch`, input `version`: the tag of a release). It ran on the pull request that added it, against
+# `0.1.0rc6`, and found that `hecate install` fails on a clean machine (see docs/reviews/phase-3.md, section 2).
+# `hecate test` in the new project is a separate step, off by default (`test` = false): `0.1.0rc6` makes a project whose
+# tests cannot run (it lacks `hecate-test`, fixed after that release); turn it on with the first release that has the fix.
+name: exit criterion
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag of the release to try, for example 0.1.0rc6-0"
+        required: true
+        default: "0.1.0rc6-0"
+      test:
+        description: "Also run `hecate test` in the new project (true or false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exit-criterion-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exit-criterion:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Linux x86_64", runner: ubuntu-24.04, asset: linux-x86_64, extension: tar.gz, program: hecate }
+          - { name: "macOS arm64", runner: macos-latest, asset: darwin-aarch64, extension: tar.gz, program: hecate }
+          - { name: "Windows x86_64", runner: windows-latest, asset: windows-x86_64, extension: zip, program: hecate.exe }
+    env:
+      VERSION: ${{ inputs.version || '0.1.0rc6-0' }}
+      WITH_TEST: ${{ inputs.test || 'false' }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Download and check the release archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/hecate-release"
+          cd "$RUNNER_TEMP/hecate-release"
+          archive="hecate-${VERSION}-${{ matrix.asset }}.${{ matrix.extension }}"
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --pattern "$archive.sha256"
+          expected="$(cut -d' ' -f1 "$archive.sha256")"
+          if command -v sha256sum >/dev/null 2>&1; then actual="$(sha256sum "$archive" | cut -d' ' -f1)"; else actual="$(shasum -a 256 "$archive" | cut -d' ' -f1)"; fi
+          test "$expected" = "$actual" || { echo "::error::checksum mismatch for $archive"; exit 1; }
+          if [ "${{ matrix.extension }}" = "zip" ]; then
+            # `unzip` is not in the Git Bash of the Windows runner; PowerShell is.
+            powershell -NoProfile -Command "Expand-Archive -Path '$archive' -DestinationPath ."
+          else
+            tar xzf "$archive"
+          fi
+          ls -l
+          # The directory that holds the executable (the archive may put it in a folder), in the form the runner reads.
+          found="$(find . -name "${{ matrix.program }}" -type f | head -1)"
+          test -n "$found" || { echo "::error::no ${{ matrix.program }} in the archive"; exit 1; }
+          directory="$(cd "$(dirname "$found")" && pwd)"
+          if command -v cygpath >/dev/null 2>&1; then directory="$(cygpath -w "$directory")"; fi
+          echo "the executable is in $directory"
+          echo "$directory" >> "$GITHUB_PATH"
+      - name: hecate version
+        run: hecate version
+      - name: hecate new
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/work"
+          cd "$RUNNER_TEMP/work"
+          hecate new demo
+      - name: hecate install
+        working-directory: ${{ runner.temp }}/work/demo
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          hecate install
+          echo "installed in $(( $(date +%s) - start )) s"
+      - name: What the install had to work with
+        if: ${{ failure() }}
+        working-directory: ${{ runner.temp }}/work/demo
+        run: |
+          echo "--- .hecate"; ls -la .hecate .hecate/lua .hecate/lua/include 2>&1 | head -40
+          echo "--- .hecate/luarocks/config.lua"; cat .hecate/luarocks/config.lua 2>&1 | head -40
+          echo "--- compilers"; command -v cc gcc clang cmake make 2>&1 || true
+      - name: hecate test (off unless asked)
+        if: ${{ env.WITH_TEST == 'true' }}
+        working-directory: ${{ runner.temp }}/work/demo
+        run: hecate test
+      - name: hecate serve and the health check
+        working-directory: ${{ runner.temp }}/work/demo
+        run: |
+          set -uo pipefail
+          hecate serve --env development > serve.log 2>&1 &
+          pid=$!
+          status=000
+          for _ in $(seq 1 40); do
+            status="$(curl -s -m 3 -o health.json -w '%{http_code}' http://127.0.0.1:8080/health || true)"
+            if [ "$status" = "200" ]; then break; fi
+            sleep 1
+          done
+          echo "health check: HTTP $status"
+          cat health.json || true
+          echo
+          echo "--- serve.log"
+          cat serve.log
+          kill "$pid" 2>/dev/null || true
+          if [ "$status" != "200" ]; then echo "::error::the health check did not answer 200"; exit 1; fi
+          grep -q '"status"' health.json

@@ -121,6 +121,13 @@ function LuaRocks:arguments(command)
   args[#args + 1] = "--tree"
   args[#args + 1] = self.options.tree
   for _, word in ipairs(command) do args[#args + 1] = word end
+  -- The variables of the project are given on the command line (after the command) as well as in the configuration file: LuaRocks takes
+  -- LUA_INCDIR from the file only when it finds the header by itself, so on a clean machine (no Lua development
+  -- package) the rock that compiles C (`luv`) failed with "Failed finding Lua header lua.h".
+  local names = {}
+  for name in pairs(self.options.variables or {}) do names[#names + 1] = name end
+  table.sort(names)
+  for _, name in ipairs(names) do args[#args + 1] = name .. "=" .. (self.options.variables --[[@as table<string, string>]])[name] end
   return args
 end
 
