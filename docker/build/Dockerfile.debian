@@ -15,6 +15,8 @@ FROM base AS executable
 ARG TARGETARCH
 ARG HECATE_VERSION=0.0.0-dev
 ARG HECATE_REVISION=1
+# The expected sha256 of the asset, from `tools/ci/docker-asset-sha256.sh` (verified build provenance), never from the release page (S13).
+ARG HECATE_SHA256
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
@@ -24,8 +26,9 @@ RUN set -eu; \
     base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
     asset="hecate-${HECATE_VERSION}-${HECATE_REVISION}-linux-${arch}.tar.gz"; \
     mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
-    curl -fsSLO "${base}/${asset}" && curl -fsSLO "${base}/${asset}.sha256"; \
-    sha256sum -c "${asset}.sha256" && tar -xzf "${asset}" && rm "${asset}" "${asset}.sha256"
+    test -n "${HECATE_SHA256}" || { echo "HECATE_SHA256 is required" >&2; exit 1; }; \
+    curl --proto '=https' --tlsv1.2 -fsSLO "${base}/${asset}"; \
+    echo "${HECATE_SHA256}  ${asset}" | sha256sum -c - && tar -xzf "${asset}" && rm "${asset}"
 
 # Stage 2: the image.
 FROM base

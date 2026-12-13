@@ -77,7 +77,12 @@ jobs:
           echo "HECATE_VERSION=${TAG%-*}" >> "$GITHUB_ENV"
           echo "HECATE_REVISION=${TAG##*-}" >> "$GITHUB_ENV"
       - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The expected checksum comes from the verified provenance of the asset, not from the release page (S13).
+          HECATE_SHA256=$(tools/ci/docker-asset-sha256.sh "$TAG" "${{ matrix.variant }}" "${{ matrix.arch }}")
+          export HECATE_SHA256
           docker buildx bake -f docker/bake.hcl "${{ matrix.image }}-${{ matrix.variant }}" \
             --set "*.platform=linux/${{ matrix.arch }}" --load
       - name: Smoke test
@@ -130,11 +135,14 @@ jobs:
       - name: Build and push
         env:
           ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eo pipefail
           export HECATE_VERSION="${TAG%-*}" HECATE_REVISION="${TAG##*-}"
           for image in runtime build; do
             for variant in debian alpine; do
+              HECATE_SHA256=$(tools/ci/docker-asset-sha256.sh "$TAG" "$variant" "$ARCH")
+              export HECATE_SHA256
               docker buildx bake -f docker/bake.hcl "$image-$variant" \
                 --set "*.platform=linux/$ARCH" \
                 --set "*.tags=$REGISTRY/$image:$HECATE_VERSION-lua5.5-$variant-$ARCH" --push

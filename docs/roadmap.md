@@ -688,7 +688,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       and `settings.parse` scripts use, `--audience` validated in the CLI, `sites` in the `--json` result of `doc build`, error levels and
       constructor shapes, `@async` on `fun` fields, the `SelectOptions` name, help placeholders and defaults, `--min-coverage` without
       `--coverage`, `--workers` validated. Reproduce A20 and A21 first (suspected). The API is not frozen: a rename is allowed now.
-- [ ] `tools`, `ci`: supply chain of the release (Phase 3 gate, security review, rows S2, S3, S10, S11, S13, S16): `rustup-init` pinned and checked,
+- [x] `tools`, `ci`: supply chain of the release (Phase 3 gate, security review, rows S2, S3, S10, S11, S13, S16): `rustup-init` pinned and checked,
       the binary rocks attested in `release.yml` and verified in `publish.yml` before `luarocks upload`, the API key out of the argument list,
       the signing secrets in the step that needs them, the checksum of the release archive in the Docker build not read from the archive's own origin,
       `curl --proto '=https'` in `bootstrap.sh`.
