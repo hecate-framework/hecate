@@ -1,7 +1,7 @@
 ---
 description: Faire grandir les routes de la bibliothèque avec des préfixes et une ressource imbriquée, savoir quelle route l’emporte quand plusieurs conviennent, ce que lit un client quand aucune ne convient (404 et 405), comment construire des URL à partir des noms de routes, et quelles erreurs hecate refuse au démarrage.
 order: 1
-source_hash: 3e709e6d42003897
+source_hash: f3f6e6157033460e
 ---
 
 # Acheminer les requêtes
@@ -329,6 +329,7 @@ Remarquez ce que montre chaque ligne.
 - `%2F` reste à l’intérieur de son segment : une barre oblique encodée est une donnée, pas un séparateur. Un joker refuse même un segment dont le texte décodé contient un `/`, si bien que `..%2F..%2Fsecret` n’atteint jamais une action sous la forme `../../secret`.
 - Les segments point sont résolus, et ne remontent jamais au-dessus de la racine : `/../../files/a` est `/files/a`. `%2E` est aussi un point.
 - Les segments vides sont conservés : `/a//b` ne correspond pas à `/a/{x}/b`.
+- Les segments que le routeur a utilisés sont sur la correspondance (`match.segments`), et le noyau les donne à l’action sous `request.segments`. Testez ceux-là, jamais le `request.path` brut : `/%61dmin/x` et `/admin/x` sont le même chemin pour le routeur, et une vérification sur le texte brut les distinguerait. Ils sont décodés une seule fois : ne les décodez pas de nouveau, sinon `%2541` devient `A`.
 - Un chemin illisible est un 400, pas un 404 : une séquence de pourcentage malformée, un octet NUL encodé, ou un chemin qui ne commence pas par `/`.
 
 ## Utiliser le routeur seul

@@ -31,6 +31,15 @@ function T:test_a_matched_route_serves_a_value_as_json_with_the_path_parameters(
   self:assert_equal("42", json.decode(response.content).id)
 end
 
+function T:test_the_action_sees_the_decoded_segments_the_router_used()
+  local seen
+  local serve = serve_with(function(m)
+    m:get("/admin/{x}", { name = "get_admin", parameters = { path = { x = schema.string() } }, action = function(r) seen = r.segments; return nil end })
+  end)
+  serve(request("GET", "/%61dmin/b%2Fc"))
+  self:assert_equal("admin|b/c", table.concat(seen, "|"))
+end
+
 function T:test_routing_failures_are_problem_responses()
   local serve = serve_with(function(m) m:get("/a", { name = "get_a", action = function() return nil end }) end)
   self:assert_equal(404, serve(request("GET", "/nope")).status)

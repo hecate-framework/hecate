@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- `router`, `kernel`, `http`: `Match.segments` and `request.segments` give the decoded, dot-resolved segments the router matched, so that a filter tests the path the router used and not the raw path (owner decision on OQ-84); they are decoded once.
 - `reactor`: `fs.resolve_within(root, name)` and `fs.read_file_within(root, name)` read a file named by untrusted input inside a trusted directory: unsafe names (absolute, `..`, NUL, backslash, colon, Windows device names) and symbolic links that leave the root are refused (OQ-168).
 
 ### Changed

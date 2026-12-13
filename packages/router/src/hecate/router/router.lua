@@ -30,6 +30,8 @@ local RouteTableError = errors.RouteTableError
 ---@field route? hecate.router.Route  the route as declared, the same table that was given at construction (status 200)
 ---@field parameters? table<string, string>  path parameter name to decoded value (status 200)
 ---@field allow? string[]  the methods the path serves, sorted (status 204 and 405)
+---@field segments? string[]  the segments the router matched, percent-decoded once, dot segments resolved, the trailing-slash
+---  policy applied (every status but 400): a filter that tests the path should test these, never the raw path, and never decode them again
 ---@field reason? string  `not_absolute`, `malformed_percent_encoding` or `encoded_nul` (status 400)
 
 --- A compiled route table. It is built once, at boot, and never changes; matching is a walk down a radix tree over the
@@ -185,13 +187,13 @@ function Router:match(method, raw_path)
   if entry then
     local parameters = {}
     for position, name in ipairs(entry.names) do parameters[name] = values[position] end
-    return { status = 200, route = entry.route, parameters = parameters }
+    return { status = 200, route = entry.route, parameters = parameters, segments = segments }
   end
   local set = tree.methods(self._root, segments)
-  if next(set) == nil then return { status = 404 } end
+  if next(set) == nil then return { status = 404, segments = segments } end
   local list = allowed(self, set)
-  if method == "OPTIONS" and self._options then return { status = 204, allow = list } end
-  return { status = 405, allow = list }
+  if method == "OPTIONS" and self._options then return { status = 204, allow = list, segments = segments } end
+  return { status = 405, allow = list, segments = segments }
 end
 
 --- Reverse routing: the path of the route called `name`, with each value percent-encoded (RFC 3986 section 2.1).

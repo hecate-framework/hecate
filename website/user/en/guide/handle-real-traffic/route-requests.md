@@ -373,6 +373,7 @@ Notice what each line shows.
   decoded text holds a `/`, so `..%2F..%2Fsecret` never reaches an action as `../../secret`.
 - Dot segments are resolved, and never climb above the root: `/../../files/a` is `/files/a`. `%2E` is a dot too.
 - Empty segments are kept: `/a//b` does not match `/a/{x}/b`.
+- The segments the router used are on the match (`match.segments`), and the kernel gives them to the action as `request.segments`. Test those, never the raw `request.path`: `/%61dmin/x` and `/admin/x` are the same path to the router, and a check on the raw text would tell them apart. They are decoded once: do not decode them again, or `%2541` becomes `A`.
 - A path that cannot be read is a 400, not a 404: a malformed percent sequence, an encoded NUL byte, or a path that does
   not start with `/`.
 

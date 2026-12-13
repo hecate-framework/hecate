@@ -22,6 +22,19 @@ end
 
 -- Matching ---------------------------------------------------------------------------------------------------------
 
+function T:test_a_match_exposes_the_segments_the_router_used_decoded_once()
+  local r = Router(routes({ method = "GET", path = "/admin/{x}" }))
+  local m = r:match("GET", "/%61dmin/a%2Fb/../c%2541")
+  self:assert_equal(200, m.status)
+  -- decoded once: "%61" became "a", "%2F" stays inside its segment, "%2541" became "%41" and no further
+  self:assert_equal("admin|c%41", table.concat(m.segments, "|"))
+  local missing = r:match("GET", "/nope/%61")
+  self:assert_equal(404, missing.status)
+  self:assert_equal("nope|a", table.concat(missing.segments, "|"))
+  self:assert_equal("admin", table.concat(r:match("POST", "/%61dmin").segments, "|"))
+  self:assert_nil(r:match("GET", "/%zz").segments, "an unreadable path has no segments")
+end
+
 function T:test_a_static_route_matches_its_method_and_path()
   local list = routes({ method = "GET", path = "/users", name = "users.list" })
   local r = Router(list)

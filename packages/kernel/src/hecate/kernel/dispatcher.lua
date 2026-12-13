@@ -191,6 +191,7 @@ function dispatcher.build(entries, options)
       return http.Response(204, { fields = http.Fields({ Allow = table.concat(match.allow, ", ") }) })
     end
     request.parameters.path = match.parameters
+    request.segments = match.segments
     local run_chain = chains[match.route]
     if container == nil then return run_chain(request) end
     local services = container:open_scope()
