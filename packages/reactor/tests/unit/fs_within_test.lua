@@ -56,6 +56,7 @@ function T:test_unsafe_names_are_refused_before_the_file_system_is_touched()
 end
 
 function T:test_a_non_string_name_or_root_is_an_argument_error()
+  ---@diagnostic disable: param-type-mismatch  -- the arguments are invalid on purpose
   with_tree(function(root)
     self:assert_error(function() reactor.fs.resolve_within(root, 12) end)
     self:assert_error(function() reactor.fs.resolve_within(nil, "ok.txt") end)
