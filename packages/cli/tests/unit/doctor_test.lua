@@ -144,4 +144,22 @@ function T:test_a_manifest_that_does_not_parse_is_reported()
   self:assert_true(out:find("[FAIL] hecate.project.lua", 1, true) ~= nil, out)
 end
 
+function T:test_the_real_probes_answer_about_this_machine()
+  local seen
+  app.run({ "doctor", "--json" }, {
+    commands = { command }, runtime = GOOD,
+    write = function() end, write_error = function() end,
+    encode_json = function(value)
+      seen = {}
+      for _, entry in ipairs(value.checks) do seen[entry.name] = entry.status end
+      return "{}"
+    end,
+  })
+  -- Whether the machine is fit is not the question (the digest rock may be missing); each real probe must answer.
+  self:assert_true(seen ~= nil, "the command emitted nothing")
+  for _, name in ipairs({ "hecate.json", "SHA-256", "C compiler" }) do
+    self:assert_true(seen[name] ~= nil, name .. " has no answer")
+  end
+end
+
 return require("hecate.core").finalise(T)
