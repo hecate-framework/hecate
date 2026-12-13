@@ -244,7 +244,7 @@ docker push registry.example.com/bookshelf:1.0.0
 ```
 
 The server runs it with `docker/compose/compose.prod.yaml` of the Hecate repository. Copy it next to a file `app.env`
-that holds the settings of this deployment, and replace the image with yours:
+that holds the configuration of this deployment, and replace the image with yours:
 
 <!-- example: docker/compose/compose.prod.yaml -->
 ```yaml
@@ -290,7 +290,7 @@ docker compose -f compose.prod.yaml up -d
 - `restart: unless-stopped` starts the container again when it fails and after a reboot of the machine.
 - `stop_grace_period` is how long Docker waits after it sends `SIGTERM` before it kills the container.
 
-The settings and the secrets are in `app.env`, next to the Compose file and outside version control: `HECATE_*`
+The configuration and the secrets are in `app.env`, next to the Compose file and outside version control: `HECATE_*`
 variables, one per line. A secret can be a file instead, `HECATE_<KEY>_FILE`, which suits secrets mounted by your
 platform. The port is published on the loopback interface for the reverse proxy of the host, which owns the public port
 and the certificates: [Deliver to a server](deliver-to-a-server.md) shows one. There is no viewer in production, and the

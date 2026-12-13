@@ -1,18 +1,18 @@
 ---
-description: Give the bookshelf settings that change between your laptop and a server - declare the keys with schemas, write one file per environment, override a value with an environment variable, keep a password out of every log, and see which layer supplied each value.
+description: Give the bookshelf a configuration that changes between your laptop and a server - declare the keys with schemas, write one file per environment, override a value with an environment variable, keep a password out of every log, and see which layer supplied each value.
 order: 4
 ---
 
 # Configure an application
 
-*My bookshelf must behave differently on my laptop, in the tests and on a server, and it will need a database password. Where do these settings live, and how do I keep the password safe?*
+*My bookshelf must behave differently on my laptop, in the tests and on a server, and it will need a database password. Where does this configuration live, and how do I keep the password safe?*
 
-So far the bookshelf has no settings. Every number is in the code: the default length of a list, the name of the shelf.
+So far the bookshelf has no configuration. Every number is in the code: the default length of a list, the name of the shelf.
 That works until the same code has to run in three places. On your laptop you want detailed errors. In production you
 want none, and you want the log in a form a machine can read. And the day the shelf moves to a database, its password
 must not be in the repository.
 
-This page gives the bookshelf a **configuration**: a few settings of its own, one file per environment, a way to
+This page gives the bookshelf a **configuration**: a few keys of its own, one file per environment, a way to
 override a value from outside the code, and a secret. The code is the project `examples/bookshelf-configured`, which
 continues `examples/bookshelf-validated` of [Validate input with schemas](validate-with-schemas.md).
 
@@ -26,7 +26,7 @@ of surprises.
 - It is **validated at boot.** The keys are declared with schemas, exactly as the inputs of a route are. A missing or
   invalid value stops the application before it serves a request, with a message that says which key is wrong, and
   not on the first request that happens to need it.
-- It is **immutable.** Once loaded, a write to it raises an error, so no code can change a setting behind another
+- It is **immutable.** Once loaded, a write to it raises an error, so no code can change a key behind another
   one's back.
 
 The values come from several places, called [configuration layers](../../reference/glossary.md#configuration). Each
@@ -55,7 +55,7 @@ runs the application: this is where a password comes from. The rest of the page 
 
 ## 2. Declare the keys of the bookshelf
 
-A setting must be declared before it can be set. This is `src/bookshelf/settings.lua`:
+A key must be declared before it can be set. This is the configuration module of the bookshelf, `src/bookshelf/settings.lua`:
 
 <!-- example: examples/bookshelf-configured/src/bookshelf/settings.lua -->
 ```lua
@@ -191,7 +191,7 @@ start. That is the intended failure.
 
 How does the application know its environment? It reads the variable `HECATE_ENV`. The command
 `hecate serve --env development` sets it for the process it starts. When nothing sets it, the environment is
-**`production`**: a process that is not told otherwise never runs with development settings. The name is a lower-case
+**`production`**: a process that is not told otherwise never runs with the development configuration. The name is a lower-case
 word (letters, digits and `_`, starting with a letter), so it cannot point outside `config/`.
 
 Three rules about the files, each one a trap avoided:
@@ -412,7 +412,7 @@ local app = bookshelf.application({ configuration = configuration, server = { ho
 reactor.run(function() app:serve() end)
 ```
 
-Two things happen with `configuration = configuration`. First, the application reads its own settings from it: the
+Two things happen with `configuration = configuration`. First, the application reads its own keys from it: the
 bookshelf gives `shelf.name` and `shelf.default_limit` to its routes. Second, the **framework keys** switch the
 framework's own behaviour on, without a line of code:
 
@@ -431,7 +431,7 @@ framework's own behaviour on, without a line of code:
 The validation of the responses follows the environment too: in `development` and `test` the application checks every
 response against its schema, in `production` it does not. An explicit option of `Application` wins over its key.
 
-The script `tour/behaviour.lua` shows the effect on the bookshelf. It boots the same code twice, with two settings
+The script `tour/behaviour.lua` shows the effect on the bookshelf. It boots the same code twice, with two keys
 changed by variables.
 
 <!-- example: examples/bookshelf-configured/tour/behaviour.lua -->
@@ -505,9 +505,9 @@ end)
 
 Notice that the health check names the shelf from the configuration, and that two books are added each time but the
 second application lists one: its default `limit` is 1. A client that asks for `?limit=2` still gets both, because the
-setting is only the default. The `books.lua` route module of the project takes the number as an argument to build the
+key is only the default. The `books.lua` route module of the project takes the number as an argument to build the
 filter of the list; [Build an application with feature modules](build-an-application.md) shows the cleaner way, a
-setting given to a controller as a service.
+section of the configuration given to a controller as a service.
 
 > [!NOTE] See more: the tests
 > The tests of the project load the `test` environment the same way, with `getenv` replaced, and check that an invalid
@@ -516,7 +516,7 @@ setting given to a controller as a service.
 
 ## What you have now
 
-The bookshelf has settings of its own, declared with schemas, with one file per environment. The machine can override
+The bookshelf has a configuration of its own, declared with schemas, with one file per environment. The machine can override
 any value with a variable and supply the password by a variable or a secret file. A wrong or missing value stops the
 boot with a report of every problem. And you can ask any value where it came from.
 
@@ -524,9 +524,9 @@ boot with a report of every problem. And you can ask any value where it came fro
 
 - [Log structured records](log-structured-records.md): the next page. The `logging.*` keys build a logger, and this page
   left them as names. It shows what a record holds, how to tag the records of a request and how to hide secrets.
-- [Build an application with feature modules](build-an-application.md): where a setting should live when the
+- [Build an application with feature modules](build-an-application.md): where a key should live when the
   application has many features, and how a controller receives one.
-- [Before going to production](before-going-to-production.md): the settings that must not be what the development
+- [Before going to production](before-going-to-production.md): the keys that must not be what the development
   environment has, as a checklist, with a script that checks the production configuration.
 - [Answer errors with problem details](map-domain-errors-to-problem-details.md): what `errors.expose_details` changes in
   an answer, and why it stays off in production.

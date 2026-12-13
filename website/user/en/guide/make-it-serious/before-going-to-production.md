@@ -27,7 +27,7 @@ flowchart TD
 Two words first. A **key** is read from the [configuration](../../reference/glossary.md#configuration), the validated
 tree the process is booted with (files, environment variables, secret files), and
 `Application({ configuration = configuration })` applies it. An explicit **option** of `Application` wins over its key.
-Some settings are options only, with no key and no environment variable: the items say so. How the layers combine is in
+Some items are options only, with no key and no environment variable: they say so. How the layers combine is in
 [Configure an application](configure-an-application.md).
 
 ## Run the checks as a script
@@ -112,7 +112,7 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
 
   Check that no deployment script, image or `.env` file sets `HECATE_ENV=development` or `HECATE_ENV=test`. To fail
   fast, check `configuration:environment() == "production"` in your entry point.
-- [ ] **`config/production.lua` keeps the development settings out.** The development and test values belong in
+- [ ] **`config/production.lua` keeps the development configuration out.** The development and test values belong in
   `config/development.lua` and `config/test.lua` only:
 
   - `errors.expose_details = true`;

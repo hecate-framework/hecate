@@ -1,7 +1,7 @@
 ---
 description: Enrichir un livre de la bibliothèque avec les données d’un autre service grâce à hecate.http.Client - appeler une API JSON, réutiliser des connexions en pool, suivre ou refuser les redirections, borner chaque appel par un délai, et transformer chaque façon dont l’autre service peut échouer en une raison sur laquelle votre code peut agir.
 order: 7
-source_hash: 4372088e20c83e02
+source_hash: fde6345194d43b75
 ---
 
 # Utiliser le client HTTP
@@ -300,7 +300,7 @@ local response = client:put(base .. "/items/7", { name = "pencil" }, {
 Les options d’une requête sont `fields` (une table ou un objet `Fields`), `content`, `form` et `multipart` (qui s’excluent
 mutuellement), `redirects`, `cross_origin_redirects` et `expect_continue`, `request_timeout`, `head_timeout` et
 `content_timeout`, ainsi que `max_content` et `max_redirects`. Toute autre clé lève une `ArgumentError`, qui suggère le
-nom valide le plus proche quand il y en a un. `strip_on_redirect` et les autres réglages appartiennent au client (voir
+nom valide le plus proche quand il y en a un. `strip_on_redirect` et les autres options appartiennent au client (voir
 [`ClientOptions`](../../reference/http/ClientOptions.md)). Les formulaires sont dans
 [Traiter les formulaires et le multipart](handle-forms-and-multipart.md).
 

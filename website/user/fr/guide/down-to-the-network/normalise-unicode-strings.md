@@ -1,7 +1,7 @@
 ---
 description: Pourquoi deux noms d’auteurs d’apparence identique ne sont pas égaux, ce que sont les points de code et les octets UTF-8, et comment mettre un texte en forme normalisée C ou D avec hecate.unicode pour qu’il se compare, se stocke et serve de clé correctement.
 order: 7
-source_hash: cdee5f7192baaede
+source_hash: 9735fd484a2e3111
 ---
 
 # Normaliser des chaînes Unicode
@@ -214,7 +214,7 @@ La politique de stabilité de la normalisation Unicode garantit que la forme d�
 attribués ne change jamais. Des processus qui tournent sur des versions différentes des données s’accordent sur toute
 chaîne de ce genre ; ils ne diffèrent que sur un caractère que la version plus récente attribue, et que la plus ancienne
 laisse inchangé. Une mise à niveau progressive n’a besoin d’aucune coordination, et rien de ce que vous stockez ne
-dépend de la version. Il n’existe aucun réglage pour remplacer les tables à l’exécution. `hecate-unicode-data` est
+dépend de la version. Il n’existe aucune option pour remplacer les tables à l’exécution. `hecate-unicode-data` est
 publié sous la licence Unicode v3, `hecate-unicode` sous la licence MIT.
 
 Non fournis : les formes de **compatibilité** (NFKC et NFKD, qui fusionnent aussi des sosies comme la ligature `ﬁ` et la

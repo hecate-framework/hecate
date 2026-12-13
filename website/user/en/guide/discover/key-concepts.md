@@ -178,7 +178,7 @@ with a missing or invalid value does not start, instead of failing on the first 
 immutable, and a secret prints as `[redacted]`.
 
 What the picture cannot say: the environment name decides which file is layer 3. It is `production` unless you set it,
-so a forgotten setting leads to the safest choice.
+so a forgotten key leads to the safest choice.
 
 **See more.** [Configure an application](../make-it-serious/configure-an-application.md) declares the keys of an
 application and shows each layer at work.

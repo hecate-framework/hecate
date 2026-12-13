@@ -1,7 +1,7 @@
 ---
 description: Laisser hecate.container construire et câbler les services de la bibliothèque - le client de recherche, son client HTTP, un audit par requête - choisir la durée de vie de chaque instance, faire découvrir les erreurs au démarrage plutôt qu’en production, fermer les services dans l’ordre, et remplacer l’un d’eux par un fake dans un test.
 order: 8
-source_hash: 598d26ce7cfd09e8
+source_hash: 42a2152fe5d0c7fc
 ---
 
 # Utiliser le conteneur
@@ -110,7 +110,7 @@ return services
   `core.interface`. Une clé a une seule liaison : la lier deux fois lève `DuplicateBindingError`. `has(key)` dit si une clé
   est liée, sans rien construire.
 - La **définition** est une classe finalisée, appelée comme `Class(dependency1, dependency2, ...)`, ou une fonction (une fabrique),
-  appelée avec les mêmes arguments. `http_client` et les réglages sont des fabriques.
+  appelée avec les mêmes arguments. `http_client` et `lookup_settings` sont des fabriques.
 - `requires` liste les clés des dépendances, dans l’ordre des arguments du constructeur. Les dépendances sont déclarées,
   jamais devinées d’après les noms de paramètres. `enrichment` exige `http_client` et `lookup_settings`, et les reçoit sous la forme
   `Enrichment(client, settings)`.

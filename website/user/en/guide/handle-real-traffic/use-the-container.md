@@ -120,7 +120,7 @@ return services
   `core.interface`. A key has one binding: binding it twice raises `DuplicateBindingError`. `has(key)` tells whether a key
   is bound, without building anything.
 - The **definition** is a finalised class, called as `Class(dependency1, dependency2, ...)`, or a function (a factory),
-  called with the same arguments. `http_client` and the settings are factories.
+  called with the same arguments. `http_client` and `lookup_settings` are factories.
 - `requires` lists the keys of the dependencies, in the order of the constructor arguments. Dependencies are declared,
   never guessed from parameter names. `enrichment` requires `http_client` and `lookup_settings`, and receives them as
   `Enrichment(client, settings)`.

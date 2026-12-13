@@ -1,7 +1,7 @@
 ---
 description: Borner ce qu’un client peut faire retenir à votre serveur avec des limites et des délais, lire chaque valeur par défaut, et servir du HTTPS - ce qu’est un certificat, pourquoi un client lui fait confiance, et comment en donner un à l’étagère à livres.
 order: 1
-source_hash: df1dc548550ed392
+source_hash: a4e19bbef7ee1630
 ---
 
 # Définir les limites, les délais et TLS du serveur HTTP
@@ -552,4 +552,4 @@ aussi la poignée de main.
 - [Utiliser le client HTTP](../handle-real-traffic/use-the-http-client.md) : l’autre côté de ces délais, et ses options
   de confiance.
 - [Avant la mise en production](../make-it-serious/before-going-to-production.md) : la liste de contrôle qui range ces
-  réglages parmi les autres.
+  options parmi les autres.

@@ -401,7 +401,7 @@ end)
 
 Notice that the server never ran the action for any of them, and that each refusal is a distinct status: `408` for the
 quiet client, `413` for the content over the limit, `400` for two lengths at once, `414` for a target of 9000 bytes.
-Here is what each setting defends against:
+Here is what each option defends against:
 
 - **The head**: `head_timeout` is a deadline on the whole head, counted from its first byte, plus the parser limits. It
   stops a client that sends one byte per interval (the attack is called slowloris).

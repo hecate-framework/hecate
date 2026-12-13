@@ -1,7 +1,7 @@
 ---
 description: Ça tourne. Comment construire quelque chose de vrai ?
 order: 3
-source_hash: e9be99251e37c935
+source_hash: 52a6f6dc366cc68b
 ---
 
 # Passer au sérieux
@@ -10,8 +10,8 @@ source_hash: e9be99251e37c935
 
 Votre premier projet fonctionne : il répond aux requêtes et il a des tests. Une vraie application demande davantage, et
 dans un certain ordre. D’abord, elle doit **refuser les entrées invalides** et dire pourquoi. Ensuite, elle doit
-**répondre à ses propres erreurs** sous une forme qu’un client peut exploiter. Puis il lui faut des **réglages** qui
-changent entre votre portable et un serveur, et des **journaux** qui disent ce qui s’est passé. En grandissant, elle a
+**répondre à ses propres erreurs** sous une forme qu’un client peut exploiter. Puis il lui faut une **configuration** qui
+change entre votre portable et un serveur, et des **journaux** qui disent ce qui s’est passé. En grandissant, elle a
 besoin d’une **structure**, et ses clients ont besoin de son **contrat**. Enfin vient une **liste de vérifications**
 avant de la mettre devant de vrais utilisateurs.
 
@@ -27,7 +27,7 @@ flowchart TD
 
 L’étagère de la partie précédente grandit page après page, et chaque page se termine par un projet que vous pouvez
 lancer : après la deuxième page, elle refuse les données invalides et répond à ses propres erreurs ; après la quatrième,
-elle a des réglages et un journal ; après la sixième, elle est organisée en modules fonctionnels, et les deux dernières
+elle a une configuration et un journal ; après la sixième, elle est organisée en modules fonctionnels, et les deux dernières
 pages lui donnent un contrat et une liste de vérifications. Les pages se lisent dans cet ordre, et chacune dit quelle
 question suivante elle ouvre. Si vous avez un problème précis, allez directement à sa page : chacune part du problème et
 explique ce dont elle a besoin.
@@ -39,7 +39,7 @@ explique ce dont elle a besoin.
   déjà sur l’étagère. Répondez à chaque erreur sous une seule forme standard, et voyez à quoi ressemble un bogue pour un
   client.
 - [Configurer une application](configure-an-application.md) : le même code doit tourner sur votre portable, dans les
-  tests et sur un serveur, avec un mot de passe de base de données que personne ne doit lire. Déclarez des réglages,
+  tests et sur un serveur, avec un mot de passe de base de données que personne ne doit lire. Déclarez des clés,
   superposez-les en couches, et voyez d’où vient chaque valeur.
 - [Journaliser des enregistrements structurés](log-structured-records.md) : retrouver après coup ce qui s’est passé.
   Écrivez des enregistrements avec des champs, marquez chaque enregistrement d’une requête avec son identifiant, et

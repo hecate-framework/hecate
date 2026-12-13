@@ -1,7 +1,7 @@
 ---
 description: Pourquoi hecate sert les requêtes avec plusieurs processus qui ne partagent rien - un processus utilise un cœur, donc un primaire démarre des workers - comment les workers obtiennent leurs connexions (les deux stratégies d’écoute), comment le primaire leur parle, et ce qui existe aujourd’hui.
 order: 5
-source_hash: 1cae57b027ecb628
+source_hash: 4d98c4a153aef647
 ---
 
 # Service multiprocessus
@@ -10,7 +10,7 @@ source_hash: 1cae57b027ecb628
 
 Cette page est l’explication derrière [Déploiement multiprocessus](multi-process-deployment.md), qui est la recette.
 Lisez-la d’abord si vous vous demandez pourquoi la conception est ce qu’elle est. Vous n’en avez pas besoin pour
-démarrer plusieurs workers : un réglage suffit. La conception est consignée dans
+démarrer plusieurs workers : une option suffit. La conception est consignée dans
 l’[ADR 0023](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0023-multi-process-serving.md).
 
 ## 1. Un processus, un cœur

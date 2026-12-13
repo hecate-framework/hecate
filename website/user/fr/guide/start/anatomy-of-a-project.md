@@ -1,7 +1,7 @@
 ---
 description: À quoi sert chaque fichier et chaque dossier d’un projet hecate, comment une requête les traverse, ceux que vous modifiez et ceux que hecate crée pour vous.
 order: 4
-source_hash: 06177d22dc54827b
+source_hash: 245abede20221881
 ---
 
 # Anatomie d’un projet
@@ -9,7 +9,7 @@ source_hash: 06177d22dc54827b
 *À quoi sert chaque fichier de mon projet, et lesquels vais-je toucher ?*
 
 Vous avez créé le projet bookshelf et vous l’avez modifié sans en lire la plus grande partie. Cette page ouvre chaque
-fichier une fois. Quand elle se termine, vous savez où mettre une nouvelle route, un nouveau réglage, un nouveau test,
+fichier une fois. Quand elle se termine, vous savez où mettre une nouvelle route, une nouvelle clé, un nouveau test,
 et pourquoi certains dossiers apparaissent que vous n’avez pas écrits.
 
 ## La carte
@@ -90,7 +90,7 @@ reactor.run(function() app:serve() end)
 Il fait cinq choses, dans l’ordre :
 
 1. Il ajoute `src/` aux endroits où Lua cherche des modules, pour que `require("bookshelf")` trouve votre application.
-2. Il charge la **configuration** : les réglages de l’environnement courant, fusionnés avec les valeurs par défaut et
+2. Il charge la **configuration** : les clés de l’environnement courant, fusionnés avec les valeurs par défaut et
    avec les variables d’environnement.
 3. Il lit le port dans la variable `PORT`, 8080 par défaut.
 4. Il construit l’application avec `bookshelf.application`, une fonction qui vous appartient (voir la section
@@ -182,11 +182,11 @@ trouve la route dans `books.lua`, et les schémas de `schemas.lua` vérifient ce
 
 > [!NOTE] En savoir plus : faire grandir la structure
 > Un fichier par fonctionnalité suffit pour une petite API. Quand l’application grandit, vous regroupez les routes, les
-> services qu’elles utilisent et leurs réglages en **modules fonctionnels**. [Construire une application avec des modules fonctionnels](../make-it-serious/build-an-application.md)
+> services qu’elles utilisent et leur configuration en **modules fonctionnels**. [Construire une application avec des modules fonctionnels](../make-it-serious/build-an-application.md)
 > montre la structure, et [Router les requêtes](../handle-real-traffic/route-requests.md) les contrôleurs, l’autre
 > façon de déclarer des routes.
 
-## Les réglages : `config/`
+## La configuration : `config/`
 
 Le dossier contient un fichier par environnement. Ceux qui sont générés sont identiques :
 
@@ -199,16 +199,16 @@ return {
 }
 ```
 
-Un fichier de configuration renvoie une table de réglages. `hecate serve --env development` lit celui-ci : l’application
+Un fichier de configuration renvoie une table de clés. `hecate serve --env development` lit celui-ci : l’application
 sert donc depuis un seul processus. `config/test.lua` fait de même pour les tests. Il n’y a pas de `production.lua` : la
 production utilise les valeurs par défaut, qui démarrent plusieurs processus worker, et les valeurs que vous ne voulez
-pas dans un fichier (un mot de passe de base de données, une clé) viennent de variables d’environnement. Les réglages
-sont en couches, par précédence croissante : les valeurs par défaut, puis `config/default.lua` si vous en écrivez un,
+pas dans un fichier (un mot de passe de base de données, une clé) viennent de variables d’environnement. La configuration
+est en couches, par précédence croissante : les valeurs par défaut, puis `config/default.lua` si vous en écrivez un,
 puis le fichier de l’environnement, puis les variables d’environnement.
 
 Voyez [Configurer une application](../make-it-serious/configure-an-application.md) pour en savoir plus : les couches,
 comment déclarer vos propres clés, comment les secrets sont tenus hors des journaux, et comment l’application refuse de
-démarrer sur un mauvais réglage.
+démarrer sur une valeur incorrecte.
 
 ## Les tests : `tests/`
 
@@ -219,7 +219,7 @@ va plus loin.
 ## La documentation : `docs/`
 
 `hecate doc build` transforme les pages Markdown de `docs/maintainer/en/` en un petit site statique, et ajoute une
-référence de votre code faite à partir des commentaires de `src/`. Le dossier contient `site.lua`, les réglages du site
+référence de votre code faite à partir des commentaires de `src/`. Le dossier contient `site.lua`, la configuration du site
 (son titre, son chemin de base), et une première page. Ces pages sont écrites pour les personnes qui travaillent sur le
 projet. La commande et sa sortie sont dans [Commandes de tous les jours](create-and-run-a-project.md).
 
@@ -249,7 +249,7 @@ Vous ne modifiez aucun d’eux à la main.
   vérifications sur des valeurs générées.
 - [Valider l’entrée avec des schémas](../make-it-serious/validate-with-schemas.md) : ajoutez des règles aux schémas de
   `schemas.lua` et voyez ce que reçoit le client.
-- [Configurer une application](../make-it-serious/configure-an-application.md) : vos propres réglages, par
+- [Configurer une application](../make-it-serious/configure-an-application.md) : vos propres clés, par
   environnement.
 - [Construire une application avec des modules fonctionnels](../make-it-serious/build-an-application.md) : où mettre le
   code d’une deuxième et d’une troisième fonctionnalité.

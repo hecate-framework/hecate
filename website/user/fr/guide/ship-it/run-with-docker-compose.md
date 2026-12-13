@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: 0f95bc2b5fc8b401
+source_hash: 23136987e0b934fc
 ---
 
 # Exécuter une application avec Docker Compose
@@ -254,7 +254,7 @@ docker push registry.example.com/bookshelf:1.0.0
 ```
 
 Le serveur l’exécute avec le `docker/compose/compose.prod.yaml` du dépôt de hecate. Copiez-le à côté d’un fichier
-`app.env` qui contient les réglages de ce déploiement, et remplacez l’image par la vôtre :
+`app.env` qui contient la configuration de ce déploiement, et remplacez l’image par la vôtre :
 
 <!-- example: docker/compose/compose.prod.yaml -->
 ```yaml
@@ -300,7 +300,7 @@ docker compose -f compose.prod.yaml up -d
 - `restart: unless-stopped` redémarre le conteneur quand il échoue et après un redémarrage de la machine.
 - `stop_grace_period` est le temps que Docker attend après avoir envoyé `SIGTERM` avant de tuer le conteneur.
 
-Les réglages et les secrets sont dans `app.env`, à côté du fichier Compose et hors du contrôle de version : des
+La configuration et les secrets sont dans `app.env`, à côté du fichier Compose et hors du contrôle de version : des
 variables `HECATE_*`, une par ligne. Un secret peut être un fichier à la place, `HECATE_<KEY>_FILE`, ce qui convient aux
 secrets montés par votre plateforme. Le port est publié sur l’interface de boucle locale pour le proxy inverse de
 l’hôte, qui possède le port public et les certificats : [Livrer sur un serveur](deliver-to-a-server.md) en montre un. Il

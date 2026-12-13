@@ -17,6 +17,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- docs(terminology): the user guide says configuration, key and option where it said "settings" (and "réglage" in French), as `docs/glossary.md` defines them; code identifiers such as the `settings` module of the bookshelf example are unchanged (Phase 3 gate, terminology review T7-T11).
 - `router`: `Router:routes()` is renamed `Router:list_routes()` and `Router:route(name)` `Router:route_by_name(name)` (breaking, owner decision on OQ-84).
 - `ci`: supply chain of the release (Phase 3 review, S2, S3, S10, S11, S13, S16): `rustup-init` pinned by checksum, the binary rocks attested by `release.yml` and verified by `publish.yml` before `luarocks upload`, the LuaRocks API key kept out of the argument list and out of the job environment, the signing secrets scoped to their step, the Docker images built against a checksum taken from the verified provenance of the release asset (`tools/ci/docker-asset-sha256.sh`, build argument `HECATE_SHA256`), and `curl --proto '=https'` in `bootstrap.sh`.
 

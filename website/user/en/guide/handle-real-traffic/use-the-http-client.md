@@ -315,7 +315,7 @@ local response = client:put(base .. "/items/7", { name = "pencil" }, {
 The options of one request are `fields` (a table or a `Fields` object), `content`, `form` and `multipart` (which exclude
 each other), `redirects`, `cross_origin_redirects` and `expect_continue`, `request_timeout`, `head_timeout` and
 `content_timeout`, and `max_content` and `max_redirects`. Any other key raises an `ArgumentError`, which suggests the
-nearest valid name when one is close. `strip_on_redirect` and the other settings belong to the client (see
+nearest valid name when one is close. `strip_on_redirect` and the other options belong to the client (see
 [`ClientOptions`](../../reference/http/ClientOptions.md)). Forms are in
 [Handle forms and multipart](handle-forms-and-multipart.md).
 

@@ -1,7 +1,7 @@
 ---
 description: Une liste de vérifications à parcourir avant que de vrais utilisateurs atteignent l’étagère - l’environnement, les détails d’erreur, la journalisation et le masquage, les secrets, le journal d’accès, l’écoute et les limites, les workers et l’arrêt - avec un script qui contrôle la configuration de production, et les pages de Livrer qui prolongent chaque point.
 order: 8
-source_hash: 91290b729cee30f3
+source_hash: 91651a32559d17ed
 ---
 
 # Avant la mise en production
@@ -29,7 +29,7 @@ flowchart TD
 Deux mots d’abord. Une **clé** est lue dans la [configuration](../../reference/glossary.md#configuration), l’arbre validé
 avec lequel le processus démarre (fichiers, variables d’environnement, fichiers de secrets), et
 `Application({ configuration = configuration })` l’applique. Une **option** explicite de `Application` l’emporte sur sa
-clé. Certains réglages sont des options seulement, sans clé ni variable d’environnement : les points le disent.
+clé. Certains points sont des options seulement, sans clé ni variable d’environnement : ils le disent.
 Comment les couches se combinent est expliqué dans [Configurer une application](configure-an-application.md).
 
 ## Exécuter les vérifications comme un script
@@ -116,7 +116,7 @@ L’[environnement](../../reference/glossary.md#configuration) est le nom du pro
   Vérifiez qu’aucun script de déploiement, aucune image ni aucun fichier `.env` ne définit `HECATE_ENV=development` ou
   `HECATE_ENV=test`. Pour échouer vite, vérifiez `configuration:environment() == "production"` dans votre point
   d’entrée.
-- [ ] **`config/production.lua` garde les réglages de développement dehors.** Les valeurs de développement et de test
+- [ ] **`config/production.lua` garde la configuration de développement dehors.** Les valeurs de développement et de test
   appartiennent à `config/development.lua` et `config/test.lua` seulement :
 
   - `errors.expose_details = true` ;

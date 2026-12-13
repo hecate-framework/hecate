@@ -8,7 +8,7 @@ order: 6
 *My bookshelf now has books, authors, a health check and soon statistics. Where does each piece of code go, and how do the pieces find each other?*
 
 Until now the bookshelf was a few files: schemas, a domain, two route modules. That does not scale. The books need the
-catalogue. The statistics need the catalogue too. A setting such as the default length of a list has to reach a route
+catalogue. The statistics need the catalogue too. A key such as the default length of a list has to reach a route
 without every file reading the configuration. This page reorganises the bookshelf of the previous pages into
 **feature modules**, shows the two ways to declare routes, and shows how an object gets what it needs. The code is the
 project `examples/bookshelf-structured`, which continues `examples/bookshelf-configured` of
@@ -333,9 +333,9 @@ Three things are worth noticing.
 
 - **The modules are listed in any order**, and the statistics even come first. The kernel orders them by `requires`
   (the catalogue, then the statistics, then the others in the order given).
-- **The settings are a service.** Where the previous page gave the default `limit` to a route module as an argument,
+- **The shelf configuration is a service.** Where the previous page gave the default `limit` to a route module as an argument,
   here the root binds the `shelf` section of the configuration as `"shelf_settings"`, and a controller asks for it
-  like any service. No controller reads the configuration. This also means that a test can replace the settings
+  like any service. No controller reads the configuration. This also means that a test can replace the configuration
   without touching the controller.
 - **The root has options, not a hidden global state.** The function returns the options of `hecate.Application` and the
   caller may override any of them: the tests pass a logger, the production entry point passes the server, and the
@@ -481,7 +481,7 @@ that keeps its state elsewhere has no such limit.
 ## What you have now
 
 The bookshelf has three feature modules. The catalogue and the statistics own a service and a controller, the health
-check is a route module, and one root assembles them. A controller receives its services by name, the settings are a
+check is a route module, and one root assembles them. A controller receives its services by name, the configuration is a
 service, and a mistake in the assembly stops the boot with a precise reason. A test can replace any service by its name.
 
 ## Going further

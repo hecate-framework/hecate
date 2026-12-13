@@ -84,7 +84,7 @@ hecate serve --env development
 ```
 
 `hecate serve` runs `main.lua` and keeps it running. The option `--env development` selects the
-[**environment**](../../reference/glossary.md#configuration), the name of a set of settings. The generated `config/development.lua` asks for one process, which is what you want on a
+[**environment**](../../reference/glossary.md#configuration), the name of a deployment profile with its own configuration file. The generated `config/development.lua` asks for one process, which is what you want on a
 laptop. Without the option the environment is `production`, which starts several worker processes.
 
 > [!NOTE] See more: environments

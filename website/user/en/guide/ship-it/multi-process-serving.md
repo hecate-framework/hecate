@@ -8,7 +8,7 @@ order: 5
 *My server uses one core of a machine that has eight. Why, and how does hecate use the others?*
 
 This page is the explanation behind [Multi-process deployment](multi-process-deployment.md), which is the recipe. Read
-it first if you wonder why the design is what it is. You do not need it to start several workers: one setting does it.
+it first if you wonder why the design is what it is. You do not need it to start several workers: one option does it.
 The design is recorded in [ADR 0023](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0023-multi-process-serving.md).
 
 ## 1. One process, one core

@@ -460,7 +460,7 @@ is built. So do `Content-Type`, `Content-Length`, `Transfer-Encoding` and `Conne
 ## Going further
 
 - [Configure an application](configure-an-application.md): the next page of the path. `errors.expose_details`, the
-  environments, and how a real application keeps its settings and secrets.
+  environments, and how a real application keeps its configuration and secrets.
 - [Log structured records](log-structured-records.md): the guard logs the real cause of a `500`. Learn what a record
   holds, how to keep a context and how to hide secrets.
 - [Filters](../handle-real-traffic/filters.md): answer a `401` or a `403` before the action runs, with the chain that
