@@ -71,10 +71,15 @@ if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; th
   # rustup-init is pinned: a version and the sha256 of the executable of each host (published next to it by the Rust
   # project, copied here), never the unversioned `sh.rustup.rs` script run unchecked.
   rustup_version=1.28.2
-  case "$(uname -m)" in
-    x86_64) rustup_triple=x86_64-unknown-linux-gnu; rustup_sha256=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;;
-    aarch64 | arm64) rustup_triple=aarch64-unknown-linux-gnu; rustup_sha256=e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;;
-    *) echo "no pinned rustup-init for $(uname -m)" >&2; exit 1 ;;
+  # An Alpine host (musl) cannot run the executable built for glibc ("not found": no loader), so the musl build is used.
+  libc=gnu
+  if ls /lib/ld-musl-*.so.1 >/dev/null 2>&1; then libc=musl; fi
+  case "$(uname -m)-$libc" in
+    x86_64-gnu) rustup_triple=x86_64-unknown-linux-gnu; rustup_sha256=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;;
+    aarch64-gnu | arm64-gnu) rustup_triple=aarch64-unknown-linux-gnu; rustup_sha256=e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;;
+    x86_64-musl) rustup_triple=x86_64-unknown-linux-musl; rustup_sha256=e6599a1c7be58a2d8eaca66a80e0dc006d87bbcf780a58b7343d6e14c1605cb2 ;;
+    aarch64-musl | arm64-musl) rustup_triple=aarch64-unknown-linux-musl; rustup_sha256=a97c8f56d7462908695348dd8c71ea6740c138ce303715793a690503a94fc9a9 ;;
+    *) echo "no pinned rustup-init for $(uname -m) ($libc)" >&2; exit 1 ;;
   esac
   # The download is retried: a reset by the server (seen on 2026-12-05) must not fail a release build.
   # A loop and not `curl --retry-all-errors`: the curl of AlmaLinux 8 (7.61) does not know that option.
