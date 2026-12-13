@@ -2,7 +2,8 @@
 # project, install its rocks from luarocks.org, serve it and ask it for its health check. It uses nothing of this
 # repository but the published release (no checkout, no third-party action), so a green run says what a user gets.
 #
-# Runs by hand (`workflow_dispatch`, input `version`: the tag of a release) and on a pull request that changes this file.
+# Runs by hand (`workflow_dispatch`, input `version`: the tag of a release). It ran on the pull request that added it, against
+# `0.1.0rc6`, and found that `hecate install` fails on a clean machine (see docs/reviews/phase-3.md, section 2).
 # `hecate test` in the new project is a separate step, off by default (`test` = false): `0.1.0rc6` makes a project whose
 # tests cannot run (it lacks `hecate-test`, fixed after that release); turn it on with the first release that has the fix.
 name: exit criterion
@@ -18,8 +19,6 @@ on:
         description: "Also run `hecate test` in the new project (true or false)"
         required: false
         default: "false"
-  pull_request:
-    paths: [".github/workflows/exit-criterion.yml"]
 
 permissions:
   contents: read
