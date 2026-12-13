@@ -104,7 +104,16 @@ end
 function M.run(args, options)
   local function default_write(stream) return function(text) stream:write(text, "\n") end end
   local write = options.write or default_write(io.stdout)
-  local write_error = options.write_error or default_write(io.stderr)
+  local raw_write_error = options.write_error or default_write(io.stderr)
+  -- An error message can quote text from outside (an argument, a manifest, a git ref, the output of LuaRocks). Two things
+  -- must not reach a terminal or a CI log as they are: a terminal escape sequence (title change, cursor moves, screen
+  -- clearing) shows as text, a line feed and a tab stay; and the credentials of a URL (`scheme://user:token@host`) are
+  -- replaced by `***`.
+  local function visible(text)
+    text = tostring(text):gsub("(%a[%w+.-]*://)[^/%s@]+@", "%1***@")
+    return (text:gsub("[%z\1-\8\11-\31\127]", function(character) return ("\\x%02x"):format(character:byte()) end))
+  end
+  local function write_error(text) raw_write_error(visible(text)) end
   local function encode(value) return (options.encode_json or require("hecate.json").encode)(value) end
 
   -- `hecate help` and `hecate help <command>` are `--help` (unless a command is named `help`).
@@ -184,7 +193,7 @@ function M.run(args, options)
     local message = message_of(result)
     if parsed.json then
       -- Under --json the answer stays one JSON document on standard output, success or not.
-      write(encode({ ok = false, error = { message = message, code = core.is_instance_of(result, core.Error) and (result --[[@as hecate.core.Error]]).code or nil } }))
+      write(encode({ ok = false, error = { message = visible(message), code = core.is_instance_of(result, core.Error) and (result --[[@as hecate.core.Error]]).code or nil } }))
     else
       write_error("hecate " .. parsed.command.name .. ": " .. message)
     end

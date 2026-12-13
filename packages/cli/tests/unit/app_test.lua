@@ -57,6 +57,47 @@ function T:test_the_help_of_a_command_names_the_value_of_each_option_and_aligns_
   for _, column in ipairs(columns) do self:assert_equal(columns[1], column, "summaries are aligned") end
 end
 
+function T:test_control_characters_in_an_error_never_reach_the_terminal_raw()
+  -- Text from outside (an argument, a manifest, a git ref) can carry a terminal escape sequence: title change, cursor moves.
+  local evil = "x\27]0;owned\7\27[2J\0y"
+  local function check(self_, err, what)
+    self_:assert_nil(err:find("[%z\1-\8\11-\31\127]"), what .. ": a raw control character in " .. err:gsub("[%c]", "?"))
+    self_:assert_true(err:find("\\x1b", 1, true) ~= nil, what .. ": the escape is shown as text")
+  end
+  local _, _, unknown = run({ "no-such-command-" .. evil })
+  check(self, unknown, "an unknown command")
+  local prints = { name = "demo", summary = "A demo", run = function(context) context.print_error("bad " .. evil) return 1 end }
+  local _, _, printed = run({ "demo" }, { prints })
+  check(self, printed, "print_error")
+  local raises = { name = "boom", summary = "A demo", run = function() error(evil, 0) end }
+  local _, _, raised = run({ "boom" }, { raises })
+  check(self, raised, "an error raised by a command")
+  -- a line break and a tab are text, and stay
+  local _, _, kept = run({ "demo" }, { { name = "demo", summary = "A demo", run = function(context) context.print_error("a\tb\nc") return 1 end } })
+  self:assert_true(kept:find("a\tb\nc", 1, true) ~= nil)
+end
+
+function T:test_credentials_in_a_url_are_hidden_in_every_error_message()
+  -- A manifest entry, a git remote or the output of LuaRocks can quote `scheme://user:token@host/`: the token is not for the terminal or a CI log.
+  local url = "https://deploy:s3cr3t-token@rocks.example.com/repo"
+  local function check(self_, text, what)
+    self_:assert_nil(text:find("s3cr3t", 1, true), what .. ": the token is shown in " .. text)
+    self_:assert_true(text:find("rocks.example.com/repo", 1, true) ~= nil, what .. ": the rest of the URL stays")
+  end
+  local prints = { name = "demo", summary = "A demo", run = function(context) context.print_error("cannot reach " .. url) return 1 end }
+  local _, _, printed = run({ "demo" }, { prints })
+  check(self, printed, "print_error")
+  local raises = { name = "boom", summary = "A demo", run = function() error("luarocks failed: " .. url, 0) end }
+  local _, _, raised = run({ "boom" }, { raises })
+  check(self, raised, "a raised error")
+  local json_out = {}
+  app.run({ "boom", "--json" }, { commands = { raises }, runtime = runtime, write = function(text) json_out[#json_out + 1] = text end,
+    write_error = function() end, encode_json = function(value) return value.error.message end })
+  check(self, table.concat(json_out, "\n"), "the JSON error")
+  local _, _, plain = run({ "demo" }, { { name = "demo", summary = "A demo", run = function(context) context.print_error("see https://example.com/a@b and mail me@example.com") return 1 end } })
+  self:assert_true(plain:find("https://example.com/a@b", 1, true) ~= nil, "an @ after the first slash is not a credential")
+end
+
 function T:test_json_flag_switches_to_machine_readable_output()
   local code, out = run({ "version", "--json" })
   self:assert_equal(0, code)
