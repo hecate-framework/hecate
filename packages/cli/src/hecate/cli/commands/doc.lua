@@ -47,6 +47,12 @@ function command.execute(context, dependencies)
   local options = {}
   for key, value in pairs(manifest.doc or {}) do options[key] = value end
   local given = context.arguments.options
+  for _, audience in ipairs((given.audience or {}) --[[@as string[] ]]) do
+    if audience ~= "user" and audience ~= "maintainer" then
+      context.print_error("hecate doc build: --audience takes `user` or `maintainer`, got '" .. audience .. "'")
+      return 2
+    end
+  end
   if given.output then options.output_dir = given.output end
   if given.audience then options.audiences = given.audience end
   options.project_dir = context.runtime.project_dir
@@ -65,7 +71,7 @@ function command.execute(context, dependencies)
     lines[#lines + 1] = string.format("%-11s %d files, %d bytes -> %s", site.audience, site.files, site.bytes, site.directory)
   end
   for _, problem in ipairs(report.problems) do lines[#lines + 1] = "problem: " .. problem end
-  context.emit({ ok = #report.problems == 0, files = report.files, bytes = report.bytes, problems = report.problems }, table.concat(lines, "\n"))
+  context.emit({ ok = #report.problems == 0, files = report.files, bytes = report.bytes, problems = report.problems, sites = report.sites }, table.concat(lines, "\n"))
   return #report.problems > 0 and 1 or 0
 end
 

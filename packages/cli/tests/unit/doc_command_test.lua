@@ -68,6 +68,27 @@ function T:test_problems_fail_the_build()
   self:assert_true(out:find("broken link", 1, true) ~= nil)
 end
 
+function T:test_an_unknown_audience_is_refused_before_anything_runs()
+  local code, _, err, seen = run({ "doc", "build", "--yes", "--audience=staff" })
+  self:assert_equal(2, code)
+  self:assert_true(err:find("--audience", 1, true) ~= nil)
+  self:assert_true(err:find("staff", 1, true) ~= nil)
+  self:assert_true(err:find("user", 1, true) ~= nil and err:find("maintainer", 1, true) ~= nil, "the message names the valid ones")
+  self:assert_nil(seen.options, "the generator never ran")
+  self:assert_equal(0, (select(1, run({ "doc", "build", "--yes", "--audience=user", "--audience=maintainer" }))))
+end
+
+function T:test_the_json_result_lists_the_sites()
+  local code, out = run({ "doc", "build", "--yes", "--json" })
+  self:assert_equal(0, code)
+  local json = require("hecate.json")
+  local result = json.decode(out)
+  self:assert_equal(1, #result.sites)
+  self:assert_equal("maintainer", result.sites[1].audience)
+  self:assert_equal(3, result.sites[1].files)
+  self:assert_equal("docs/dist/maintainer", result.sites[1].directory)
+end
+
 function T:test_missing_manifest_is_an_error()
   local code, _, err = run({ "doc", "build" }, { no_manifest = true })
   self:assert_equal(1, code)

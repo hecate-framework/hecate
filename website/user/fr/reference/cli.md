@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: c42bdab440d68cbb
+source_hash: a1fa1255f0ad9cc4
 ---
 
 # La commande `hecate`
@@ -113,7 +113,9 @@ luarocks.org.
   `git show` ; `--file` nomme un autre fichier. Elle sort avec `1` sur une rupture de compatibilité.
 - **`hecate doc build [--audience <name>] [--output <dir>] [--yes]`** construit le site de documentation du projet dans
   `docs/dist`. Quand le projet demande une référence de code, LuaLS exécute les greffons que sa configuration déclare ;
-  la commande demande donc d’abord confirmation (`--yes` répond pour la CI).
+  la commande demande donc d’abord confirmation (`--yes` répond pour la CI). `--audience` est répétable et prend `user` ou
+  `maintainer` ; toute autre valeur termine avec le code 2 avant le début de la construction. Avec `--json`, le résultat
+  liste les `sites` construits.
 - **`hecate generate meta [--namespace <name>] [--output <file>] [--force]`** écrit le fichier de déclarations LuaLS des
   schémas du contrat, `meta/<module>.schemas.lua` par défaut. Listez `meta` dans `workspace.library` de `.luarc.json`.
   `--force` écrase un fichier de sortie existant après avoir affiché le diff unifié du contenu existant et du nouveau

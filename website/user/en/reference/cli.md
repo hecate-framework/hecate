@@ -105,7 +105,8 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   file. It exits with `1` on a breaking change.
 - **`hecate doc build [--audience <name>] [--output <dir>] [--yes]`** builds the documentation site of the project into
   `docs/dist`. When the project asks for a code reference, LuaLS runs the plugins its configuration declares, so the
-  command asks first (`--yes` answers for CI).
+  command asks first (`--yes` answers for CI). `--audience` is repeatable and takes `user` or `maintainer`; anything else
+  exits with 2 before the build starts. With `--json` the result lists the `sites` that were built.
 - **`hecate generate meta [--namespace <name>] [--output <file>] [--force]`** writes the LuaLS declaration file of the
   schemas of the contract, `meta/<module>.schemas.lua` by default. List `meta` in `workspace.library` of `.luarc.json`.
   `--force` overwrites an existing output file after printing the unified diff of the existing and the new content
