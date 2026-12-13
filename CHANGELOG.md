@@ -12,11 +12,10 @@ Each release heading states the supported Lua version.
 ### Changed
 
 - docs: the status notes of `README.md` and `CLAUDE.md` say that OpenAPI, the test framework and the CLI are written and that the Phase 3 gate is in progress (Phase 3 gate, coherence rows C1, C2).
-
 - docs(reactor): `reactor.run_process` keeps the whole output of the child in memory, without a limit, and says so (annotation, README, guide, English and French). The owner decided on 2026-12-10 to add no limit (OQ-66, resolved).
 - feat(tools): ClusterFuzzLite runs the Rust fuzz targets of `net` on pull requests (`cflite_pr.yml`), every night (`cflite_batch.yml`) and prunes the corpus weekly (`cflite_cron.yml`) ([ADR 0034](docs/adr/0034-clusterfuzzlite-for-continuous-fuzzing.md), Accepted); the OpenSSF Scorecard sees the fuzzing. The C targets of `json` and `http` follow.
 - chore(docker): the base images of `docker/` and of `release.yml` are pinned by the digest of their manifest list (OpenSSF Scorecard `Pinned-Dependencies`); the Dockerfiles start from one pinned `base` stage, Dependabot's docker ecosystem updates them, and `docker/README.md` documents the refresh. `fedora:latest` and `archlinux:base` stay rolling.
-- chore(tools): `tools/pinned-hecate-test` pins the build of `hecate.test` of the release `0.1.0rc4-0` (the commit of its tag) instead of a development commit; `test-pinned` runs the tests under it.
+- chore(net): the native TLS module builds with rustls 0.23.48, which deprecates the `ring` provider (no post-quantum key exchange): the deprecation is allowed in one function, the project stays on `ring` (OQ-169); the lock files of `doc` (comrak 1.4.0), `json` (serde, serde_json) and `net` are updated.
 
 ### Fixed
 
@@ -30,6 +29,15 @@ Each release heading states the supported Lua version.
 - fix(doc): the theme script checks the URLs it reads from the page before using them: the search index script must come from the origin of the page (or the file system for a local file), and a result link is never a `javascript:` or `data:` URL (CodeQL `js/xss-through-dom`, two alerts on `theme.js`; the risk was low, the page configuration is written by the generator).
 - fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 and `serde` 1.0.230 in the `json` and `doc` locks (the yanked 1.0.229 failed `cargo deny`) (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
 - fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
+
+## [0.1.0rc5] — 2026-12-10 — Lua 5.5
+
+### Changed
+
+- chore(tools): `tools/pinned-hecate-test` pins the build of `hecate.test` of the release `0.1.0rc4-0` (the commit of its tag) instead of a development commit; `test-pinned` runs the tests under it.
+
+### Fixed
+
 - fix(doc): the release builds the binary rock of `hecate-doc` (`pack-rock doc`) next to those of `net` and `json`, so that installing `hecate-doc` needs no Rust toolchain (`release.yml` packed `net` and `json` only; the rocks of `0.1.0rc4-0` have none for `doc`).
 - fix(http): the release builds the binary rock of `hecate-http` (`pack-rock http`): the source rock of `hecate-http` installs no native module, so the HTTP parser (llhttp) was missing from every install by `luarocks` (`hecate.http.native` not found; the rocks of `0.1.0rc4-0` have none for `http`).
 - fix(tools): the release builds the binary rocks for Linux aarch64 (`ubuntu-24.04-arm`) and Windows arm64 (`windows-11-arm`) next to those of Linux x86_64, macOS arm64 and Windows x86_64, so that every platform that has an executable except the Intel Mac gets the native modules from `luarocks install` (OQ-166).

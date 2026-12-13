@@ -27,7 +27,7 @@ global <const> require, type, pcall, error, string
 ---@field problem hecate.http.problem  RFC 9457 problem details responses
 ---@field serve_request fun(action: (fun(request: hecate.http.Request): hecate.http.Response), request: hecate.http.Request): hecate.http.Response, any?  runs an action without a socket (the server's own code path): the response to send and the failure caught
 local http = {}
-http.version = "0.1.0rc4"
+http.version = "0.1.0rc5"
 
 http.Fields = require("hecate.http.fields")
 http.MediaType = require("hecate.http.media_type")

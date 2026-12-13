@@ -26,7 +26,7 @@ local kernel = require("hecate.kernel")
 ---@field ModuleError hecate.kernel.ModuleError  an invalid application composition
 ---@field SupervisorError hecate.kernel.SupervisorError  the supervisor of the workers stopped on a failure
 local hecate = {
-  version = "0.1.0rc4",
+  version = "0.1.0rc5",
   Application = kernel.Application,
   Controller = kernel.Controller,
   routes = kernel.routes,
