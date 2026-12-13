@@ -33,7 +33,7 @@ local DEFAULT_INDENT = "  "
 ---@field DecodeError hecate.json.DecodeError
 ---@field EncodeError hecate.json.EncodeError
 local json = {
-  version = "0.1.0rc6",
+  version = "0.1.0rc7",
   null = null,
   JsonError = errors.JsonError,
   DecodeError = errors.DecodeError,
