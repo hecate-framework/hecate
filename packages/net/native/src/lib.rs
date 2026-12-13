@@ -442,13 +442,23 @@ struct ClientParams {
     alpn: Vec<Vec<u8>>,
 }
 
+/// The cryptographic provider of every session: `ring`, the only one the project uses (OQ-169).
+///
+/// rustls 0.23.48 deprecates `ring::default_provider` because `ring` has no post-quantum key exchange. The project
+/// owner decided on 2026-12-13 to stay on `ring` (no `aws-lc-rs`) until a viable alternative exists or the quantum
+/// threat is concrete, so the deprecation is allowed here, in one place, and nowhere else.
+#[allow(deprecated)]
+fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 fn build_client(p: ClientParams) -> LuaResult<Arc<ClientConfig>> {
     let alpn = check_alpn(p.alpn, "client_config")?;
     let extra = match &p.ca_pem {
         Some(ca) => Some(certificates(ca, "client_config ca_pem")?),
         None => None,
     };
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(crypto_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|e| tls_error("client_config", e))?;
@@ -542,14 +552,14 @@ fn build_server(p: ServerParams) -> LuaResult<Arc<ServerConfig>> {
     }
     let alpn = check_alpn(p.alpn, "server_config")?;
     let builder =
-        ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        ServerConfig::builder_with_provider(Arc::new(crypto_provider()))
             .with_safe_default_protocol_versions()
             .map_err(|e| tls_error("server_config", e))?;
     let builder = match &p.client_ca_pem {
         Some(ca) => {
             let mut verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
                 Arc::new(roots(ca, "server_config client_ca_pem")?),
-                Arc::new(rustls::crypto::ring::default_provider()),
+                Arc::new(crypto_provider()),
             );
             if let Some(crls) = &p.client_crl_pem {
                 // Only the client certificate itself is looked up in the lists: an intermediate CA
@@ -678,7 +688,7 @@ pub mod fuzzing {
 
     /// Feeds `data` to a client that trusts no certificate, then optionally the end of the transport.
     pub fn client_feed(data: &[u8], eof: bool) {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(crypto_provider());
         let Ok(builder) =
             ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions()
         else {

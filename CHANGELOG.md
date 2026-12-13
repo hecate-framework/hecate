@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- chore(net): the native TLS module builds with rustls 0.23.48, which deprecates the `ring` provider (no post-quantum key exchange): the deprecation is allowed in one function, the project stays on `ring` (OQ-169); the lock files of `doc` (comrak 1.4.0), `json` (serde, serde_json) and `net` are updated.
+
 ## [0.1.0rc5] — 2026-12-10 — Lua 5.5
 
 ### Changed
