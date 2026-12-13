@@ -125,7 +125,15 @@ Sixth slice, 2026-12-13 (`http-and-routing.md` "Implemented surface" against the
 | C11 | `networking.md`, `logging.md` and `testing.md` (every backticked function, class and error name of `net`, `log` and `test`) against `packages/{net,log,test}/src`: every name exists (`net.connect`, `connect_pipe`, `connect_tls`, `listen`, `listen_pipe`, `bind_udp`, `resolve`, `tls.*`, `BufferedReader/Writer`, `TlsError`, `EndOfStreamError`, `log.bind`, `Secret`, `DEFAULT_REDACT`, `set_default`, `severity_code`, `test.generate`, `generate_invalid`, `check_property`, `run_parallel`, `LineCoverage`, `boot`); `test.parametrise` is absent on purpose (the specification says so: `Case.test_parameters`) | no change needed |
 | C12 | `cli-and-packaging.md` command table against `hecate --help` and `packages/cli/src/hecate/cli/commands/`: 10 documented commands do not exist (`audit`, `repl`, `check`, `format`, `routes`, `migrate`, `generate <kind> <name>`, `publish`, `toolchain`, `self update`), only `audit` said "planned", and no roadmap item scheduled any of them | fixed: the specification lists what is implemented and what is not; deferred to a new Phase 5 roadmap item (`migrate` to Phase 4 `migration`, `toolchain` stays later per the owner direction of 2026-11-24) |
 
-Still to read: `documentation.md` and the ADRs against the code.
+Seventh slice, 2026-12-13 (`documentation.md` and ADRs 0001-0017, read by report-only agents, each finding verified against the files before use):
+
+| Row | Finding | Disposition |
+|---|---|---|
+| C13 | ADRs 0001-0017 (about 55 decisions: Lua 5.5 in every rockspec, `luv` required only by `reactor`, the frozen spelling of `hecate.core`, the monorepo split, the standard edition of the meta-rock, the CLI and doc decisions) agree with the repository. One defect: the index `docs/adr/README.md` listed ADR 0027 twice (once out of order); `check-adr-index` did not see it. Informational: ADR 0008 still describes the bootstrap harness `tools/harness/`, which is gone, as "until Phase 3": historical, no change | fixed: the duplicate row is removed and `check-adr-index` now refuses a file listed twice |
+| C14 | `documentation.md` (about 70 claims: tasks, defaults, option names, limits, renamed options, drafts, search and Mermaid files) agrees with `packages/doc`, `hecate doc build` and the tasks, except four statements: `rocks_tree_dir` is a key of `licences_page` and not a top-level option; the `doc` section of the manifest and `hecate doc build` already exist (the text said "will hold"); the reference is still built by `bin/build.lua` for the Hecate website (and `hecate doc build` is for projects), with more flags than the sample shows; the search script is about 200 lines, not 150 | fixed in `documentation.md` |
+| C15 | `documentation.md` said every page states the Hecate version, and `website/CLAUDE.md` says no page does (one version exists, the documentation will be versioned as a whole) | fixed: `documentation.md` follows `website/CLAUDE.md` |
+
+Still to read: ADRs 0018-0034 against the code.
 
 ## 4. Safe content (OQ-111)
 
