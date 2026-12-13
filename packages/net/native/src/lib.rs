@@ -551,10 +551,9 @@ fn build_server(p: ServerParams) -> LuaResult<Arc<ServerConfig>> {
         ));
     }
     let alpn = check_alpn(p.alpn, "server_config")?;
-    let builder =
-        ServerConfig::builder_with_provider(Arc::new(crypto_provider()))
-            .with_safe_default_protocol_versions()
-            .map_err(|e| tls_error("server_config", e))?;
+    let builder = ServerConfig::builder_with_provider(Arc::new(crypto_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| tls_error("server_config", e))?;
     let builder = match &p.client_ca_pem {
         Some(ca) => {
             let mut verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
