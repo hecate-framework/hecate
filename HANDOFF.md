@@ -2,10 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-13T05:10:49Z
-- last_update: 2026-12-13T03:40:49Z
+- lock_until: 2026-12-13T08:15:00Z
+- last_update: 2026-12-13T06:45:00Z
 
 ## Done
+
+- 2026-12-13 (thirteenth session): coherence row C11 (networking, logging, testing against net, log, test code; no change needed). Next: cli-and-packaging, documentation, then ADRs.
 
 - 2026-12-13 (twelfth session): coherence row C10 (schemas-and-contracts, container, configuration against the code; no change needed). Next: networking, logging, testing, cli-and-packaging, documentation, then ADRs.
 
