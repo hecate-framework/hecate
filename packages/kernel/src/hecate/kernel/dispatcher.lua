@@ -188,7 +188,7 @@ function dispatcher.build(entries, options)
     local failure = problems.from_match(match)
     if failure ~= nil then return failure end
     if match.status == 204 then
-      return http.Response(204, { fields = http.Fields({ Allow = match.allow_field }) })
+      return http.Response(204, { fields = http.Fields({ Allow = table.concat(match.allow, ", ") }) })
     end
     request.parameters.path = match.parameters
     local run_chain = chains[match.route]

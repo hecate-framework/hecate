@@ -126,7 +126,8 @@ function T:test_a_known_path_with_another_method_is_405_with_a_sorted_allow()
     { automatic_head = false, automatic_options = false })
   local m = r:match("PUT", "/things")
   self:assert_equal(405, m.status)
-  self:assert_equal("DELETE, GET, POST", m.allow_field)
+  self:assert_equal("DELETE, GET, POST", table.concat(m.allow, ", "))
+  self:assert_nil(m.allow_field, "the header string is the caller's to build from `allow`")
   self:assert_equal(3, #m.allow)
   self:assert_equal("DELETE", m.allow[1])
   self:assert_equal("POST", m.allow[3])
@@ -139,7 +140,7 @@ function T:test_allow_lists_the_methods_of_every_route_the_path_matches()
     { automatic_head = false, automatic_options = false })
   local m = r:match("POST", "/users/me")
   self:assert_equal(405, m.status)
-  self:assert_equal("DELETE, GET", m.allow_field)
+  self:assert_equal("DELETE, GET", table.concat(m.allow, ", "))
   -- DELETE reaches the parameter route because the static route does not serve it.
   self:assert_equal(200, r:match("DELETE", "/users/me").status)
   self:assert_equal("me", r:match("DELETE", "/users/me").parameters.id)
@@ -147,7 +148,7 @@ end
 
 function T:test_the_allow_of_a_405_includes_the_automatic_methods()
   local r = Router(routes({ method = "GET", path = "/a" }))
-  self:assert_equal("GET, HEAD, OPTIONS", r:match("POST", "/a").allow_field)
+  self:assert_equal("GET, HEAD, OPTIONS", table.concat(r:match("POST", "/a").allow, ", "))
 end
 
 function T:test_methods_are_case_sensitive_tokens()
@@ -166,14 +167,14 @@ function T:test_head_is_served_by_the_get_route_unless_one_is_declared()
   self:assert_equal("head", explicit:match("HEAD", "/a").route.name)
   local off = Router(routes({ method = "GET", path = "/a" }), { automatic_head = false })
   self:assert_equal(405, off:match("HEAD", "/a").status)
-  self:assert_equal("GET, OPTIONS", off:match("HEAD", "/a").allow_field)
+  self:assert_equal("GET, OPTIONS", table.concat(off:match("HEAD", "/a").allow, ", "))
 end
 
 function T:test_options_answers_204_with_the_allowed_methods_unless_a_route_is_declared()
   local r = Router(routes({ method = { "GET", "POST" }, path = "/a" }))
   local m = r:match("OPTIONS", "/a")
   self:assert_equal(204, m.status)
-  self:assert_equal("GET, HEAD, OPTIONS, POST", m.allow_field)
+  self:assert_equal("GET, HEAD, OPTIONS, POST", table.concat(m.allow, ", "))
   self:assert_nil(m.route)
   local explicit = Router(routes({ method = "OPTIONS", path = "/a", name = "o" }))
   self:assert_equal("o", explicit:match("OPTIONS", "/a").route.name)
@@ -488,7 +489,7 @@ function T:test_an_affixed_route_that_does_not_serve_the_method_falls_through_an
   self:assert_equal("post", r:match("POST", "/files/x.json").route.name)
   local m = r:match("DELETE", "/files/x.json")
   self:assert_equal(405, m.status)
-  self:assert_equal("GET, HEAD, OPTIONS, POST", m.allow_field)
+  self:assert_equal("GET, HEAD, OPTIONS, POST", table.concat(m.allow, ", "))
 end
 
 function T:test_url_for_expands_text_around_a_parameter()

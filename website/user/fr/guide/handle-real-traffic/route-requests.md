@@ -1,7 +1,7 @@
 ---
 description: Faire grandir les routes de la bibliothèque avec des préfixes et une ressource imbriquée, savoir quelle route l’emporte quand plusieurs conviennent, ce que lit un client quand aucune ne convient (404 et 405), comment construire des URL à partir des noms de routes, et quelles erreurs hecate refuse au démarrage.
 order: 1
-source_hash: 007da0b14e83bddf
+source_hash: 29642ec98bbb33a9
 ---
 
 # Acheminer les requêtes
@@ -187,7 +187,7 @@ reactor.run(function()
     if match.status == 200 then
       return ("%s %s -> %s %s"):format(method, path, match.route.name, json.encode(match.parameters, { canonical = true }))
     end
-    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow_field or "-")
+    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-")
   end
   print(which("GET", "/books/export"))
   -- Prints: GET /books/export -> books.export {}
@@ -355,7 +355,7 @@ local function show(method, path)
   if match.status == 200 then
     return method, path, match.route.name, match.parameters.id or match.parameters.path or "-"
   end
-  return method, path, match.status, match.allow_field or "-"
+  return method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-"
 end
 
 print(show("GET", "/users/42"))

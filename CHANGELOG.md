@@ -15,6 +15,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- `router`: `Match.allow_field` is removed (breaking, owner decision on OQ-84): `Match.allow` is the list of methods; `kernel` writes the `Allow` header from it.
 - `http`: the client has no default `max_content` any more (it was 10 MiB): the content of a response is read whole unless a limit is set on the client or on the request, as for `run_process` (owner decision, OQ-71 and OQ-66).
 - fix(openapi): `openapi.diff` (and `hecate contract diff`) no longer takes exponential time on a chain of schemas that reference the next one twice at each level: a pair of references already compared with no change is not compared again, and the report stops with a breaking notice after 5000 changes (S8 of the Phase 3 security review; 16 levels took 2 s, each level doubled the time).
 - fix(cli): on Windows the commands that run LuaRocks refuse a project path that contains `%`, which `cmd.exe` expands in the builds of the rocks (S17 of the Phase 3 security review).

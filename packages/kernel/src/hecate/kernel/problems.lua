@@ -72,7 +72,7 @@ function problems.from_match(match)
   if status == 400 then return problems.response(400) end
   if status == 405 then
     local response = problems.response(405)
-    if match.allow_field ~= nil then response.fields:set("Allow", match.allow_field) end
+    if match.allow ~= nil then response.fields:set("Allow", table.concat(match.allow, ", ")) end
     return response
   end
   return nil
