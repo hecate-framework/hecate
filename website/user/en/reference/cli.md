@@ -115,7 +115,8 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 
 - **`hecate package [--output <file>]`** writes the release archive of the project and its `.sha256`: the manifest, the
   lock, `main.lua`, `src`, `config`, `lua_modules` and a `RELEASE` file. Run `hecate install --frozen` first, on the
-  platform of the server. See [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
+  platform of the server. Files of `config` and `src` whose name looks like a secret (`.env`, `*.pem`, `*.key`, `credentials*`...)
+  and symbolic links stay out of the archive; `lua_modules` goes whole, as the lock verified it. See [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
 - **`hecate generate systemd [--user <name>] [--workers <n>] [--working-directory <dir>] [--environment-file <file>] [--executable <path>] [--output <file>] [--force]`**
   prints, or writes, the systemd unit that runs `hecate serve`: it stops on `SIGTERM` and reloads on `SIGHUP`.
   - `--working-directory` and `--environment-file` are paths on the server (absolute); a value with a line break is

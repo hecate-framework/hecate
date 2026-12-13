@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 98d749123bbea9ff
+source_hash: c42bdab440d68cbb
 ---
 
 # La commande `hecate`
@@ -61,6 +61,9 @@ luarocks.org.
 - **`hecate install [--frozen]`** installe les dépendances dans `lua_modules` et écrit `hecate.lock`.
   - Avec `--frozen`, elle installe exactement ce que dit le verrou. Elle échoue lorsque le manifeste et le verrou
     diffèrent, ou lorsqu’un fichier installé diffère de sa somme de contrôle enregistrée.
+    La vérification a lieu après que LuaRocks a compilé les rocks (il compile en téléchargeant) : un rock qui ne
+    correspond pas au verrou a déjà été compilé, et une compilation peut exécuter du code : supprimez `lua_modules` et
+    examinez le serveur.
   - Les rocks avec du code C se compilent avec les en-têtes du Lua embarqué : aucun Lua du système n’est nécessaire.
 - **`hecate add <rock>[@constraint] [--dev]`** ajoute une dépendance au manifeste, l’installe et met à jour le verrou.
   La contrainte vaut par défaut `~> major.minor` de la version installée. `--dev` ajoute le rock à
@@ -120,7 +123,9 @@ luarocks.org.
 
 - **`hecate package [--output <file>]`** écrit l’archive de livraison du projet et son `.sha256` : le manifeste, le
   verrou, `main.lua`, `src`, `config`, `lua_modules` et un fichier `RELEASE`. Exécutez d’abord `hecate install --frozen`,
-  sur la plateforme du serveur. Voir [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
+  sur la plateforme du serveur. Les fichiers de `config` et de `src` dont le nom ressemble à un secret (`.env`, `*.pem`,
+  `*.key`, `credentials*`...) et les liens symboliques restent hors de l’archive ; `lua_modules` part en entier, comme le
+  verrou l’a vérifié. Voir [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
 - **`hecate generate systemd [--user <name>] [--workers <n>] [--working-directory <dir>] [--environment-file <file>] [--executable <path>] [--output <file>] [--force]`**
   affiche, ou écrit, l’unité systemd qui exécute `hecate serve` : elle s’arrête sur `SIGTERM` et recharge sur `SIGHUP`.
   - `--working-directory` et `--environment-file` sont des chemins sur le serveur (absolus) ; une valeur contenant un

@@ -3,7 +3,7 @@
 -- `hecate install --frozen` gave), a `RELEASE` file (project version, Hecate version, Lua release, platform) and a `.sha256` next to
 -- the archive. Tests, `.git`, `.hecate/` and the documentation site stay out. The archive is `<name>-<version>-<platform>.tar.gz`
 -- (a `.zip` on Windows), written in the directory of the project unless `--output` says otherwise.
-global <const> require, error, ipairs, string, table, os, type, tostring, package
+global <const> require, error, ipairs, string, table, os, type, tostring, package, pcall
 
 local core = require("hecate.core")
 local manifest_module = require("hecate.cli.manifest")
@@ -130,8 +130,10 @@ function command.execute(context, dependencies)
     end
     local content = {}
     for _, name in ipairs(CONTENT) do
-      if name == "config" and dependencies.fs.exists(project .. "/config") then
-        collect(dependencies.fs, project, "config", content)
+      if (name == "config" or name == "src") and dependencies.fs.exists(project .. "/" .. name) then
+        -- The denylist and the exclusion of links apply to every directory of the project's own files (S9);
+        -- `lua_modules/` is what the lock verified, and a rock may own a file named like a secret.
+        collect(dependencies.fs, project, name, content)
       elseif dependencies.fs.exists(project .. "/" .. name) then content[#content + 1] = name
       elseif REQUIRED[name] then
         local advice = name == LOCK and "run `hecate install` and commit hecate.lock" or "the project must have it"
@@ -144,12 +146,15 @@ function command.execute(context, dependencies)
       return 1
     end
     -- RELEASE is written next to the content for the archive, and removed after it.
+    -- A `RELEASE` that is a symbolic link would be written through: remove it first (S9).
+    dependencies.fs.remove(project .. "/RELEASE")
     dependencies.fs.write(project .. "/RELEASE", release_text(manifest, context.runtime))
     local arguments = { dependencies.windows and "-a" or "-z", "-c", "-f", output }
     for _, word in ipairs({ "-C", project, "RELEASE" }) do arguments[#arguments + 1] = word end
     for _, name in ipairs(content) do arguments[#arguments + 1] = name end
-    local result = dependencies.run_process(dependencies.tar, arguments, { cwd = project, env = { COPYFILE_DISABLE = "1" } }) -- macOS: no `._*` AppleDouble files in the archive
-    dependencies.fs.remove(project .. "/RELEASE")
+    local ran, result = pcall(dependencies.run_process, dependencies.tar, arguments, { cwd = project, env = { COPYFILE_DISABLE = "1" } }) -- macOS: no `._*` AppleDouble files in the archive
+    dependencies.fs.remove(project .. "/RELEASE") -- also when tar could not even start
+    if not ran then error(result, 0) end
     if result.code ~= 0 then
       context.print_error("hecate package: the archive was not written (" .. dependencies.tar .. " exited with " .. result.code .. "):\n"
         .. (result.stderr:gsub("%s+$", "")))
@@ -187,7 +192,7 @@ function command.run(context)
       read = read_file,
       exists = function(path) return reactor.fs.stat(path) ~= nil end,
       write = function(path, text) reactor.fs.write_file(path, text) end,
-      remove = function(path) reactor.fs.remove(path) end,
+      remove = function(path) pcall(reactor.fs.remove, path) end, -- absent is fine: the command removes `RELEASE` before and after
       list = function(path) return reactor.fs.list(path) end,
     },
     run = function(task) return reactor.run(task) end,

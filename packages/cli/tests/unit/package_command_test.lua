@@ -22,6 +22,7 @@ local function run(args, opts)
       remove = function(path) removed[#removed + 1] = path end,
       list = function(path)
         local tree = opts.config_tree or { ["/work/shop/config"] = { { name = "default.lua", type = "file" } } }
+        if tree["/work/shop/src"] == nil then tree["/work/shop/src"] = { { name = "app.lua", type = "file" } } end
         return tree[path] or {}
       end,
     },
@@ -50,7 +51,7 @@ function T:test_the_archive_holds_the_content_and_a_release_file_and_a_checksum_
   self:assert_equal(0, code)
   self:assert_true(out:find("shop-0.2.0-linux-x86_64.tar.gz", 1, true) ~= nil, out)
   self:assert_equal("tar", spawned[1].program)
-  self:assert_equal("-z -c -f /work/shop/shop-0.2.0-linux-x86_64.tar.gz -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src config/default.lua lua_modules",
+  self:assert_equal("-z -c -f /work/shop/shop-0.2.0-linux-x86_64.tar.gz -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src/app.lua config/default.lua lua_modules",
     table.concat(spawned[1].args, " "))
   self:assert_true(written["/work/shop/RELEASE"]:find("version = 0.2.0", 1, true) ~= nil)
   self:assert_true(written["/work/shop/RELEASE"]:find("platform = linux-x86_64", 1, true) ~= nil)
@@ -63,7 +64,7 @@ function T:test_config_is_optional_and_a_zip_is_written_on_windows()
     ["/work/shop/src"] = true, ["/work/shop/lua_modules"] = true, tar = true }
   local code, _, _, _, _, spawned = run({ "package", "--output=/out/r.zip" }, { present = present, windows = true })
   self:assert_equal(0, code)
-  self:assert_equal("-a -c -f /out/r.zip -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src lua_modules", table.concat(spawned[1].args, " "))
+  self:assert_equal("-a -c -f /out/r.zip -C /work/shop RELEASE hecate.project.lua hecate.lock main.lua src/app.lua lua_modules", table.concat(spawned[1].args, " "))
 end
 
 function T:test_an_output_with_a_colon_cannot_be_read_as_a_remote_file_by_tar()
@@ -144,11 +145,21 @@ function T:test_an_entry_of_config_whose_type_the_file_system_does_not_say_stops
   self:assert_equal(0, #spawned)
 end
 
-function T:test_files_outside_config_are_never_filtered()
-  -- `lua_modules` and `src` go to tar whole, whatever their files are called.
-  local _, _, _, _, _, spawned = run({ "package" })
+function T:test_src_gets_the_same_denylist_and_links_are_left_out_but_lua_modules_goes_whole()
+  -- S9: every directory of the project's own files, not `config/` only; `lua_modules/` is what the lock verified.
+  local tree = { ["/work/shop/src"] = { { name = "app.lua", type = "file" }, { name = "credentials.lua", type = "file" }, { name = "shortcut", type = "link" } } }
+  local _, _, _, _, _, spawned = run({ "package" }, { config_tree = tree })
   local args = " " .. table.concat(spawned[1].args, " ") .. " "
-  self:assert_true(args:find(" src lua_modules", 1, true) ~= nil or (args:find(" src ", 1, true) and args:find(" lua_modules ", 1, true)), args)
+  self:assert_true(args:find(" src/app.lua ", 1, true) ~= nil, args)
+  self:assert_true(args:find("credentials", 1, true) == nil and args:find("shortcut", 1, true) == nil, args)
+  self:assert_true(args:find(" lua_modules", 1, true) ~= nil, args)
+end
+
+function T:test_release_is_removed_before_it_is_written_so_a_link_is_not_followed_and_after_a_crashing_tar()
+  local code, _, _, _, removed = run({ "package" })
+  self:assert_equal(0, code)
+  self:assert_equal("/work/shop/RELEASE", removed[1])
+  self:assert_equal("/work/shop/RELEASE", removed[2])
 end
 
 --- End to end with the real file system and the real `tar` (the digest is the only stub: its native rock is tested apart),
@@ -183,7 +194,7 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
     mkdir(project .. "/lua_modules/p/config")
     put(project .. "/lua_modules/p/config/vendored.key", "kept: vendored data\n")
     mkdir(project .. "/src/config")
-    put(project .. "/src/config/y.pem", "kept: not the config of the project\n")
+    put(project .. "/src/config/y.pem", "left out: the denylist covers src/ too\n")
     put(project .. "/config/Secrets.toml", "token = 1\n")
     local root = os.getenv("SystemRoot") or "C:\\Windows"
     local tar = windows and (root .. "\\System32\\tar.exe") or "tar"
@@ -195,7 +206,7 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
           read = function(path) if not reactor.fs.stat(path) then return nil end return (reactor.fs.read_file(path)) end,
           exists = function(path) return reactor.fs.stat(path) ~= nil end,
           write = function(path, text) reactor.fs.write_file(path, text) end,
-          remove = function(path) reactor.fs.remove(path) end,
+          remove = function(path) pcall(reactor.fs.remove, path) end,
           list = function(path) return reactor.fs.list(path) end,
         },
         run = function(task) return reactor.run(task) end,
@@ -221,7 +232,7 @@ function T:test_a_real_archive_from_a_directory_with_a_space_and_non_ascii_chara
       self:assert_true(listing:find(member, 1, true) ~= nil, member .. " in\n" .. listing)
     end
     self:assert_true(listing:find("vendored.key", 1, true) ~= nil, listing) -- outside config/: never filtered
-    self:assert_true(listing:find("y.pem", 1, true) ~= nil, listing)
+    self:assert_true(listing:find("y.pem", 1, true) == nil, listing) -- src/ has the denylist too (S9)
     self:assert_true(listing:find("Secrets.toml", 1, true) == nil, listing)
     self:assert_true(listing:find("production.env", 1, true) == nil, listing)
     self:assert_true(listing:find("db_secret", 1, true) == nil, listing)
