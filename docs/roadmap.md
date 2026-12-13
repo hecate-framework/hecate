@@ -676,9 +676,9 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       the workflows `cflite_pr.yml` (pull requests), `cflite_batch.yml` (nightly, 3600 s) and `cflite_cron.yml` (pruning). Verified by CI on pull request 300: the
       `cflite (pr, address)` job builds the image and fuzzes the four targets (three fixes of the build were needed: the
       build context, the order of the Lua library at the link, and the cdylib).
-- [ ] `tools`, `ci`: the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`) on ClusterFuzzLite (ADR 0034, first slice
+- [x] `tools`, `ci`: the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`) on ClusterFuzzLite (ADR 0034, first slice
       covers the Rust targets of `net` only): `.clusterfuzzlite/build.sh` must build them with the C toolchain of
-      `tools/tasks/fuzz.lua` (Lua headers and library, seeds). The owner chose no storage repository (2026-12-10: the corpus travels as a workflow artifact). Before the Phase 3 gate is ticked, or deferred by the owner.
+      `tools/tasks/fuzz.lua` (Lua headers and library, seeds). The owner chose no storage repository (2026-12-10: the corpus travels as a workflow artifact). Before the Phase 3 gate is ticked, or deferred by the owner. Done (2026-12-13): `.clusterfuzzlite/build.sh` builds `json:decode`, `json:decode_limits` and `http:parse` with the `CC`, `CFLAGS` and libFuzzer engine of ClusterFuzzLite and the seeds of `http`; `cflite (pr, address)` built and ran them on the pull request.
 - [ ] `docs`: terminology pass of the website (Phase 3 gate, terminology review, rows T7-T17 of [phase-3.md](reviews/phase-3.md)): "settings" and
       "options" instead of "configuration" in the English guide (122 occurrences in 33 files) and "réglage" in the French pages, `RunSettings`
       and `ErrorExpectation` in `test`, and the glossary decisions the review asks for (is "settings" allowed for a test run; entries for
