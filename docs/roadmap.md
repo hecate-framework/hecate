@@ -679,10 +679,10 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
 - [ ] `tools`, `ci`: the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`) on ClusterFuzzLite (ADR 0034, first slice
       covers the Rust targets of `net` only): `.clusterfuzzlite/build.sh` must build them with the C toolchain of
       `tools/tasks/fuzz.lua` (Lua headers and library, seeds). The owner chose no storage repository (2026-12-10: the corpus travels as a workflow artifact). Before the Phase 3 gate is ticked, or deferred by the owner.
-- [x] `docs`: terminology pass of the website (Phase 3 gate, terminology review, rows T7-T17 of [phase-3.md](reviews/phase-3.md)): "settings" and
+- [ ] `docs`: terminology pass of the website (Phase 3 gate, terminology review, rows T7-T17 of [phase-3.md](reviews/phase-3.md)): "settings" and
       "options" instead of "configuration" in the English guide (122 occurrences in 33 files) and "réglage" in the French pages, `RunSettings`
       and `ErrorExpectation` in `test`, and the glossary decisions the review asks for (is "settings" allowed for a test run; entries for
-      manifest, template and project script). English and French together, `check-translations` stamps. Done for "settings"/"réglage" in the guide (38 pages, prose only; code identifiers and the editor's own `settings.json` kept). Left: the nits T12-T17 (`RunSettings`, `ErrorExpectation`, "hook", "script") and the glossary decisions (an allowed use of "setting" for a tool's own settings; entries for manifest, template and project script), which belong to the owner.
+      manifest, template and project script). English and French together, `check-translations` stamps. Partly done: "settings"/"réglage" in the guide (38 pages, prose only; code identifiers and the editor's own `settings.json` kept). Left: the nits T12-T17 (`RunSettings`, `ErrorExpectation`, "hook", "script") and the glossary decisions (an allowed use of "setting" for a tool's own settings; entries for manifest, template and project script), which belong to the owner.
 - [ ] `cli`, `test`, `doc`, `openapi`: API consistency of the Phase 3 commands (Phase 3 gate, API review, rows A4-A21): one meaning for `--output`
       (file or directory), `reporter` against `reporters`, the default of `jobs` in `run_parallel` against `hecate test`, which of `parse_arguments`
       and `settings.parse` scripts use, `--audience` validated in the CLI, `sites` in the `--json` result of `doc build`, error levels and
