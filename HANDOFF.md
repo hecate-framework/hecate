@@ -7,6 +7,8 @@
 
 ## Done
 
+- 2026-12-13 (sixteenth session): rc6 published (publish run succeeded, binary rocks step ok). Owner decisions recorded in the roadmap: OQ-168 option 2 (`reactor.fs` safe open), OQ-84 tests + French table (no caps), complete public dependency page. `http` client: no default `max_content` (962acd7). Open for the owner: resolved path on `Match`, `allow_field`, `route`/`routes` names, option style.
+
 - 2026-12-13 (fifteenth session, 3): S8 reproduced (16 levels: 2.1 s, doubling per level) and fixed in `openapi` diff (clean-pair memo + 5000-change cap, tests); the roadmap item "install and package hardening" is ticked (S4 documented as after-build, S5 already in place, S7, S9, S17, S8). The phase-3 review rows S4-S9, S17 still say "deferred": update their disposition. Next item in the proposed order: supply chain of the release.
 
 - 2026-12-13 (fifteenth session, 2): S7 (`rock_manifest` entry outside the rock refused) and S9 (RELEASE link removed first and removed when tar cannot start, denylist and links on `src/` too; `lua_modules/` whole) with tests, English and French reference. S17 done too (`project_environment.check_project_path`, unit test; Windows behaviour itself is verified by CI only). Left of the item: S8 (reproduce exponential `contract diff` on a `$ref` chain and memoise if real), then tick the item.
