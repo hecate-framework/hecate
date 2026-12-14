@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: a1fa1255f0ad9cc4
+source_hash: 100f78fae58a2687
 ---
 
 # La commande `hecate`
@@ -103,6 +103,10 @@ luarocks.org.
   Les valeurs par défaut de toutes ces options se règlent dans la section `test` du manifeste (voir plus bas).
 
 ## Contrat et documentation
+
+`--output` désigne toujours l’endroit où la commande écrit : un **fichier** pour toute commande qui écrit un seul fichier
+(`contract export`, `generate`, `package`) et un **répertoire** pour `doc build`, qui écrit un site entier. `--help` le montre
+(`--output=<file>` ou `--output=<dir>`).
 
 - **`hecate contract export [--output <file>] [--pretty]`** écrit le document OpenAPI 3.1 de l’application. Le module
   nommé comme le projet doit avoir `application(options)` ; la section `contract` du manifeste donne le titre et la

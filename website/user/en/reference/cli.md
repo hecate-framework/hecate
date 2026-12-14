@@ -97,6 +97,10 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 
 ## Contract and documentation
 
+`--output` always names where the command writes: a **file** for every command that writes one file (`contract export`,
+`generate`, `package`) and a **directory** for `doc build`, which writes a whole site. `--help` shows which (`--output=<file>`
+or `--output=<dir>`).
+
 - **`hecate contract export [--output <file>] [--pretty]`** writes the OpenAPI 3.1 document of the application. The module
   named like the project must have `application(options)`; the manifest's `contract` section gives the title and version.
 - **`hecate contract lint <file>`** lints an OpenAPI document. It exits with `1` on an error finding.
