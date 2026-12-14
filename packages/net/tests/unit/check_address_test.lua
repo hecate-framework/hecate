@@ -1,4 +1,4 @@
----@diagnostic disable: undefined-field  -- the scripted connects return fake streams that carry an `ip`
+---@diagnostic disable: undefined-field, assign-type-mismatch, param-type-mismatch  -- fake streams carry an `ip`; some tests pass invalid options on purpose
 -- The `check_address(ip)` option of `net.connect` (OQ-74): called on each resolved address before a
 -- connection to that very address; a refused address is dropped, none left is a `TransportError`.
 -- Deterministic: scripted `reactor.resolve` and `reactor.connect_tcp`.

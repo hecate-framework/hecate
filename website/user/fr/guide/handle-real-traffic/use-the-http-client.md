@@ -1,7 +1,7 @@
 ---
 description: Enrichir un livre de la bibliothèque avec les données d’un autre service grâce à hecate.http.Client - appeler une API JSON, réutiliser des connexions en pool, suivre ou refuser les redirections, borner chaque appel par un délai, et transformer chaque façon dont l’autre service peut échouer en une raison sur laquelle votre code peut agir.
 order: 7
-source_hash: 0ab0fec29694d461
+source_hash: f8f5907a50d2958f
 ---
 
 # Utiliser le client HTTP
@@ -384,6 +384,24 @@ le serveur y répond par un `500`, ce qui explique pourquoi `Enrichment` attrape
 > Un programme qui récupère des URL choisies par quelqu’un d’autre (webhooks, aperçus de liens) doit refuser lui-même les adresses privées, de boucle locale et
 > de lien local. Une redirection peut y mener. Passez `redirects = false` et validez chaque `Location`. Le
 > client n’a pas encore de crochet `connect` (OQ-74).
+
+## Refuser les adresses internes
+
+Un service qui récupère une URL choisie par ses utilisateurs peut être piégé pour appeler votre propre réseau (SSRF) : un nom
+qui se résout en `127.0.0.1`, une adresse de métadonnées du nuage, ou une redirection vers l’une d’elles. Donnez au client
+`check_address`, une fonction appelée avec chaque adresse IP résolue avant que le client ne se connecte à cette adresse.
+Renvoyez `false` pour écarter l’adresse ; quand il n’en reste aucune, la requête échoue avec une `TransportError` dont
+`context.reason` vaut `check_address`.
+
+```lua
+local client = http.Client({
+  check_address = function(ip) return not is_internal(ip) end, -- votre propre politique : boucle locale, plages privées, lien local
+})
+```
+
+La vérification a lieu à chaque nouvelle connexion, redirections comprises, et la connexion est faite vers l’adresse qui a été
+vérifiée : un nom qui change de réponse ensuite n’y gagne rien. Une connexion du pool est réutilisée sans nouvel appel. Hecate
+ne fournit pas de liste de plages internes : la politique vous appartient.
 
 ## HTTPS, et ce qui n’existe pas encore
 

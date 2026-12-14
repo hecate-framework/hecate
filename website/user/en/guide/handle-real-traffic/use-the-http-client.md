@@ -401,6 +401,23 @@ the server answers it with a `500`, which is why `Enrichment` catches what it ca
 > link-local addresses itself. A redirect can lead there. Pass `redirects = false` and validate each `Location`. The
 > client has no `connect` hook yet (OQ-74).
 
+## Refuse internal addresses
+
+A service that fetches a URL chosen by its users can be tricked into calling your own network (SSRF): a name that resolves
+to `127.0.0.1`, a cloud metadata address, or a redirect to one. Give the client `check_address`, a function called with
+each resolved IP address before the client connects to that very address. Return `false` to drop the address; when none
+is left the request fails with a `TransportError` whose `context.reason` is `check_address`.
+
+```lua
+local client = http.Client({
+  check_address = function(ip) return not is_internal(ip) end, -- your own policy: loopback, private ranges, link-local
+})
+```
+
+The check runs on every new connection, redirects included, and the connection is made to the address that was checked,
+so a name that changes its answer afterwards gains nothing. A pooled connection is reused without a new call. Hecate
+does not ship a list of internal ranges: the policy is yours.
+
 ## HTTPS, and what does not exist yet
 
 For https, the client trusts the system store, and it cannot be told to skip verification. The client options of TLS are in

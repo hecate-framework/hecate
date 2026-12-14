@@ -35,10 +35,10 @@ function M.connect(self, parts, state)
   if parts.scheme == "https" then
     local config = M.tls_client_config(self)
     stream = reactor.deadline(seconds, net.connect_tls, parts.host, parts.port, {
-      tls_config = config, handshake_timeout = math.max(seconds, 0.001),
+      tls_config = config, handshake_timeout = math.max(seconds, 0.001), check_address = self._check_address,
     })
   else
-    stream = reactor.deadline(seconds, net.connect, parts.host, parts.port)
+    stream = reactor.deadline(seconds, net.connect, parts.host, parts.port, { check_address = self._check_address })
   end
   return {
     stream = stream, parser = Parser.response(self._limits), queue = {}, position = 1, tail = 0, eof = false,

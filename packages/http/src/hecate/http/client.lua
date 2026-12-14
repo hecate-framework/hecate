@@ -35,6 +35,7 @@ local redirect = require("hecate.http.internal.client_redirect")
 ---@field max_idle_connections? integer  idle connections in the whole pool (default 64; the least recently used is closed beyond it)
 ---@field cross_origin_redirects? boolean  follow a 307 or 308 to another origin when it would send the request content again (default false)
 ---@field strip_on_redirect? string[]  more field names removed when a redirect changes the origin (always removed: Authorization, Cookie, Proxy-Authorization, X-Api-Key, X-Auth-Token)
+---@field check_address? fun(ip: string): boolean  called on each resolved address before a new connection connects to it, redirects included; false drops the address, none left fails the request with a `TransportError` (guard against requests to internal addresses, SSRF; a pooled connection is reused without a call)
 ---@field idle_timeout? number  seconds a pooled connection may idle (default 30: shorter than the 75 s of `http.Server`)
 ---@field expect_timeout? number  seconds to wait for `100 Continue` when a request asks for it (default 1)
 ---@field user_agent? string  the `User-Agent` field (default "hecate-http")
@@ -95,7 +96,7 @@ local KNOWN <const> = {
   connect_timeout = true, head_timeout = true, content_timeout = true, write_timeout = true, request_timeout = true,
   max_content = true, max_redirects = true, allow_downgrade = true, max_connections_per_origin = true,
   idle_timeout = true, expect_timeout = true, user_agent = true, tls = true, parser = true,
-  max_idle_connections = true, cross_origin_redirects = true, strip_on_redirect = true,
+  max_idle_connections = true, cross_origin_redirects = true, strip_on_redirect = true, check_address = true,
 }
 
 local function bad(name, expected, value)
@@ -158,6 +159,10 @@ function Client:init(options)
     bad("allow_downgrade", "a boolean", options.allow_downgrade)
   end
   self._allow_downgrade = options.allow_downgrade or false
+  if options.check_address ~= nil and type(options.check_address) ~= "function" then
+    bad("check_address", "a function taking an IP address and returning a boolean", options.check_address)
+  end
+  self._check_address = options.check_address
   local agent = options.user_agent
   if agent == nil then agent = DEFAULTS.user_agent end
   if not grammar.is_field_value(agent) or agent == "" then bad("user_agent", "a non-empty string without CR, LF or NUL", agent) end

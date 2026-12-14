@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(net,http): the option `check_address(ip)` against requests to internal addresses (OQ-74). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address and drop the addresses it refuses (none left: a `TransportError` with `context.reason == "check_address"`); `http.Client` takes the option and applies it to every new connection, redirects included. Documented in the client guide (English and French).
+
 ## [0.1.0rc8] — 2026-12-14 — Lua 5.5
 
 ### Fixed
