@@ -2,11 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-14T14:10:00Z
-- last_update: 2026-12-14T12:45:00Z
+- lock_until: 2026-12-14T14:20:00Z
+- last_update: 2026-12-14T13:00:00Z
 
 ## Done
 
+- 2026-12-14 (twenty-fourth session, 2): `@async` on `fun` fields in `doc` (FileSystem methods, `Site:emit` write, build `write`, `init` build/generate/load fields); typecheck ok, doc tests 532 pass (needs `build-native doc`). Remaining packages: `cli`, `test`, `http`, `kernel`. Note: `await-in-sync` is not enabled in `.luarc.json`, so typecheck does not flag callers; enabling it is an open choice (record in the review if taken).
 - 2026-12-14 (twenty-fourth session, relay run): exit-criterion run on `0.1.0rc8-0` passes on Linux, macOS and Windows (run 49288636086, `test` = true); recorded in the review (section 2, row E2 closed). Left: `@async` on `fun` fields (API item, package by package with `typecheck`), then check 3/4 tails and the final clean pass.
 - 2026-12-14 (twenty-third session, relay run): test gaps, `doc` command: the program of the real `generate` (`doc_command.PROGRAM`) now tested in a child interpreter with a stand-in `hecate.doc` (application of the project built and passed; absent module leaves it out); cli doc tests 10 pass, typecheck ok. The test-gaps item is complete; left on the gate: `@async` on `fun` fields (API item, package by package with `typecheck`), then the rc8 Windows install (#316, own pull request), the exit-criterion run on Windows, final clean pass.
 - 2026-12-14 (twenty-second session, relay run): test gaps: the real dependencies of the `contract` commands (reactor fs, real child process, JSON codec) now tested; typecheck ok (cli: 305+1 tests, only the 4 `digest` errors). Left in the test-gaps item: the `doc` command branches; then API consistency leftovers.
