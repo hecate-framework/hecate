@@ -2,11 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-14T05:10:41Z
-- last_update: 2026-12-14T03:40:41Z
+- lock_until: 2026-12-14T08:30:00Z
+- last_update: 2026-12-14T06:55:00Z
 
 ## Done
 
+- 2026-12-14 (twenty-second session, relay run): test gaps: the real dependencies of the `contract` commands (reactor fs, real child process, JSON codec) now tested; typecheck ok (cli: 305+1 tests, only the 4 `digest` errors). Left in the test-gaps item: the `doc` command branches; then API consistency leftovers.
 - 2026-12-14 (twenty-first session, relay run): test gaps: the virtual clock of `serve_command_test` was already done (48d1910); `digest` backend glue now tested with a stand-in rock (`digest_test.lua`; cannot load locally without the real rock, CI runs it; logic checked standalone; typecheck ok). Left in the test-gaps item: `doc`/`contract` command branches; then API consistency leftovers (`--output` meaning, error levels, constructor shapes, `@async` on `fun` fields).
 - 2026-12-14 (twentieth session, relay run): an `examples_test` and tested examples for `openapi`, `doc` and `cli` (tests: openapi 92, doc 532, cli 305 with only the 4 `digest` errors; check-examples, typecheck ok). rc7 release still waits for the owner's approval. Left in the test-gaps item: `digest` backends, `doc`/`contract` command branches, the virtual clock in `serve_command_test`. Fresh container: `eval "$(luarocks path)"` and `lua tools/run.lua build-native json net http doc` before `test`.
 - 2026-12-13 (nineteenth session, relay run): test gaps, `doctor` real probes and the `completion` / `__complete` commands now tested (cli: 298 tests, only the 4 `digest`-rock errors of this container). `rc7` is tagged; its `release` run waits for the owner's approval (environment gate), so the exit-criterion run on `rc7` cannot start yet. `project_environment` real fs and `directories_of` tested too. Left in the test-gaps item: `digest` backends, `doc`/`contract` command branches (coverage 43/66, 121/171), at least one example per `examples_test`, the virtual clock in `serve_command_test`.

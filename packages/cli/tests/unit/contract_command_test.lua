@@ -337,4 +337,34 @@ function T:test_diff_with_a_ref_reads_the_contract_from_a_real_git_repository()
   if not ok then error(failure, 0) end
 end
 
+--- The real dependencies: the reactor file system, a real child process and the JSON codec, with no stand-in.
+function T:test_the_real_dependencies_read_write_run_and_decode()
+  local context = { runtime = { hecate_version = "0.1.0", lua_version = "5.5.1", platform = "linux-x86_64", lua_interpreter = "lua" } }
+  local real = contract.real_dependencies(context)
+  self:assert_equal("table", type(real.decode('{"openapi":"3.1.0"}')))
+  self:assert_equal("3.1.0", real.decode('{"openapi":"3.1.0"}').openapi)
+  self:assert_equal(nil, real.read(os.tmpname() .. ".missing"))
+  local path = os.tmpname()
+  local handle = assert(io.open(path, "wb"))
+  handle:write("hello")
+  handle:close()
+  self:assert_equal("hello", real.read(path))
+  os.remove(path)
+
+  local export = contract.real_export_dependencies(context)
+  self:assert_equal("lua", export.interpreter)
+  local target = os.tmpname()
+  local got = export.run(function()
+    export.write(target, "written")
+    return { export.read(target), export.read(target .. ".missing") or false, export.run_process("lua", { "-e", "io.write('out') io.stderr:write('err') os.exit(3)" }, {}) }
+  end)
+  local read_back, missing, result = got[1], got[2], got[3]
+  os.remove(target)
+  self:assert_equal("written", read_back)
+  self:assert_equal(false, missing)
+  self:assert_equal(3, result.code)
+  self:assert_equal("out", result.stdout)
+  self:assert_equal("err", result.stderr)
+end
+
 return require("hecate.core").finalise(T)
