@@ -222,35 +222,44 @@ function T:test_a_native_rock_builds_through_install_with_the_embedded_headers()
   assert(base)
   base = absolute(base)
   with_cleanup(base, function()
-    -- LuaRocks looks for `lua.h` beside the executable (`<directory of the executable>/include/lua/5.5`) and in the usual
-    -- places, so an executable that sits in a build tree with the headers of its toolchain finds them without help and
-    -- the test passes where a user's machine fails (found by the exit-criterion run on the released `0.1.0rc6`). The
-    -- executable is therefore copied alone into a directory of its own. On Windows the shared Lua DLL must stay beside
-    -- it: there the copy is not made.
-    if not windows then
-      local isolated = base .. "/isolated"
+    -- LuaRocks looks for `lua.h` (and, on Windows, `lua55.lib`) beside the executable and in the usual places, so an
+    -- executable that sits in a build tree with the Lua of its toolchain finds them without help and the test passes where a
+    -- user's machine fails (found by the exit-criterion runs on `0.1.0rc6` and `0.1.0rc7`). The executable is therefore
+    -- copied into a directory of its own, with what the release archive ships beside it: on Windows `lua55.dll` and
+    -- `lua55.lib`.
+    local isolated = base .. "/isolated"
+    if windows then
+      local from = exe:match("^(.*)/[^/]*$") or "."
+      local function native(path) return (path:gsub("/", "\\")) end
+      os.execute(("mkdir %s"):format(util.quote(native(isolated))))
+      for _, file in ipairs({ "hecate.exe", "lua55.dll", "lua55.lib" }) do
+        os.execute(('copy /Y "%s" "%s" >NUL'):format(native(from .. "/" .. file), native(isolated .. "/" .. file)))
+      end
+      self:assert_true(util.exists(isolated .. "/hecate.exe") and util.exists(isolated .. "/lua55.lib"),
+        "hecate.exe, lua55.dll and lua55.lib were not copied to " .. isolated)
+      exe = isolated .. "/hecate.exe"
+    else
       local copied = os.execute(("mkdir -p %s && cp %s %s/hecate && chmod +x %s/hecate"):format(util.quote(isolated), util.quote(exe), util.quote(isolated), util.quote(isolated)))
       self:assert_true(util.exists(isolated .. "/hecate"), ("the executable was not copied to %s (os.execute: %s)"):format(isolated, tostring(copied)))
       exe = isolated .. "/hecate"
     end
-    -- LuaRocks also finds the headers beside a `lua` that is on the PATH (the bootstrap toolchain of CI and of a developer
-    -- machine puts one there): a user's clean machine has none. On Unix the PATH of this run leaves out every directory that
-    -- holds a Lua or a LuaRocks.
-    local path_prefix = ""
-    if not windows then
-      local kept = {}
-      for directory in (os.getenv("PATH") or ""):gmatch("[^:]+") do
-        local has_lua = false
-        for _, program in ipairs({ "lua", "lua5.5", "lua5.4", "luajit", "luarocks" }) do
-          if util.exists(directory .. "/" .. program) then has_lua = true end
-        end
-        if not has_lua then kept[#kept + 1] = directory end
+    -- LuaRocks also finds the headers and the library beside a `lua` that is on the PATH (the bootstrap toolchain of CI and
+    -- of a developer machine puts one there): a user's clean machine has none. The PATH of this run leaves out every
+    -- directory that holds a Lua or a LuaRocks.
+    local separator = windows and ";" or ":"
+    local kept = {}
+    for directory in (os.getenv("PATH") or ""):gmatch("[^" .. separator .. "]+") do
+      local has_lua = false
+      for _, program in ipairs(windows and { "lua.exe", "luarocks.exe", "luarocks.bat", "lua55.dll" } or { "lua", "lua5.5", "lua5.4", "luajit", "luarocks" }) do
+        if util.exists(directory .. "/" .. program) then has_lua = true end
       end
-      path_prefix = "env PATH=" .. util.quote(table.concat(kept, ":")) .. " "
+      if not has_lua then kept[#kept + 1] = directory end
     end
     local function run(command, directory)
-      local cd = windows and "cd /d " or "cd "
-      return util.capture(("%s%s && %s%s %s 2>&1"):format(cd, util.quote(directory or base), path_prefix, util.quote(exe), command))
+      if windows then
+        return util.capture(('cd /d %s && set "PATH=%s" && %s %s 2>&1'):format(util.quote(directory or base), table.concat(kept, separator), util.quote(exe), command))
+      end
+      return util.capture(("cd %s && env PATH=%s %s %s 2>&1"):format(util.quote(directory or base), util.quote(table.concat(kept, separator)), util.quote(exe), command))
     end
     local out, ok = run("new native")
     self:assert_true(ok, out)
