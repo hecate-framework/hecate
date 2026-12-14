@@ -28,7 +28,7 @@ local errors = require("hecate.net.errors")
 ---@field TlsError hecate.net.TlsError
 ---@field tls hecate.net.tls
 local net = {
-  version = "0.1.0rc7",
+  version = "0.1.0rc8",
   BufferedReader = require("hecate.net.buffered_reader"),
   BufferedWriter = require("hecate.net.buffered_writer"),
   Stream = require("hecate.net.stream"),
