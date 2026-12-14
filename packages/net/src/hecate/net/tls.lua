@@ -58,6 +58,7 @@ local M = {}
 ---@field server_name? string  SNI and certificate identity (RFC 6125); default `host`
 ---@field tls_config? hecate.net.TlsClientConfig  a prebuilt `tls.client_config`; excludes the client options
 ---@field family? "inet"|"inet6"  address family used to resolve `host`
+---@field check_address? fun(ip: string): boolean  called on each resolved address before connecting to it; false drops it (as `net.connect`)
 ---@field handshake_timeout? number  seconds allowed for the TLS handshake (positive, default 10); the TCP connect is bounded by the caller
 
 --- Why a TLS operation failed, as `TlsError.context.reason`.
@@ -103,7 +104,7 @@ end
 local CLIENT_KEYS = set({ "ca_pem", "system_roots", "alpn", "cert_pem", "key_pem" })
 local SERVER_KEYS = set({ "cert_pem", "key_pem", "alpn", "client_ca_pem", "client_crl_pem" })
 local HANDSHAKE_KEYS = set({ "handshake_timeout" })
-local TRANSPORT_KEYS = set({ "nodelay", "keepalive", "keepalive_delay", "family" })
+local TRANSPORT_KEYS = set({ "nodelay", "keepalive", "keepalive_delay", "family", "check_address" })
 local CONNECT_KEYS = {}
 for _, keys in ipairs({ CLIENT_KEYS, HANDSHAKE_KEYS, TRANSPORT_KEYS, set({ "server_name", "tls_config" }) }) do
   for key in pairs(keys) do CONNECT_KEYS[key] = true end
@@ -209,6 +210,9 @@ local function check_transport(name, options)
   local delay = options.keepalive_delay
   if delay ~= nil and (math.type(delay) ~= "integer" or delay <= 0) then
     error(core.ArgumentError(("%s: option keepalive_delay must be a positive integer number of seconds, got %s"):format(name, tostring(delay))), 4)
+  end
+  if options.check_address ~= nil and type(options.check_address) ~= "function" then
+    error(core.ArgumentError(("%s: option check_address must be a function, got %s"):format(name, type(options.check_address))), 4)
   end
   if options.family ~= nil and options.family ~= "inet" and options.family ~= "inet6" then
     error(core.ArgumentError(("%s: option family must be \"inet\" or \"inet6\", got %s"):format(name, tostring(options.family))), 4)

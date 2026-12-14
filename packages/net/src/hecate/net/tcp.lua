@@ -18,7 +18,7 @@ local errors = require("hecate.net.errors")
 local M = {}
 
 -- The options each function accepts, in the order the error message lists them.
-local CONNECT_OPTIONS = { "nodelay", "keepalive", "keepalive_delay", "family" }
+local CONNECT_OPTIONS = { "nodelay", "keepalive", "keepalive_delay", "family", "check_address" }
 local LISTEN_OPTIONS = { "nodelay", "keepalive", "keepalive_delay", "backlog", "reuseport", "family" }
 
 --- Validates one net-level option value.
@@ -30,6 +30,7 @@ local CHECKS = {
   backlog = function(v) return math.type(v) == "integer" and v > 0, "a positive integer" end,
   reuseport = function(v) return type(v) == "boolean", "a boolean" end,
   family = function(v) return v == "inet" or v == "inet6", '"inet" or "inet6"' end,
+  check_address = function(v) return type(v) == "function", "a function" end,
 }
 
 --- Validates the host and the options of `name` and splits the `family` option (net-level) from the
@@ -40,11 +41,12 @@ local CHECKS = {
 ---@param allowed string[]
 ---@return table transport
 ---@return string? family
+---@return (fun(ip: string): boolean)? check_address
 local function split_options(name, host, options, allowed)
   if type(host) ~= "string" or host == "" then
     error(core.ArgumentError(("%s: expects a host name or address, got %s"):format(name, tostring(host))), 3)
   end
-  if options == nil then return {}, nil end
+  if options == nil then return {}, nil, nil end
   if type(options) ~= "table" then
     error(core.ArgumentError(("%s: expects an options table, got %s"):format(name, type(options))), 3)
   end
@@ -65,9 +67,9 @@ local function split_options(name, host, options, allowed)
     if not valid then
       error(core.ArgumentError(("%s: option %s must be %s, got %s"):format(name, key, expected, tostring(value))), 3)
     end
-    if key ~= "family" then transport[key] = value end
+    if key ~= "family" and key ~= "check_address" then transport[key] = value end
   end
-  return transport, options.family
+  return transport, options.family, options.check_address
 end
 
 --- Validates a port before any resolution is paid for.
@@ -141,6 +143,32 @@ end
 --- "Connection Attempt Delay": the recommended value). Not an option: a caller bounds the whole call.
 local CONNECTION_ATTEMPT_DELAY = 0.25
 
+--- Drops the addresses `check_address` refuses (OQ-74), calling it once per address, in the resolver's
+--- order, before any connection: the address checked is the address connected to, so a name that changes
+--- its answer between the check and the connection cannot reach a refused address. None left raises.
+---@param call string
+---@param host string
+---@param port integer
+---@param addresses hecate.reactor.ResolvedAddress[]
+---@param check_address fun(ip: string): boolean
+---@return hecate.reactor.ResolvedAddress[]
+local function filter_addresses(call, host, port, addresses, check_address)
+  local allowed, refused = {}, {}
+  for _, address in ipairs(addresses) do
+    if check_address(address.ip) then
+      allowed[#allowed + 1] = address
+    else
+      refused[#refused + 1] = address.ip
+    end
+  end
+  if #allowed > 0 then return allowed end
+  error(reactor.TransportError({
+    message = ("%s: connect to %s refused by check_address (%s)"):format(
+      call, endpoint(host, port), table.concat(refused, ", ")),
+    context = { operation = "connect " .. endpoint(host, port), reason = "check_address", host = host, port = port, refused = refused },
+  }), 0)
+end
+
 -- Addresses of the resolver's list `connect` tries at most; the rest is ignored.
 local MAX_CONNECT_ADDRESSES = 16
 
@@ -150,7 +178,9 @@ local MAX_CONNECT_ADDRESSES = 16
 --- parallel, the first to connect wins and the others are cancelled (a connection that completes after
 --- the winner is closed). Options: `nodelay` (default
 --- true), `keepalive` (default false), `keepalive_delay` (positive integer, seconds, default 60),
---- `family` (`"inet"` or `"inet6"`). At most the first 16 addresses of the resolver's list are tried; the rest
+--- `family` (`"inet"` or `"inet6"`), `check_address` (`function(ip) -> boolean`, called on each resolved
+--- address before connecting to it; an address it refuses is dropped, none left raises a `TransportError`
+--- with `context.reason == "check_address"`: the guard against requests to internal addresses). At most the first 16 addresses of the resolver's list are tried; the rest
 --- is ignored. There is no timeout option: bound the whole call, resolution
 --- included, with `reactor.deadline(seconds, net.connect, host, port)`, which cancels every pending attempt.
 ---
@@ -163,7 +193,7 @@ local MAX_CONNECT_ADDRESSES = 16
 ---@async
 ---@param host string  host name or numeric address
 ---@param port integer  TCP port
----@param options? hecate.reactor.TcpOptions | { family?: "inet"|"inet6" }  transport options and address family
+---@param options? hecate.reactor.TcpOptions | { family?: "inet"|"inet6", check_address?: fun(ip: string): boolean }  transport options, address family and address check
 ---@return hecate.net.TcpStream stream  the connected stream
 function M.connect(host, port, options)
   return M.connect_for("net.connect", host, port, options)
@@ -177,9 +207,10 @@ end
 ---@param options? table
 ---@return hecate.net.TcpStream
 function M.connect_for(call, host, port, options)
-  local transport, family = split_options(call, host, options, CONNECT_OPTIONS)
+  local transport, family, check_address = split_options(call, host, options, CONNECT_OPTIONS)
   check_port(call, port, false)
   local addresses = dns.resolve_for(call, host, { family = family })
+  if check_address then addresses = filter_addresses(call, host, port, addresses, check_address) end
   if #addresses > MAX_CONNECT_ADDRESSES then
     -- Bounded work and sockets for a name with a huge list; `context.attempts` lists what was tried.
     addresses = table.move(addresses, 1, MAX_CONNECT_ADDRESSES, 1, {})
