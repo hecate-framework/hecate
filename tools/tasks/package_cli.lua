@@ -305,6 +305,11 @@ function M.run(ctx)
     local dll = read(dll_path)
     if not dll then return { ok = false, problems = { "package-cli: lua55.dll must sit beside the executable: " .. dll_path } } end
     entries[#entries + 1] = { name = "lua55.dll", data = dll, mode = 420 }
+    -- The import library too: `luv` is a source rock that LuaRocks builds against the embedded Lua on every install.
+    local lib_path = (exe:match("^(.*)/[^/]*$") or ".") .. "/lua55.lib"
+    local lib = read(lib_path)
+    if not lib then return { ok = false, problems = { "package-cli: lua55.lib must sit beside the executable: " .. lib_path } } end
+    entries[#entries + 1] = { name = "lua55.lib", data = lib, mode = 420 }
   end
 
   if not util.mkdir(out_dir) and not util.is_dir(out_dir) then return { ok = false, problems = { "package-cli: cannot create " .. out_dir } } end

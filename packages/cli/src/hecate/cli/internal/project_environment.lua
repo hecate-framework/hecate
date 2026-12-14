@@ -43,6 +43,21 @@ function M.lua_headers(project)
   return { directory = project .. "/.hecate/lua/include", files = files }
 end
 
+--- The variables that let LuaRocks link a rock against the Lua embedded in the executable on Windows: `luv` is a source
+--- rock that LuaRocks builds on every install, and the build needs the import library `lua55.lib`. The release archive
+--- ships it beside `lua55.dll` and `hecate.exe`; when it is there, `LUA_LIBDIR` is its directory and `LUALIB` its name.
+--- Nothing is returned off Windows, for a plain `lua` (no executable) or when the library is not beside the executable.
+---@param runtime { platform?: string, luarocks_program?: string }
+---@param exists fun(path: string): boolean
+---@return table<string, string>? variables
+function M.lua_library_variables(runtime, exists)
+  if not (runtime.platform or ""):match("^windows") or not runtime.luarocks_program then return nil end
+  local program = runtime.luarocks_program:gsub("\\", "/")
+  local directory = program:match("^(.*)/[^/]*$")
+  if not directory or not exists(directory .. "/lua55.lib") then return nil end
+  return { LUA_LIBDIR = directory, LUALIB = "lua55.lib" }
+end
+
 --- The real dependencies: the reactor file system and process runner. LuaRocks runs in the work directory for the pin,
 --- so every path it receives is absolute, built on the project directory.
 ---@param runtime hecate.cli.Runtime
@@ -77,6 +92,7 @@ function M.real(runtime)
     luarocks = luarocks.new({
       runner = runner.run, tree = tree, config_dir = work_dir,
       program = runtime.luarocks_program, program_arguments = runtime.luarocks_arguments,
+      variables = M.lua_library_variables(runtime, function(path) return reactor.fs.stat(path) ~= nil end),
     }),
     lua_headers = M.lua_headers(project),
     run = function(task) return reactor.run(task) end,

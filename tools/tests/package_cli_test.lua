@@ -25,6 +25,7 @@ function T:set_up()
   write(self.root .. "/bin/hecate", "pretend executable")
   write(self.root .. "/bin/hecate.exe", "pretend executable")
   write(self.root .. "/bin/lua55.dll", "pretend dll")
+  write(self.root .. "/bin/lua55.lib", "pretend import library")
   write(self.root .. "/LICENSE", "MIT License\n")
   write(self.root .. "/bin/hecate-elf", "\127ELF pretend dynamic executable")
   self.printed = "Hecate 1.2.3 (Lua 5.5.0) - linux-x86_64"
@@ -149,6 +150,15 @@ function T:test_a_zip_holds_the_executable_and_the_dll_at_its_root()
   self:assert_equal("hecate.exe", entries[1].name)
   self:assert_equal("lua55.dll", entries[2].name)
   self:assert_equal("pretend dll", entries[2].data)
+  self:assert_equal("lua55.lib", entries[3].name) -- the import library that building a rock against the embedded Lua needs
+  self:assert_equal("pretend import library", entries[3].data)
+end
+
+function T:test_the_windows_archive_needs_the_import_library_beside_the_executable()
+  os.remove(self.root .. "/bin/lua55.lib")
+  local report = self:package({ "--os=windows", "--arch=x86_64", "--exe=" .. self.root .. "/bin/hecate.exe", "--no-smoke" })
+  self:assert_false(report.ok)
+  self:assert_true(report.problems[1]:find("lua55.lib", 1, true) ~= nil, report.problems[1])
 end
 
 function T:test_the_windows_archive_needs_the_dll_beside_the_executable()
