@@ -2,20 +2,21 @@
 # Handoff
 
 - roadmap_item: `http`, `kernel`: a response helper that sends a file named by untrusted input from inside a root (OQ-168 option 3), and the same rule for the names written into an archive (first item of Phase 4)
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-14T22:50:31Z
-- last_update: 2026-12-14T21:20:31Z
+- lock_until: 2026-12-14T23:02:30Z
+- last_update: 2026-12-14T21:32:30Z
 
 ## Done
+
+- Kernel test and README line; reviewers (api, security) run and their findings applied: unknown options refused, `http.file.is_safe_name` dropped (use `reactor.fs.is_safe_name`), `too_large` is an `IoError`, name-driven errnos and long names answer 404, hidden segments refused (`allow_hidden`), CSP sandbox for active types.
 
 - `http.file` (`response`, `is_safe_name`, `content_type_of`) and `reactor.fs.is_safe_name`, tests first (`packages/http/tests/unit/file_test.lua`, `fs_within_test.lua`), README, changelog, EN and FR guide section (serve-http). Typecheck, lint, http and reactor tests pass locally.
 
 ## Next steps
 
-1. Kernel: show an action returning `http.file.response` (kernel passes a Response through) with a test in `packages/kernel/tests/unit/results_test.lua`; kernel README line.
-2. Run `/review-package` reviewers (security-reviewer, api-reviewer, terminology-reviewer) on `http.file`; fix findings.
-3. Tick the roadmap item (OQ-168 note: streaming of large files is a later step, record it in the roadmap/open questions), delete HANDOFF.md, mark PR ready, ask owner review.
+1. Wait for CI on the three platforms; fix failures.
+2. When green: record in the roadmap that streaming of large files is deferred, tick the item, delete HANDOFF.md, mark PR ready, ask owner review.
 
 ## Decisions taken (and where they are recorded)
 

@@ -89,7 +89,7 @@ function T:test_a_file_over_the_limit_is_refused_with_a_500_class_error()
   with_tree(function(root)
     local ok, err = pcall(http.file.response, root, "data.bin", { max_size = 5 })
     self:assert_false(ok)
-    self:assert_true(core.is_instance_of(err, core.ArgumentError))
+    self:assert_true(core.is_instance_of(err, core.IoError))
     self:assert_equal("too_large", err.context.reason)
   end)
 end
@@ -102,11 +102,33 @@ function T:test_arguments_are_checked()
   self:assert_false(ok)
 end
 
-function T:test_the_archive_name_rule_accepts_safe_names_and_refuses_the_others()
-  for _, name in ipairs({ "a.txt", "dir/a.txt", "dir/sub/a b.txt" }) do self:assert_true(http.file.is_safe_name(name), name) end
-  for _, name in ipairs({ "", "/a", "../a", "a/../b", "a\\b", "a:b", "a\0b", "CON", "dir/nul.txt", "a.", "a /b" }) do
-    self:assert_false(http.file.is_safe_name(name), name)
-  end
+function T:test_hidden_names_long_names_and_loops_answer_404_and_active_types_are_sandboxed()
+  with_tree(function(root)
+    reactor.fs.write_file(root .. "/.env", "k=v")
+    reactor.fs.write_file(root .. "/a.svg", "<svg/>")
+    local loop = pcall(uv.fs_symlink, "loop", root .. "/loop")
+    self:assert_equal(404, http.file.response(root, ".env").status)
+    self:assert_equal(404, http.file.response(root, "sub/../.env").status)
+    self:assert_equal(200, http.file.response(root, ".env", { allow_hidden = true }).status)
+    self:assert_equal(404, http.file.response(root, string.rep("a", 5000)).status)
+    self:assert_equal(404, http.file.response(root, string.rep("a", 300)).status)
+    if loop then self:assert_equal(404, http.file.response(root, "loop").status) end
+    self:assert_equal("sandbox; default-src 'none'", http.file.response(root, "a.svg").fields:get("Content-Security-Policy"))
+    self:assert_nil(http.file.response(root, "data.bin").fields:get("Content-Security-Policy"))
+    pcall(uv.fs_unlink, root .. "/loop")
+    pcall(reactor.fs.remove, root .. "/.env")
+    pcall(reactor.fs.remove, root .. "/a.svg")
+  end)
+end
+
+function T:test_unknown_and_misused_options_are_refused()
+  with_tree(function(root)
+    for _, options in ipairs({ { maxsize = 1 }, { disposition = "inline" }, { content_type = "a\r\nb: c" }, { content_type = 1 } }) do
+      local ok, err = pcall(http.file.response, root, "data.bin", options)
+      self:assert_false(ok)
+      self:assert_true(core.is_instance_of(err, core.ArgumentError))
+    end
+  end)
 end
 
 return T
