@@ -9,8 +9,6 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
-## [0.1.0rc7] — 2026-12-13 — Lua 5.5
-
 ### Added
 
 - test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
@@ -29,7 +27,6 @@ Each release heading states the supported Lua version.
 - docs(terminology): the user guide says configuration, key and option where it said "settings" (and "réglage" in French), as `docs/glossary.md` defines them; code identifiers such as the `settings` module of the bookshelf example are unchanged (Phase 3 gate, terminology review T7-T11).
 - `router`: `Router:routes()` is renamed `Router:list_routes()` and `Router:route(name)` `Router:route_by_name(name)` (breaking, owner decision on OQ-84).
 - `ci`: supply chain of the release (Phase 3 review, S2, S3, S10, S11, S13, S16): `rustup-init` pinned by checksum, the binary rocks attested by `release.yml` and verified by `publish.yml` before `luarocks upload`, the LuaRocks API key kept out of the argument list and out of the job environment, the signing secrets scoped to their step, the Docker images built against a checksum taken from the verified provenance of the release asset (`tools/ci/docker-asset-sha256.sh`, build argument `HECATE_SHA256`), and `curl --proto '=https'` in `bootstrap.sh`.
-
 - `router`: the option `trailing_slash` (`"ignore"` or `"strict"`) of `Router` is replaced by the boolean `strict_trailing_slash` (default `false`), like `automatic_head` and `automatic_options` (breaking, owner decision on OQ-84). `router.path.split` and `router.template.parse` keep their policy argument.
 - `router`: `Match.allow_field` is removed (breaking, owner decision on OQ-84): `Match.allow` is the list of methods; `kernel` writes the `Allow` header from it.
 - `http`: the client has no default `max_content` any more (it was 10 MiB): the content of a response is read whole unless a limit is set on the client or on the request, as for `run_process` (owner decision, OQ-71 and OQ-66).
@@ -54,6 +51,17 @@ Each release heading states the supported Lua version.
 - fix(doc): the theme script checks the URLs it reads from the page before using them: the search index script must come from the origin of the page (or the file system for a local file), and a result link is never a `javascript:` or `data:` URL (CodeQL `js/xss-through-dom`, two alerts on `theme.js`; the risk was low, the page configuration is written by the generator).
 - fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 and `serde` 1.0.230 in the `json` and `doc` locks (the yanked 1.0.229 failed `cargo deny`) (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
 - fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
+
+## [0.1.0rc7] — 2026-12-13 — Lua 5.5
+
+### Added
+
+- feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), started by hand with the tag of a release: the exit criterion of Phase 3, checkable by anyone.
+
+### Fixed
+
+- fix(cli): `hecate install` on a machine with no Lua headers of its own (a clean machine, a CI runner): a rock that compiles C (`luv`, hence `hecate-reactor` and `hecate`) failed with "Failed finding Lua header lua.h", because LuaRocks ignores `LUA_INCDIR` from a configuration file when it finds no header by itself. The variables of the project are now also given on the command line. The end-to-end test of the native rock now runs with the executable alone in a directory and a PATH without any Lua, so it fails on `0.1.0rc6` and passes with the fix.
+- fix(cli): a project made by `hecate new` declares `hecate-test` and `hecate-doc` as development dependencies: with `0.1.0rc6`, `hecate install` then `hecate test` failed in a new project (`hecate.test` was not installed, the `hecate` rock does not depend on it).
 
 ## [0.1.0rc6] — 2026-12-13 — Lua 5.5
 
