@@ -10,13 +10,13 @@ local MANIFEST = "hecate.project.lua"
 local DEFAULT_DIRECTORY = "tests"
 
 ---@class hecate.cli.TestDependencies
----@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field load_test fun(): hecate.test  loads the test framework, after the module path is set
 ---@field set_module_path fun(project: string, lua: string)  puts the directories of the project on the module path of the process
 ---@field list_directories? fun(path: string): string[]?  the names of the directories in a directory (for `module_path` entries with `*`)
 ---@field add_module_directories? fun(directories: string[], native?: boolean)  puts `<directory>/?.lua` and `<directory>/?/init.lua` on the module path, or with `native` `<directory>/?.so` and `<directory>/?.dll` on the native module path
----@field start_recorder? fun(settings: hecate.test.CoverageSettings): table  creates and starts a line recorder, before the framework loads
+---@field start_recorder? fun(settings: hecate.test.CoverageOptions): table  creates and starts a line recorder, before the framework loads
 
 --- The `test` command.
 ---@class hecate.cli.commands.test: hecate.cli.Command
@@ -26,22 +26,22 @@ local command = {
   summary = "Run the tests of the project",
   usage = "[<file or directory>...]",
   options = {
-    { name = "filter", takes_value = true, summary = "Run the tests whose full name matches this Lua pattern" },
-    { name = "case", takes_value = true, repeatable = true, summary = "Run only the case with this name (repeatable)" },
-    { name = "tag", takes_value = true, repeatable = true, summary = "Run only the tests carrying this tag (repeatable)" },
-    { name = "exclude-tag", takes_value = true, repeatable = true, summary = "Skip the tests carrying this tag (repeatable)" },
-    { name = "jobs", takes_value = true, summary = "Run the test files in this many worker processes at once (default: one process, in order)" },
-    { name = "timeout", takes_value = true, summary = "Seconds a test may run before it fails" },
+    { name = "filter", takes_value = true, value = "pattern", summary = "Run the tests whose full name matches this Lua pattern" },
+    { name = "case", takes_value = true, value = "name", repeatable = true, summary = "Run only the case with this name (repeatable)" },
+    { name = "tag", takes_value = true, value = "tag", repeatable = true, summary = "Run only the tests carrying this tag (repeatable)" },
+    { name = "exclude-tag", takes_value = true, value = "tag", repeatable = true, summary = "Skip the tests carrying this tag (repeatable)" },
+    { name = "jobs", takes_value = true, value = "n", summary = "Run the test files in this many worker processes at once (default: one process, in order)" },
+    { name = "timeout", takes_value = true, value = "seconds", summary = "Seconds a test may run before it fails" },
     { name = "leaks", summary = "Fail a test that leaves a libuv handle open" },
-    { name = "reporter", takes_value = true, repeatable = true, summary = "console, tap, junit or json, each with an optional :<file> (repeatable)" },
-    { name = "announce", takes_value = true, summary = "Name each file (suite) or each test (test) when it starts: none, suite or test" },
-    { name = "module-path", takes_value = true, repeatable = true, summary = "Put this directory of Lua modules on the module path, before those of the project (repeatable; `*` stands for any directory name)" },
-    { name = "native-path", takes_value = true, repeatable = true, summary = "Put this directory of native modules on the native module path (repeatable)" },
-    { name = "coverage", takes_value = true, summary = "Record line coverage and write the LCOV report to this file" },
-    { name = "coverage-include", takes_value = true, summary = "Record only the sources whose path matches this Lua pattern (default /src/)" },
-    { name = "coverage-exclude", takes_value = true, summary = "Leave out the sources whose path matches this Lua pattern" },
-    { name = "coverage-source", takes_value = true, repeatable = true, summary = "Count the Lua files of this directory even when no test loads them (repeatable; `*` stands for any directory name)" },
-    { name = "min-coverage", takes_value = true, repeatable = true, summary = "Fail below this percentage, overall or for a path: 80 or packages/core/src/=90 (repeatable)" },
+    { name = "reporter", takes_value = true, value = "name[:file]", repeatable = true, summary = "console, tap, junit or json, each with an optional :<file> (repeatable)" },
+    { name = "announce", takes_value = true, value = "mode", summary = "Name each file (suite) or each test (test) when it starts: none, suite or test" },
+    { name = "module-path", takes_value = true, value = "dir", repeatable = true, summary = "Put this directory of Lua modules on the module path, before those of the project (repeatable; `*` stands for any directory name)" },
+    { name = "native-path", takes_value = true, value = "dir", repeatable = true, summary = "Put this directory of native modules on the native module path (repeatable)" },
+    { name = "coverage", takes_value = true, value = "file", summary = "Record line coverage and write the LCOV report to this file" },
+    { name = "coverage-include", takes_value = true, value = "pattern", summary = "Record only the sources whose path matches this Lua pattern (default /src/)" },
+    { name = "coverage-exclude", takes_value = true, value = "pattern", summary = "Leave out the sources whose path matches this Lua pattern" },
+    { name = "coverage-source", takes_value = true, value = "dir", repeatable = true, summary = "Count the Lua files of this directory even when no test loads them (repeatable; `*` stands for any directory name)" },
+    { name = "min-coverage", takes_value = true, value = "percent", repeatable = true, summary = "Fail below this percentage, overall or for a path: 80 or packages/core/src/=90 (repeatable)" },
   },
 }
 
@@ -103,11 +103,11 @@ end
 --- The settings of a run: the `test` section of the project file, overridden by the flags.
 ---@param arguments hecate.cli.ParsedArguments
 ---@param section hecate.cli.ManifestTest
----@return hecate.test.RunSettings? settings
+---@return hecate.test.RunOptions? settings
 ---@return string? problem
 local function settings_of(arguments, section)
   local options = arguments.options
-  ---@type hecate.test.RunSettings
+  ---@type hecate.test.RunOptions
   local settings = {
     paths = #arguments.positionals > 0 and arguments.positionals or section.paths or { DEFAULT_DIRECTORY },
     jobs = section.jobs, timeout = section.timeout, leaks = section.leaks, reporters = section.reporters,
@@ -136,8 +136,11 @@ local function settings_of(arguments, section)
   settings.exclude_tags = options["exclude-tag"] --[[@as string[]?]]
   if options.leaks then settings.leaks = true end
   if options.announce ~= nil then settings.announce = options.announce --[[@as "none"|"suite"|"test"]] end
+  if arguments.json and options.reporter ~= nil then
+    return nil, "--json is --reporter json: give one of them, not both (--reporter takes a list, files included)"
+  end
   if options.reporter ~= nil then settings.reporters = options.reporter --[[@as string[] ]] end
-  if options.json then settings.reporters = { "json" } end
+  if arguments.json then settings.reporters = { "json" } end
   local coverage = settings.coverage
   if options.coverage ~= nil or options["coverage-include"] ~= nil or options["coverage-exclude"] ~= nil
     or options["coverage-source"] ~= nil or options["min-coverage"] ~= nil then
@@ -239,9 +242,11 @@ function command.execute(context, dependencies)
   if texts and settings.coverage then
     settings.coverage.minimum = {}
     for _, text in ipairs(texts) do
-      local threshold, reason = framework.LineCoverage.parse_threshold(text)
-      if not threshold then
+      local parsed, threshold = pcall(framework.LineCoverage.parse_threshold, text)
+      if not parsed then
         if recorder then recorder:stop() end
+        local failure = threshold --[[@as hecate.core.Error]]
+        local reason = type(failure) == "table" and failure.context and failure.context.reason or tostring(failure)
         context.print_error("hecate test: --min-coverage: " .. tostring(reason))
         return 2
       end

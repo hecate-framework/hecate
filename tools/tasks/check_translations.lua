@@ -79,7 +79,7 @@ return {
       end
       if show_missing then
         for _, path in ipairs(util.walk(ctx.root .. "/" .. tree .. "/en", ".md")) do
-          local rel = path:sub(#ctx.root + #tree + 7)
+          local rel = path:sub(#ctx.root + #tree + 6)
           if rel ~= "README.md" and not util.exists(ctx.root .. "/" .. tree .. "/fr/" .. rel) then
             problems[#problems + 1] = ("%s/en/%s: not translated (falls back to English)"):format(tree, rel)
           end

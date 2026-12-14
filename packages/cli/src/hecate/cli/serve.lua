@@ -11,13 +11,13 @@ global <const> table, ipairs, pairs, pcall, type, string, math, tostring
 ---@field deadline function  `deadline(seconds, fn, ...)`: raises when `fn` is late
 
 ---@class hecate.cli.ServeChild
----@field wait fun(self: hecate.cli.ServeChild): { code: integer, signal: integer }  suspends until the child exits
+---@field wait async fun(self: hecate.cli.ServeChild): { code: integer, signal: integer }  suspends until the child exits
 ---@field kill fun(self: hecate.cli.ServeChild, signal?: string)
 
 ---@class hecate.cli.ServeOptions
 ---@field start fun(): hecate.cli.ServeChild  starts the project
----@field signals { wait: fun(self: table): string }  the signals to forward (`sigint`, `sigterm`, `sighup`)
----@field changes? fun(): { wait: fun(self: table) }  a watcher of the sources, made at each start (`--watch`); `wait` returns when something changed
+---@field signals { wait: async fun(self: table): string }  the signals to forward (`sigint`, `sigterm`, `sighup`)
+---@field changes? async fun(): { wait: async fun(self: table) }  a watcher of the sources, made at each start (`--watch`); `wait` returns when something changed
 ---@field shared_console? boolean  the child receives Ctrl+C from the console on its own (Windows, where every process of the console gets it, and `kill` is `TerminateProcess`): `sigint` and `sigterm` are not forwarded, the child gets `grace` seconds, then it is killed
 ---@field grace? number  seconds a child gets to stop after `sigterm` before `sigkill` (default 10)
 ---@field say? fun(text: string)  progress messages (standard error)
@@ -144,11 +144,12 @@ function M.differs(before, after)
 end
 
 ---@class hecate.cli.WatchFileSystem
----@field stat fun(path: string): table?
----@field list fun(path: string): { name: string, type: string }[]
+---@field stat async fun(path: string): table?
+---@field list async fun(path: string): { name: string, type: string }[]
 
 --- A snapshot of the files under `roots` (a file, or a directory searched without the hidden directories): the
 --- modification time of each `.lua` file.
+---@async
 ---@param file_system hecate.cli.WatchFileSystem
 ---@param roots string[]
 ---@return table<string, string> snapshot
@@ -183,8 +184,9 @@ end
 ---@param reactor table  the reactor: the functions of `hecate.cli.ServeReactor`
 ---@param file_system hecate.cli.WatchFileSystem
 ---@param roots string[]
+---@async
 ---@param interval? number  seconds between two looks (default 0.5)
----@return { wait: fun(self: table) }
+---@return { wait: async fun(self: table) }
 function M.poll_changes(reactor, file_system, roots, interval)
   interval = interval or 0.5
   local known = M.snapshot(file_system, roots)

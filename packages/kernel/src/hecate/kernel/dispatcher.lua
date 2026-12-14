@@ -49,7 +49,7 @@ end
 --- so a scoped service is shared by the request), then the method named by the entry.
 ---@param entry hecate.kernel.RouteEntry
 ---@param container hecate.container.Container?
----@return fun(request: hecate.kernel.Request): any
+---@return async fun(request: hecate.kernel.Request): any
 local function controller_action(entry, container)
   local class, method = entry.controller --[[@as table]], entry.action --[[@as string]]
   local dependencies = class.dependencies
@@ -99,7 +99,7 @@ end
 --- Resolves the action of an entry to a function of the request.
 ---@param entry hecate.kernel.RouteEntry
 ---@param container hecate.container.Container?
----@return fun(request: hecate.kernel.Request): any
+---@return async fun(request: hecate.kernel.Request): any
 local function resolve_action(entry, container)
   if type(entry.action) == "function" then return entry.action --[[@as function]] end
   return controller_action(entry, container)
@@ -134,7 +134,7 @@ end
 --- errors of `hecate.router.Router` for a route table it refuses, and `hecate.core.ArgumentError` for a bad argument.
 ---@param entries hecate.kernel.RouteEntry[]
 ---@param options? hecate.kernel.DispatcherOptions
----@return fun(request: hecate.http.Request): hecate.http.Response serve
+---@return async fun(request: hecate.http.Request): hecate.http.Response serve
 ---@return hecate.router.Router router
 ---@return async fun(request: hecate.http.Request) finish  ends the service scope `serve` left open for `request` (see above); does nothing for any other request, and the second time
 function dispatcher.build(entries, options)
@@ -188,9 +188,10 @@ function dispatcher.build(entries, options)
     local failure = problems.from_match(match)
     if failure ~= nil then return failure end
     if match.status == 204 then
-      return http.Response(204, { fields = http.Fields({ Allow = match.allow_field }) })
+      return http.Response(204, { fields = http.Fields({ Allow = table.concat(match.allow, ", ") }) })
     end
     request.parameters.path = match.parameters
+    request.segments = match.segments
     local run_chain = chains[match.route]
     if container == nil then return run_chain(request) end
     local services = container:open_scope()

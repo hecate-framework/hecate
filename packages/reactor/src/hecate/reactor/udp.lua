@@ -96,7 +96,10 @@ end
 
 --- Suspends until a datagram arrives; returns its payload and the sender's address. An empty
 --- datagram is returned as an empty string. Cancelling keeps the socket open and loses nothing.
---- One coroutine receives at a time: a second one raises `hecate.core.StateError`.
+--- One coroutine receives at a time: a second one raises `hecate.core.StateError`. A datagram
+--- larger than the receive buffer (libuv's 65536 bytes, more than any UDP payload of IPv4 or
+--- IPv6 can carry) is discarded whole and raises `TransportError` (`EMSGSIZE`); the socket stays
+--- open. Delivery, order and uniqueness are not guaranteed: the kernel drops what it cannot queue.
 ---@async
 ---@return string data
 ---@return hecate.reactor.SocketAddress from
@@ -108,9 +111,12 @@ function UdpSocket:receive_from()
   self._receiving = true
   local ok, failure = pcall(context.suspend, function(wake)
     self._wake = wake
-    local started, err = self._handle:recv_start(function(e, data, address)
+    local started, err = self._handle:recv_start(function(e, data, address, flags)
       if not e and data == nil then return end -- libuv: nothing to read right now
       self._handle:recv_stop()
+      -- A datagram larger than the receive buffer arrives with `partial` set and only its head:
+      -- never deliver half a datagram, the rest is already gone (networking.md, "UDP").
+      if not e and flags and flags.partial then e, data, address = "EMSGSIZE: datagram larger than the receive buffer, discarded", nil, nil end
       state.err, state.data, state.address = e, data, address
       local wake_receiver = self._wake
       self._wake = nil

@@ -107,6 +107,83 @@ function fs.realpath(path)
   return uv_call.request("reactor.fs.realpath", "realpath " .. path, function(cb) return uv.fs_realpath(path, cb) end)
 end
 
+--- Windows device names, which name a device whatever the extension (`CON`, `con.txt`, `COM1.log`).
+local DEVICES <const> = { CON = true, PRN = true, AUX = true, NUL = true }
+
+---@param segment string
+---@return boolean
+local function is_device(segment)
+  local stem = segment:match("^([^.]*)"):upper():gsub("[ ]+$", "")
+  if DEVICES[stem] then return true end
+  local family, digit = stem:match("^(%a%a%a)(%d)$")
+  return (family == "COM" or family == "LPT") and digit ~= "0"
+end
+
+---@param qualified string
+---@param root any
+---@param name any
+local function check_within_arguments(qualified, root, name)
+  if type(root) ~= "string" or root == "" then
+    error(core.ArgumentError(("%s: the root must be a non-empty string, got %s"):format(qualified, type(root))), 3)
+  end
+  if type(name) ~= "string" then
+    error(core.ArgumentError(("%s: the name must be a string, got %s"):format(qualified, type(name))), 3)
+  end
+  local reason
+  if name == "" then reason = "empty"
+  elseif name:find("\0", 1, true) then reason = "a NUL byte"
+  elseif name:find("\\", 1, true) then reason = "a backslash"
+  elseif name:find(":", 1, true) then reason = "a colon"
+  elseif name:sub(1, 1) == "/" then reason = "absolute"
+  else
+    for segment in name:gmatch("[^/]+") do
+      if segment == ".." then reason = "a '..' segment"
+      elseif segment ~= "." and (segment:find("[. ]$") or is_device(segment)) then reason = "a segment Windows reads otherwise"
+      end
+      if reason then break end
+    end
+  end
+  if reason then
+    error(core.ArgumentError({
+      message = ("%s: unsafe name (%s)"):format(qualified, reason), context = { reason = "unsafe_name", detail = reason },
+    }), 3)
+  end
+end
+
+--- Resolves `name` inside the directory `root` and returns the real path, or raises. `name` is untrusted (a request
+--- parameter, a name read from an archive): it must be relative, hold no NUL byte, backslash or colon, no `..` segment,
+--- no segment that Windows reads as a device (`CON`, `NUL`, `COM1`, ...) or that ends with a dot or a space; otherwise
+--- `ArgumentError` with `context.reason` `unsafe_name`. The path is then made real (symbolic links followed) and
+--- checked against the real `root`: a link that leaves it raises `ArgumentError` with `context.reason` `outside_root`.
+--- A file that does not exist raises `IoError` (`ENOENT`). The check and the later open are two steps: a link swapped
+--- between them (by another process able to write inside `root`) defeats the check, so keep `root` out of reach of
+--- untrusted writers; `read_file_within` narrows the gap but cannot close it.
+---@async
+---@param root string  a directory the caller trusts
+---@param name string  untrusted, relative, with `/` separators
+---@return string path  the real path of the file
+function fs.resolve_within(root, name)
+  check_within_arguments("reactor.fs.resolve_within", root, name)
+  local real_root = fs.realpath(root)
+  local real = fs.realpath(real_root .. "/" .. name)
+  local base, path = real_root:gsub("\\", "/"):gsub("/+$", ""), real:gsub("\\", "/")
+  if path:sub(1, #base + 1) ~= base .. "/" then
+    error(core.ArgumentError({
+      message = "reactor.fs.resolve_within: the name resolves outside the root", context = { reason = "outside_root" },
+    }), 2)
+  end
+  return real
+end
+
+--- Reads the file `name` inside `root` (see `resolve_within` for the rules and the limit of the check).
+---@async
+---@param root string
+---@param name string
+---@return string
+function fs.read_file_within(root, name)
+  return fs.read_file(fs.resolve_within(root, name))
+end
+
 --- Removes a file.
 ---@async
 ---@param path string

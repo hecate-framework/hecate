@@ -1,7 +1,7 @@
 ---
 description: Les idées clés de hecate, chacune avec un schéma - le contrat, le chemin d’une requête, la concurrence qui se lit comme du code séquentiel, les erreurs comme détails de problème, la configuration, les modules et le conteneur, le modèle objet et les couches de paquets.
 order: 2
-source_hash: 833a7af12b938bfe
+source_hash: 2f97228b495cdf08
 ---
 
 # Concepts clés
@@ -186,7 +186,7 @@ application dont une valeur manque ou est invalide ne démarre pas, au lieu d’
 besoin. Le résultat est immuable, et un secret s’affiche `[redacted]`.
 
 Ce que le schéma ne peut pas dire : le nom de l’environnement décide quel fichier est la couche 3. C’est `production`
-sauf si vous le fixez : un réglage oublié mène donc au choix le plus sûr.
+sauf si vous le fixez : une clé oubliée mène donc au choix le plus sûr.
 
 **En savoir plus.** [Configurer une application](../make-it-serious/configure-an-application.md) déclare les clés d’une
 application et montre chaque couche à l’œuvre.

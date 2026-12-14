@@ -1,19 +1,19 @@
 ---
-description: Donnez à l’étagère des réglages qui changent entre votre portable et un serveur - déclarez les clés avec des schémas, écrivez un fichier par environnement, remplacez une valeur par une variable d’environnement, gardez un mot de passe hors de tout journal, et voyez quelle couche a fourni chaque valeur.
+description: Donnez à l’étagère une configuration qui change entre votre portable et un serveur - déclarez les clés avec des schémas, écrivez un fichier par environnement, remplacez une valeur par une variable d’environnement, gardez un mot de passe hors de tout journal, et voyez quelle couche a fourni chaque valeur.
 order: 4
-source_hash: 43fb60c0fbc56a5f
+source_hash: d835c573e2308fe6
 ---
 
 # Configurer une application
 
-*Mon étagère doit se comporter différemment sur mon portable, dans les tests et sur un serveur, et elle aura besoin d’un mot de passe de base de données. Où vivent ces réglages, et comment garder le mot de passe en sûreté ?*
+*Mon étagère doit se comporter différemment sur mon portable, dans les tests et sur un serveur, et elle aura besoin d’un mot de passe de base de données. Où vit cette configuration, et comment garder le mot de passe en sûreté ?*
 
-Jusqu’ici, l’étagère n’a aucun réglage. Chaque nombre est dans le code : la longueur par défaut d’une liste, le nom de
+Jusqu’ici, l’étagère n’a aucune configuration. Chaque nombre est dans le code : la longueur par défaut d’une liste, le nom de
 l’étagère. Cela marche jusqu’au jour où le même code doit tourner à trois endroits. Sur votre portable, vous voulez des
 erreurs détaillées. En production, vous n’en voulez aucune, et vous voulez le journal sous une forme qu’une machine peut
 lire. Et le jour où l’étagère passe dans une base de données, son mot de passe ne doit pas être dans le dépôt.
 
-Cette page donne à l’étagère une **configuration** : quelques réglages à elle, un fichier par environnement, un moyen de
+Cette page donne à l’étagère une **configuration** : quelques clés à elle, un fichier par environnement, un moyen de
 remplacer une valeur depuis l’extérieur du code, et un secret. Le code est le projet `examples/bookshelf-configured`, qui
 prolonge `examples/bookshelf-validated` de [Valider les entrées avec des schémas](validate-with-schemas.md).
 
@@ -28,7 +28,7 @@ propriétés, et chacune écarte une classe de mauvaises surprises.
 - Elle est **validée au démarrage.** Les clés sont déclarées avec des schémas, exactement comme les entrées d’une route.
   Une valeur manquante ou invalide arrête l’application avant qu’elle serve une requête, avec un message qui dit quelle
   clé est fausse, et non à la première requête qui se trouve en avoir besoin.
-- Elle est **immuable.** Une fois chargée, une écriture lève une erreur, de sorte qu’aucun code ne peut changer un réglage
+- Elle est **immuable.** Une fois chargée, une écriture lève une erreur, de sorte qu’aucun code ne peut changer une clé
   dans le dos d’un autre.
 
 Les valeurs viennent de plusieurs endroits, appelés [couches de configuration](../../reference/glossary.md#configuration)
@@ -59,7 +59,7 @@ pour l’étagère.
 
 ## 2. Déclarer les clés de l’étagère
 
-Un réglage doit être déclaré avant de pouvoir être défini. Voici `src/bookshelf/settings.lua` :
+Une clé doit être déclarée avant de pouvoir être définie. Voici le module de configuration de l’étagère, `src/bookshelf/settings.lua` :
 
 <!-- example: examples/bookshelf-configured/src/bookshelf/settings.lua -->
 ```lua
@@ -198,7 +198,7 @@ refusera de démarrer. C’est l’échec voulu.
 
 Comment l’application connaît-elle son environnement ? Elle lit la variable `HECATE_ENV`. La commande
 `hecate serve --env development` la définit pour le processus qu’elle lance. Quand rien ne la définit, l’environnement
-est **`production`** : un processus à qui l’on ne dit rien d’autre ne tourne jamais avec des réglages de développement.
+est **`production`** : un processus à qui l’on ne dit rien d’autre ne tourne jamais avec la configuration de développement.
 Le nom est un mot en minuscules (lettres, chiffres et `_`, commençant par une lettre), il ne peut donc pas pointer hors
 de `config/`.
 
@@ -425,7 +425,7 @@ local app = bookshelf.application({ configuration = configuration, server = { ho
 reactor.run(function() app:serve() end)
 ```
 
-Deux choses se produisent avec `configuration = configuration`. D’abord, l’application y lit ses propres réglages :
+Deux choses se produisent avec `configuration = configuration`. D’abord, l’application y lit ses propres clés :
 l’étagère donne `shelf.name` et `shelf.default_limit` à ses routes. Ensuite, les **clés du framework** activent le
 comportement propre du framework, sans une ligne de code :
 
@@ -445,8 +445,8 @@ comportement propre du framework, sans une ligne de code :
 La validation des réponses suit aussi l’environnement : en `development` et `test`, l’application vérifie chaque réponse
 avec son schéma, en `production` elle ne le fait pas. Une option explicite de `Application` l’emporte sur sa clé.
 
-Le script `tour/behaviour.lua` montre l’effet sur l’étagère. Il démarre deux fois le même code, avec deux réglages
-changés par des variables.
+Le script `tour/behaviour.lua` montre l’effet sur l’étagère. Il démarre deux fois le même code, avec deux clés
+changées par des variables.
 
 <!-- example: examples/bookshelf-configured/tour/behaviour.lua -->
 ```lua
@@ -519,10 +519,10 @@ end)
 
 Remarquez que la vérification de santé nomme l’étagère d’après la configuration, et que deux livres sont ajoutés à
 chaque fois mais que la seconde application en liste un : sa `limit` par défaut est 1. Un client qui demande `?limit=2`
-obtient quand même les deux, parce que le réglage n’est qu’une valeur par défaut. Le module de routes `books.lua` du
+obtient quand même les deux, parce que la clé n’est qu’une valeur par défaut. Le module de routes `books.lua` du
 projet prend le nombre en argument pour construire le filtre de la liste ;
-[Construire une application avec des modules fonctionnels](build-an-application.md) montre la manière plus propre, un
-réglage donné à un contrôleur comme un service.
+[Construire une application avec des modules fonctionnels](build-an-application.md) montre la manière plus propre, une
+section de la configuration donnée à un contrôleur comme un service.
 
 > [!NOTE] Pour en savoir plus : les tests
 > Les tests du projet chargent l’environnement `test` de la même façon, avec `getenv` remplacé, et vérifient qu’une
@@ -532,7 +532,7 @@ réglage donné à un contrôleur comme un service.
 
 ## Ce que vous avez maintenant
 
-L’étagère a des réglages à elle, déclarés avec des schémas, avec un fichier par environnement. La machine peut remplacer
+L’étagère a une configuration à elle, déclarés avec des schémas, avec un fichier par environnement. La machine peut remplacer
 n’importe quelle valeur par une variable et fournir le mot de passe par une variable ou un fichier de secret. Une valeur
 fausse ou manquante arrête le démarrage avec un rapport de chaque problème. Et vous pouvez demander à n’importe quelle
 valeur d’où elle vient.
@@ -542,9 +542,9 @@ valeur d’où elle vient.
 - [Journaliser des enregistrements structurés](log-structured-records.md) : la page suivante. Les clés `logging.*`
   construisent un journaliseur, et cette page les a laissées à l’état de noms. Elle montre ce que contient un
   enregistrement, comment marquer les enregistrements d’une requête et comment cacher les secrets.
-- [Construire une application avec des modules fonctionnels](build-an-application.md) : où doit vivre un réglage quand
+- [Construire une application avec des modules fonctionnels](build-an-application.md) : où doit vivre une clé quand
   l’application a beaucoup de fonctionnalités, et comment un contrôleur en reçoit un.
-- [Avant la mise en production](before-going-to-production.md) : les réglages qui ne doivent pas être ceux de
+- [Avant la mise en production](before-going-to-production.md) : les clés qui ne doivent pas être celles de
   l’environnement de développement, sous forme de liste de vérifications, avec un script qui contrôle la configuration de
   production.
 - [Répondre aux erreurs avec des détails de problème](map-domain-errors-to-problem-details.md) : ce que

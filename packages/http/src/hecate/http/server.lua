@@ -42,8 +42,8 @@ local function is_deadline(err) return core.is_instance_of(err, core.DeadlineExc
 ---@field max_handshakes? integer  TLS handshakes in progress at once (default 64); the other connections wait in the backlog; needs `tls`
 ---@field max_handshake_bytes? integer  bytes read from a client during its handshake (default 65536; over it the connection is dropped); needs `tls`
 ---@field logger? hecate.log.Logger  receives everything the server logs: an unhandled error of an action (`error`), the listening address, the failed handshakes with the peer address, accept failures (default: `log.default()`, OQ-79; an explicit logger replaces it)
----@field on_response? fun(info: hecate.http.ResponseInfo)  called once after each response, with what was sent (access logging, OQ-81); an error of the hook is discarded
----@field on_error? fun(err: any)  called with the failure of an action or a connection (the client only sees generic problem details)
+---@field on_response? async fun(info: hecate.http.ResponseInfo)  called once after each response, with what was sent (access logging, OQ-81); an error of the hook is discarded
+---@field on_error? async fun(err: any)  called with the failure of an action or a connection (the client only sees generic problem details)
 ---@field on_request_end? async fun(request: hecate.http.Request)  called once for each request given to the action, when the serving of that request has ended: after its response was sent (a content writer included) or failed, or when it was cancelled (`shutdown`, a deadline); every computation of the request has completed by then. It runs in the computation of the connection, which may be cancelled: a cleanup that suspends runs under `reactor.shield`. An error of the hook is discarded (reported to `on_error`). Releases what the action keeps for its response (the service scope of `hecate.kernel`)
 
 --- What `on_response` receives about one response.
@@ -96,7 +96,7 @@ local DEFAULTS <const> = {
 --- An HTTP/1.1 server: `serve` accepts connections from a listener and answers each request with the action.
 ---@class hecate.http.Server
 ---@field DEFAULTS hecate.http.ServerDefaults  the defaults of the settings
----@overload fun(action: (fun(request: hecate.http.Request): hecate.http.Response), options?: hecate.http.ServerOptions): hecate.http.Server
+---@overload fun(action: (async fun(request: hecate.http.Request): hecate.http.Response), options?: hecate.http.ServerOptions): hecate.http.Server
 local Server = core.class("Server")
 Server.DEFAULTS = DEFAULTS
 
@@ -104,7 +104,7 @@ Server.DEFAULTS = DEFAULTS
 ---
 --- Raises `hecate.core.ArgumentError` for an action that is not a function, an unknown or invalid option, or a host
 --- that is not a numeric address (a name would bind every address the resolver lists, networking.md "TCP").
----@param action fun(request: hecate.http.Request): hecate.http.Response  runs in its own scope, once per request; it returns a `Response` whose content is nil, a string or a function (a table, possible only with an object that bypasses the `Response` constructor, is an error: the generic 500 problem details response and a log entry, `hecate.http.serve_request`)
+---@param action async fun(request: hecate.http.Request): hecate.http.Response  runs in its own scope, once per request; it returns a `Response` whose content is nil, a string or a function (a table, possible only with an object that bypasses the `Response` constructor, is an error: the generic 500 problem details response and a log entry, `hecate.http.serve_request`)
 ---@param options? hecate.http.ServerOptions
 function Server:init(action, options)
   local settings = server_options.validate(action, options, DEFAULTS)

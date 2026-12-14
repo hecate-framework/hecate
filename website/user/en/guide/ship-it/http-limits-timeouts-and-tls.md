@@ -533,4 +533,4 @@ callers (*mutual TLS*). The `connect_timeout` of the client covers the handshake
 - [Use the HTTP client](../handle-real-traffic/use-the-http-client.md): the other side of these timeouts, and its trust
   options.
 - [Before going to production](../make-it-serious/before-going-to-production.md): the checklist that lists these
-  settings among the others.
+  options among the others.

@@ -48,4 +48,6 @@ Option 1.
 ## Verification
 
 `check-annotations` requires `---@return T?` (nullable) on functions that return `nil`
-for absence; lint rule forbidding `return nil, "..."` patterns in `packages/**/src`.
+for absence; lint rule forbidding `return nil, "..."` patterns in `packages/**/src` (`tools/lib/lint.lua`, task `lint`: it applies to public named functions; a private `_name` function that the public one wraps, a local function, an anonymous function, a module under `internal/` and a line marked `-- lint: allow-nil-message` are exempt).
+
+Note (2026-12-14, wording, owner): a function that must say why it refuses an input has three forms, `_name` (private, `nil, reason`), `name` (raises `ArgumentError` with `context.reason`) and `try_name` (the value or `nil`). The decision above is unchanged.

@@ -1,6 +1,6 @@
 -- The one function that runs the tests: for `hecate test` and for a script (`lua -e 'os.exit(require("hecate.test.main").run(arg))'`).
--- `execute` takes the settings of a run (`hecate.test.settings`) and returns the exit status; `run` reads them from command-line
--- arguments and the environment first. Whatever a CI needs from a test run is a setting of this function, so that a project
+-- `execute` takes the options of a run (`hecate.test.run_options`) and returns the exit status; `run` reads them from command-line
+-- arguments and the environment first. Whatever a CI needs from a test run is an option of this function, so that a project
 -- can do in its own CI what ours does, with Hecate alone.
 global <const> require, type, ipairs, pairs, pcall, tostring, io, table, math, error, string
 
@@ -29,9 +29,9 @@ end
 --- did not load or a coverage minimum was missed, 2 for settings that cannot be used.
 ---
 --- With `jobs`, or with `stages`, the files run in worker processes (one per file); otherwise all of them in this process, one
---- after the other. The coverage report is written to `settings.coverage.lcov`, and each minimum that is not met is said and
+--- after the other. The coverage report is written to `run_options.coverage.lcov`, and each minimum that is not met is said and
 --- makes the status 1.
----@param settings hecate.test.RunSettings
+---@param settings hecate.test.RunOptions
 ---@param options? hecate.test.MainOptions
 ---@return integer exit_code
 function M.execute(settings, options)
@@ -40,7 +40,7 @@ function M.execute(settings, options)
   local write_error = options.write_error or function(text) io.stderr:write(text) end
   local function say(message) write_error(message .. "\n") end
 
-  local valid, problem = pcall(require("hecate.test.settings").validate, settings)
+  local valid, problem = pcall(require("hecate.test.run_options").validate, settings)
   if not valid then say(message_of(problem)) return 2 end
   if settings.paths == nil or #settings.paths == 0 then say("test: no test file or directory given") return 2 end
 
@@ -139,7 +139,7 @@ function M.execute(settings, options)
 end
 
 --- Runs the tests named by command-line `arguments` and returns the exit status (see `execute`). The arguments are those of
---- `hecate.test.settings.parse`; `HECATE_TEST_JOBS`, `HECATE_TEST_TIMEOUT` and `HECATE_TEST_LEAKS` of `options.environment` give
+--- `hecate.test.run_options.parse`; `HECATE_TEST_JOBS`, `HECATE_TEST_TIMEOUT` and `HECATE_TEST_LEAKS` of `options.environment` give
 --- defaults. Unlike `hecate test`, a script gets TAP by default and a limit of `M.DEFAULT_TIMEOUT` seconds per test.
 ---
 ---@param arguments string[]
@@ -149,7 +149,7 @@ function M.run(arguments, options)
   options = options or {}
   local environment = options.environment or {}
   local write_error = options.write_error or function(text) io.stderr:write(text) end
-  local parsed, settings = pcall(require("hecate.test.settings").parse, arguments, environment)
+  local parsed, settings = pcall(require("hecate.test.run_options").parse, arguments, environment)
   if not parsed then write_error(message_of(settings) .. "\n") return 2 end
   if settings.timeout == nil then settings.timeout = M.DEFAULT_TIMEOUT end
   settings.reporters = settings.reporters or { "tap" }

@@ -42,16 +42,16 @@
 
 - `router.Router(routes, options?)`: compiles a route table once, at boot.
   - `Router:match(method, raw_path)`: returns a `Match` (`status` 200, 204, 400, 404 or 405, `route`, `parameters`,
-    `allow`, `allow_field`, `reason`). `raw_path` is `http.Request.path`.
+    `allow`, `segments`, `reason`). `raw_path` is `http.Request.path`.
   - `Router:url_for(name, parameters?)`: reverse routing.
-  - `Router:routes()` and `Router:route(name)`: route table introspection.
-  - options: `trailing_slash` (`"ignore"` default, or `"strict"`), `automatic_head` (default `true`),
+  - `Router:list_routes()` and `Router:route_by_name(name)`: route table introspection.
+  - options: `strict_trailing_slash` (default `false`: `/a` and `/a/` are one path; `true`: two), `automatic_head` (default `true`),
     `automatic_options` (default `true`).
 - `router.RouteTableError`: a `ConfigurationError` raised at boot; `context.reason` is `invalid_route`,
   `invalid_method`, `invalid_template`, `duplicate_name` or `ambiguous_route`.
-- `router.template`: `parse(text, trailing_slash?)` and `expand(template, parameters)` (errors named
+- `router.template`: `parse(text, trailing_slash?)` (raises `ArgumentError`, `context.reason` and `context.detail`), `try_parse(text, trailing_slash?)` (returns the template or `nil`) and `expand(template, parameters)` (errors named
   `router.template.expand:`; through `url_for` they are named `router.Router:url_for:`).
-- `router.path`: `split(raw, trailing_slash?)`, `decode(text)` and `encode(text, keep_delimiters?)`. The policy
+- `router.path`: `split(raw, trailing_slash?)` and `decode(text)` (both raise `ArgumentError` with `context.reason` for a path or text that cannot be read), `try_split` and `try_decode` (the value or `nil`, never raising) and `encode(text, keep_delimiters?)`. The policy
   defaults to `"ignore"`, as for `Router`; another value is an `ArgumentError`.
 
 ### Behaviour
@@ -72,7 +72,7 @@
 - The request path is read as OQ-75 asks: each segment is percent-decoded on its own (`%2F` is data), dot segments are
   resolved first (RFC 3986 section 5.2.4; `%2E` is a dot), a malformed percent sequence or `%00` is status 400, and a
   wildcard never matches a segment whose decoded text holds `/`.
-- `/a` and `/a/` are the same path by default (`trailing_slash = "ignore"`, a documented gap to RFC 3986; `"strict"` follows
+- `/a` and `/a/` are the same path by default (`strict_trailing_slash = false`, a documented gap to RFC 3986; `true` follows
   it); the router never redirects. Under `"strict"`, a wildcard does not match a path ending with a slash.
 - Ambiguous tables (the same method for the same paths, with no precedence between the routes) are rejected at boot,
   naming both routes. A route table is a list with exactly the keys 1..n; anything else is an `ArgumentError`.
@@ -88,7 +88,7 @@ check, no redirect, and `/a` = `/a/` by default.
 ### Security note for actions
 
 A `{param}` binds the *decoded* segment, so it may hold `/` or `\` (from `%2F`, `%5C`); a wildcard rejects segments holding `/`.
-An action that maps a parameter to a file must resolve it against a root, reject `\` and `:`, and never trust it as a path.
+An action that maps a parameter to a file reads it with `reactor.fs.read_file_within(root, name)` (or `resolve_within`), which rejects `..`, absolute names, `\` and `:` and checks the real path against the root; never trust the parameter as a path.
 
 ## Layout
 

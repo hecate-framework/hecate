@@ -170,6 +170,15 @@ function T:test_the_response_content_streams_chunk_by_chunk()
   end)
 end
 
+function T:test_read_content_has_no_default_limit()
+  -- OQ-71 / OQ-66: no default bound (the owner's decision, as for `run_process`); a bound is opt-in, per client or per request.
+  local size = 11 * 1048576
+  with_server(self, function() return Response(200, { content = ("x"):rep(size) }) end, nil, function(port)
+    local client <close> = Client()
+    self:assert_equal(size, #client:get(base(port)):read_content())
+  end)
+end
+
 function T:test_read_content_is_bounded_by_the_limit()
   with_server(self, function() return Response(200, { content = ("x"):rep(1000) }) end, nil, function(port)
     local client <close> = Client({ max_content = 100 })
@@ -680,7 +689,7 @@ end
 
 function T:test_defaults_and_validation()
   local d = Client.DEFAULTS
-  self:assert_equal(10, d.connect_timeout)
+  self:assert_equal(30, d.connect_timeout)
   self:assert_equal(30, d.head_timeout)
   self:assert_equal(60, d.content_timeout)
   self:assert_equal(10, d.max_redirects)

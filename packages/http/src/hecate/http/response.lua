@@ -92,7 +92,7 @@ end
 function Response:media_type()
   local value = self.fields:get("Content-Type")
   if value == nil then return nil end
-  return (MediaType.parse(value))
+  return (MediaType.try_parse(value))
 end
 
 --- Reads the whole content (bounded like `read_content`) and decodes it as JSON.

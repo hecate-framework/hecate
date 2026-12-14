@@ -1,6 +1,7 @@
 -- hecate.openapi: assembles an OpenAPI 3.1 document from route entries, project information and schemas
--- (docs/architecture/schemas-and-contracts.md, "hecate.openapi"; OpenAPI Specification 3.1.0). Step 1 of the
--- package: the document assembly. The served endpoint, the export, the lint and the contract diff come later.
+-- (docs/architecture/schemas-and-contracts.md, "hecate.openapi"; OpenAPI Specification 3.1.0). The document
+-- assembly lives here, the lint and the contract diff in `internal/`; the served endpoint and the export hook are
+-- in `hecate.kernel` (`Application:contract`), the `hecate contract` commands in `hecate.cli`.
 global <const> require, type, pairs, ipairs, error, string, table, math, tostring, next
 
 local core = require("hecate.core")

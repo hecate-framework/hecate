@@ -7,7 +7,7 @@ source = {
 }
 
 description = {
-  summary = "OpenAPI 3.1 document assembly from the route table, schemas and project settings; served endpoint, export, lint and breaking-change diff.",
+  summary = "OpenAPI 3.1 document assembly from the route table, schemas and project configuration; served endpoint, export, lint and breaking-change diff.",
   homepage = "https://github.com/hecate-framework/hecate",
   license = "MIT",
 }

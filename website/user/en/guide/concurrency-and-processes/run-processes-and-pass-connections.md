@@ -43,6 +43,12 @@ The code is the project `examples/bookshelf-concurrent`. The programs it runs ar
 and returns `{ code, signal, stdout, stderr }`: the exit code, the terminating signal (0 if none), and everything
 the program wrote on its two output streams. It is the call for an export, a conversion, a `git` command.
 
+> [!WARNING] The output is kept in memory
+> `run_process` holds everything the program writes in memory until the program ends, and it has no size limit. A program
+> that writes without end, or a very large amount, exhausts the memory of your process. Use it for programs whose output
+> is small. If a program can write a lot, have it write to a file (most take an argument for that) and read the file in
+> pieces.
+
 <!-- example: examples/bookshelf-concurrent/tour/run_process.lua -->
 ```lua
 -- Run a program to completion and capture what it writes. Run it from the

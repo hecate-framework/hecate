@@ -36,8 +36,8 @@
 > (`reactor`), networking with TLS (`net`), the JSON codec (`json`), structured logging (`log`)
 > and the documentation generator that builds the website (`doc`); then the HTTP server and
 > client (`http`), the router, schemas, the container, configuration and the kernel with
-> multi-process workers. OpenAPI, the test framework, the CLI and data access are specified in
-> `docs/` and not written yet; the [roadmap](docs/roadmap.md) says what comes next.
+> multi-process workers; then OpenAPI contracts (`openapi`), the test framework (`test`) and the
+> `hecate` command-line tool (`cli`). Data access is specified in `docs/` and not written yet; the [roadmap](docs/roadmap.md) says what comes next.
 
 Hecate is a complete ecosystem for building HTTP APIs in Lua: an asynchronous runtime,
 an HTTP server, a router, schemas and validation, automatic OpenAPI contracts, a test

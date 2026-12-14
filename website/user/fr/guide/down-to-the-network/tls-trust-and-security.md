@@ -1,7 +1,7 @@
 ---
 description: Ce que TLS protège et ce qu’il ne protège pas, comment une chaîne de certificats prouve l’identité d’un serveur, pourquoi hecate se fie par défaut au magasin du système d’exploitation, et les protections qui n’ont aucun interrupteur.
 order: 5
-source_hash: fbfc092b3ec378c1
+source_hash: 7755fb3f466ad934
 ---
 
 # TLS, confiance et sécurité
@@ -276,7 +276,7 @@ autorité privée échouent donc sous macOS avec la confiance par défaut. Des c
 
 ## 9. Ce qui n’est pas encore fourni
 
-- les réglages de reprise de session ;
+- les options de reprise de session ;
 - la politique d’agrafage OCSP (*OCSP stapling*) ;
 - l’actualisation ou la récupération des listes de révocation de certificats ;
 - la sélection d’un certificat selon le SNI côté serveur ;

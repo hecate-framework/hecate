@@ -166,7 +166,7 @@ hecate contract export --output openapi.json --pretty
 
 The command loads the module of the project and calls its `application(options)` function **with no configuration**, only
 the `openapi` option, then boots it and writes the result. This is why the bookshelf's `application` falls back to the
-default settings without a configuration: a contract needs no database password, and an export in CI should not have
+default values without a configuration: a contract needs no database password, and an export in CI should not have
 one. Commit the file: it is the contract of the version you release, and the next section's comparison needs it.
 
 ## 4. Serve it

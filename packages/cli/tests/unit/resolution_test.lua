@@ -54,6 +54,19 @@ local function input()
   }
 end
 
+function T:test_a_rock_manifest_cannot_name_a_file_outside_the_rock()
+  -- S7 of the Phase 3 security review: a path with `..`, an absolute path or a drive is refused before any file is read.
+  local read = 0
+  local function read_file() read = read + 1; return "x" end
+  for _, bad in ipairs({ '[".."] = "x"', '["../../etc/passwd"] = "x"', '["/etc/passwd"] = "x"', '["a\\\\b"] = "x"', '["C:"] = "x"', '[""] = "x"' }) do
+    local err = self:assert_error(function()
+      resolution.installed_files_digest({ manifest_text = "rock_manifest = { lua = { " .. bad .. " } }", read_file = read_file, sha256 = fake_sha })
+    end)
+    self:assert_true(tostring(err.message):find("outside the rock", 1, true) ~= nil, bad)
+  end
+  self:assert_equal(0, read)
+end
+
 function T:test_facts_of_a_rockspec()
   local facts = resolution.read_rockspec("hecate-kernel", KERNEL)
   self:assert_equal("git+https://github.com/hecate-framework/hecate-kernel.git", facts.source)

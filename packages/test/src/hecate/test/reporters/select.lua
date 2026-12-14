@@ -11,7 +11,7 @@ local M = {}
 local NAMES = { "console", "tap", "junit", "json" }
 
 --- Options of `build`.
----@class hecate.test.SelectOptions
+---@class hecate.test.BuildReporterOptions
 ---@field write? fun(text: string)  receives what the reporters without a file write (default `io.stdout:write`)
 ---@field console? hecate.test.ConsoleOptions  options of the console reporter (`write` is set by `build`)
 ---@field open? fun(path: string): table?, string?  opens a file for writing: an object with `write` and `close`, or nil and the reason (default `io.open(path, "wb")`)
@@ -34,7 +34,7 @@ end
 --- Raises `hecate.core.ArgumentError` for an unknown name, two reporters on the standard output, the same file twice or a
 --- file that cannot be opened.
 ---@param specs? string[]
----@param options? hecate.test.SelectOptions
+---@param options? hecate.test.BuildReporterOptions
 ---@return hecate.test.Reporter reporter
 ---@return fun() close
 function M.build(specs, options)

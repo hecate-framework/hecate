@@ -39,11 +39,22 @@ local function tree_options(extra)
 end
 
 function T:test_parse_rockspec_reads_the_data_of_the_rock()
-  local rock = licences.parse_rockspec(rockspec("luv", "1.53.0-1", "Apache-2.0", { "other >= 1.0, < 2" }))
+  local rock = licences._parse_rockspec(rockspec("luv", "1.53.0-1", "Apache-2.0", { "other >= 1.0, < 2" }))
   self:assert_equal("luv", rock.name)
   self:assert_equal("1.53.0-1", rock.version)
   self:assert_equal("Apache-2.0", rock.licence)
   self:assert_equal("other", table.concat(rock.dependencies, ","))
+end
+
+function T:test_parse_rockspec_raises_and_the_try_form_returns_nil()
+  local core = require("hecate.core")
+  local err = self:assert_error(function() licences.parse_rockspec("package = 1\nversion = 'x'") end)
+  self:assert_true(core.is_instance_of(err, core.ArgumentError))
+  self:assert_true(type(err.context.reason) == "string")
+  self:assert_nil(licences.try_parse_rockspec("package = 1\nversion = 'x'"))
+  self:assert_nil(licences.try_parse_rockspec(12))
+  self:assert_equal("luv", licences.parse_rockspec(rockspec("luv", "1.53.0-1", "Apache-2.0", {})).name)
+  self:assert_equal("luv", licences.try_parse_rockspec(rockspec("luv", "1.53.0-1", "Apache-2.0", {})).name)
 end
 
 function T:test_parse_rockspec_refuses_anything_that_calls()
@@ -57,7 +68,7 @@ function T:test_parse_rockspec_refuses_anything_that_calls()
     'package = "a"\nversion = "1-1"\n_G.hecate_licences_probe = true',
   }
   for _, text in ipairs(hostile) do
-    local rock, problem = licences.parse_rockspec(text)
+    local rock, problem = licences._parse_rockspec(text)
     self:assert_nil(rock, text)
     self:assert_not_nil(problem, text)
   end
@@ -65,18 +76,18 @@ function T:test_parse_rockspec_refuses_anything_that_calls()
 end
 
 function T:test_parse_rockspec_ignores_calls_in_strings_and_comments()
-  local rock = licences.parse_rockspec('-- run os.execute("x") here\n--[==[ f() ]==]\npackage = "a" -- (note)\n'
+  local rock = licences._parse_rockspec('-- run os.execute("x") here\n--[==[ f() ]==]\npackage = "a" -- (note)\n'
     .. 'version = "1-1"\ndescription = { license = [[MIT (modified): see f()]] }\n')
   self:assert_equal("a", rock.name)
   self:assert_equal("MIT (modified): see f()", rock.licence)
 end
 
 function T:test_parse_rockspec_checks_the_shape()
-  self:assert_not_nil(select(2, licences.parse_rockspec("package = 1\nversion = 'x'")))
-  self:assert_not_nil(select(2, licences.parse_rockspec('package = "a/b"\nversion = "1-1"')))
-  self:assert_not_nil(select(2, licences.parse_rockspec('package = "a"')))
-  self:assert_not_nil(select(2, licences.parse_rockspec("package = 'a'\nversion = '1-1'\n" .. ("-- x\n"):rep(100000))))
-  local rock = licences.parse_rockspec('package = "a"\nversion = "1-1"\ndescription = { license = 5 }\ndependencies = "x"')
+  self:assert_not_nil(select(2, licences._parse_rockspec("package = 1\nversion = 'x'")))
+  self:assert_not_nil(select(2, licences._parse_rockspec('package = "a/b"\nversion = "1-1"')))
+  self:assert_not_nil(select(2, licences._parse_rockspec('package = "a"')))
+  self:assert_not_nil(select(2, licences._parse_rockspec("package = 'a'\nversion = '1-1'\n" .. ("-- x\n"):rep(100000))))
+  local rock = licences._parse_rockspec('package = "a"\nversion = "1-1"\ndescription = { license = 5 }\ndependencies = "x"')
   self:assert_nil(rock.licence)
   self:assert_equal(0, #rock.dependencies)
 end

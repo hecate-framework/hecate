@@ -107,6 +107,8 @@ function T:test_frozen_accepts_what_it_locked_and_detects_a_changed_file()
   world.files["lua_modules/share/lua/5.5/plc.lua"] = "return { tampered = true }"
   local err = self:assert_error(function() installer.install(world.options({ frozen = true, lock_text = first.lock_text })) end)
   self:assert_true(tostring(err.message):find("does not match hecate.lock", 1, true) ~= nil)
+  -- The check runs after the build: the message says so (S4 of the Phase 3 security review).
+  self:assert_true(tostring(err.message):find("built before this check", 1, true) ~= nil)
 end
 
 function T:test_frozen_asks_luarocks_for_the_exact_locked_versions_not_the_constraints()

@@ -13,10 +13,10 @@ local interpreter = require("hecate.cli.internal.interpreter")
 local MANIFEST = "hecate.project.lua"
 
 ---@class hecate.cli.RunDependencies
----@field read fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
----@field exists fun(path: string): boolean
----@field realpath? fun(path: string): string?  the canonical path (symbolic links followed), nil when the path does not exist; without it the check stays textual
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field read async fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
+---@field exists async fun(path: string): boolean
+---@field realpath? async fun(path: string): string?  the canonical path (symbolic links followed), nil when the path does not exist; without it the check stays textual
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field reactor table  the reactor: `scope`, `select`, `sleep`, `deadline`, `spawn`, `watch_signals`
 ---@field interpreter string
 ---@field interpreter_arguments? string[]
@@ -30,7 +30,7 @@ local command = {
   summary = "Run a script of the project: a name from `scripts` of the manifest, or a .lua file",
   usage = "<script> [-- <arguments>...]",
   options = {
-    { name = "env", takes_value = true, summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
+    { name = "env", takes_value = true, value = "name", summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
   },
 }
 
@@ -67,7 +67,7 @@ end
 ---@param platform? string  `<os>-<architecture>`; the `.lua` extension ignores case on `windows` and `darwin`
 ---@return string? path
 ---@return string? message
-function command.resolve(manifest, target, platform)
+function command._resolve(manifest, target, platform)
   local declared = (manifest.scripts or {})[target]
   if declared then return declared end
   local ignore_case = platform ~= nil and (platform:match("^windows") ~= nil or platform:match("^darwin") ~= nil)
@@ -105,7 +105,7 @@ function command.execute(context, dependencies)
       error(core.ConfigurationError({ message = MANIFEST .. " not found in the current directory: run `hecate new <name>` to create a project" }), 0)
     end
     local manifest = manifest_module.parse(text)
-    local script, message = command.resolve(manifest, positionals[1], context.runtime.platform)
+    local script, message = command._resolve(manifest, positionals[1], context.runtime.platform)
     if not script then error(core.ConfigurationError({ message = message }), 0) end
     if not command.inside_project(script) then
       error(core.ConfigurationError({ message = "'" .. script .. "' leaves the project: a script is a relative path inside the project directory" }), 0)

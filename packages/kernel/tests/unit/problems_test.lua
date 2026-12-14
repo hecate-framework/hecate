@@ -46,7 +46,7 @@ end
 function T:test_not_found_and_method_not_allowed_from_a_router_match()
   local nf = failure_of({ status = 404 })
   self:assert_equal(404, nf.status)
-  local na = failure_of({ status = 405, allow = { "GET", "HEAD" }, allow_field = "GET, HEAD" })
+  local na = failure_of({ status = 405, allow = { "GET", "HEAD" } })
   self:assert_equal(405, na.status)
   self:assert_equal("GET, HEAD", na.fields:get("Allow"))
   self:assert_equal("application/problem+json", na.fields:get("Content-Type"))

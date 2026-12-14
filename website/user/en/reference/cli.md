@@ -57,6 +57,8 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 - **`hecate install [--frozen]`** installs the dependencies into `lua_modules` and writes `hecate.lock`.
   - With `--frozen` it installs exactly what the lock says. It fails when the manifest and the lock differ, or when an
     installed file differs from its recorded checksum.
+    The check runs after LuaRocks has built the rocks (it builds while it downloads), so a rock that does not match the
+    lock has already been built, and a build can run code: remove `lua_modules` and investigate the server.
   - Rocks with C code build with the headers of the embedded Lua, so no system Lua is needed.
 - **`hecate add <rock>[@constraint] [--dev]`** adds a dependency to the manifest, installs it and updates the lock. The
   constraint defaults to `~> major.minor` of the installed version. `--dev` adds the rock to `development_dependencies`.
@@ -95,6 +97,10 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 
 ## Contract and documentation
 
+`--output` always names where the command writes: a **file** for every command that writes one file (`contract export`,
+`generate`, `package`) and a **directory** for `doc build`, which writes a whole site. `--help` shows which (`--output=<file>`
+or `--output=<dir>`).
+
 - **`hecate contract export [--output <file>] [--pretty]`** writes the OpenAPI 3.1 document of the application. The module
   named like the project must have `application(options)`; the manifest's `contract` section gives the title and version.
 - **`hecate contract lint <file>`** lints an OpenAPI document. It exits with `1` on an error finding.
@@ -103,7 +109,8 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
   file. It exits with `1` on a breaking change.
 - **`hecate doc build [--audience <name>] [--output <dir>] [--yes]`** builds the documentation site of the project into
   `docs/dist`. When the project asks for a code reference, LuaLS runs the plugins its configuration declares, so the
-  command asks first (`--yes` answers for CI).
+  command asks first (`--yes` answers for CI). `--audience` is repeatable and takes `user` or `maintainer`; anything else
+  exits with 2 before the build starts. With `--json` the result lists the `sites` that were built.
 - **`hecate generate meta [--namespace <name>] [--output <file>] [--force]`** writes the LuaLS declaration file of the
   schemas of the contract, `meta/<module>.schemas.lua` by default. List `meta` in `workspace.library` of `.luarc.json`.
   `--force` overwrites an existing output file after printing the unified diff of the existing and the new content
@@ -113,7 +120,8 @@ The dependencies of a project are rocks, listed in `hecate.project.lua` and lock
 
 - **`hecate package [--output <file>]`** writes the release archive of the project and its `.sha256`: the manifest, the
   lock, `main.lua`, `src`, `config`, `lua_modules` and a `RELEASE` file. Run `hecate install --frozen` first, on the
-  platform of the server. See [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
+  platform of the server. Files of `config` and `src` whose name looks like a secret (`.env`, `*.pem`, `*.key`, `credentials*`...)
+  and symbolic links stay out of the archive; `lua_modules` goes whole, as the lock verified it. See [Deliver to a server](../guide/ship-it/deliver-to-a-server.md).
 - **`hecate generate systemd [--user <name>] [--workers <n>] [--working-directory <dir>] [--environment-file <file>] [--executable <path>] [--output <file>] [--force]`**
   prints, or writes, the systemd unit that runs `hecate serve`: it stops on `SIGTERM` and reloads on `SIGHUP`.
   - `--working-directory` and `--environment-file` are paths on the server (absolute); a value with a line break is

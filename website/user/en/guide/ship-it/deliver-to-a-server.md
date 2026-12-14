@@ -84,7 +84,7 @@ sudo useradd --system --home-dir /srv/bookshelf --shell /usr/sbin/nologin booksh
 sudo mkdir -p /srv/bookshelf/releases /etc/bookshelf
 ```
 
-**The settings of this server.** Put them in a file that only root and the service can read, `/etc/bookshelf/env`, one
+**The configuration of this server.** Put them in a file that only root and the service can read, `/etc/bookshelf/env`, one
 `NAME=value` per line:
 
 ```text

@@ -172,9 +172,18 @@ function M.license_path(format)
   return "usr/share/licenses/hecate/LICENSE"
 end
 
+--- Where the notices of the components linked into the executable go, beside the licence (OQ-171).
+---@param format string
+---@return string
+function M.notices_path(format)
+  if format == "deb" then return "usr/share/doc/hecate/THIRD_PARTY_LICENSES.txt" end
+  return "usr/share/licenses/hecate/THIRD_PARTY_LICENSES.txt"
+end
+
 ---@class tools.PackageInputs
 ---@field executable string   the bytes of the `hecate` executable
 ---@field license string   the text of the licence
+---@field notices? string   the licences of the components linked into the executable (`THIRD_PARTY_LICENSES.txt`)
 ---@field completions table<string, string>   `bash`, `zsh` and `fish`: the scripts printed by `hecate completion <shell>`
 
 --- The files of a package, `/usr/bin/hecate` (0755), the licence and the three completions, as archive entries without a
@@ -187,6 +196,7 @@ function M.files(format, inputs)
     { name = "usr/bin/hecate", data = inputs.executable, mode = 493 },
     { name = M.license_path(format), data = inputs.license, mode = 420 },
   }
+  if inputs.notices then files[#files + 1] = { name = M.notices_path(format), data = inputs.notices, mode = 420 } end
   for _, c in ipairs(M.COMPLETIONS) do
     local script = inputs.completions[c.shell]
     if not script or script == "" then error("linux_package: no completion script for " .. c.shell, 2) end

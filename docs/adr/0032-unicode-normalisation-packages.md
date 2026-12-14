@@ -230,3 +230,9 @@ implementation can change underneath; a new ADR decides.
 - `check-licenses` and `check-links` cover `THIRD_PARTY_NOTICES` and the notice headers of the
   generated files.
 - The nightly job `unicode-version` fails when a newer Unicode version is published.
+
+## Note (2026-12-13, wording, owner)
+
+The decision is unchanged. The meta-rock `hecate` depends on the standard edition, which does not include `doc`; the
+Unicode data therefore comes with `hecate-unicode`, which `hecate-doc` (tooling) and any package that normalises text
+depend on, and not with the meta-rock itself.

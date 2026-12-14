@@ -658,7 +658,63 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       (the cause is OQ-162, fixed for `hecate.json` in `internal/backend.lua`). Apply it to `hecate.net.tls_native` and
       `hecate.doc.native`, and to the tests that load them; `json` may use it too. The report to the `mlua` project and an
       update of it are later (owner).
-- [ ] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
+- [x] `tools`, `test`: the macOS sanitizer run works again under `hecate test` (found by the Phase 3 gate, pull request #300, job
+      `sanitize (macos-latest, clang)` of `native.yml`: every worker of `hecate test` ends with "Interceptors are not working,
+      AddressSanitizer is loaded too late", so the `DYLD_INSERT_LIBRARIES` of `sanitize` does not reach the workers that
+      `hecate.test` spawns). Not caused by the gate: the job runs only when native code changes, and the item "the CI runs
+      its tests with `hecate test`" (#270) moved the tests into workers. Check on macOS CI: how the environment reaches a
+      worker (the parent loads the sanitized modules, the workers do not), then fix in `tools/tasks/sanitize.lua` or in
+      `reactor.spawn`, and keep a test. Done: ASan strips `DYLD_INSERT_LIBRARIES` from its own environment by default, so `sanitize` sets
+      `strip_env=0` (`tools/lib/sanitize.lua`, unit test); the macOS `sanitize` job is green.
+- [x] `docker`, `ci`: base images pinned by digest (owner go-ahead, 2026-12-10, after the OpenSSF Scorecard findings
+      `Pinned-Dependencies` seen by the Phase 3 gate). The Dockerfiles of `docker/` start from one `base` stage pinned by the
+      digest of its manifest list; the images of `release.yml` are pinned the same way; Dependabot's docker ecosystem updates the
+      Dockerfiles; `docker/README.md` ("Base image pins") says how to refresh the others. `fedora:latest` and
+      `archlinux:base` stay unpinned (rolling by design); the `<version>` placeholders of `examples/bookshelf-shipped` cannot
+      be pinned. Not built locally (no Docker daemon in the cloud session): the first `docker.yml` run after this item is the check.
+- [x] `tools`, `ci`: ClusterFuzzLite for the Rust fuzz targets of `net` (owner choice, 2026-12-10, [ADR 0034](adr/0034-clusterfuzzlite-for-continuous-fuzzing.md), Accepted; answers the Scorecard `Fuzzing` finding): `.clusterfuzzlite/`,
+      the workflows `cflite_pr.yml` (pull requests), `cflite_batch.yml` (nightly, 3600 s) and `cflite_cron.yml` (pruning). Verified by CI on pull request 300: the
+      `cflite (pr, address)` job builds the image and fuzzes the four targets (three fixes of the build were needed: the
+      build context, the order of the Lua library at the link, and the cdylib).
+- [x] `tools`, `ci`: the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`) on ClusterFuzzLite (ADR 0034, first slice
+      covers the Rust targets of `net` only): `.clusterfuzzlite/build.sh` must build them with the C toolchain of
+      `tools/tasks/fuzz.lua` (Lua headers and library, seeds). The owner chose no storage repository (2026-12-10: the corpus travels as a workflow artifact). Before the Phase 3 gate is ticked, or deferred by the owner. Done (2026-12-13): `.clusterfuzzlite/build.sh` builds `json:decode`, `json:decode_limits` and `http:parse` with the `CC`, `CFLAGS` and libFuzzer engine of ClusterFuzzLite and the seeds of `http`; `cflite (pr, address)` built and ran them on the pull request.
+- [x] `docs`: terminology pass of the website (Phase 3 gate, terminology review, rows T7-T17 of [phase-3.md](reviews/phase-3.md)): "settings" and
+      "options" instead of "configuration" in the English guide (122 occurrences in 33 files) and "réglage" in the French pages, `RunSettings`
+      and `ErrorExpectation` in `test`, and the glossary decisions the review asks for (is "settings" allowed for a test run; entries for
+      manifest, template and project script). English and French together, `check-translations` stamps. Done (2026-12-13): "settings"/"réglage" replaced in the guide (38 pages, prose only); the owner asked for the decisions to follow the naming rules: glossary rule 4 (configuration, option, key; never "setting"; a product's own name is kept, `.vscode/settings.json`), entries for manifest, project template and project script (English and French), `hecate.test.settings` is `run_options` and `RunSettings`, `CoverageSettings`, `ErrorExpectation` are `RunOptions`, `CoverageOptions`, `ExpectedError`.
+- [x] `cli`, `test`, `doc`, `openapi`: API consistency of the Phase 3 commands (Phase 3 gate, API review, rows A4-A21): one meaning for `--output`
+      (file or directory), `reporter` against `reporters`, the default of `jobs` in `run_parallel` against `hecate test`, which of `parse_arguments`
+      and `settings.parse` scripts use, `--audience` validated in the CLI, `sites` in the `--json` result of `doc build`, error levels and
+      constructor shapes, `@async` on `fun` fields, the `SelectOptions` name, help placeholders and defaults, `--min-coverage` without
+      `--coverage`, `--workers` validated. Reproduce A20 and A21 first (suspected). The API is not frozen: a rename is allowed now.
+      Progress (2026-12-13): done: `--audience` validated, `sites` in the `doc build` JSON result, `SelectOptions` renamed `BuildReporterOptions`, `--help` names option values and aligns summaries, `--workers` was already validated in `serve` and `generate systemd`, `--min-coverage` without `--coverage` was reproduced and is not a defect (it records coverage in memory and enforces the minimum; exit 1 below it). Checked and kept, by the rule that a name follows its type: `reporters` (a list of names in the run options) against `reporter` (one `Reporter` object in `run_parallel`) and the singular repeatable flag `--reporter`; `run_parallel` defaults to 2 jobs because it is the parallel runner, `hecate test` runs in one process unless `--jobs` is given (both documented); `test.parse_arguments` is the selection subset that `run_options.parse` builds on (scripts call `main.run`). Decided: `--output` is a file for the commands that write one file and a directory for `doc build` (the help and the CLI reference say which, 2026-12-14). Error levels checked: of 443 `error(core.ArgumentError(...))` in `packages/*/src`, 355 give level 2 or 3 (the caller), 18 give 0, one internal call gives none (`schema/internal/emission.lua:105`); no change. Constructor shapes: `core.XError("message")` and `core.XError({ message =, context = })` are both accepted by `hecate.core` by design. **`@async` on `fun` fields (audit of 2026-12-14, report-only agent, spot-checked):** about 100 of about 243 annotations in `cli`, `doc`, `test`, `http` and `kernel` store a function that suspends and are not written `async fun` (none is `async` without suspending): the filesystem and process dependencies of the CLI commands (`fs.read/write/exists/list`, `run_process`, the `main` of `run`), `hecate.doc.FileSystem` (every method of `SystemFileSystem` suspends), `Site:emit`'s `write`, the `action` of `http.Server`, `serve_request` and `test.Client`, `ContentStream` `pull`, the kernel chain (`Filter.handle`, `next`, `Action`, `serve`, `compile`), the lifecycle methods of `test.Case`, and `ServeChild.wait`, `signals.wait`, `changes()` in `cli/serve.lua`; five could not be decided (`last_updated`, `examples`, `on_response`, `on_error`). **Applied (2026-12-14):** `async fun` is written on the function fields that the framework calls from a reactor coroutine and that may suspend, in `cli`, `test`, `http` and `kernel` (`doc` earlier). Decided: `on_response`, `on_error` and `on_accepted` are `async` (they run in a connection or reload coroutine); the step returned by `input.compile` is `async` (compile itself stays sync); `last_updated` and `examples` are not function fields of these packages; `fs.read` of the generate, `doc` and `test` commands stays `fun` (the real one runs its own reactor before the command's `run`); `start` and `kill` of the served child stay `fun` (they do not suspend); the shipped `Reporter.handle`, loggers, `saturated`, `serialisers` and the `services` binders stay `fun`. **`await-in-sync` is not enabled** in `.luarc.json`: with it, LuaLS reports about 90 call sites (closures passed to an `async fun` parameter are not inferred as async, and local functions need a `---@async` tag); enabling it is a separate item that tags those functions.
+- [x] `tools`, `ci`: supply chain of the release (Phase 3 gate, security review, rows S2, S3, S10, S11, S13, S16): `rustup-init` pinned and checked,
+      the binary rocks attested in `release.yml` and verified in `publish.yml` before `luarocks upload`, the API key out of the argument list,
+      the signing secrets in the step that needs them, the checksum of the release archive in the Docker build not read from the archive's own origin,
+      `curl --proto '=https'` in `bootstrap.sh`.
+- [x] `cli`: install and package hardening (Phase 3 gate, security review, rows S4, S5, S7, S8, S9, S12, S17): `rocks_servers` must be `https://`
+      (with an explicit exception for `file://` and localhost), `install --frozen` verifies the locked sources before it builds (or says that it
+      verifies afterwards), `..` and absolute paths refused in a `rock_manifest`, `hecate package` removes `RELEASE` when tar fails, does not write
+      through a symlink and applies the secret denylist to every packed directory, `%` refused in a project path on Windows; reproduce S8
+      (exponential `contract diff` on a chain of `$ref`) and memoise if it is real.
+- [x] `reactor`: safe file open (OQ-168, owner chose option 2, 2026-12-13): a primitive in `reactor.fs` that opens `relative` inside `root`; it refuses absolute names, `..`, NUL, `\`, `:` and Windows device names, resolves the real path and checks it against the root; the document states the check-then-open window honestly. The response helper (option 3) and the archive rule come after. Tests first; the router README points to it. Done: `fs.resolve_within`, `fs.read_file_within` (tests, README, changelog); the response helper and the archive rule are the Phase 4 item that follows.
+- [x] `router`: decisions of OQ-84 (2026-12-13): wider property oracle, generated tests of `path.decode` and `path.split`, generated colliding tables for `ambiguous_route`, an adversarial table for slow matching, a ratio check of cost against path length, the missing table of the French guide. No input caps (the route table is written by the developer). Done: the properties (path decode/encode/split, dot segments, NUL), colliding tables, the adversarial deep table, the cost ratio; the French guide already has every table of the English one (checked page by page), so nothing was missing; `allow_field` removed and `strict_trailing_slash` added at the owner's request.
+- [x] `doc`, `website`: the dependency page is public (user site, own section reachable from the download section, English and French, short thank-you) and lists ALL direct dependencies of every kind (Lua, rocks, C libraries, Rust crates, fonts, vendored browser libraries); a gate fails when one is missing (OQ-34). Done: the generated page moved to the user Reference (English and French) with the thank-you, linked from the download page; it lists the language, LuaRocks, luv, libuv, luafilesystem, lua-digest and each font family (`tools/lib/third_party_components.lua`); `gen-third-party-page` fails when a pin of `build_cli.lua` or a font family is missing.
+- [x] `test`, `cli`, `doc`, `openapi`, `unicode`: test gaps of the Phase 3 packages (Phase 3 gate, test review, rows Q2-Q17): the real
+      `project_environment` (absolute LuaRocks arguments, one real process), `doctor`, `completion`, `digest` backends, the `doc` and `contract`
+      commands, `html.escape` (property test, done 2026-12-13) and `safe_write` (refuses a symlinked directory and `..`, done), property tests for the `openapi` diff
+      laws (done) and for `unicode` normalisation (already in `robustness_test`) (`nfc(nfd(x)) == nfc(x)`, random code points), the drift guard of the compose example failing when the file is missing from the monorepo (done), `doctor` real probes and the `completion` commands (done 2026-12-13), at least one example in each `examples_test` (done 2026-12-14: `openapi`, `doc`, `cli`), the virtual clock in `serve_command_test` (already in place, 48d1910), the `digest` backend glue (a stand-in rock, 2026-12-14; the real-rock contract runs in CI). The `doc` command's real program is tested too (2026-12-14, stand-in `hecate.doc` in a child interpreter).
+- [x] `doc`, `tools`: the rock `hecate-doc` ships its theme assets (found by the Phase 3 gate while gathering the facts of OQ-34): the packed rock of
+      `0.1.0rc4` holds no file under `theme/assets`, so `theme.assets_directory()` points to a directory without `theme.css`, and
+      `hecate doc build` of a project that installed the rock writes a site without styles, fonts, search script or diagrams (the CLI no longer embeds
+      `hecate.doc`, and its bundle walks `.lua` files only). `gen-rockspecs` cannot express non-Lua files yet. Choose how the assets travel (installed
+      files that `assets_directory()` finds, or generated Lua modules that carry them), then test: pack the rock, install it in a scratch tree, build
+      a site, check that the CSS, the fonts and the scripts are in the output. Ships with the next release.
+- [x] `website`, `tools`, `doc`: the dependency page becomes public, and a thank-you (owner request of 2026-12-13, on the item "Third-party dependencies page"; the page is `website/maintainer/` only today and lists no font). It moves to the user site, in its own section reachable from the download section, with a short, warm text that thanks the maintainers of what Hecate stands on (Lua, LuaRocks, libuv and `luv`, rustls, comrak, syntect, llhttp, the fonts STIX Two Text, Fira Sans and Fira Code, Mermaid, the Rust crates...) and keeps the list generated from the same sources (`gen-third-party-page`: add the fonts and the vendored browser libraries, which it does not read today, with their licences). English and French together, `check-translations`; the licence texts stay one click away. Done with the item above.
+- [x] `release`: `0.1.0rc7` (owner action: the release is prepared and tagged by the owner): it carries the install fix (LuaRocks variables on the command line) and the development dependencies of a new project; then run the workflow `exit-criterion.yml` with its tag and `test` = true on Linux, macOS and Windows: all three green is the exit criterion of Phase 3 (the gate cannot be ticked before). Done: `0.1.0rc7-0` published (2026-12-14); the workflow `exit-criterion` found Linux and macOS green and Windows failing.
+- [x] `cli`, `release`: `hecate install` on a clean Windows (found by the exit-criterion run on `0.1.0rc7-0`): the archive ships `lua55.lib` beside `lua55.dll` and `hecate.exe`, `build-cli` copies it, `hecate install` gives LuaRocks `LUA_LIBDIR` and `LUALIB` (config and command line) when the library is beside the executable, the end-to-end test of the native rock runs with the executable, the DLL and the library alone in a directory on Windows too, the install guide names the prerequisite (Visual Studio Build Tools and CMake, since `luv` is a source rock); then a release candidate and the workflow `exit-criterion` green on Windows. Done: #316 merged, `0.1.0rc8-0` published (2026-12-14), `exit-criterion` with `test` = true green on Linux, macOS and Windows (run 49288636086).
+- [x] **Phase 3 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 4: OQ-18 and OQ-45.
 
 Exit: from a clean machine on each platform, `install → hecate new → hecate serve`
@@ -666,7 +722,9 @@ in under five minutes; tutorial reproducible verbatim.
 
 ## Phase 4 — Data access → `0.2.0`
 
-- [ ] Spike OQ-18 (Data Mapper versus Active Record prototypes), report submitted to the
+- [ ] `http`, `kernel`: a response helper that sends a file named by untrusted input from inside a root (OQ-168 option 3, on top of `reactor.fs.read_file_within`: content type, length, `Content-Disposition` with `filename*`), and the same rule for the names written into an archive. Owner, 2026-12-13: after the safe-open primitive; not blocking the Phase 3 gate.
+- [ ] `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74, resolved by the owner on 2026-12-10; wanted before `0.1.0` final, so do it first if that release comes before the rest of this phase). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address (an address it refuses is dropped; none left is a `TransportError` that names the refusal); `hecate.http.Client` takes the option and passes it on, so redirects are checked too; the pool reuses a checked connection without a new call. Tests first: a name resolving to a loopback address, a redirect to a private address, a literal IP host, a name resolving to a safe and an unsafe address; document it in the README and the client guide (SSRF, English and French).
+- [ ] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
       owner before any `orm` work.
 - [ ] `sql`: driver interfaces, connection pool, transactions and savepoints, type
       mapping, instrumentation. **Also (from the `test` item, owner decision of 2026-11-16):** the database fixtures of
@@ -674,10 +732,10 @@ in under five minutes; tutorial reproducible verbatim.
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
       share a database (one schema per worker process, see `test.run_parallel`).
 - [ ] `query`: relational-algebra query builder, dialects.
-- [ ] `postgresql`: protocol v3, SCRAM-SHA-256, TLS, prepared statements, COPY,
+- [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
-- [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS.
+- [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [ ] `redis`: RESP3, pipelining, publish/subscribe, transactions.
 - [ ] `migration`: versioned, reversible migrations, CLI integration.
 - [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
@@ -726,6 +784,14 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 
 - [ ] `schema`: a lazy form of `named` for a recursive schema without a class, only if someone needs it (OQ-89: `schema.of(Class)` already closes cycles).
 
+- [ ] `cli`: the commands of `cli-and-packaging.md` that `hecate --help` does not list yet (Phase 3 gate, coherence row C12; no
+      earlier item schedules them): `check` (format check, lint, LuaLS, configuration and route-table validation), `format`
+      (waits for a formatter on Lua 5.5, OQ-3), `routes`, `repl`, `audit` (needs an advisory database), `publish`,
+      `generate <kind> <name>` (scaffolds), `self update`; `migrate` belongs to the `migration` package (Phase 4) and
+      `toolchain` stays later (owner direction of 2026-11-24, OQ-7). Each command follows the rules of the Phase 3 commands
+      (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
+
+- [ ] `doc`: Pagefind search and the Lua 5.5 wasm component for runnable examples (ADR 0022, OQ-39; owner decision C of OQ-36: the in-house search index is what ships until then).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

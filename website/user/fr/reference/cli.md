@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 98d749123bbea9ff
+source_hash: 100f78fae58a2687
 ---
 
 # La commande `hecate`
@@ -61,6 +61,9 @@ luarocks.org.
 - **`hecate install [--frozen]`** installe les dépendances dans `lua_modules` et écrit `hecate.lock`.
   - Avec `--frozen`, elle installe exactement ce que dit le verrou. Elle échoue lorsque le manifeste et le verrou
     diffèrent, ou lorsqu’un fichier installé diffère de sa somme de contrôle enregistrée.
+    La vérification a lieu après que LuaRocks a compilé les rocks (il compile en téléchargeant) : un rock qui ne
+    correspond pas au verrou a déjà été compilé, et une compilation peut exécuter du code : supprimez `lua_modules` et
+    examinez le serveur.
   - Les rocks avec du code C se compilent avec les en-têtes du Lua embarqué : aucun Lua du système n’est nécessaire.
 - **`hecate add <rock>[@constraint] [--dev]`** ajoute une dépendance au manifeste, l’installe et met à jour le verrou.
   La contrainte vaut par défaut `~> major.minor` de la version installée. `--dev` ajoute le rock à
@@ -101,6 +104,10 @@ luarocks.org.
 
 ## Contrat et documentation
 
+`--output` désigne toujours l’endroit où la commande écrit : un **fichier** pour toute commande qui écrit un seul fichier
+(`contract export`, `generate`, `package`) et un **répertoire** pour `doc build`, qui écrit un site entier. `--help` le montre
+(`--output=<file>` ou `--output=<dir>`).
+
 - **`hecate contract export [--output <file>] [--pretty]`** écrit le document OpenAPI 3.1 de l’application. Le module
   nommé comme le projet doit avoir `application(options)` ; la section `contract` du manifeste donne le titre et la
   version.
@@ -110,7 +117,9 @@ luarocks.org.
   `git show` ; `--file` nomme un autre fichier. Elle sort avec `1` sur une rupture de compatibilité.
 - **`hecate doc build [--audience <name>] [--output <dir>] [--yes]`** construit le site de documentation du projet dans
   `docs/dist`. Quand le projet demande une référence de code, LuaLS exécute les greffons que sa configuration déclare ;
-  la commande demande donc d’abord confirmation (`--yes` répond pour la CI).
+  la commande demande donc d’abord confirmation (`--yes` répond pour la CI). `--audience` est répétable et prend `user` ou
+  `maintainer` ; toute autre valeur termine avec le code 2 avant le début de la construction. Avec `--json`, le résultat
+  liste les `sites` construits.
 - **`hecate generate meta [--namespace <name>] [--output <file>] [--force]`** écrit le fichier de déclarations LuaLS des
   schémas du contrat, `meta/<module>.schemas.lua` par défaut. Listez `meta` dans `workspace.library` de `.luarc.json`.
   `--force` écrase un fichier de sortie existant après avoir affiché le diff unifié du contenu existant et du nouveau
@@ -120,7 +129,9 @@ luarocks.org.
 
 - **`hecate package [--output <file>]`** écrit l’archive de livraison du projet et son `.sha256` : le manifeste, le
   verrou, `main.lua`, `src`, `config`, `lua_modules` et un fichier `RELEASE`. Exécutez d’abord `hecate install --frozen`,
-  sur la plateforme du serveur. Voir [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
+  sur la plateforme du serveur. Les fichiers de `config` et de `src` dont le nom ressemble à un secret (`.env`, `*.pem`,
+  `*.key`, `credentials*`...) et les liens symboliques restent hors de l’archive ; `lua_modules` part en entier, comme le
+  verrou l’a vérifié. Voir [Livrer sur un serveur](../guide/ship-it/deliver-to-a-server.md).
 - **`hecate generate systemd [--user <name>] [--workers <n>] [--working-directory <dir>] [--environment-file <file>] [--executable <path>] [--output <file>] [--force]`**
   affiche, ou écrit, l’unité systemd qui exécute `hecate serve` : elle s’arrête sur `SIGTERM` et recharge sur `SIGHUP`.
   - `--working-directory` et `--environment-file` sont des chemins sur le serveur (absolus) ; une valeur contenant un

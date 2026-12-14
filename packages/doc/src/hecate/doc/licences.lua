@@ -9,6 +9,7 @@
 global <const> require, type, ipairs, pairs, table, string, tostring, load, utf8, math, io, error
 
 local options_module = require("hecate.doc.internal.options")
+local core = require("hecate.core")
 local sandbox = require("hecate.core.sandbox")
 local text_helpers = require("hecate.doc.internal.text")
 
@@ -139,7 +140,7 @@ end
 ---@param text string
 ---@return hecate.doc.Rock? rock  `required_by` is empty and `text` absent
 ---@return string? problem
-function M.parse_rockspec(text)
+function M._parse_rockspec(text)
   if type(text) ~= "string" then return nil, "the rockspec is not text" end
   if #text > MAX_ROCKSPEC_BYTES then return nil, ("the rockspec is larger than %d bytes"):format(MAX_ROCKSPEC_BYTES) end
   local code_only = code_of(text)
@@ -176,6 +177,25 @@ function M.parse_rockspec(text)
     name = name, version = version, licence = licence, homepage = homepage,
     dependencies = names_of(environment.dependencies), required_by = {},
   }
+end
+
+--- Reads the data of a rockspec (see `_parse_rockspec` for what is read and refused). Raises `hecate.core.ArgumentError`
+--- (`context.reason` says why) for a rockspec that is not data of that shape.
+---@param text string
+---@return hecate.doc.Rock rock  `required_by` is empty and `text` absent
+function M.parse_rockspec(text)
+  local rock, problem = M._parse_rockspec(text)
+  if not rock then
+    error(core.ArgumentError({ message = "licences.parse_rockspec: " .. problem, context = { reason = problem } }), 2)
+  end
+  return rock
+end
+
+--- `parse_rockspec` for a text that may not be a rockspec: the rock, or `nil` (never raises).
+---@param text any
+---@return hecate.doc.Rock? rock
+function M.try_parse_rockspec(text)
+  return (M._parse_rockspec(text))
 end
 
 -- A licence text that can be written into a page, or nil and the reason.
@@ -265,7 +285,7 @@ function M.read(file_system, options)
               if source == nil then
                 problems[#problems + 1] = ("licences: rock %s has no readable rockspec at %s"):format(label, path)
               else
-                local rock, problem = M.parse_rockspec(source)
+                local rock, problem = M._parse_rockspec(source)
                 if not rock then
                   problems[#problems + 1] = ("licences: rock %s: %s (%s)"):format(label, problem, path)
                 elseif rock.name ~= rock_entry.name or rock.version ~= version_entry.name then

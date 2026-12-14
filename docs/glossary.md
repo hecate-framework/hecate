@@ -14,7 +14,12 @@ for public APIs, documentation and internal code.
 3. When a theoretical term collides with a widely known practical meaning (relational
    algebra *selection* versus SQL `SELECT`), use the theoretical term and document the
    correspondence prominently (see "Relational algebra and SQL" below).
-4. Identifiers are English, `snake_case` for functions, methods, fields and modules,
+4. **Configuration, option, key; never "setting".** The configuration is the validated tree a process boots with, a key is
+   one entry of it, an option is an argument of a function or a command (`RunOptions`, `--jobs`). "Setting" is not used for
+   any of them (decision of 2026-12-13, Phase 3 gate). A name that a product or a standard gives its own thing keeps it
+   (rule 2): `.vscode/settings.json`, the LuaLS `Lua.runtime.plugin` setting. "Expectation" and "hook" are not used either
+   (an assertion, a lifecycle method; the class of what `assert_error` expects is `ExpectedError`).
+5. Identifiers are English, `snake_case` for functions, methods, fields and modules,
    `PascalCase` for classes, interfaces and traits.
 
 ## Concurrency
@@ -169,6 +174,10 @@ Errors are *problem details* (RFC 9457; `hecate.problem.*` is the namespace). Pa
 | `Section`, `List` | The frozen values of a configuration: a `Section` holds an object or a map, a `List` an array (also when empty); a write raises `ConformanceError` | `configuration.md` | table, dict, map (for the frozen object) |
 | secret object | The wrapper of the value of a secret key (`hecate.log.Secret`, else `hecate.config.Secret`): `tostring` gives `[redacted]` and `reveal()` gives the value | `configuration.md` | masked value, sensitive string |
 | framework keys | The keys that every configuration declares, `logging.*`, `limits.max_depth`, `errors.expose_details`, `requests.inputs`, `server.*` and `cors.*`, which an application cannot redeclare | `configuration.md` | built-in settings, core options |
+| manifest | The file `hecate.project.lua` of a project: its name, version, Lua line, dependencies, development dependencies and the `doc`, `contract`, `test` and `scripts` sections | `cli-and-packaging.md` | project file, config file |
+| project template | The set of files `hecate new` writes for a kind of project (`minimal`, `api`) | `cli-and-packaging.md` | skeleton, scaffold, boilerplate |
+| project script | A command declared in the `scripts` of the manifest, or a Lua file inside the project, that `hecate run` runs in the project environment | `cli-and-packaging.md` | task |
+| setting | Not used: say configuration (the whole tree), key (one entry) or option (an argument of a function or a command); a name that a product gives its own thing keeps it (`.vscode/settings.json`) | rule 4 | setting(s) |
 
 ## Documentation
 

@@ -9,9 +9,9 @@ local project_environment = require("hecate.cli.internal.project_environment")
 
 --- What `new` needs: writing a file (creating the directories) and asking whether a path exists.
 ---@class hecate.cli.NewDependencies
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- Names that Windows reserves for devices, with or without an extension: a directory so named cannot be created there,
 --- so they are refused on every platform (a project is meant to move between them).
@@ -33,8 +33,8 @@ local command = {
   summary = "Create a project from a template",
   usage = "<name> [--template api|minimal] [--ci github]",
   options = {
-    { name = "template", takes_value = true, summary = "The template: api (default) or minimal" },
-    { name = "ci", takes_value = true, summary = "Also write the CI workflow of this provider: github" },
+    { name = "template", takes_value = true, value = "name", summary = "The template: api (default) or minimal" },
+    { name = "ci", takes_value = true, value = "provider", summary = "Also write the CI workflow of this provider: github" },
   },
 }
 

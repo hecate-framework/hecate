@@ -1,7 +1,7 @@
 ---
 description: Comment un nom devient une adresse (DNS), quand préférer des datagrammes UDP à un flux TCP, et comment servir un socket Unix local ou un tube nommé Windows - avec un notificateur de l’étagère et le même worker sur un socket local.
 order: 4
-source_hash: fe71f1f2a934677b
+source_hash: 3c9b34432ee4f670
 ---
 
 # UDP, sockets Unix, tubes nommés et DNS
@@ -144,9 +144,13 @@ annulé ne perd aucun datagramme ; un `send_to` annulé ferme le socket (les m�
 modèle de transport](transport-model.md)).
 
 > [!WARNING] Ne supposez pas la livraison
-> La troncature et la perte de datagrammes ne sont pour l’instant ni spécifiées ni testées dans `hecate.net`.
-> Dimensionnez vos datagrammes en dessous de la MTU du chemin (environ 1200 octets sont sûrs sur internet), et ne
-> supposez pas la livraison. `::` est à double pile sur Linux et macOS, et IPv6 seulement sous Windows par défaut, sans
+> UDP ne signale rien : un datagramme peut être perdu, dupliqué ou réordonné, et `send_to` qui rend la main signifie
+> seulement que le système l’a accepté. Un récepteur qui ne lit pas assez vite voit l’excédent jeté par le noyau, sans
+> que l’émetteur en soit informé. `hecate.net` n’ajoute ni retransmission, ni acquittement, ni ordre : construisez-les
+> au-dessus d’UDP, ou utilisez TCP. Un datagramme n’est jamais livré en partie : celui qui dépasse le tampon de
+> réception (65536 octets, plus que toute charge UDP) est écarté et `receive_from` lève `TransportError` avec `errno`
+> `EMSGSIZE` ; le socket reste ouvert. Dimensionnez vos datagrammes en dessous de la MTU du chemin (environ 1200 octets
+> sont sûrs sur internet). `::` est à double pile sur Linux et macOS, et IPv6 seulement sous Windows par défaut, sans
 > option pour le changer.
 
 ## 3. Sockets locaux : un flux qui ne quitte jamais la machine

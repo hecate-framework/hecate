@@ -12,10 +12,10 @@ local line_diff = require("hecate.cli.internal.line_diff")
 local DEFAULT_OUTPUT = "docker-compose.yml"
 
 ---@class hecate.cli.GenerateComposeDependencies
----@field fs { read: fun(path: string): string? }
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field fs { read: fun(path: string): string? }  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- The `generate compose` command.
 ---@class hecate.cli.commands.generate_compose: hecate.cli.Command
@@ -25,7 +25,7 @@ local command = {
   summary = "Generate the Docker Compose example of the documentation (dev, prod)",
   usage = "[dev|prod] [--output <file>] [--force]",
   options = {
-    { name = "output", takes_value = true, summary = "Write the file here (default: docker-compose.yml)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the file here (default: docker-compose.yml)" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
 }

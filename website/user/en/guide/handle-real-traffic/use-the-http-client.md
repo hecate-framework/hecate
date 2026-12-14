@@ -315,15 +315,15 @@ local response = client:put(base .. "/items/7", { name = "pencil" }, {
 The options of one request are `fields` (a table or a `Fields` object), `content`, `form` and `multipart` (which exclude
 each other), `redirects`, `cross_origin_redirects` and `expect_continue`, `request_timeout`, `head_timeout` and
 `content_timeout`, and `max_content` and `max_redirects`. Any other key raises an `ArgumentError`, which suggests the
-nearest valid name when one is close. `strip_on_redirect` and the other settings belong to the client (see
+nearest valid name when one is close. `strip_on_redirect` and the other options belong to the client (see
 [`ClientOptions`](../../reference/http/ClientOptions.md)). Forms are in
 [Handle forms and multipart](handle-forms-and-multipart.md).
 
 ## Read the response, and give the connection back
 
 A call returns when the [head](../../reference/glossary.md#http) of the response has arrived: its status line and its
-fields. The content is read lazily. `response:read_content(limit?)` returns the whole content (the default bound is
-10 MiB, `max_content`; over it, `http.ContentError` with `context.reason = "too_large"`).
+fields. The content is read lazily. `response:read_content(limit?)` returns the whole content (there is no default bound, and the whole content is held in memory: set `max_content` on the client or on a request to bound it;
+over it, `http.ContentError` with `context.reason = "too_large"`).
 `response:stream_content()` returns a `ContentStream` and nothing is buffered beyond one read: use it for a big answer, as
 [Stream HTTP content](stream-http-content.md) shows.
 
@@ -368,7 +368,7 @@ A redirect that fails raises a `ProtocolError`, and its `context.reason` says wh
 
 A [timeout](../../reference/glossary.md#concurrency), a relative duration in seconds, bounds one part of the exchange.
 
-- `connect_timeout`, 10 s: the connect and the TLS handshake.
+- `connect_timeout`, 30 s: the connect and the TLS handshake.
 - `head_timeout`, 30 s: from the end of the request to the end of the response head.
 - `content_timeout`, 60 s: the wait between two reads of content.
 - `write_timeout`, 60 s: one write to the server.

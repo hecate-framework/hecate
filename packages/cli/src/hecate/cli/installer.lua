@@ -10,8 +10,8 @@ local luarocks = require("hecate.cli.luarocks")
 local resolution = require("hecate.cli.resolution")
 
 ---@class hecate.cli.InstallFileSystem
----@field read fun(path: string): string?  the text of a file, nil when it does not exist
----@field write fun(path: string, text: string)  writes a file, creating its directories
+---@field read async fun(path: string): string?  the text of a file, nil when it does not exist
+---@field write async fun(path: string, text: string)  writes a file, creating its directories
 
 ---@class hecate.cli.InstallOptions
 ---@field manifest_text string  the text of `hecate.project.lua`
@@ -58,6 +58,7 @@ local function names_of(manifest)
 end
 
 --- What each pinned rock installed: its rockspec text, and for a pure-Lua rock the digest of its files.
+---@async
 local function read_installed(options, pins)
   local line = options.lua:match("^%d+%.%d+") or options.lua
   local rock_directory = options.rock_directory or function(name, version)
@@ -156,7 +157,7 @@ function M.install(options)
     local current = {}
     for name in pairs(pins) do current[name] = { rockspec = rockspecs[name], files_digest = digests[name], portable_digest = portable[name] } end
     local problems = resolution.verify(existing, current, options.sha256)
-    if #problems > 0 then fail("the installed rocks do not match hecate.lock:\n  " .. table.concat(problems, "\n  "), { problems = problems }) end
+    if #problems > 0 then fail("the installed rocks do not match hecate.lock (they were built before this check; remove lua_modules and investigate the server before running anything from it):\n  " .. table.concat(problems, "\n  "), { problems = problems }) end
     return { lock = existing, lock_text = options.lock_text --[[@as string]], installed = #installed }
   end
 

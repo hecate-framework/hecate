@@ -69,10 +69,15 @@ function T:test_an_existing_file_is_kept_unless_force()
 end
 
 --- The files of `docker/compose/` are the documentation's examples: the templates must not drift from them. Only
---- checked from a checkout of the monorepo (the mirror of the package does not have the directory).
+--- checked from a checkout of the monorepo (the mirror of the package does not have the directory). In a checkout of
+--- the monorepo (`docker/README.md` is there) a missing file is a failure, not a skipped check: a guard that passes when
+--- the file is gone guards nothing.
 function T:test_the_templates_equal_the_examples_of_the_documentation()
+  local monorepo = io.open(here .. "/../../../../docker/README.md", "rb")
+  if monorepo then monorepo:close() end
   for kind, name in pairs({ dev = "compose.dev.yaml", prod = "compose.prod.yaml" }) do
     local handle = io.open(here .. "/../../../../docker/compose/" .. name, "rb")
+    if monorepo and not handle then self:fail("docker/compose/" .. name .. " is missing from the monorepo: the drift guard has nothing to compare") end
     if handle then
       local text = handle:read("a")
       handle:close()

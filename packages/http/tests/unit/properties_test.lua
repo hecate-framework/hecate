@@ -240,7 +240,7 @@ function T:test_every_example_of_rfc_3986_section_5_4_resolves()
   for _, example in ipairs(EXAMPLES) do
     self:assert_equal(example[2], (url.resolve(base, example[1])), "reference " .. example[1])
   end
-  self:assert_nil((url.resolve(base, "")))
+  self:assert_nil((url._resolve(base, "")))
 end
 
 function T:test_parsed_urls_round_trip_and_resolving_an_absolute_url_is_the_identity()

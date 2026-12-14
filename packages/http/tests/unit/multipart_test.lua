@@ -256,7 +256,7 @@ function T:test_boundaries_follow_rfc_2046()
 end
 
 function T:test_the_boundary_comes_from_the_media_type_and_other_types_are_415()
-  local function media(text) return http.MediaType.parse(text) end
+  local function media(text) return http.MediaType.try_parse(text) end
   self:assert_equal("abc", multipart.boundary_of(media("multipart/form-data; boundary=abc")))
   self:assert_error(function() multipart.boundary_of(media('multipart/form-data; boundary="a b"')) end)
   local function kind(text)

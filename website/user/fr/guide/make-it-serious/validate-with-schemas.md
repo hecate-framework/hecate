@@ -1,7 +1,7 @@
 ---
 description: Ajoutez de vraies règles à l’API de l’étagère avec hecate.schema - longueurs, motif, intervalle, valeurs facultatives et par défaut, filtre lu dans la chaîne de requête - voyez exactement ce que reçoit un client qui les enfreint, et découvrez le reste du vocabulaire des schémas.
 order: 2
-source_hash: c438ff5bb053c64f
+source_hash: fee7487ac7887450
 ---
 
 # Valider les entrées avec des schémas
@@ -455,7 +455,7 @@ connaîtra les mêmes règles que le serveur, parce que les deux viennent de `sc
 - [Répondre aux erreurs avec des détails de problème](map-domain-errors-to-problem-details.md) : la question suivante.
   L’ISBN est valide mais déjà sur l’étagère : comment y répondre ?
 - [Configurer une application](configure-an-application.md) : `errors.expose_details`, `requests.inputs` et les autres
-  réglages qui changent ce que voit le client, selon l’environnement.
+  clés qui changent ce que voit le client, selon l’environnement.
 - [Tester une application](../start/test-an-application.md) : testez les refus ci-dessus avec `test.boot`, et générez
   des valeurs valides et invalides à partir des mêmes schémas.
 - [Schémas et contrats](../discover/schemas-and-contracts.md) : pourquoi un schéma est une valeur, et quelles sont ses

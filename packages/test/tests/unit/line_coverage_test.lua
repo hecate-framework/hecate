@@ -286,8 +286,19 @@ function T:test_a_threshold_on_a_pattern_that_matches_no_source_is_a_problem()
   self:assert_match("no recorded source matches 'nothing/like/this'", problems[1])
 end
 
+function T:test_a_bad_threshold_raises_and_the_try_form_returns_nil()
+  local LineCoverage = hecate_test.LineCoverage
+  local err = self:assert_error(function() LineCoverage.parse_threshold("abc") end)
+  self:assert_true(require("hecate.core").is_instance_of(err, require("hecate.core").ArgumentError))
+  self:assert_true(err.context.reason:find("'abc' is not a threshold", 1, true) ~= nil, err.context.reason)
+  self:assert_equal({ percent = 90 }, LineCoverage.parse_threshold("90"))
+  self:assert_equal({ percent = 90 }, LineCoverage.try_parse_threshold("90"))
+  self:assert_nil(LineCoverage.try_parse_threshold("abc"))
+  self:assert_nil(LineCoverage.try_parse_threshold(12), "not a string: nil, not an error")
+end
+
 function T:test_thresholds_are_read_from_text()
-  local parse = hecate_test.LineCoverage.parse_threshold
+  local parse = hecate_test.LineCoverage._parse_threshold
   self:assert_equal({ percent = 90 }, parse("90"))
   self:assert_equal({ percent = 92.5 }, parse("92.5"))
   self:assert_equal({ pattern = "packages/core/src/", percent = 90 }, parse("packages/core/src/=90"))

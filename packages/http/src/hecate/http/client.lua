@@ -23,12 +23,12 @@ local redirect = require("hecate.http.internal.client_redirect")
 
 --- Settings of a client and their defaults. Every limit has one.
 ---@class hecate.http.ClientOptions
----@field connect_timeout? number  seconds to connect and, for https, to handshake (default 10)
+---@field connect_timeout? number  seconds to connect and, for https, to handshake (default 30)
 ---@field head_timeout? number  seconds from the end of the request to the end of the response head (default 30)
 ---@field content_timeout? number  seconds between two reads of response content (default 60)
 ---@field write_timeout? number  seconds a write to the server may take (default 60)
 ---@field request_timeout? number  seconds for the whole exchange, redirects and content included (default 300; overridden per request; a streaming download longer than that sets a larger value)
----@field max_content? integer  bytes `response:read_content()` accepts (default 10485760, 10 MiB)
+---@field max_content? integer  bytes `response:read_content()` accepts (default: no limit, as for `run_process`; the content is held in memory)
 ---@field max_redirects? integer  redirects followed per request (default 10)
 ---@field allow_downgrade? boolean  follow a redirect from https to http (default false)
 ---@field max_connections_per_origin? integer  connections to one origin, in use or idle (default 8)
@@ -50,7 +50,7 @@ local redirect = require("hecate.http.internal.client_redirect")
 ---@field content_timeout number
 ---@field write_timeout number
 ---@field request_timeout number
----@field max_content integer
+---@field max_content? integer
 ---@field max_redirects integer
 ---@field allow_downgrade boolean
 ---@field max_connections_per_origin integer
@@ -62,11 +62,11 @@ local redirect = require("hecate.http.internal.client_redirect")
 
 ---@type hecate.http.ClientDefaults
 local DEFAULTS <const> = {
-  connect_timeout = 10,
+  connect_timeout = 30,
   head_timeout = 30,
   content_timeout = 60,
   write_timeout = 60,
-  max_content = 10485760,
+  max_content = nil, -- no default limit (OQ-71)
   max_redirects = 10,
   allow_downgrade = false,
   max_connections_per_origin = 8,
@@ -235,7 +235,7 @@ function Client:request(method, target, options)
   for key in pairs(options) do
     if not REQUEST_OPTIONS[key] then error(core.ArgumentError(option_text.unknown("http.Client:request", key, REQUEST_OPTIONS)), 2) end
   end
-  local parts, reason = url.parse(target)
+  local parts, reason = url._parse(target)
   if parts == nil then error(core.ArgumentError("http.Client:request: invalid URL: " .. tostring(reason)), 2) end
   local fields
   if type(options.fields) == "table" and core.is_instance_of(options.fields, Fields) then

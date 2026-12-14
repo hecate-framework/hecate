@@ -7,10 +7,10 @@ local project_environment = require("hecate.cli.internal.project_environment")
 
 --- What `init` needs: writing and probing files (relative to the current directory), and the directory's name.
 ---@class hecate.cli.InitDependencies
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
 ---@field directory_name fun(): string
----@field run fun(task: fun(): any): any
+---@field run fun(main: async fun(): any): any
 
 --- The `init` command.
 ---@class hecate.cli.commands.init: hecate.cli.Command
@@ -19,7 +19,7 @@ local command = {
   name = "init",
   summary = "Add Hecate to the current directory",
   usage = "[--name <name>]",
-  options = { { name = "name", takes_value = true, summary = "The project name (default: the directory name)" } },
+  options = { { name = "name", takes_value = true, value = "name", summary = "The project name (default: the directory name)" } },
 }
 
 --- Runs the command with the given dependencies.

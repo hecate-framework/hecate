@@ -11,7 +11,7 @@ local HEAD = 'package = "a"\nversion = "1-1"\n'
 local MAX_BYTES = 256 * 1024
 
 local function refused(self, text, label)
-  local ok, rock, problem = pcall(licences.parse_rockspec, text)
+  local ok, rock, problem = pcall(licences._parse_rockspec, text)
   self:assert_true(ok, (label or "") .. ": raised " .. tostring(rock))
   self:assert_nil(rock, label)
   self:assert_equal("string", type(problem), label)
@@ -35,7 +35,7 @@ function T:test_concatenation_is_refused_outside_strings_only()
   refused(self, HEAD .. 'x = "a" .. "b"\n', "..")
   refused(self, HEAD .. "x = 1 ..2\n", "number")
   refused(self, HEAD .. "x = ...\n", "vararg")
-  local rock = licences.parse_rockspec(HEAD .. 'description = { license = "MIT..", homepage = [[a .. b]] } -- x .. y\n')
+  local rock = licences._parse_rockspec(HEAD .. 'description = { license = "MIT..", homepage = [[a .. b]] } -- x .. y\n')
   self:assert_equal("MIT..", rock.licence)
 end
 
@@ -45,7 +45,7 @@ function T:test_calls_without_parentheses_are_refused()
     refused(self, HEAD .. text .. "\n", text)
   end
   -- Names before a string or a table that are keywords of expressions are not calls.
-  local rock = licences.parse_rockspec(HEAD .. 'y = true and "x" or {}\nz = not nil and { "a" }\n')
+  local rock = licences._parse_rockspec(HEAD .. 'y = true and "x" or {}\nz = not nil and { "a" }\n')
   self:assert_equal("a", rock.name)
 end
 
@@ -53,7 +53,7 @@ function T:test_deep_nesting_is_a_problem_and_never_an_error()
   local deep = HEAD .. "x = " .. ("{"):rep(100000) .. ("}"):rep(100000) .. "\n"
   refused(self, deep, "100000 levels")
   refused(self, HEAD .. "x = " .. ("{"):rep(300) .. ("}"):rep(300) .. "\n", "300 levels")
-  local moderate = licences.parse_rockspec(HEAD .. "x = " .. ("{"):rep(50) .. ("}"):rep(50) .. "\n")
+  local moderate = licences._parse_rockspec(HEAD .. "x = " .. ("{"):rep(50) .. ("}"):rep(50) .. "\n")
   self:assert_equal("a", moderate.name)
   refused(self, HEAD .. "x = " .. ("{"):rep(1000), "unterminated")
   refused(self, HEAD .. "x = " .. ("-"):rep(100000) .. "1\n", "comment")
@@ -63,7 +63,7 @@ function T:test_the_size_cap_is_exact()
   local padding = MAX_BYTES - #HEAD
   local exact = HEAD .. (" "):rep(padding)
   self:assert_equal(MAX_BYTES, #exact)
-  self:assert_equal("a", licences.parse_rockspec(exact).name, "a text of exactly the cap is read")
+  self:assert_equal("a", licences._parse_rockspec(exact).name, "a text of exactly the cap is read")
   local problem = refused(self, exact .. " ", "one byte more")
   self:assert_not_nil(problem:find(tostring(MAX_BYTES), 1, true), problem)
   refused(self, 42, "not text")
@@ -98,7 +98,7 @@ function T:test_parse_rockspec_never_raises_and_returns_a_rock_or_a_problem()
   for case = 1, 3000 do
     local text = random_text(math.random)
     if case % 3 == 0 then text = HEAD .. text end
-    local ok, rock, problem = pcall(licences.parse_rockspec, text)
+    local ok, rock, problem = pcall(licences._parse_rockspec, text)
     self:assert_true(ok, ("case %d raised: %s\n%q"):format(case, tostring(rock), text))
     if rock ~= nil then
       valid = valid + 1

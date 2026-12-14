@@ -37,9 +37,10 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name }}
       GH_TOKEN: ${{ github.token }}
-      LUAROCKS_API_KEY: ${{ secrets.RELEASE_LUAROCKS_API_KEY }}
     steps:
       - name: Check the secret
+        env:
+          LUAROCKS_API_KEY: ${{ secrets.RELEASE_LUAROCKS_API_KEY }}
         run: |
           if [ -z "$LUAROCKS_API_KEY" ]; then echo "::error::RELEASE_LUAROCKS_API_KEY is not set in the environment release" >&2; exit 1; fi
 
@@ -68,6 +69,8 @@ jobs:
         run: lua tools/run.lua release publish-rocks "--tag=$TAG" --dry-run
 
       - name: Publish the rocks
+        env:
+          LUAROCKS_API_KEY: ${{ secrets.RELEASE_LUAROCKS_API_KEY }}
         run: lua tools/run.lua release publish-rocks "--tag=$TAG"
 
       # The binary rocks are the workflow artifacts of the run of `release.yml` that built this release (30 days).
@@ -75,6 +78,8 @@ jobs:
       # The step fails the job when it fails (it did not for 0.1.0rc5: `continue-on-error` hid a `mv` that stopped the step, and
       # no binary rock was published). Re-run the failed jobs of this run to try again, once the cause is fixed.
       - name: Publish the binary rocks
+        env:
+          LUAROCKS_API_KEY: ${{ secrets.RELEASE_LUAROCKS_API_KEY }}
         run: |
           set -eo pipefail
           run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$TAG" --event push --status success --json databaseId --jq '.[0].databaseId')
@@ -91,6 +96,12 @@ jobs:
           if [ -n "$duplicates" ]; then echo "::error::two artifacts hold a binary rock of the same name: $duplicates"; exit 1; fi
           mkdir -p rocks
           find rocks-download -name '*.rock' -exec mv -t rocks {} +
+          # Only a rock built by release.yml of this repository is uploaded (S3): the attestation of each is verified first, and
+          # `--signer-workflow` refuses one attested by another workflow. An unattested rock stops the job.
+          for rock in rocks/*.rock; do
+            gh attestation verify "$rock" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              || { echo "::error::the attestation of $rock cannot be verified: it is not uploaded"; exit 1; }
+          done
           echo "binary rocks to publish:"
           ls -l rocks
           lua tools/run.lua release publish-rocks "--tag=$TAG" --binary-rocks=rocks --binary-only

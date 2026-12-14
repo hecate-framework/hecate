@@ -123,3 +123,10 @@ through it; `cargo-deny` and `check-licenses` cover the crates and the syntaxes;
 workflow builds the wasm files and checks their size against the budget; a golden-file test per
 highlighted language; a browser test (headless Chromium) of the search dialog and of one
 runnable example, including the timeout.
+
+## Note (2026-12-13, wording, owner)
+
+The decision is unchanged. Search is the in-house index and the runnable examples are not built yet: the integration of
+Pagefind and of the Lua 5.5 WebAssembly component that the Consequences section says follow the first slice are a
+roadmap item of Phase 5 ("Pagefind search and the Lua 5.5 wasm component"), and the in-house index is what ships until
+then.

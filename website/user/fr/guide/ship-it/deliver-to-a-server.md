@@ -1,7 +1,7 @@
 ---
 description: Mettre l’étagère à livres sur un serveur Linux sans conteneur - construire une archive de livraison en CI, l’exécuter comme service systemd, changer de version avec un lien symbolique, revenir en arrière, et placer un proxy inverse devant pour TLS.
 order: 2
-source_hash: 6daf4a9aad84352d
+source_hash: 9071e3eb75596e4f
 ---
 
 # Livrer sur un serveur
@@ -90,7 +90,7 @@ sudo useradd --system --home-dir /srv/bookshelf --shell /usr/sbin/nologin booksh
 sudo mkdir -p /srv/bookshelf/releases /etc/bookshelf
 ```
 
-**Les réglages de ce serveur.** Mettez-les dans un fichier que seuls root et le service peuvent lire,
+**La configuration de ce serveur.** Mettez-les dans un fichier que seuls root et le service peuvent lire,
 `/etc/bookshelf/env`, un `NAME=value` par ligne :
 
 ```text

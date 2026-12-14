@@ -75,10 +75,10 @@ local function unit_text(options)
 end
 
 ---@class hecate.cli.SystemdDependencies
----@field fs { read: fun(path: string): string? }
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field fs { read: fun(path: string): string? }  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- The `generate systemd` command.
 ---@class hecate.cli.commands.generate_systemd: hecate.cli.Command
@@ -88,12 +88,12 @@ local command = {
   name = "generate systemd",
   summary = "Generate the systemd unit that runs the application",
   options = {
-    { name = "user", takes_value = true, summary = "Run the service as this user (User=)" },
-    { name = "workers", takes_value = true, summary = "Number of worker processes (a number, or auto)" },
-    { name = "working-directory", takes_value = true, summary = "Absolute directory the service runs in (default: the project directory; use the path on the server)" },
-    { name = "environment-file", takes_value = true, summary = "Absolute path of a file of NAME=value lines read by the service (EnvironmentFile=)" },
-    { name = "executable", takes_value = true, summary = "Absolute path of the hecate executable (default: the running one)" },
-    { name = "output", takes_value = true, summary = "Write the unit to this file instead of the standard output" },
+    { name = "user", takes_value = true, value = "name", summary = "Run the service as this user (User=)" },
+    { name = "workers", takes_value = true, value = "n|auto", summary = "Number of worker processes (a number, or auto)" },
+    { name = "working-directory", takes_value = true, value = "dir", summary = "Absolute directory the service runs in (default: the project directory; use the path on the server)" },
+    { name = "environment-file", takes_value = true, value = "file", summary = "Absolute path of a file of NAME=value lines read by the service (EnvironmentFile=)" },
+    { name = "executable", takes_value = true, value = "path", summary = "Absolute path of the hecate executable (default: the running one)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the unit to this file instead of the standard output" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
   unit_text = unit_text,

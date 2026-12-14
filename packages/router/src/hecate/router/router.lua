@@ -19,7 +19,7 @@ local RouteTableError = errors.RouteTableError
 
 --- Options of a router.
 ---@class hecate.router.RouterOptions
----@field trailing_slash? "strict"|"ignore"  `ignore` (default): `/a` and `/a/` are the same path; `strict`: they are different paths
+---@field strict_trailing_slash? boolean  `false` (default): `/a` and `/a/` are the same path; `true`: they are different paths
 ---@field automatic_head? boolean  default `true`: `HEAD` is served by the `GET` route unless a `HEAD` route exists
 ---@field automatic_options? boolean  default `true`: `OPTIONS` answers 204 with `Allow` unless an `OPTIONS` route exists
 
@@ -30,7 +30,8 @@ local RouteTableError = errors.RouteTableError
 ---@field route? hecate.router.Route  the route as declared, the same table that was given at construction (status 200)
 ---@field parameters? table<string, string>  path parameter name to decoded value (status 200)
 ---@field allow? string[]  the methods the path serves, sorted (status 204 and 405)
----@field allow_field? string  `allow` as the value of the `Allow` field: `GET, HEAD, OPTIONS` (status 204 and 405)
+---@field segments? string[]  the segments the router matched, percent-decoded once, dot segments resolved, the trailing-slash
+---  policy applied (every status but 400): a filter that tests the path should test these, never the raw path, and never decode them again
 ---@field reason? string  `not_absolute`, `malformed_percent_encoding` or `encoded_nul` (status 400)
 
 --- A compiled route table. It is built once, at boot, and never changes; matching is a walk down a radix tree over the
@@ -41,7 +42,7 @@ local RouteTableError = errors.RouteTableError
 ---@overload fun(routes: hecate.router.Route[], options?: hecate.router.RouterOptions): hecate.router.Router
 local Router = core.class("Router")
 
-local OPTION_NAMES <const> = { "trailing_slash", "automatic_head", "automatic_options" }
+local OPTION_NAMES <const> = { "strict_trailing_slash", "automatic_head", "automatic_options" }
 local METHOD_TOKEN <const> = "^[%w!#$%%&'*+%-.^_`|~]+$"
 
 local function argument_error(message) error(core.ArgumentError("router.Router: " .. message), 3) end
@@ -60,20 +61,18 @@ local function describe(route)
 end
 
 local function check_options(options)
-  if options == nil then return { trailing_slash = "ignore", automatic_head = true, automatic_options = true } end
+  if options == nil then return { strict_trailing_slash = false, automatic_head = true, automatic_options = true } end
   if type(options) ~= "table" then argument_error("options must be a table") end
   for key in pairs(options) do
     local known = false
     for _, name in ipairs(OPTION_NAMES) do if name == key then known = true end end
     if not known then argument_error(("unknown option %s (known: %s)"):format(tostring(key), table.concat(OPTION_NAMES, ", "))) end
   end
-  local slash = options.trailing_slash or "ignore"
-  if slash ~= "strict" and slash ~= "ignore" then argument_error("option trailing_slash must be \"strict\" or \"ignore\"") end
-  for _, flag in ipairs({ "automatic_head", "automatic_options" }) do
+  for _, flag in ipairs({ "strict_trailing_slash", "automatic_head", "automatic_options" }) do
     if options[flag] ~= nil and type(options[flag]) ~= "boolean" then argument_error(("option %s must be a boolean"):format(flag)) end
   end
   return {
-    trailing_slash = slash,
+    strict_trailing_slash = options.strict_trailing_slash == true,
     automatic_head = options.automatic_head ~= false,
     automatic_options = options.automatic_options ~= false,
   }
@@ -114,7 +113,7 @@ function Router:init(routes, options)
     end
   end
   local settings = check_options(options)
-  self._trailing_slash = settings.trailing_slash
+  self._trailing_slash = settings.strict_trailing_slash and "strict" or "ignore"
   self._head = settings.automatic_head
   self._options = settings.automatic_options
   self._root = tree.new()
@@ -128,7 +127,7 @@ function Router:init(routes, options)
       route_error("invalid_route", index, "a route name is a non-empty string")
     end
     local methods = methods_of(route, index)
-    local parsed, reason, detail = template.parse(route.path, self._trailing_slash)
+    local parsed, reason, detail = template._parse(route.path, self._trailing_slash)
     if parsed == nil then
       route_error("invalid_template", index, ("invalid path template %s (%s): %s"):format(tostring(route.path), reason, detail),
         { template_reason = reason })
@@ -181,21 +180,20 @@ end
 function Router:match(method, raw_path)
   if type(method) ~= "string" or method == "" then error(core.ArgumentError("router.Router:match: method must be a non-empty string"), 2) end
   if type(raw_path) ~= "string" then error(core.ArgumentError("router.Router:match: path must be a string"), 2) end
-  local segments, reason = path.split(raw_path, self._trailing_slash)
+  local segments, reason = path._split(raw_path, self._trailing_slash)
   if segments == nil then return { status = 400, reason = reason } end
   local values = {}
   local entry = tree.find(self._root, segments, method, self._head, values)
   if entry then
     local parameters = {}
     for position, name in ipairs(entry.names) do parameters[name] = values[position] end
-    return { status = 200, route = entry.route, parameters = parameters }
+    return { status = 200, route = entry.route, parameters = parameters, segments = segments }
   end
   local set = tree.methods(self._root, segments)
-  if next(set) == nil then return { status = 404 } end
+  if next(set) == nil then return { status = 404, segments = segments } end
   local list = allowed(self, set)
-  local field = table.concat(list, ", ")
-  if method == "OPTIONS" and self._options then return { status = 204, allow = list, allow_field = field } end
-  return { status = 405, allow = list, allow_field = field }
+  if method == "OPTIONS" and self._options then return { status = 204, allow = list, segments = segments } end
+  return { status = 405, allow = list, segments = segments }
 end
 
 --- Reverse routing: the path of the route called `name`, with each value percent-encoded (RFC 3986 section 2.1).
@@ -221,7 +219,7 @@ end
 --- The routes in the order they were declared: a new list of the route tables as given, which are not to be modified
 --- (route table introspection, for OpenAPI generation, documentation and the CLI).
 ---@return hecate.router.Route[] routes
-function Router:routes()
+function Router:list_routes()
   local copy = {}
   for index, route in ipairs(self._routes) do copy[index] = route end
   return copy
@@ -230,8 +228,8 @@ end
 --- The route called `name`, or nil.
 ---@param name string
 ---@return hecate.router.Route?
-function Router:route(name)
-  if type(name) ~= "string" then error(core.ArgumentError("router.Router:route: the route name must be a string"), 2) end
+function Router:route_by_name(name)
+  if type(name) ~= "string" then error(core.ArgumentError("router.Router:route_by_name: the route name must be a string"), 2) end
   local named = self._by_name[name]
   return named and self._routes[named.index] or nil
 end

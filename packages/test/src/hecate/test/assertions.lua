@@ -114,8 +114,8 @@ function Assertions:assert_match(pattern, subject, message)
   end
 end
 
---- Expectation of `assert_error` beyond "something was raised".
----@class hecate.test.ErrorExpectation
+--- The error that `assert_error` expects beyond "something was raised".
+---@class hecate.test.ExpectedError
 ---@field class? table  the raised value must be an instance of this class
 ---@field code? string  the raised error must have this `code`
 ---@field pattern? string  Lua pattern the message must match (`message` of an error object, the string itself otherwise)
@@ -128,10 +128,10 @@ local function message_of(err)
 end
 
 --- Asserts that `fn` raises, and returns the raised value. `expectation` is a Lua pattern
---- matched against the message (as in the bootstrap harness) or an `ErrorExpectation`
+--- matched against the message (as in the bootstrap harness) or an `ExpectedError`
 --- (error class, stable code, pattern, exact message).
 ---@param fn function
----@param expectation? string|hecate.test.ErrorExpectation
+---@param expectation? string|hecate.test.ExpectedError
 ---@return any raised  the raised value
 function Assertions:assert_error(fn, expectation)
   local ok, err = pcall(fn)
