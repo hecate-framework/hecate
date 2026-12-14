@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
 - feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), by hand: the exit criterion of Phase 3, checkable by anyone.
 - feat(tools): ClusterFuzzLite also builds and runs the C fuzz targets of `json` (`decode`, `decode_limits`) and `http` (`parse`).
 - `doc`, `website`: the third-party dependencies page is public (user site, Reference, English and French), thanks the maintainers of what Hecate stands on, lists the language, LuaRocks, luv and libuv, luafilesystem, lua-digest and the font families next to the rocks, C libraries and Rust crates, and is linked from the download page; `gen-third-party-page` fails when a pin of the executable build or a font family is missing from `tools/lib/third_party_components.lua` (owner request, OQ-34).
