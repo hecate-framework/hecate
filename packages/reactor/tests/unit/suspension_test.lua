@@ -256,6 +256,18 @@ local CASES = {
   end,
   ["fs.stat"] = function() return function() reactor.fs.stat(uv.os_tmpdir()) end end,
   ["fs.realpath"] = function() return function() reactor.fs.realpath(uv.os_tmpdir()) end end,
+  ["fs.resolve_within"] = function(env)
+    local path = temporary_path()
+    env.defer(function() uv.fs_unlink(path) end)
+    reactor.fs.write_file(path, "x")
+    return function() reactor.fs.resolve_within(uv.os_tmpdir(), path:match("[^/\\]+$")) end
+  end,
+  ["fs.read_file_within"] = function(env)
+    local path = temporary_path()
+    env.defer(function() uv.fs_unlink(path) end)
+    reactor.fs.write_file(path, "x")
+    return function() reactor.fs.read_file_within(uv.os_tmpdir(), path:match("[^/\\]+$")) end
+  end,
   ["fs.remove"] = function(env)
     local path = temporary_path()
     env.defer(function() uv.fs_unlink(path) end)

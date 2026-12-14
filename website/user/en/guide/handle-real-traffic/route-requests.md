@@ -202,7 +202,7 @@ reactor.run(function()
     if match.status == 200 then
       return ("%s %s -> %s %s"):format(method, path, match.route.name, json.encode(match.parameters, { canonical = true }))
     end
-    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow_field or "-")
+    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-")
   end
   print(which("GET", "/books/export"))
   -- Prints: GET /books/export -> books.export {}
@@ -301,7 +301,7 @@ Here is the whole list of what the router can say.
 | 405 | the path exists, not for this method, with `Allow` |
 
 A trailing slash does not change the route: by default `/books` and `/books/` are the same path, and two routes that
-differ only by that slash are refused as ambiguous. The option `trailing_slash = "strict"` makes them two paths, as
+differ only by that slash are refused as ambiguous. The option `strict_trailing_slash = true` makes them two paths, as
 RFC 3986 has it. In both modes the router never redirects: one path, one answer.
 
 ## Build URLs from route names
@@ -314,7 +314,7 @@ cover of book 7.
 `url_for` raises an `ArgumentError` for an unknown name, a missing or an unknown parameter, and for a value that no
 request could carry: empty, a NUL byte, or a value that would make the segment `.` or `..`.
 
-For documentation and tools, `router:routes()` lists the declared routes in order and `router:route(name)` finds one by
+For documentation and tools, `router:list_routes()` lists the declared routes in order and `router:route_by_name(name)` finds one by
 name. In an application, the router is `application.router`, and `application.entries` holds the route entries the
 kernel built, which is what the script printed.
 
@@ -373,6 +373,7 @@ Notice what each line shows.
   decoded text holds a `/`, so `..%2F..%2Fsecret` never reaches an action as `../../secret`.
 - Dot segments are resolved, and never climb above the root: `/../../files/a` is `/files/a`. `%2E` is a dot too.
 - Empty segments are kept: `/a//b` does not match `/a/{x}/b`.
+- The segments the router used are on the match (`match.segments`), and the kernel gives them to the action as `request.segments`. Test those, never the raw `request.path`: `/%61dmin/x` and `/admin/x` are the same path to the router, and a check on the raw text would tell them apart. They are decoded once: do not decode them again, or `%2541` becomes `A`.
 - A path that cannot be read is a 400, not a 404: a malformed percent sequence, an encoded NUL byte, or a path that does
   not start with `/`.
 
@@ -401,7 +402,7 @@ local function show(method, path)
   if match.status == 200 then
     return method, path, match.route.name, match.parameters.id or match.parameters.path or "-"
   end
-  return method, path, match.status, match.allow_field or "-"
+  return method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-"
 end
 
 print(show("GET", "/users/42"))
@@ -435,7 +436,7 @@ is listed here with its reason. Only a reason of security or of major performanc
   `mixed_segment`). The split of `x-y-z` between `a` and `b` is ambiguous, and a matcher that tries every split costs
   more than a table access per segment.
 - **Wildcard.** `{path...}` is the router's own notation, in the last segment only, for one or more non-empty segments.
-  RFC 6570 has no notation for several segments. Under `trailing_slash = "strict"` it does not match a path that ends
+  RFC 6570 has no notation for several segments. Under `strict_trailing_slash = true` it does not match a path that ends
   with a slash, because that ends with an empty segment.
 - **Empty value.** `{id}` never matches an empty segment. RFC 6570 allows an empty expansion, but an empty identifier is
   not a value users expect a route to bind, and an empty segment is a classic way to confuse path checks (security).

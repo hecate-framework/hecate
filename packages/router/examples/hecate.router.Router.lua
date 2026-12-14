@@ -16,7 +16,7 @@ local function show(method, path)
   if match.status == 200 then
     return method, path, match.route.name, match.parameters.id or match.parameters.path or "-"
   end
-  return method, path, match.status, match.allow_field or "-"
+  return method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-"
 end
 
 print(show("GET", "/users/42"))

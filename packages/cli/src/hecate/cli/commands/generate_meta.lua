@@ -39,11 +39,11 @@ io.write(doc.project.meta((document.components or {}).schemas or {}, os.getenv("
 ]]
 
 ---@class hecate.cli.GenerateMetaDependencies
----@field fs { read: fun(path: string): string? }
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
----@field run_process fun(program: string, args: string[], options: table): { code: integer, stdout: string, stderr: string }
+---@field fs { read: fun(path: string): string? }  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
+---@field run_process async fun(program: string, args: string[], options: table): { code: integer, stdout: string, stderr: string }
 ---@field interpreter string
 ---@field interpreter_arguments? string[]
 
@@ -55,8 +55,8 @@ local command = {
   name = "generate meta",
   summary = "Generate the LuaLS declaration file of the schemas of the application",
   options = {
-    { name = "namespace", takes_value = true, summary = "The module name the types live in (default: <module>.schemas)" },
-    { name = "output", takes_value = true, summary = "Write the file here (default: meta/<namespace>.lua)" },
+    { name = "namespace", takes_value = true, value = "name", summary = "The module name the types live in (default: <module>.schemas)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the file here (default: meta/<namespace>.lua)" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
   PROGRAM = PROGRAM,

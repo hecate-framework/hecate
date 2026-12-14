@@ -204,7 +204,7 @@ luarocks install hecate-unicode-data
 The Unicode normalization stability policy guarantees that the form of a string made of already assigned characters never
 changes. Processes that run on different versions of the data agree on every such string; they differ only on a character
 that the newer version assigns, which the older version leaves unchanged. A rolling upgrade needs no coordination, and
-nothing you store depends on the version. There is no setting to replace the tables at run time. `hecate-unicode-data`
+nothing you store depends on the version. There is no option to replace the tables at run time. `hecate-unicode-data`
 is released under the Unicode License v3, `hecate-unicode` under the MIT licence.
 
 Not provided: the **compatibility** forms (NFKC and NFKD, which also merge look-alikes such as the ligature `ﬁ` and the

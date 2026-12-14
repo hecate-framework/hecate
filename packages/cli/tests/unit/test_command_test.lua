@@ -11,7 +11,7 @@ local function fake(seen, summary)
     LineCoverage = { parse_threshold = function(text)
       local pattern, number = text:match("^(.+)=([^=]*)$")
       local percent = tonumber(number or text)
-      if percent == nil then return nil, "'" .. text .. "' is not a threshold" end
+      if percent == nil then error(require("hecate.core").ArgumentError({ message = "not a threshold", context = { reason = "'" .. text .. "' is not a threshold" } }), 2) end
       return { pattern = pattern, percent = percent }
     end },
     main = { execute = function(settings, options)
@@ -114,6 +114,17 @@ function T:test_minimum_coverage_flags_are_parsed_and_a_bad_one_is_refused()
   local code, err = run({ "test", "--coverage=c.lcov", "--min-coverage=lots" })
   self:assert_equal(2, code)
   self:assert_true(err:find("--min-coverage", 1, true) ~= nil, err)
+end
+
+-- Phase 3 gate (API review): `--json` is `--reporter json`; combined with `--reporter` it used to replace the list
+-- silently, reporters that write to files included.
+function T:test_json_and_reporter_together_are_refused_instead_of_one_replacing_the_other()
+  local code, err = run({ "test", "--json", "--reporter=junit:out.xml" })
+  self:assert_equal(2, code)
+  self:assert_true(err:find("--json", 1, true) ~= nil and err:find("--reporter", 1, true) ~= nil, err)
+  local ok_code, _, seen = run({ "test", "--json" })
+  self:assert_equal(0, ok_code)
+  self:assert_equal("json", table.concat(seen.settings.reporters, ","))
 end
 
 function T:test_module_path_entries_with_a_star_stand_for_each_directory()

@@ -99,7 +99,7 @@ end
 
 ---@class hecate.doc.PreparedBuild
 ---@field site hecate.doc.Site  the loaded site
----@field write fun(): hecate.doc.BuildReport  empties the output directory when asked, writes the site and returns the report (problems are not raised)
+---@field write async fun(): hecate.doc.BuildReport  empties the output directory when asked, writes the site and returns the report (problems are not raised)
 
 -- The error of a wrong option points at the caller of the API function that called this one (`level` 4 of `error`).
 local function prepare(options)

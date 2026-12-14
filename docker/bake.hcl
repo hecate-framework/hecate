@@ -4,6 +4,8 @@
 # A published release, `X.Y.Z[pre]`: the images install its rocks and its executable, so the default does not build.
 variable "HECATE_VERSION" { default = "0.0.0-dev" }
 variable "HECATE_REVISION" { default = "1" }
+# The sha256 of the release asset of the image (`tools/ci/docker-asset-sha256.sh`): required, the build does not trust the release page.
+variable "HECATE_SHA256" { default = "" }
 variable "LUA_LINE" { default = "5.5" }
 variable "REGISTRY" { default = "hecateframework" }
 
@@ -17,6 +19,7 @@ target "image" {
   args = {
     HECATE_VERSION  = HECATE_VERSION
     HECATE_REVISION = HECATE_REVISION
+    HECATE_SHA256   = HECATE_SHA256
     LUA_VERSION    = LUA_LINE
   }
 }

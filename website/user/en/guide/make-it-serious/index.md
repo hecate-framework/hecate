@@ -9,7 +9,7 @@ order: 3
 
 Your first project works: it answers requests and it has tests. A real application needs more, and it needs it in a
 certain order. First, it must **refuse bad input** and say why. Then it must **answer its own errors** in a form that a
-client can use. Then it needs **settings** that change between your laptop and a server, and **logs** that tell you what
+client can use. Then it needs a **configuration** that changes between your laptop and a server, and **logs** that tell you what
 happened. As it grows it needs a **structure**, and clients need its **contract**. Last comes a **checklist** before you
 put it in front of real users.
 
@@ -24,7 +24,7 @@ flowchart TD
 ```
 
 The bookshelf of the previous part grows page by page, and each page ends with a project you can run: after the second
-page it refuses bad data and answers its own errors, after the fourth it has settings and a log, after the sixth it is
+page it refuses bad data and answers its own errors, after the fourth it has a configuration and a log, after the sixth it is
 organised in feature modules, and the last two pages give it a contract and a checklist. The pages are meant to be read
 in this order, and each one says which next question it opens. If you have a specific problem, jump to its page: each
 one starts from the problem and explains what it needs.
@@ -34,7 +34,7 @@ one starts from the problem and explains what it needs.
 - [Answer errors with problem details](map-domain-errors-to-problem-details.md): the ISBN is valid but already on the
   shelf. Answer every error in one standard form, and see what a bug looks like to a client.
 - [Configure an application](configure-an-application.md): the same code must run on your laptop, in the tests and on a
-  server, with a database password nobody may read. Declare settings, layer them, and see where each value comes from.
+  server, with a database password nobody may read. Declare keys, layer them, and see where each value comes from.
 - [Log structured records](log-structured-records.md): find out afterwards what happened. Write records with fields,
   tag every record of a request with its id, and keep passwords out of the log.
 - [Build an application with feature modules](build-an-application.md): books, authors, statistics. Put each feature in

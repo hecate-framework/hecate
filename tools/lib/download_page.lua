@@ -70,6 +70,9 @@ M.STRINGS = {
     lang = "en", title = "Download | hecate", description = "Download the hecate executable for your platform.",
     home = "../../en/", guide = "../../en/guide/", reference = "../../en/reference/",
     install_guide = "../../en/guide/start/install-hecate/",
+    third_party = "../../en/reference/third-party-dependencies/",
+    credits_heading = "What hecate stands on",
+    credits = 'hecate is built on the work of many people, and <a href="%s">the list of what it depends on, with the licence of each item</a>, is a way to say thank you to them.',
     nav_guide = "Guide", nav_reference = "Reference", nav_download = "Download", nav_label = "Main",
     preview = "Preview built from fake release data: nothing here was published.",
     heading = "Download hecate", intro = "The <code>hecate</code> executable is self-contained: nothing else has to be installed.",
@@ -95,6 +98,9 @@ M.STRINGS = {
     lang = "fr", title = "Téléchargement | hecate", description = "Téléchargez l'exécutable hecate pour votre plateforme.",
     home = "../../fr/", guide = "../../fr/guide/", reference = "../../fr/reference/",
     install_guide = "../../fr/guide/start/install-hecate/",
+    third_party = "../../fr/reference/third-party-dependencies/",
+    credits_heading = "Ce sur quoi hecate repose",
+    credits = 'hecate repose sur le travail de nombreuses personnes, et <a href="%s">la liste de ce dont il dépend, avec la licence de chaque élément</a>, est une façon de les remercier.',
     nav_guide = "Guide", nav_reference = "Référence", nav_download = "Téléchargement", nav_label = "Principale",
     preview = "Aperçu construit à partir de fausses données de version : rien de ceci n'a été publié.",
     heading = "Télécharger hecate", intro = "L'exécutable <code>hecate</code> est autonome : rien d'autre n'est à installer.",
@@ -254,6 +260,7 @@ function M.render(releases, preview, locale)
     end
   end
   out[#out + 1] = ("<h2>%s</h2><p>%s</p>"):format(esc(t.after_heading), t.after:format(esc(t.install_guide)))
+  out[#out + 1] = ("<h2>%s</h2><p>%s</p>"):format(esc(t.credits_heading), t.credits:format(esc(t.third_party)))
   out[#out + 1] = '</article></div></div></main></div><footer class="site-footer"><p>hecate</p></footer>'
   out[#out + 1] = ('<script>window.DOWNLOAD_STRINGS = %s;</script>'):format(M.js_strings(t.js, t.os))
   out[#out + 1] = ('<script src="%sdownload.js"></script></body></html>'):format(up)

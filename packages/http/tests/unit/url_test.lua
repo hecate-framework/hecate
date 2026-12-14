@@ -1,5 +1,6 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch  -- the tests read the fields of a URL they have just parsed
 local test = require("hecate.test")
+local core = require("hecate.core")
 local url = require("hecate.http.url")
 local T = test.Case("UrlTest")
 
@@ -33,11 +34,11 @@ function T:test_refused_urls_have_a_reason()
     "http://user:pw@h/", "http://h /", "http://h/\r\nX: y", "http://h/\0", "ftp://h/", "//h/x", "/relative", "http://",
     "http://h:99999/", "http://h:x/", "http://[::1/", "http://[abc]/", "http://h/é", "http://:80/",
   }) do
-    local parsed, reason = url.parse(text)
+    local parsed, reason = url._parse(text)
     self:assert_nil(parsed, text)
     self:assert_equal("string", type(reason), text)
   end
-  self:assert_nil((url.parse(42)))
+  self:assert_nil((url._parse(42)))
 end
 
 function T:test_resolve_locations()
@@ -50,7 +51,45 @@ function T:test_resolve_locations()
   self:assert_equal("http://h:81/a/b/c?z", url.resolve(base, "?z"))
   self:assert_equal("http:" .. "//n/p", url.resolve(base, "//n/p"))
   self:assert_equal("http://h:81/a/b/", url.resolve(base, "."))
-  self:assert_nil((url.resolve(base, "")))
+  self:assert_nil((url._resolve(base, "")))
+  self:assert_equal("empty Location", select(2, url._resolve(base, "")))
 end
 
-return require("hecate.core").finalise(T)
+function T:test_parse_raises_an_argument_error_with_the_reason()
+  for _, text in ipairs({ "ftp://h/", "http://h:x/", 42 }) do
+    local err = self:assert_error(function() url.parse(text) end)
+    self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(text))
+    local _, reason = url._parse(text)
+    self:assert_equal(reason, err.context.reason)
+    self:assert_equal("http.url.parse: " .. reason, err.message)
+  end
+end
+
+function T:test_try_parse_returns_the_value_or_nil_and_never_raises()
+  self:assert_equal("h", url.try_parse("http://h/").host)
+  for _, text in ipairs({ "ftp://h/", "http://h:x/", "" }) do self:assert_nil(url.try_parse(text), text) end
+  self:assert_nil(url.try_parse(42))
+  self:assert_nil(url.try_parse(nil))
+  self:assert_nil(url.try_parse({}))
+end
+
+function T:test_resolve_raises_an_argument_error_with_the_reason()
+  local base = url.parse("http://h/a")
+  for _, reference in ipairs({ "", 42 }) do
+    local err = self:assert_error(function() url.resolve(base, reference) end)
+    self:assert_true(core.is_instance_of(err, core.ArgumentError))
+    self:assert_equal("empty Location", err.context.reason)
+    self:assert_equal("http.url.resolve: empty Location", err.message)
+  end
+end
+
+function T:test_try_resolve_returns_the_value_or_nil_and_never_raises()
+  local base = url.parse("http://h/a/b")
+  self:assert_equal("http://h/a/c", url.try_resolve(base, "c"))
+  self:assert_nil(url.try_resolve(base, ""))
+  self:assert_nil(url.try_resolve(base, 42))
+  self:assert_nil(url.try_resolve(base, nil))
+  self:assert_nil(url.try_resolve(nil, "c"))
+end
+
+return core.finalise(T)

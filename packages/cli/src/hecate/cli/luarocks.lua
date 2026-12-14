@@ -19,7 +19,7 @@ local quote = lua_text.quote
 ---@field env? table<string, string>  added to the environment of the program
 ---@field cwd? string
 
----@alias hecate.cli.Runner fun(program: string, args: string[], options: hecate.cli.RunOptions): hecate.cli.RunResult
+---@alias hecate.cli.Runner async fun(program: string, args: string[], options: hecate.cli.RunOptions): hecate.cli.RunResult
 
 ---@class hecate.cli.InstalledRock
 ---@field name string

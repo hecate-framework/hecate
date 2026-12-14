@@ -37,7 +37,8 @@ The full site map is in [`website/OUTLINE.md`](../../website/OUTLINE.md).
 
 - Source: LuaLS annotations (`lua-language-server --doc` export, JSON) + route, schema
   and configuration metadata from the packages.
-- Produced by `hecate doc` (Phase 3; the scripts of `packages/doc/bin/` before that, wrapped by `gen-reference`) into
+- Produced by `gen-reference` (the scripts of `packages/doc/bin/`) for the Hecate website, and by `hecate doc build` for a
+  project's own documentation, into
   `website/user/en/reference/` as Markdown. Generated pages are never edited by hand; they
   carry a header comment saying so.
 - The error codes page (`reference/error-codes.md`, every error class of ADR 0018 with its code, parent and
@@ -67,7 +68,7 @@ gradients or glows, the name never capitalised, earth as the single accent). Pag
 - callouts (the five GFM alerts NOTE, TIP, IMPORTANT, WARNING and CAUTION), code blocks with a language label
   and a copy button, tables, task lists;
 - search: one index per locale, written as a script file (`assets/search-<locale>.js`, loaded with a script element, so
-  that it works from the file system) and queried by about 150 lines of vanilla JavaScript;
+  that it works from the file system) and queried by about 200 lines of vanilla JavaScript;
 - diagrams: a fenced block whose info string is `mermaid` stays a code block, and on a page that holds one the
   theme loads a vendored copy of `mermaid.js` (no CDN) that draws it in the reader's browser, in the brand
   colours of the light or the dark theme ([ADR 0033](../adr/0033-vendored-browser-libraries.md), Accepted;
@@ -75,7 +76,7 @@ gradients or glows, the name never capitalised, earth as the single accent). Pag
   without JavaScript the source stays readable.
 
 Implementation and conventions: [`packages/doc`](../../packages/doc/README.md); open
-choices OQ-33 to OQ-38. Build, one site per tree (bootstrap runner until `hecate doc build`):
+choices OQ-33 to OQ-38. Build, one site per tree (the Hecate website uses the runner `packages/doc/bin/build.lua`; `hecate doc build` builds a project; the commands below are simplified, `.github/workflows/website.yml` adds `--clean`, `--root`, `--base` and `--url`):
 `lua packages/doc/bin/build.lua website/user --config website/site.lua --reference --internals-into website/maintainer --audience user --out website/dist/user --strict`
 then `lua packages/doc/bin/build.lua website/maintainer --config website/site.lua --audience maintainer --out website/dist/maintainer --strict`
 (`.github/workflows/website.yml` is the reference).
@@ -162,7 +163,8 @@ ADR 0022 (Accepted).
 
 ## Writing rules
 
-- Every page states the Hecate version it was written for and the Lua version.
+- A page carries no version key and no sentence about the versions it covers: only one version exists, and the
+  documentation will be versioned as a whole later (`website/CLAUDE.md`).
 - Every code sample is a tested file under `packages/<name>/examples/` or
   `examples/`, included by reference, so samples cannot rot. The renderer has no include
   mechanism yet: a page writes `<!-- example: packages/<name>/examples/<file>.lua -->` on a line of
@@ -333,10 +335,12 @@ home of one site only) and no static file.
   `hecate.doc.build`. Its path options are named by what they are (`_dir` a directory, `_path` a file) and have
   defaults from the conventional project layout, relative to `project_dir`: `sources_dir = "src"`,
   `guides_dir = "docs"`, `output_dir = "docs/dist"`, `site_configuration_path = "<guides_dir>/site.lua"`,
-  `rocks_tree_dir = "lua_modules"` (the layout of `developer-experience.md` specifies `src/`, `config/`,
+  and, for the licences page, `licences_page.rocks_tree_dir = "lua_modules"` (the layout of `developer-experience.md` specifies `src/`, `config/`,
   `tests/` and `lua_modules/` but no documentation directory: OQ-143). Like `package.json`, `hecate.project.lua`
-  will hold a `doc` section with these options, filled with the defaults by `hecate new` and read by
-  `hecate doc build` (roadmap, item `cli`).
+  holds a `doc` section with these options (`guides_dir`, `output_dir`, `sources_dir`, `package_name`), written with the
+  defaults by `hecate new` and read by `hecate doc build [--audience <name>] [--output <dir>] [--yes]`, whose flags
+  override it; `--yes` answers for CI the question that is asked before LuaLS runs the plugins of a project that asks
+  for a code reference.
 - The third-party licences page (`generate_project_documentation` option `licences_page`, off by default,
   `maintainer` by default): the rocks of an installed tree read as files (name, version, declared licence, licence text,
   dependencies resolved transitively and sorted) and what the generated site bundles, with the licence

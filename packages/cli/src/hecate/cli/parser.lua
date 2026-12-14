@@ -6,6 +6,7 @@ local core = require("hecate.core")
 ---@class hecate.cli.OptionSpec
 ---@field name string  long name without the dashes, for example "watch"
 ---@field takes_value? boolean  the value follows `=` or is the next argument
+---@field value? string  the name of the value in `--help`, for example "n" or "name[:file]" (default "value")
 ---@field repeatable? boolean  the option may be given several times (values are collected in a list)
 ---@field summary string
 

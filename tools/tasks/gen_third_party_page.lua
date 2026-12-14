@@ -1,14 +1,15 @@
--- gen-third-party-page: the page "Third-party dependencies" of the maintainer documentation site, from files that already exist
+-- gen-third-party-page: the page "Third-party dependencies" of the user documentation site (Reference), from files that already exist
 -- (rockspecs, `packages/*/native/LICENSES-rust.md`, `packages/*/csrc/vendor/VENDORED.md`, `THIRD_PARTY_NOTICES`;
 -- tools/lib/third_party.lua). Nothing is typed by hand.
--- Usage: gen-third-party-page [--check] [--out path]   (default website/maintainer/en/third-party-dependencies.md)
+-- Usage: gen-third-party-page [--check] [--out path]   (default website/user/en/reference/third-party-dependencies.md)
 -- Unlike the code reference, the page is committed, so that its French translation can follow it and so that `--check`
 -- (run by CI) fails when it is out of date: run the task without `--check` and commit the result.
 local util = require("lib.util")
 local generated_page = require("lib.generated_page")
 local third_party = require("lib.third_party")
+local components = require("lib.third_party_components")
 
-local TASK, OUT = "gen-third-party-page", "website/maintainer/en/third-party-dependencies.md"
+local TASK, OUT = "gen-third-party-page", "website/user/en/reference/third-party-dependencies.md"
 
 local function absolute(root, path)
   if path:find("^/") or path:find("^%a:[/\\]") then return path end
@@ -16,7 +17,7 @@ local function absolute(root, path)
 end
 
 return {
-  description = "generate the third-party dependencies page of the maintainer site (--check to verify only)",
+  description = "generate the third-party dependencies page of the user site (--check to verify only)",
   run = function(ctx)
     local options, usage = generated_page.arguments(ctx.args, TASK, OUT)
     if not options then return { ok = false, problems = { usage } } end
@@ -57,6 +58,14 @@ return {
     table.sort(data.rocks, function(a, b) return a.name .. a.package < b.name .. b.package end)
     table.sort(data.libraries, function(a, b) return a.name < b.name end)
     table.sort(data.crates, function(a, b) return a.module < b.module end)
+    data.components = components
+    local font_files = {}
+    for _, directory in ipairs({ "packages/doc/src/hecate/doc/theme/assets/fonts", "examples/hello/docs/maintainer/public/fonts" }) do
+      for _, file in ipairs(util.list_dir(ctx.root .. "/" .. directory)) do font_files[#font_files + 1] = file end
+    end
+    for _, p in ipairs(third_party.check_components(components, third_party.parse_pinned(read(ctx.root .. "/tools/tasks/build_cli.lua") or ""), font_files)) do
+      problems[#problems + 1] = p
+    end
     data.notices = third_party.parse_notices(read(ctx.root .. "/THIRD_PARTY_NOTICES") or "")
     -- The vendored libraries and the Rust crates have their own tables.
     local kept = {}

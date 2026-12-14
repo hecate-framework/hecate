@@ -10,6 +10,23 @@
   var config = {};
   try { config = JSON.parse(document.getElementById("doc-config").textContent); } catch (error) { config = {}; }
   var strings = config.strings || {};
+  /* A URL read from the page (the search index, the root of the site) is checked before it is used (CWE-79, CodeQL
+     js/xss-through-dom). A script must come from the origin of the page, or from the file system when the page is a local
+     file; a link may also leave the site (the 404 page links with the absolute root of the site) but is never a
+     `javascript:` or `data:` URL. Both return the resolved URL, or null. */
+  var parseUrl = function (value) {
+    try { return new URL(value, document.baseURI); } catch (error) { return null; }
+  };
+  var sameOrigin = function (value) {
+    var url = parseUrl(value);
+    if (!url) return null;
+    if (url.protocol === "file:") return location.protocol === "file:" ? url.href : null;
+    return url.origin === location.origin ? url.href : null;
+  };
+  var webUrl = function (value) {
+    var url = parseUrl(value);
+    return url && /^(https?|file):$/.test(url.protocol) ? url.href : null;
+  };
 
   function $(selector, scope) { return (scope || document).querySelector(selector); }
   function $$(selector, scope) { return Array.prototype.slice.call((scope || document).querySelectorAll(selector)); }
@@ -227,8 +244,10 @@
         loading = new Promise(function (resolve, reject) {
           var registry = window.hecateDocSearchIndex || {};
           if (registry[config.locale]) { resolve(registry[config.locale]); return; }
+          var source = sameOrigin(config.index);
+          if (!source) { reject(new Error("index not loaded")); return; }
           var script = document.createElement("script");
-          script.src = config.index;
+          script.src = source;
           script.onload = function () {
             var data = (window.hecateDocSearchIndex || {})[config.locale];
             if (data) resolve(data); else reject(new Error("index missing"));
@@ -314,7 +333,7 @@
         item.className = "search-result";
         item.setAttribute("role", "presentation");
         var link = document.createElement("a");
-        link.href = (config.root || "") + doc.u;
+        link.href = webUrl((config.root || "") + doc.u) || "#";
         link.id = "search-result-" + index;
         link.setAttribute("role", "option");
         link.setAttribute("aria-selected", "false");

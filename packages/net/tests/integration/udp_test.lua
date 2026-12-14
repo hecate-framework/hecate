@@ -187,4 +187,29 @@ function T:test_the_socket_is_closed_by_its_scope()
   self:assert_equal(before, reactor.Reactor.open_handles())
 end
 
+function T:test_a_flood_to_an_idle_socket_delivers_whole_datagrams_in_order_and_retransmits_none()
+  -- UDP gives no delivery guarantee and `net` adds none: the survivors arrive whole, in the
+  -- order sent, and the sender is not told about the others.
+  local count, received, last, whole = 4000, 0, 0, true
+  reactor.run(function()
+    local server <close> = net.bind_udp("127.0.0.1", 0)
+    local client <close> = net.bind_udp("127.0.0.1", 0)
+    local port = server:local_address().port
+    local padding = string.rep("d", 900)
+    for i = 1, count do client:send_to("127.0.0.1", port, ("%06d"):format(i) .. padding) end
+    pcall(reactor.deadline, 0.3, function()
+      while true do
+        local data = server:receive_from()
+        received = received + 1
+        local n = tonumber(data:sub(1, 6))
+        if #data ~= 906 or data:sub(7) ~= padding or n <= last then whole = false end
+        last = n or last
+      end
+    end)
+  end)
+  -- How many survive depends on the queue size of the operating system: only their integrity is asserted.
+  self:assert_true(received <= count, "received " .. received .. " of " .. count)
+  self:assert_true(whole)
+end
+
 return require("hecate.core").finalise(T)

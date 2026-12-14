@@ -10,9 +10,9 @@ local build = require("hecate.doc.build")
 
 ---@class hecate.doc
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
----@field build fun(options: hecate.doc.BuildOptions): hecate.doc.BuildReport  the plain site builder: a content tree in, a static site out
----@field generate_project_documentation fun(options?: hecate.doc.ProjectDocumentationOptions): hecate.doc.ProjectDocumentationReport  the documentation of a Hecate project: guides, configuration reference from the application, code reference, licences page, then the site; every option has a default of the conventional project layout
----@field load_site_configuration fun(file_system: hecate.doc.FileSystem, path: string): hecate.doc.SiteConfiguration  reads a `site.lua` file: Lua that returns a table, run with an empty environment
+---@field build async fun(options: hecate.doc.BuildOptions): hecate.doc.BuildReport  the plain site builder: a content tree in, a static site out
+---@field generate_project_documentation async fun(options?: hecate.doc.ProjectDocumentationOptions): hecate.doc.ProjectDocumentationReport  the documentation of a Hecate project: guides, configuration reference from the application, code reference, licences page, then the site; every option has a default of the conventional project layout
+---@field load_site_configuration async fun(file_system: hecate.doc.FileSystem, path: string): hecate.doc.SiteConfiguration  reads a `site.lua` file: Lua that returns a table, run with an empty environment
 ---@field normalise_site_configuration fun(raw: hecate.doc.SiteConfiguration): hecate.doc.SiteConfiguration  validates a site configuration and fills in the defaults
 ---@field Site hecate.doc.Site
 ---@field Page hecate.doc.Page

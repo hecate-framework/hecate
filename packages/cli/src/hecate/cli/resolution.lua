@@ -165,12 +165,17 @@ local DEPLOYED = { "bin", "lib", "lua" }
 
 ---@class hecate.cli.FilesDigestInput
 ---@field manifest_text string  the text of the `rock_manifest` of the rock
----@field read_file fun(category: string, path: string): string?  the bytes of the installed file `path` of a category (`lua`, `lib` or `bin`), nil when it is missing
+---@field read_file async fun(category: string, path: string): string?  the bytes of the installed file `path` of a category (`lua`, `lib` or `bin`), nil when it is missing
 ---@field sha256? fun(data: string): string  default: `hecate.cli.digest.sha256`
 ---@field portable? boolean  leave the compiled libraries (`lib`) out, which differ per platform
 
 local function walk(node, prefix, out)
   for name, value in pairs(node) do
+    -- A name is one path component: `..`, a separator, a drive or an empty name would make the digest read (and the
+    -- tree deploy) a file outside the rock (S7 of the Phase 3 security review).
+    if type(name) ~= "string" or name == "" or name == ".." or name == "." or name:find("[/\\:%z]") then
+      fail("rock_manifest: the entry '" .. tostring(name) .. "' names a file outside the rock; the rock is refused", {})
+    end
     local path = prefix == "" and name or (prefix .. "/" .. name)
     if type(value) == "table" then walk(value, path, out) else out[#out + 1] = path end
   end
@@ -180,6 +185,7 @@ end
 --- `rock_manifest`, sorted by category and path, the line `<sha256 of the file>  <category>/<path>`; the digest is
 --- that of the concatenated lines. Returns nil when the rock installed no such file (a rock of dependencies only).
 --- Raises `hecate.core.ConfigurationError` when the manifest cannot be read or an installed file is missing.
+---@async
 ---@param input hecate.cli.FilesDigestInput
 ---@return string? digest
 function M.installed_files_digest(input)

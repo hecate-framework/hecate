@@ -15,7 +15,7 @@ local ContentError = core.error_class("ContentError", "hecate.http.ContentError"
 --- A stream of message content: an ordered sequence of bytes read in order, chunk by chunk. A server creates one per request; a request built by hand
 --- gets one over its string content.
 ---@class hecate.http.ContentStream
----@overload fun(pull: fun(): (string?), options?: { limit?: integer, client?: boolean }): hecate.http.ContentStream
+---@overload fun(pull: async fun(): (string?), options?: { limit?: integer, client?: boolean }): hecate.http.ContentStream
 local ContentStream = core.class("ContentStream")
 ContentStream.ContentError = ContentError
 
@@ -23,7 +23,7 @@ ContentStream.ContentError = ContentError
 --- suspend. `options.limit` bounds the total number of bytes the reader delivers (no default: the server passes its own).
 --- `options.client` is true for the content of a response read by a client: its `ContentError` then carries no
 --- `context.status` (default false: a `too_large` error carries 413).
----@param pull fun(): string?
+---@param pull async fun(): string?
 ---@param options? { limit?: integer, client?: boolean }
 function ContentStream:init(pull, options)
   if type(pull) ~= "function" then error(core.ArgumentError("http.ContentStream: expected a pull function"), 3) end

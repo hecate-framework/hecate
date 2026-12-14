@@ -42,7 +42,7 @@ reactor.run(function()
     if match.status == 200 then
       return ("%s %s -> %s %s"):format(method, path, match.route.name, json.encode(match.parameters, { canonical = true }))
     end
-    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow_field or "-")
+    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-")
   end
   print(which("GET", "/books/export"))
   -- Prints: GET /books/export -> books.export {}

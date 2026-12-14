@@ -1,6 +1,6 @@
 -- check-rockspecs: runs `luarocks lint` on every package rockspec and checks that each
 -- declared hecate-* dependency is an existing package, constrained at most by a lower bound (ADR 0032), and the
--- `build.modules` lists every Lua file of `src/` (OQ-46), and the
+-- `build.modules` lists every Lua file of `src/` (OQ-46), `build.install.lua` every other file of `src/`, and the
 -- licence is the one of the package (MIT, Unicode-3.0 for the data rock).
 local util = require("lib.util")
 local rockspec = require("lib.rockspec")
@@ -35,6 +35,9 @@ return {
         local prefix = ("%s/%s/"):format(pkgs, name)
         for _, f in ipairs(util.walk(prefix .. "src", ".lua")) do files[#files + 1] = f:gsub("\\", "/"):sub(#prefix + 1) end
         for _, problem in ipairs(rockspec.module_problems(rock, text, files)) do problems[#problems + 1] = problem end
+        local everything = {}
+        for _, f in ipairs(util.walk(prefix .. "src", "")) do everything[#everything + 1] = f:gsub("\\", "/"):sub(#prefix + 1) end
+        for _, problem in ipairs(rockspec.data_problems(rock, text, everything)) do problems[#problems + 1] = problem end
         for _, problem in ipairs(rockspec.licence_page_problems(name, util.exists(prefix .. "native/Cargo.toml"),
           util.exists(prefix .. "native/LICENSES-rust.md"))) do problems[#problems + 1] = problem end
         local license = text:match('\n  license = "([^"]+)"')

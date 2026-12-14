@@ -1,7 +1,7 @@
 ---
 description: Donnez le contrat de l’étagère aux personnes et aux outils qui l’appellent - le document OpenAPI 3.1 construit à partir de vos routes, exporté en ligne de commande ou depuis le code, servi par l’application en développement, vérifié avec le lint et comparé à une version plus ancienne pour repérer un changement incompatible.
 order: 7
-source_hash: 19908a4b8a799401
+source_hash: b24ee2e7cb11ccee
 ---
 
 # Servir et exporter le contrat
@@ -169,7 +169,7 @@ hecate contract export --output openapi.json --pretty
 
 La commande charge le module du projet et appelle sa fonction `application(options)` **sans configuration**, avec la
 seule option `openapi`, puis la démarre et écrit le résultat. C’est pourquoi l’`application` de l’étagère se replie sur
-les réglages par défaut sans configuration : un contrat n’a pas besoin d’un mot de passe de base de données, et un
+les valeurs par défaut sans configuration : un contrat n’a pas besoin d’un mot de passe de base de données, et un
 export en CI ne devrait pas en avoir. Versionnez le fichier : c’est le contrat de la version que vous livrez, et la
 comparaison de la section suivante en a besoin.
 

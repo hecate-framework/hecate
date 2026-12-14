@@ -1,7 +1,7 @@
 ---
 description: Lire le contrat OpenAPI de l’étagère à livres comme une page web - exécuter l’application et Swagger UI côte à côte avec Docker Compose, et comprendre pourquoi un navigateur ne laisse le visualiseur lire le contrat que grâce à CORS.
 order: 4
-source_hash: 624372e6d48310c3
+source_hash: e0ac3b3ffda0e990
 ---
 
 # Rendre le contrat avec Docker Compose
@@ -86,7 +86,7 @@ qui sont les clés `cors.enabled` et `cors.allowed_origins` de la
       HECATE_CORS__ALLOWED_ORIGINS: http://localhost:8081
 ```
 
-Le script `tour/cors.lua` du projet montre ce que l’application répond avec ces réglages. Lancez-le depuis le
+Le script `tour/cors.lua` du projet montre ce que l’application répond avec cette configuration. Lancez-le depuis le
 répertoire du projet avec `hecate run tour/cors.lua`.
 
 <!-- example: examples/bookshelf-shipped/tour/cors.lua -->

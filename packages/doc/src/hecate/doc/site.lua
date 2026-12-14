@@ -859,7 +859,8 @@ end
 --- content, the not-found page, the sitemap (when `config.site_origin` is set), `llms.txt` and
 --- `llms-full.txt` (when `generate_llms_txt` is true) and the root redirect. Returns the number
 --- of files written.
----@param write fun(path: string, data: string)
+---@param write async fun(path: string, data: string)
+---@async
 ---@return integer count
 function Site:emit(write)
   ensure_loaded(self)

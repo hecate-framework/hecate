@@ -1,14 +1,15 @@
 -- The only SHA-256 interface of the CLI (ADR 0028): callers never require a hash rock. The rock behind it is chosen
 -- in one place, `hecate.cli.internal.digest_backend`: today the `digest` rock (C, fast, streams files); another rock is a
 -- change of that one module and of the rockspec (owner decision of 2026-11-23: no fallback for now).
-global <const> require, type, io, assert
+global <const> require, type, io, assert, error, tostring
 
+local core = require("hecate.core")
 local backend = require("hecate.cli.internal.digest_backend")
 
 ---@class hecate.cli.Digest
 ---@field backend_name string  the rock in use, "digest"
 ---@field sha256 fun(data: string): string  64 lowercase hexadecimal characters
----@field sha256_file fun(path: string): string?, string?  the same for the content of a file; `nil` and a message when it cannot be read
+---@field sha256_file fun(path: string): string  the same for the content of a file; raises `hecate.core.Error` (`context.path`) when it cannot be read
 
 --- Builds the interface over a backend: `{ name, sha256(data), sha256_file?(path) }`. A backend without
 --- `sha256_file` is read whole.
@@ -21,12 +22,22 @@ local function using(chosen)
     return chosen.sha256(data)
   end
   function self.sha256_file(path)
-    if chosen.sha256_file then return chosen.sha256_file(path) end
-    local file, message = io.open(path, "rb")
-    if not file then return nil, message end
-    local data = file:read("a")
-    file:close()
-    return chosen.sha256(data)
+    local sum, message
+    if chosen.sha256_file then
+      sum, message = chosen.sha256_file(path)
+    else
+      local file
+      file, message = io.open(path, "rb")
+      if file then
+        local data = file:read("a")
+        file:close()
+        sum = chosen.sha256(data)
+      end
+    end
+    if not sum then
+      error(core.Error({ message = "digest.sha256_file: " .. tostring(message), context = { path = path } }), 2)
+    end
+    return sum
   end
   return self
 end

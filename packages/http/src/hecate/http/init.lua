@@ -25,7 +25,7 @@ global <const> require, type, pcall, error, string
 ---@field ContentStream hecate.http.ContentStream  message content as a stream
 ---@field ContentError hecate.http.ContentError  content over its limit, truncated, malformed or stalled
 ---@field problem hecate.http.problem  RFC 9457 problem details responses
----@field serve_request fun(action: (fun(request: hecate.http.Request): hecate.http.Response), request: hecate.http.Request): hecate.http.Response, any?  runs an action without a socket (the server's own code path): the response to send and the failure caught
+---@field serve_request async fun(action: (async fun(request: hecate.http.Request): hecate.http.Response), request: hecate.http.Request): hecate.http.Response, any?  runs an action without a socket (the server's own code path): the response to send and the failure caught
 local http = {}
 http.version = "0.1.0rc8"
 

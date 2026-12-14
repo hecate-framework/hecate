@@ -1,6 +1,6 @@
 # `hecate-openapi`
 
-> OpenAPI 3.1 document assembly from the route table, schemas and project settings; served endpoint, export, lint and breaking-change diff.
+> OpenAPI 3.1 document assembly from the route table, schemas and project configuration; served endpoint, export, lint and breaking-change diff.
 
 | | |
 |---|---|

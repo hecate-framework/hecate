@@ -495,4 +495,30 @@ function T:test_documentation_change_messages_hold_no_values()
   end
 end
 
+--- Schemas S1..Sn where each one references the next twice: 2^n paths reach the last one (S8 of the Phase 3 security review).
+local function doubling_chain(n, leaf)
+  local schemas = {}
+  for i = 1, n do
+    local nxt = i < n and { ["$ref"] = "#/components/schemas/S" .. (i + 1) } or leaf
+    schemas["S" .. i] = { type = "object", properties = { a = nxt, b = nxt } }
+  end
+  return document(op({ responses = { ["200"] = { description = "OK", content = { ["application/json"] = {
+    schema = { ["$ref"] = "#/components/schemas/S1" } } } } } }), schemas)
+end
+
+function T:test_a_chain_of_double_references_is_compared_in_linear_time_when_nothing_changed()
+  local started = os.clock()
+  local result = openapi.diff(doubling_chain(60, { type = "string" }), doubling_chain(60, { type = "string" }))
+  self:assert_equal(0, #result)
+  self:assert_true(os.clock() - started < 2, "took " .. (os.clock() - started))
+end
+
+function T:test_a_change_at_the_end_of_a_chain_of_double_references_stops_with_a_breaking_notice()
+  local started = os.clock()
+  local result = openapi.diff(doubling_chain(60, { type = "string" }), doubling_chain(60, { type = "integer" }))
+  self:assert_true(os.clock() - started < 5, "took " .. (os.clock() - started))
+  self:assert_true(#result <= 5001, tostring(#result))
+  self:assert_true(#result > 0)
+end
+
 return require("hecate.core").finalise(T)

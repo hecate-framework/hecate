@@ -53,7 +53,7 @@ M.diagram_files = {
 }
 
 --- Returns the directory holding the theme's static files, found through the module
---- search path (the files travel with the sources, see OQ-34).
+--- search path (the files are installed beside the module by the rock: `build.install.lua`, OQ-34).
 ---@return string
 function M.assets_directory()
   local file = package.searchpath("hecate.doc.theme", package.path)

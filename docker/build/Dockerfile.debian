@@ -6,13 +6,17 @@
 # installed by `hecate install` in its own build. The release must exist, so the build fails until it is published.
 # Specification: docs/architecture/versioning-and-distribution.md#docker-images
 
-ARG DEBIAN_TAG=bookworm-slim
+# The base image is pinned by the digest of its multi-architecture manifest list (OpenSSF Scorecard,
+# Pinned-Dependencies): the tag says which release it is, the digest says which bytes. Dependabot proposes the next one.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS base
 
 # Stage 1: the executable of the release, for the architecture of the build.
-FROM debian:${DEBIAN_TAG} AS executable
+FROM base AS executable
 ARG TARGETARCH
 ARG HECATE_VERSION=0.0.0-dev
 ARG HECATE_REVISION=1
+# The expected sha256 of the asset, from `tools/ci/docker-asset-sha256.sh` (verified build provenance), never from the release page (S13).
+ARG HECATE_SHA256
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
@@ -22,11 +26,12 @@ RUN set -eu; \
     base="https://github.com/hecate-framework/hecate/releases/download/${HECATE_VERSION}-${HECATE_REVISION}"; \
     asset="hecate-${HECATE_VERSION}-${HECATE_REVISION}-linux-${arch}.tar.gz"; \
     mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
-    curl -fsSLO "${base}/${asset}" && curl -fsSLO "${base}/${asset}.sha256"; \
-    sha256sum -c "${asset}.sha256" && tar -xzf "${asset}" && rm "${asset}" "${asset}.sha256"
+    test -n "${HECATE_SHA256}" || { echo "HECATE_SHA256 is required" >&2; exit 1; }; \
+    curl --proto '=https' --tlsv1.2 -fsSLO "${base}/${asset}"; \
+    echo "${HECATE_SHA256}  ${asset}" | sha256sum -c - && tar -xzf "${asset}" && rm "${asset}"
 
 # Stage 2: the image.
-FROM debian:${DEBIAN_TAG}
+FROM base
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="hecateframework/build" \
@@ -36,6 +41,8 @@ LABEL org.opencontainers.image.title="hecateframework/build" \
       org.opencontainers.image.version="${HECATE_VERSION}" \
       org.hecate.lua-version="${LUA_VERSION}"
 COPY --from=executable /opt/hecate-bin/hecate /usr/local/bin/hecate
+# The licences of the executable and of what it links (OQ-171): they travel with it.
+COPY --from=executable /opt/hecate-bin/LICENSE /opt/hecate-bin/THIRD_PARTY_LICENSES.txt /usr/share/licenses/hecate/
 # System CA certificates: the default trust store of hecate.net is the operating system's (ADR 0024).
 # The security updates that Debian published since the base image was built: the Trivy scan of the release workflow
 # refuses an image with a HIGH or CRITICAL vulnerability that has a fix.

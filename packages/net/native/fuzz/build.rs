@@ -13,8 +13,15 @@ fn main() {
     let kind = std::env::var("LUA_LIB_KIND").unwrap_or_else(|_| "static".to_string());
     println!("cargo:rustc-link-search=native={dir}");
     println!("cargo:rustc-link-lib={kind}={name}");
+    // GNU ld reads a static library once, from left to right, and puts the `-l` above before the libraries that need the
+    // Lua symbols: repeat the library as an argument of the binaries only, which Cargo places after them. (Not for the
+    // library itself: a shared object cannot take a Lua library built without -fPIC.)
+    println!("cargo:rustc-link-arg-bins=-L{dir}");
+    println!("cargo:rustc-link-arg-bins=-l{name}");
     if std::env::var("CARGO_CFG_TARGET_FAMILY").as_deref() == Ok("unix") {
         println!("cargo:rustc-link-lib=m");
         println!("cargo:rustc-link-lib=dl");
+        println!("cargo:rustc-link-arg-bins=-lm");
+        println!("cargo:rustc-link-arg-bins=-ldl");
     }
 }

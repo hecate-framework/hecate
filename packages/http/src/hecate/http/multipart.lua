@@ -242,7 +242,7 @@ end
 
 -- The parameters of a Content-Disposition, read with the media type parser (quoted strings, escapes, first wins).
 local function parse_disposition(value)
-  local media = MediaType.parse("content-disposition/" .. value)
+  local media = MediaType.try_parse("content-disposition/" .. value)
   if media == nil or media.subtype ~= "form-data" then return nil end
   return media.parameters
 end
@@ -417,7 +417,7 @@ end
 --- Raises `hecate.core.ArgumentError` for a part without a name, a name or filename with NUL, a content type with CR,
 --- LF or NUL, or content that is neither a string nor a function.
 ---@param parts table[]
----@return string|fun(write: fun(chunk: string)) content
+---@return string|async fun(write: async fun(chunk: string)) content
 ---@return string content_type
 function multipart.build(parts)
   if type(parts) ~= "table" then error(core.ArgumentError("http.multipart.build: expected a list of parts"), 2) end

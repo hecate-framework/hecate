@@ -2,7 +2,7 @@
 title: Référence
 description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, l’outillage de documentation, les jetons de thème et le glossaire.
 order: 0
-source_hash: 47c9e3f74e9a795d
+source_hash: c351471c22194ae5
 ---
 
 # Référence
@@ -101,6 +101,7 @@ Pages écrites à la main :
 - [Jetons de thème](theme-tokens.md) : chaque propriété personnalisée qu’un projet peut redéfinir (couleurs en clair et en
   sombre, coloration syntaxique, polices, rayons, espacements, largeur de la barre latérale) et comment fournir ses
   propres polices.
+- [Dépendances tierces](third-party-dependencies.md) : tout ce sur quoi Hecate repose, avec sa version et sa licence, et un remerciement aux personnes qui le maintiennent.
 - [Glossaire](glossary.md) : le vocabulaire utilisé partout dans la documentation et dans le code.
 - [Compatibilité](compatibility.md) : les lignes de Lua, les plateformes et les versions de hecate qui fonctionnent ensemble.
 

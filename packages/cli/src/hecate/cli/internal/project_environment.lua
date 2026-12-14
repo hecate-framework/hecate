@@ -1,6 +1,6 @@
 -- The real file system, process runner and paths that the commands working on a project share: everything LuaRocks
 -- receives is absolute (it runs in the work directory for the pin), built on the project directory.
-global <const> require, ipairs, pcall, type, io
+global <const> require, ipairs, pcall, type, error, io
 
 ---@class hecate.cli.ProjectEnvironment
 ---@field fs hecate.cli.InstallFileSystem
@@ -9,7 +9,7 @@ global <const> require, ipairs, pcall, type, io
 ---@field tree string
 ---@field sha256? fun(data: string): string  default: the digest backend of the CLI (tests inject one)
 ---@field lua_headers? { directory: string, files: table<string, string> }  the headers of the Lua embedded in the executable and where `install` unpacks them (`LUA_INCDIR`); nil when this process is a plain `lua`
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 
 ---@class hecate.cli.internal.project_environment
 local M = {}
@@ -43,6 +43,20 @@ function M.lua_headers(project)
   return { directory = project .. "/.hecate/lua/include", files = files }
 end
 
+--- Refuses a project path that holds `%` on Windows: `cmd.exe` expands `%NAME%` in the command lines of the builds that
+--- LuaRocks starts (`make`, batch files), so a directory called `%PATH%` would change what runs (S17 of the Phase 3
+--- security review). Raises `hecate.core.ConfigurationError`.
+---@param runtime { platform?: string, project_dir?: string }
+function M.check_project_path(runtime)
+  local path = runtime.project_dir or ""
+  if (runtime.platform or ""):match("^windows") and path:find("%", 1, true) then
+    error(require("hecate.core").ConfigurationError({
+      message = "the project path '" .. path .. "' contains '%', which cmd.exe expands in the builds of the rocks: move the project to a directory whose path has no '%'",
+      context = { path = path },
+    }), 0)
+  end
+end
+
 --- The variables that let LuaRocks link a rock against the Lua embedded in the executable on Windows: `luv` is a source
 --- rock that LuaRocks builds on every install, and the build needs the import library `lua55.lib`. The release archive
 --- ships it beside `lua55.dll` and `hecate.exe`; when it is there, `LUA_LIBDIR` is its directory and `LUALIB` its name.
@@ -63,6 +77,7 @@ end
 ---@param runtime hecate.cli.Runtime
 ---@return hecate.cli.ProjectEnvironment
 function M.real(runtime)
+  M.check_project_path(runtime)
   local reactor = require("hecate.reactor")
   local runner = require("hecate.cli.runner")
   local luarocks = require("hecate.cli.luarocks")

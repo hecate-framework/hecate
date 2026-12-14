@@ -27,6 +27,7 @@ function T:set_up()
   write(self.root .. "/bin/lua55.dll", "pretend dll")
   write(self.root .. "/bin/lua55.lib", "pretend import library")
   write(self.root .. "/LICENSE", "MIT License\n")
+  write(self.root .. "/bin/THIRD_PARTY_LICENSES.txt", "licences of the components\n") -- what build-cli writes beside the executable
   write(self.root .. "/bin/hecate-elf", "\127ELF pretend dynamic executable")
   self.printed = "Hecate 1.2.3 (Lua 5.5.0) - linux-x86_64"
   self.symbols = read("tools/tests/fixtures/linux_package/objdump_glibc_2_28.txt")
@@ -147,11 +148,31 @@ function T:test_a_zip_holds_the_executable_and_the_dll_at_its_root()
   self:assert_true(report.ok, table.concat(report.problems, "\n"))
   self:assert_equal("hecate-1.2.3-1-windows-aarch64.zip", report.data.archive:match("[^/]+$"))
   local entries = assert(archive.read_zip(assert(read(report.data.archive))))
-  self:assert_equal("hecate.exe", entries[1].name)
-  self:assert_equal("lua55.dll", entries[2].name)
-  self:assert_equal("pretend dll", entries[2].data)
-  self:assert_equal("lua55.lib", entries[3].name) -- the import library that building a rock against the embedded Lua needs
-  self:assert_equal("pretend import library", entries[3].data)
+  local by_name = {}
+  for _, entry in ipairs(entries) do by_name[entry.name] = entry.data end -- the entries are sorted by name
+  self:assert_equal("pretend executable", by_name["hecate.exe"])
+  self:assert_equal("pretend dll", by_name["lua55.dll"])
+  self:assert_equal("pretend import library", by_name["lua55.lib"]) -- what building a rock against the embedded Lua needs
+end
+
+function T:test_an_archive_carries_the_licence_and_the_notices_of_what_the_executable_links()
+  local report = self:package({ "--os=windows", "--arch=aarch64", "--exe=" .. self.root .. "/bin/hecate.exe", "--no-smoke" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local entries = assert(archive.read_zip(assert(read(report.data.archive))))
+  local by_name = {}
+  for _, entry in ipairs(entries) do by_name[entry.name] = entry.data end
+  self:assert_equal("MIT License\n", by_name["LICENSE"])
+  self:assert_equal("licences of the components\n", by_name["THIRD_PARTY_LICENSES.txt"])
+end
+
+function T:test_no_archive_and_no_package_is_made_without_the_notices()
+  os.remove(self.root .. "/bin/THIRD_PARTY_LICENSES.txt")
+  for _, args in ipairs({ { "--os=windows", "--arch=x86_64", "--exe=" .. self.root .. "/bin/hecate.exe", "--no-smoke" },
+      { "--os=linux", "--arch=x86_64", "--format=deb" } }) do
+    local report = self:package(args)
+    self:assert_false(report.ok)
+    self:assert_true(report.problems[1]:find("THIRD_PARTY_LICENSES.txt", 1, true) ~= nil, report.problems[1])
+  end
 end
 
 function T:test_the_windows_archive_needs_the_import_library_beside_the_executable()
@@ -237,7 +258,7 @@ function T:test_a_deb_is_written_with_its_checksum()
   local bytes = assert(read(report.data.archive))
   self:assert_equal(sha256.hex(bytes) .. "  " .. name .. "\n", read(report.data.checksum))
   self:assert_equal("/usr/bin/hecate", report.data.entries[1])
-  self:assert_equal(5, #report.data.entries)
+  self:assert_equal(6, #report.data.entries) -- the executable, the licence, the notices of the components and three completions
   local members = assert(require("lib.linux_package").read_ar(bytes))
   self:assert_equal(3, #members)
   local completions = 0

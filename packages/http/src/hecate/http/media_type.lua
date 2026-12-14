@@ -85,13 +85,32 @@ function MediaType:format()
   return table.concat(parts, "; ")
 end
 
+--- Parses a `Content-Type` style value (ADR 0018).
+---@param text string
+---@return hecate.http.MediaType media_type
+---@raise hecate.core.ArgumentError  on malformed input (`context.reason`)
+function MediaType.parse(text)
+  local media, reason = MediaType._parse(text)
+  if media == nil then
+    error(core.ArgumentError({ message = "http.MediaType.parse: " .. reason, context = { reason = reason } }), 2)
+  end
+  return media
+end
+
+--- Like `parse`, but returns nil instead of raising, whatever the argument.
+---@param text any
+---@return hecate.http.MediaType? media_type
+function MediaType.try_parse(text)
+  return (MediaType._parse(text))
+end
+
 MediaType.__tostring = MediaType.format
 
---- Parses a `Content-Type` style value. Malformed input yields nil and a reason, never an error.
----@param text string
+--- Parses a `Content-Type` style value. Private: malformed input yields nil and a stable reason text.
+---@param text any
 ---@return hecate.http.MediaType? media_type
 ---@return string? reason
-function MediaType.parse(text)
+function MediaType._parse(text)
   if type(text) ~= "string" then return nil, "not a string" end
   local type_, subtype, rest = string.match(text, "^[ \t]*([^/ \t;]+)/([^/ \t;]+)(.-)$")
   if not type_ or not grammar.is_token(type_) or not grammar.is_token(subtype) then

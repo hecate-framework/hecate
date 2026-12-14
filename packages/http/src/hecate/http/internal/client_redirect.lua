@@ -39,8 +39,8 @@ function M.follow(self, parts, method, fields, content, state, options)
       response:close()
       error(protocol_error("more than " .. state.max_redirects .. " redirects", "too_many_redirects"), 0)
     end
-    local absolute, why = url.resolve(parts, location)
-    local nxt = absolute and url.parse(absolute)
+    local absolute, why = url._resolve(parts, location)
+    local nxt = absolute and url.try_parse(absolute)
     if nxt == nil then
       response:close()
       error(protocol_error("the Location of a redirect is not usable: " .. tostring(why or "invalid URL"), "bad_location"), 0)

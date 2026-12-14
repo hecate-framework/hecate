@@ -569,7 +569,7 @@ end
 --- `<out>` (default `.hecate/release/rockspecs`) from the `scm-1` rockspec of the package: the version of the release, and
 --- `source.tag` the tag of the mirror (`unicode-data`: the version and the tag `v<Unicode version>`, ADR 0032). Every mirror
 --- must already have its tag (`split.yml` pushes them on the tag of the release): nothing is uploaded otherwise. The key is read
---- by the shell from the environment variable `LUAROCKS_API_KEY`, it never passes through this task. The meta-rock `hecate`
+--- by the shell from the environment variable `LUAROCKS_API_KEY` and written to the upload configuration of LuaRocks (never in an argument list), it never passes through this task. The meta-rock `hecate`
 --- has no mirror: its rockspec takes the monorepo at the tag as source, with the paths of its modules prefixed by
 --- `packages/hecate/` (OQ-157, owner decision of 2026-12-05). With `--binary-rocks=<dir>`, the `.rock` files of that directory (the binary
 --- rocks of `release.yml`) are uploaded after the source rocks (`--binary-only`: only those). `--dry-run` writes the rockspecs and checks the mirrors only.
@@ -640,10 +640,15 @@ function M.publish_rocks(ctx)
   if #problems > 0 then return { ok = false, problems = problems } end
   local uploaded = {}
   if not opts["dry-run"] then
+    -- The key never travels in the argument list of `luarocks upload` (any process of the machine can read it there, S10): the
+    -- shell writes it, from the environment, to the upload configuration LuaRocks reads (`--api-key` itself saves it there).
+    local _, key_ok = run('test -n "$LUAROCKS_API_KEY" && (umask 077; f="$(dirname "$(luarocks config config_files.user.file)")/upload_config.lua"; '
+      .. 'mkdir -p "$(dirname "$f")" && printf \'key = "%s"\\n\' "$LUAROCKS_API_KEY" > "$f") 2>&1')
+    if not key_ok then return { ok = false, problems = { "LUAROCKS_API_KEY is not set, or the upload configuration of LuaRocks cannot be written" } } end
     local to_upload = opts["binary-only"] and {} or jobs
     for index, job in ipairs(to_upload) do
       io.stderr:write(("publish-rocks: uploading %s (%d of %d)\n"):format(job.name, index, #to_upload))
-      local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" %s 2>&1'):format(util.quote(job.file)))
+      local answer, ok = run(('luarocks upload %s 2>&1'):format(util.quote(job.file)))
       if ok then
         io.stderr:write(("publish-rocks: uploaded %s\n"):format(job.name))
         uploaded[#uploaded + 1] = job.name
@@ -672,7 +677,7 @@ function M.publish_rocks(ctx)
             return { ok = false, problems = { ("the binary rock %s has no rockspec of this release in %s"):format(file, out) } }
           end
           io.stderr:write(("publish-rocks: uploading the binary rock %s (%d of %d)\n"):format(file, index, #binary_files))
-          local answer, ok = run(('luarocks upload --api-key="$LUAROCKS_API_KEY" --force %s %s 2>&1'):format(util.quote(spec), util.quote(abs(opts["binary-rocks"]) .. "/" .. file)))
+          local answer, ok = run(('luarocks upload --force %s %s 2>&1'):format(util.quote(spec), util.quote(abs(opts["binary-rocks"]) .. "/" .. file)))
           if not ok then return { ok = false, problems = { ("luarocks upload of the binary rock %s failed (source rocks uploaded: %s): %s"):format(file, table.concat(uploaded, ", "), answer) } } end
           io.stderr:write(("publish-rocks: uploaded the binary rock %s\n"):format(file))
           uploaded[#uploaded + 1] = file

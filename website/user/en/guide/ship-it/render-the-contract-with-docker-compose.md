@@ -80,7 +80,7 @@ the keys `cors.enabled` and `cors.allowed_origins` of the [configuration](../../
       HECATE_CORS__ALLOWED_ORIGINS: http://localhost:8081
 ```
 
-The script `tour/cors.lua` of the project shows what the application answers with those settings. Run it from the
+The script `tour/cors.lua` of the project shows what the application answers with that configuration. Run it from the
 project directory with `hecate run tour/cors.lua`.
 
 <!-- example: examples/bookshelf-shipped/tour/cors.lua -->

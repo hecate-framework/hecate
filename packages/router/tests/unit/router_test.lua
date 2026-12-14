@@ -22,6 +22,19 @@ end
 
 -- Matching ---------------------------------------------------------------------------------------------------------
 
+function T:test_a_match_exposes_the_segments_the_router_used_decoded_once()
+  local r = Router(routes({ method = "GET", path = "/admin/{x}" }))
+  local m = r:match("GET", "/%61dmin/a%2Fb/../c%2541")
+  self:assert_equal(200, m.status)
+  -- decoded once: "%61" became "a", "%2F" stays inside its segment, "%2541" became "%41" and no further
+  self:assert_equal("admin|c%41", table.concat(m.segments, "|"))
+  local missing = r:match("GET", "/nope/%61")
+  self:assert_equal(404, missing.status)
+  self:assert_equal("nope|a", table.concat(missing.segments, "|"))
+  self:assert_equal("admin", table.concat(r:match("POST", "/%61dmin").segments, "|"))
+  self:assert_nil(r:match("GET", "/%zz").segments, "an unreadable path has no segments")
+end
+
 function T:test_a_static_route_matches_its_method_and_path()
   local list = routes({ method = "GET", path = "/users", name = "users.list" })
   local r = Router(list)
@@ -126,7 +139,8 @@ function T:test_a_known_path_with_another_method_is_405_with_a_sorted_allow()
     { automatic_head = false, automatic_options = false })
   local m = r:match("PUT", "/things")
   self:assert_equal(405, m.status)
-  self:assert_equal("DELETE, GET, POST", m.allow_field)
+  self:assert_equal("DELETE, GET, POST", table.concat(m.allow, ", "))
+  self:assert_nil(m.allow_field, "the header string is the caller's to build from `allow`")
   self:assert_equal(3, #m.allow)
   self:assert_equal("DELETE", m.allow[1])
   self:assert_equal("POST", m.allow[3])
@@ -139,7 +153,7 @@ function T:test_allow_lists_the_methods_of_every_route_the_path_matches()
     { automatic_head = false, automatic_options = false })
   local m = r:match("POST", "/users/me")
   self:assert_equal(405, m.status)
-  self:assert_equal("DELETE, GET", m.allow_field)
+  self:assert_equal("DELETE, GET", table.concat(m.allow, ", "))
   -- DELETE reaches the parameter route because the static route does not serve it.
   self:assert_equal(200, r:match("DELETE", "/users/me").status)
   self:assert_equal("me", r:match("DELETE", "/users/me").parameters.id)
@@ -147,7 +161,7 @@ end
 
 function T:test_the_allow_of_a_405_includes_the_automatic_methods()
   local r = Router(routes({ method = "GET", path = "/a" }))
-  self:assert_equal("GET, HEAD, OPTIONS", r:match("POST", "/a").allow_field)
+  self:assert_equal("GET, HEAD, OPTIONS", table.concat(r:match("POST", "/a").allow, ", "))
 end
 
 function T:test_methods_are_case_sensitive_tokens()
@@ -166,14 +180,14 @@ function T:test_head_is_served_by_the_get_route_unless_one_is_declared()
   self:assert_equal("head", explicit:match("HEAD", "/a").route.name)
   local off = Router(routes({ method = "GET", path = "/a" }), { automatic_head = false })
   self:assert_equal(405, off:match("HEAD", "/a").status)
-  self:assert_equal("GET, OPTIONS", off:match("HEAD", "/a").allow_field)
+  self:assert_equal("GET, OPTIONS", table.concat(off:match("HEAD", "/a").allow, ", "))
 end
 
 function T:test_options_answers_204_with_the_allowed_methods_unless_a_route_is_declared()
   local r = Router(routes({ method = { "GET", "POST" }, path = "/a" }))
   local m = r:match("OPTIONS", "/a")
   self:assert_equal(204, m.status)
-  self:assert_equal("GET, HEAD, OPTIONS, POST", m.allow_field)
+  self:assert_equal("GET, HEAD, OPTIONS, POST", table.concat(m.allow, ", "))
   self:assert_nil(m.route)
   local explicit = Router(routes({ method = "OPTIONS", path = "/a", name = "o" }))
   self:assert_equal("o", explicit:match("OPTIONS", "/a").route.name)
@@ -186,7 +200,7 @@ end
 
 function T:test_the_strict_policy_makes_the_trailing_slash_significant()
   local r = Router(routes({ method = "GET", path = "/a", name = "a" }, { method = "GET", path = "/b/", name = "b" }, { method = "GET", path = "/", name = "root" }),
-    { trailing_slash = "strict" })
+    { strict_trailing_slash = true })
   self:assert_equal("a", r:match("GET", "/a").route.name)
   self:assert_equal(404, r:match("GET", "/a/").status)
   self:assert_equal("b", r:match("GET", "/b/").route.name)
@@ -205,7 +219,7 @@ function T:test_two_templates_that_differ_by_a_trailing_slash_conflict_by_defaul
   raises(self, router.RouteTableError, function()
     Router(routes({ method = "GET", path = "/a" }, { method = "GET", path = "/a/" }))
   end)
-  Router(routes({ method = "GET", path = "/a" }, { method = "GET", path = "/a/" }), { trailing_slash = "strict" })
+  Router(routes({ method = "GET", path = "/a" }, { method = "GET", path = "/a/" }), { strict_trailing_slash = true })
 end
 
 -- Path normalisation (OQ-75) ---------------------------------------------------------------------------------------
@@ -323,7 +337,7 @@ end
 function T:test_bad_arguments_and_options_are_argument_errors()
   raises(self, core.ArgumentError, function() Router(nil) end)
   raises(self, core.ArgumentError, function() Router("x") end)
-  raises(self, core.ArgumentError, function() Router({}, { trailing_slash = "redirect" }) end)
+  raises(self, core.ArgumentError, function() Router({}, { strict_trailing_slash = "redirect" }) end)
   raises(self, core.ArgumentError, function() Router({}, { automatic_head = "yes" }) end)
   raises(self, core.ArgumentError, function() Router({}, { automatic_heads = true }) end)
   raises(self, core.ArgumentError, function() Router({}, "strict") end)
@@ -338,7 +352,7 @@ function T:test_the_router_is_compiled_at_construction_and_does_not_see_later_ch
   local r = Router(list)
   list[2] = { method = "GET", path = "/b", name = "b" }
   self:assert_equal(404, r:match("GET", "/b").status)
-  self:assert_equal(1, #r:routes())
+  self:assert_equal(1, #r:list_routes())
 end
 
 -- Introspection ----------------------------------------------------------------------------------------------------
@@ -346,19 +360,19 @@ end
 function T:test_routes_lists_the_declared_routes_in_order()
   local list = routes({ method = "GET", path = "/b", name = "b" }, { method = "GET", path = "/a", name = "a" }, { method = "POST", path = "/c" })
   local r = Router(list)
-  local out = r:routes()
+  local out = r:list_routes()
   self:assert_equal(3, #out)
   self:assert_true(out[1] == list[1] and out[3] == list[3])
   self:assert_equal("b,a,", names(out) .. ",")
   out[1] = nil -- the list is a copy
-  self:assert_equal(3, #r:routes())
+  self:assert_equal(3, #r:list_routes())
 end
 
-function T:test_route_finds_a_route_by_name()
+function T:test_route_by_name_finds_a_route()
   local list = routes({ method = "GET", path = "/a", name = "a" })
   local r = Router(list)
-  self:assert_true(r:route("a") == list[1])
-  self:assert_nil(r:route("missing"))
+  self:assert_true(r:route_by_name("a") == list[1])
+  self:assert_nil(r:route_by_name("missing"))
 end
 
 -- Reverse routing --------------------------------------------------------------------------------------------------
@@ -411,7 +425,7 @@ end
 
 function T:test_route_and_a_map_of_routes_are_checked()
   local r = Router(routes({ method = "GET", path = "/a", name = "a" }))
-  raises(self, core.ArgumentError, function() r:route(1) end)
+  raises(self, core.ArgumentError, function() r:route_by_name(1) end)
   raises(self, core.ArgumentError, function() Router({ home = { method = "GET", path = "/" } }) end)
 end
 
@@ -488,7 +502,7 @@ function T:test_an_affixed_route_that_does_not_serve_the_method_falls_through_an
   self:assert_equal("post", r:match("POST", "/files/x.json").route.name)
   local m = r:match("DELETE", "/files/x.json")
   self:assert_equal(405, m.status)
-  self:assert_equal("GET, HEAD, OPTIONS, POST", m.allow_field)
+  self:assert_equal("GET, HEAD, OPTIONS, POST", table.concat(m.allow, ", "))
 end
 
 function T:test_url_for_expands_text_around_a_parameter()
@@ -568,7 +582,7 @@ function T:test_a_route_list_with_a_hole_or_extra_keys_is_an_argument_error()
   raises(self, core.ArgumentError, function() Router(list) end)
   raises(self, core.ArgumentError, function() Router({ { method = "GET", path = "/a" }, extra = true }) end)
   raises(self, core.ArgumentError, function() Router({ [0] = { method = "GET", path = "/a" }, { method = "GET", path = "/b" } }) end)
-  self:assert_equal(2, #Router({ { method = "GET", path = "/a" }, { method = "GET", path = "/b" } }):routes())
+  self:assert_equal(2, #Router({ { method = "GET", path = "/a" }, { method = "GET", path = "/b" } }):list_routes())
 end
 
 function T:test_url_for_errors_name_url_for()
@@ -590,7 +604,7 @@ end
 
 function T:test_under_the_strict_policy_a_wildcard_does_not_match_a_path_ending_with_a_slash()
   -- R-7: the trailing slash is an empty last segment, and a wildcard takes non-empty segments only.
-  local strict = Router(routes({ method = "GET", path = "/s/{rest...}" }), { trailing_slash = "strict" })
+  local strict = Router(routes({ method = "GET", path = "/s/{rest...}" }), { strict_trailing_slash = true })
   self:assert_equal(200, strict:match("GET", "/s/a/b").status)
   self:assert_equal(404, strict:match("GET", "/s/a/b/").status)
   self:assert_equal(404, strict:match("GET", "/s/a/").status)
