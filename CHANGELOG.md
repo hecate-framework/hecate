@@ -9,6 +9,8 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.1.0rc8] — 2026-12-14 — Lua 5.5
+
 ### Fixed
 
 - fix(cli): `hecate install` on a clean Windows: `luv`, a source rock, is built against the embedded Lua and needs the import library `lua55.lib`. The Windows archive now ships it beside `lua55.dll` and `hecate.exe` (`build-cli` copies it, `package-cli` requires it) and `hecate install` gives LuaRocks `LUA_LIBDIR` and `LUALIB` when it is there. The end-to-end test of the native rock now runs with the executable, the DLL and the library alone in a directory and a PATH without any Lua on Windows too. The install guide says what `hecate install` needs (a C compiler and CMake; Visual Studio Build Tools on Windows). Found by the exit-criterion run on `0.1.0rc7` (Linux and macOS passed, Windows did not).
