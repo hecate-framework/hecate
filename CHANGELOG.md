@@ -9,6 +9,8 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.1.0rc7] — 2026-12-13 — Lua 5.5
+
 ### Added
 
 - test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
