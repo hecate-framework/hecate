@@ -1,6 +1,6 @@
 -- The real file system, process runner and paths that the commands working on a project share: everything LuaRocks
 -- receives is absolute (it runs in the work directory for the pin), built on the project directory.
-global <const> require, ipairs, pcall, type, error
+global <const> require, ipairs, pcall, type, error, io
 
 ---@class hecate.cli.ProjectEnvironment
 ---@field fs hecate.cli.InstallFileSystem
@@ -57,6 +57,21 @@ function M.check_project_path(runtime)
   end
 end
 
+--- The variables that let LuaRocks link a rock against the Lua embedded in the executable on Windows: `luv` is a source
+--- rock that LuaRocks builds on every install, and the build needs the import library `lua55.lib`. The release archive
+--- ships it beside `lua55.dll` and `hecate.exe`; when it is there, `LUA_LIBDIR` is its directory and `LUALIB` its name.
+--- Nothing is returned off Windows, for a plain `lua` (no executable) or when the library is not beside the executable.
+---@param runtime { platform?: string, luarocks_program?: string }
+---@param exists fun(path: string): boolean
+---@return table<string, string>? variables
+function M.lua_library_variables(runtime, exists)
+  if not (runtime.platform or ""):match("^windows") or not runtime.luarocks_program then return nil end
+  local program = runtime.luarocks_program:gsub("\\", "/")
+  local directory = program:match("^(.*)/[^/]*$")
+  if not directory or not exists(directory .. "/lua55.lib") then return nil end
+  return { LUA_LIBDIR = directory, LUALIB = "lua55.lib" }
+end
+
 --- The real dependencies: the reactor file system and process runner. LuaRocks runs in the work directory for the pin,
 --- so every path it receives is absolute, built on the project directory.
 ---@param runtime hecate.cli.Runtime
@@ -92,6 +107,12 @@ function M.real(runtime)
     luarocks = luarocks.new({
       runner = runner.run, tree = tree, config_dir = work_dir,
       program = runtime.luarocks_program, program_arguments = runtime.luarocks_arguments,
+      -- A plain open, not `reactor.fs`: the environment is built before any reactor runs.
+      variables = M.lua_library_variables(runtime, function(path)
+        local file = io.open(path, "rb")
+        if file then file:close() return true end
+        return false
+      end),
     }),
     lua_headers = M.lua_headers(project),
     run = function(task) return reactor.run(task) end,

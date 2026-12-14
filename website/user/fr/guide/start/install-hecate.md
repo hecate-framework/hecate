@@ -1,7 +1,7 @@
 ---
 description: Installer l’exécutable hecate à partir d’une livraison - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher de la glibc et les versions préliminaires.
 order: 2
-source_hash: db91f70d8e80f26f
+source_hash: edc14655c11e1877
 ---
 
 # Installer hecate
@@ -163,8 +163,8 @@ retirez la marque avec `xattr -d com.apple.quarantine /usr/local/bin/hecate`, un
 
 ## Windows
 
-Décompressez le zip. Il contient deux fichiers qui doivent rester dans le même répertoire : `hecate.exe` et
-`lua55.dll`. Mettez ce répertoire dans votre `PATH` (par exemple `C:\Program Files\hecate`) :
+Décompressez le zip. Il contient trois fichiers qui doivent rester dans le même répertoire : `hecate.exe`, `lua55.dll` et
+`lua55.lib` (la bibliothèque contre laquelle se lient les rocks construits sur votre machine). Mettez ce répertoire dans votre `PATH` (par exemple `C:\Program Files\hecate`) :
 
 ```powershell
 Expand-Archive hecate-0.1.0-1-windows-x86_64.zip -DestinationPath "C:\Program Files\hecate"
@@ -173,6 +173,20 @@ hecate version
 ```
 
 Ouvrez un nouveau terminal après avoir changé `Path`.
+
+## Ce dont `hecate install` a besoin
+
+L’exécutable fonctionne sans rien d’autre. `hecate install` est différent : quelques rocks, dont `luv` (sur lequel repose
+`hecate-reactor`), sont des rocks source qui contiennent du C, et LuaRocks les construit sur votre machine. Installez
+d’abord un compilateur C et CMake :
+
+- **Debian, Ubuntu :** `sudo apt install build-essential cmake`.
+- **macOS :** `xcode-select --install`, puis `brew install cmake`.
+- **Windows :** Visual Studio Build Tools avec la charge de travail « Développement Desktop en C++ », et CMake. Lancez
+  `hecate install` dans une invite de commandes développeur (ou tout terminal où l’environnement MSVC est chargé) :
+  MinGW n’est pas utilisé.
+
+Une machine qui n’en a pas reçoit un message qui le dit, avec le nom de ce qui manque.
 
 ## Linux et glibc
 

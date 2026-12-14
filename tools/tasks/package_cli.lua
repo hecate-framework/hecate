@@ -314,6 +314,11 @@ function M.run(ctx)
     local dll = read(dll_path)
     if not dll then return { ok = false, problems = { "package-cli: lua55.dll must sit beside the executable: " .. dll_path } } end
     entries[#entries + 1] = { name = "lua55.dll", data = dll, mode = 420 }
+    -- The import library too: `luv` is a source rock that LuaRocks builds against the embedded Lua on every install.
+    local lib_path = (exe:match("^(.*)/[^/]*$") or ".") .. "/lua55.lib"
+    local lib = read(lib_path)
+    if not lib then return { ok = false, problems = { "package-cli: lua55.lib must sit beside the executable: " .. lib_path } } end
+    entries[#entries + 1] = { name = "lua55.lib", data = lib, mode = 420 }
   end
   entries[#entries + 1] = { name = "LICENSE", data = license_text, mode = 420 }
   entries[#entries + 1] = { name = "THIRD_PARTY_LICENSES.txt", data = notices, mode = 420 }

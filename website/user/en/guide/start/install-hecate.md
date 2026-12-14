@@ -161,8 +161,8 @@ to run it; `curl -LO` does not mark it. If you downloaded it with a browser, rem
 
 ## Windows
 
-Unpack the zip. It holds two files that must stay in the same directory: `hecate.exe` and `lua55.dll`. Put that directory on
-your `PATH` (for example `C:\Program Files\hecate`):
+Unpack the zip. It holds three files that must stay in the same directory: `hecate.exe`, `lua55.dll` and `lua55.lib` (the
+library that the rocks built on your machine link against). Put that directory on your `PATH` (for example `C:\Program Files\hecate`):
 
 ```powershell
 Expand-Archive hecate-0.1.0-1-windows-x86_64.zip -DestinationPath "C:\Program Files\hecate"
@@ -171,6 +171,19 @@ hecate version
 ```
 
 Open a new terminal after you change `Path`.
+
+## What `hecate install` needs
+
+The executable runs without anything else installed. `hecate install` is different: a few rocks, `luv` among them (it is
+what `hecate-reactor` stands on), are source rocks that contain C, and LuaRocks builds them on your machine. Install a
+C compiler and CMake first:
+
+- **Debian, Ubuntu:** `sudo apt install build-essential cmake`.
+- **macOS:** `xcode-select --install`, then `brew install cmake`.
+- **Windows:** Visual Studio Build Tools with the "Desktop development with C++" workload, and CMake. Run `hecate
+  install` in a Developer Command Prompt (or any terminal where the MSVC environment is loaded): MinGW is not used.
+
+A machine without them gets a message that says so, with the name of what is missing.
 
 ## Linux and glibc
 

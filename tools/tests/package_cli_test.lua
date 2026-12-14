@@ -25,6 +25,7 @@ function T:set_up()
   write(self.root .. "/bin/hecate", "pretend executable")
   write(self.root .. "/bin/hecate.exe", "pretend executable")
   write(self.root .. "/bin/lua55.dll", "pretend dll")
+  write(self.root .. "/bin/lua55.lib", "pretend import library")
   write(self.root .. "/LICENSE", "MIT License\n")
   write(self.root .. "/bin/THIRD_PARTY_LICENSES.txt", "licences of the components\n") -- what build-cli writes beside the executable
   write(self.root .. "/bin/hecate-elf", "\127ELF pretend dynamic executable")
@@ -151,6 +152,7 @@ function T:test_a_zip_holds_the_executable_and_the_dll_at_its_root()
   for _, entry in ipairs(entries) do by_name[entry.name] = entry.data end -- the entries are sorted by name
   self:assert_equal("pretend executable", by_name["hecate.exe"])
   self:assert_equal("pretend dll", by_name["lua55.dll"])
+  self:assert_equal("pretend import library", by_name["lua55.lib"]) -- what building a rock against the embedded Lua needs
 end
 
 function T:test_an_archive_carries_the_licence_and_the_notices_of_what_the_executable_links()
@@ -171,6 +173,13 @@ function T:test_no_archive_and_no_package_is_made_without_the_notices()
     self:assert_false(report.ok)
     self:assert_true(report.problems[1]:find("THIRD_PARTY_LICENSES.txt", 1, true) ~= nil, report.problems[1])
   end
+end
+
+function T:test_the_windows_archive_needs_the_import_library_beside_the_executable()
+  os.remove(self.root .. "/bin/lua55.lib")
+  local report = self:package({ "--os=windows", "--arch=x86_64", "--exe=" .. self.root .. "/bin/hecate.exe", "--no-smoke" })
+  self:assert_false(report.ok)
+  self:assert_true(report.problems[1]:find("lua55.lib", 1, true) ~= nil, report.problems[1])
 end
 
 function T:test_the_windows_archive_needs_the_dll_beside_the_executable()

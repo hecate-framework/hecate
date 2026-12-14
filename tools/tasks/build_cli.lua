@@ -288,6 +288,9 @@ local function build(ctx, release)
     if windows then -- the shared Lua sits beside the executable
       local _, copied = util.capture(('copy /Y "%s" "%s" >NUL'):format((lua .. "/bin/lua55.dll"):gsub("/", "\\"), (dir .. "/lua55.dll"):gsub("/", "\\")))
       if not copied then return fail("lua55.dll", "cannot copy " .. lua .. "/bin/lua55.dll") end
+      -- The import library too, beside the DLL: LuaRocks links the rocks it builds (`luv`) against the embedded Lua.
+      local _, lib_copied = util.capture(('copy /Y "%s" "%s" >NUL'):format((lua .. "/lib/lua55.lib"):gsub("/", "\\"), (dir .. "/lua55.lib"):gsub("/", "\\")))
+      if not lib_copied then return fail("lua55.lib", "cannot copy " .. lua .. "/lib/lua55.lib") end
     end
     -- The licences of what the executable links: they travel with it (OQ-171), so a missing licence file fails the build.
     local notices, notice_problems = licences.compose({
