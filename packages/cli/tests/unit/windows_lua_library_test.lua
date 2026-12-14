@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil  -- the tests index the variables they just asserted exist
+---@diagnostic disable: need-check-nil, missing-fields  -- the tests index the variables they just asserted exist, and give a partial runtime
 local test = require("hecate.test")
 local project_environment = require("hecate.cli.internal.project_environment")
 local T = test.Case("CliWindowsLuaLibraryTest")
@@ -30,6 +30,13 @@ function T:test_nothing_is_given_when_the_library_is_not_there_or_off_windows()
   self:assert_nil(project_environment.lua_library_variables(
     { platform = "linux-x86_64", luarocks_program = "/usr/local/bin/hecate" }, exists_in({ ["/usr/local/bin/lua55.lib"] = true })))
   self:assert_nil(project_environment.lua_library_variables({ platform = "windows-x86_64" }, exists_in({})), "a plain lua has no executable")
+end
+
+function T:test_building_the_real_environment_on_windows_needs_no_reactor()
+  -- `real` runs before any reactor: looking for `lua55.lib` with `reactor.fs` raised "may only be called from a coroutine
+  -- managed by a running reactor" in every command (found by the Windows job of the pull request that added it).
+  local environment = project_environment.real({ platform = "windows-x86_64", project_dir = "C:/work/app", luarocks_program = "C:/nowhere/hecate.exe" })
+  self:assert_true(environment.luarocks ~= nil)
 end
 
 return require("hecate.core").finalise(T)

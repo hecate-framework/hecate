@@ -1,6 +1,6 @@
 -- The real file system, process runner and paths that the commands working on a project share: everything LuaRocks
 -- receives is absolute (it runs in the work directory for the pin), built on the project directory.
-global <const> require, ipairs, pcall, type
+global <const> require, ipairs, pcall, type, io
 
 ---@class hecate.cli.ProjectEnvironment
 ---@field fs hecate.cli.InstallFileSystem
@@ -92,7 +92,12 @@ function M.real(runtime)
     luarocks = luarocks.new({
       runner = runner.run, tree = tree, config_dir = work_dir,
       program = runtime.luarocks_program, program_arguments = runtime.luarocks_arguments,
-      variables = M.lua_library_variables(runtime, function(path) return reactor.fs.stat(path) ~= nil end),
+      -- A plain open, not `reactor.fs`: the environment is built before any reactor runs.
+      variables = M.lua_library_variables(runtime, function(path)
+        local file = io.open(path, "rb")
+        if file then file:close() return true end
+        return false
+      end),
     }),
     lua_headers = M.lua_headers(project),
     run = function(task) return reactor.run(task) end,
