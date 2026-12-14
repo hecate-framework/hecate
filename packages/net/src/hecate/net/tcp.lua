@@ -153,18 +153,20 @@ local CONNECTION_ATTEMPT_DELAY = 0.25
 ---@param check_address fun(ip: string): boolean
 ---@return hecate.reactor.ResolvedAddress[]
 local function filter_addresses(call, host, port, addresses, check_address)
-  local allowed, refused = {}, {}
+  local allowed, refused = {}, 0
   for _, address in ipairs(addresses) do
-    if check_address(address.ip) then
+    if check_address(address.ip) == true then -- anything but `true` refuses: a policy cannot fail open
       allowed[#allowed + 1] = address
     else
-      refused[#refused + 1] = address.ip
+      refused = refused + 1
     end
   end
   if #allowed > 0 then return allowed end
   error(reactor.TransportError({
-    message = ("%s: connect to %s refused by check_address (%s)"):format(
-      call, endpoint(host, port), table.concat(refused, ", ")),
+    -- The refused addresses are left out on purpose: an application that echoes the error to a requester would
+    -- disclose what an internal name resolves to.
+    message = ("%s: connect to %s refused by check_address (%d address(es) refused)"):format(
+      call, endpoint(host, port), refused),
     context = { operation = "connect " .. endpoint(host, port), reason = "check_address", host = host, port = port, refused = refused },
   }), 0)
 end
@@ -179,7 +181,7 @@ local MAX_CONNECT_ADDRESSES = 16
 --- the winner is closed). Options: `nodelay` (default
 --- true), `keepalive` (default false), `keepalive_delay` (positive integer, seconds, default 60),
 --- `family` (`"inet"` or `"inet6"`), `check_address` (`function(ip) -> boolean`, called on each resolved
---- address before connecting to it; an address it refuses is dropped, none left raises a `TransportError`
+--- address before connecting to it; only `true` allows, anything else drops the address, none left raises a `TransportError`
 --- with `context.reason == "check_address"`: the guard against requests to internal addresses). At most the first 16 addresses of the resolver's list are tried; the rest
 --- is ignored. There is no timeout option: bound the whole call, resolution
 --- included, with `reactor.deadline(seconds, net.connect, host, port)`, which cancels every pending attempt.

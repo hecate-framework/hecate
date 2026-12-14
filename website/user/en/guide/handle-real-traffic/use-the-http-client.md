@@ -396,27 +396,28 @@ Errors are core error objects. These are the ones you will catch:
 The `ContentError` of the client carries no `context.status`: a status is the server's to give. If it escapes an action,
 the server answers it with a `500`, which is why `Enrichment` catches what it can and turns it into a reason.
 
-> [!WARNING] The client does not filter addresses
+> [!WARNING] The client does not filter addresses by default
 > A program that fetches URLs chosen by someone else (webhooks, link previews) must refuse private, loopback and
-> link-local addresses itself. A redirect can lead there. Pass `redirects = false` and validate each `Location`. The
-> client has no `connect` hook yet (OQ-74).
+> link-local addresses, and a redirect can lead there. Pass `check_address` (below) to do it.
 
 ## Refuse internal addresses
 
 A service that fetches a URL chosen by its users can be tricked into calling your own network (SSRF): a name that resolves
 to `127.0.0.1`, a cloud metadata address, or a redirect to one. Give the client `check_address`, a function called with
-each resolved IP address before the client connects to that very address. Return `false` to drop the address; when none
+each resolved IP address before the client connects to that very address. Return `true` to allow it; anything else drops the address; when none
 is left the request fails with a `TransportError` whose `context.reason` is `check_address`.
 
 ```lua
 local client = http.Client({
-  check_address = function(ip) return not is_internal(ip) end, -- your own policy: loopback, private ranges, link-local
+  -- Your policy: loopback, private, link-local.
+  check_address = function(ip) return not is_internal(ip) end,
 })
 ```
 
 The check runs on every new connection, redirects included, and the connection is made to the address that was checked,
 so a name that changes its answer afterwards gains nothing. A pooled connection is reused without a new call. Hecate
-does not ship a list of internal ranges: the policy is yours.
+does not ship a list of internal ranges: the policy is yours. Remember the IPv4-mapped IPv6 forms such as
+`::ffff:127.0.0.1`. Only `true` allows an address; any other value refuses it, and an error it raises fails the request.
 
 ## HTTPS, and what does not exist yet
 

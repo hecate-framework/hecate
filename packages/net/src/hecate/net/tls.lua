@@ -212,7 +212,7 @@ local function check_transport(name, options)
     error(core.ArgumentError(("%s: option keepalive_delay must be a positive integer number of seconds, got %s"):format(name, tostring(delay))), 4)
   end
   if options.check_address ~= nil and type(options.check_address) ~= "function" then
-    error(core.ArgumentError(("%s: option check_address must be a function, got %s"):format(name, type(options.check_address))), 4)
+    error(core.ArgumentError(("%s: option check_address must be a function, got %s"):format(name, tostring(options.check_address))), 4)
   end
   if options.family ~= nil and options.family ~= "inet" and options.family ~= "inet6" then
     error(core.ArgumentError(("%s: option family must be \"inet\" or \"inet6\", got %s"):format(name, tostring(options.family))), 4)
@@ -408,7 +408,7 @@ end
 
 --- Connects to `host:port` over TCP, then runs a TLS client handshake. With no option the server
 --- certificate is verified against the operating system's trust store. Options: the transport
---- options of `net.connect` (`nodelay`, `keepalive`, `keepalive_delay`, `family`), `ca_pem`
+--- options of `net.connect` (`nodelay`, `keepalive`, `keepalive_delay`, `family`, `check_address`), `ca_pem`
 --- (trust anchors added to the system store, for a private CA), `system_roots` (false trusts only
 --- `ca_pem`), `alpn`, `cert_pem` and `key_pem` (mutual TLS), `server_name` (default `host`: SNI
 --- and certificate identity), `tls_config` (a prebuilt `tls.client_config`, reusable across

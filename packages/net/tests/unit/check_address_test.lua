@@ -1,4 +1,4 @@
----@diagnostic disable: undefined-field, assign-type-mismatch, param-type-mismatch  -- fake streams carry an `ip`; some tests pass invalid options on purpose
+---@diagnostic disable: undefined-field, assign-type-mismatch, param-type-mismatch, return-type-mismatch  -- fake streams carry an `ip`; some tests pass invalid options on purpose
 -- The `check_address(ip)` option of `net.connect` (OQ-74): called on each resolved address before a
 -- connection to that very address; a refused address is dropped, none left is a `TransportError`.
 -- Deterministic: scripted `reactor.resolve` and `reactor.connect_tcp`.
@@ -48,7 +48,8 @@ function T:test_a_name_resolving_to_loopback_is_refused_and_never_connected()
     local err = self:assert_error(function() net.connect("evil.example", 80, { check_address = deny_loopback }) end)
     self:assert_true(core.is_instance_of(err, reactor.TransportError), tostring(err))
     self:assert_true(tostring(err):find("refused by check_address", 1, true) ~= nil, tostring(err))
-    self:assert_true(tostring(err):find("127.0.0.1", 1, true) ~= nil, tostring(err))
+    self:assert_true(tostring(err):find("127.0.0.1", 1, true) == nil, "the refused address must not leak")
+    self:assert_equal(1, err.context.refused)
     self:assert_equal("check_address", err.context.reason)
     self:assert_equal(0, #connected)
   end)
@@ -77,6 +78,13 @@ function T:test_the_check_is_called_once_per_address_in_order()
   self:assert_equal(2, #seen)
   self:assert_equal("127.0.0.1", seen[1])
   self:assert_equal("93.184.216.34", seen[2])
+end
+
+function T:test_only_true_allows()
+  run({ PUBLIC }, function(connected)
+    self:assert_error(function() net.connect("example.org", 80, { check_address = function() return "yes" end }) end)
+    self:assert_equal(0, #connected)
+  end)
 end
 
 function T:test_the_option_must_be_a_function()

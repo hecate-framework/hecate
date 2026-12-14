@@ -2,20 +2,20 @@
 # Handoff
 
 - roadmap_item: `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74)
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-14T23:21:53Z
-- last_update: 2026-12-14T21:51:53Z
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-14T23:29:33Z
+- last_update: 2026-12-14T21:59:33Z
 
 ## Done
 
 - `net.connect` / `net.connect_tls` `check_address` (tests `packages/net/tests/unit/check_address_test.lua`), `http.Client` option (tests `packages/http/tests/integration/client_check_address_test.lua`), READMEs, EN/FR client guide section, changelog. Typecheck, lint, net and http tests pass locally.
+- Security and API reviews applied: only `true` allows, refused addresses kept out of the error (count only), stale OQ-74 text and callouts fixed, IPv4-mapped note.
 - Claimed. PR #320 (first Phase 4 item) holds a lock until 2026-12-14T23:02:30Z, so this run took the second item.
 
 ## Next steps
 
-1. Reviewers (security, api) on the diff; apply findings.
-2. Wait for CI on the three platforms; fix failures.
-3. When green: tick the roadmap item, delete HANDOFF.md, mark PR ready, ask owner review.
+1. Wait for CI on the three platforms; fix failures.
+2. When green: tick the roadmap item, delete HANDOFF.md, mark PR ready, ask owner review.
 
 ## Decisions taken (and where they are recorded)
 
