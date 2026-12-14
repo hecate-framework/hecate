@@ -155,8 +155,8 @@ function T:test_a_truncated_datagram_is_discarded_whole_and_the_socket_stays_usa
   end)
 end
 
-function T:test_a_large_datagram_is_delivered_whole()
-  local size = 60000 -- below the 65507-byte limit of IPv4 and above any MTU
+function T:test_a_datagram_larger_than_the_mtu_is_delivered_whole()
+  local size = 8000 -- above any MTU (fragmented) and below the 9216-byte limit that macOS puts on a sent datagram
   local data = run(self, function()
     local server <close> = reactor.bind_udp(LOOPBACK, 0)
     local client <close> = reactor.bind_udp(LOOPBACK, 0)

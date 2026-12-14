@@ -221,7 +221,7 @@ resolved address; the only option is `family`. The port is 0..65535. A bind fail
   datagram always fits and the buffer is not configurable (no option mechanism exists on `bind_udp` beyond `family`).
   Should the buffer ever be too small, libuv reports the datagram as `partial`; `receive_from` discards it and raises
   `TransportError` (`EMSGSIZE`), the socket stays open and the next datagram is delivered intact. `send_to` of a
-  datagram the path refuses raises `TransportError` (`EMSGSIZE`) (OQ-42 (8)).
+  datagram the path refuses raises `TransportError` (`EMSGSIZE`); the operating system limits what may be sent (macOS: 9216 bytes by default, `net.inet.udp.maxdgram`), so a portable program keeps its datagrams well under that (OQ-42 (8)).
 - **Loss.** UDP detects and reports nothing (RFC 768): a datagram may be lost, duplicated or reordered, a sender is not
   told that its datagram was dropped (a full receive queue of the destination drops it silently), and a successful
   `send_to` means only that the operating system accepted it. The framework adds no retransmission, acknowledgement,
