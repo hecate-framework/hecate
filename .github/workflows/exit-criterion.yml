@@ -46,6 +46,19 @@ jobs:
       run:
         shell: bash
     steps:
+      # `luv` is a source rock that LuaRocks builds with CMake and a C compiler on every install. A clean Linux or macOS
+      # runner has them; on Windows the MSVC toolchain (Visual Studio Build Tools, which the runner has) has to be the one
+      # in the environment: that is the prerequisite of `hecate install` there, and the step puts it where a user's
+      # developer prompt would.
+      - name: Check out the MSVC environment action (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/actions/msvc-env
+          persist-credentials: false
+      - name: MSVC environment (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        uses: ./.github/actions/msvc-env
       - name: Download and check the release archive
         run: |
           set -euo pipefail
