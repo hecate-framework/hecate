@@ -121,4 +121,72 @@ function T:test_invalid_arguments_and_bind_failure()
   end)
 end
 
+function T:test_a_truncated_datagram_is_discarded_whole_and_the_socket_stays_usable()
+  -- libuv's receive buffer (64 KiB) exceeds any UDP payload, so truncation is reached through
+  -- the smallest seam: a handle that reports `partial`, as libuv does for a short buffer.
+  local callback
+  local handle = {
+    recv_start = function(_, fn) callback = fn return 0 end,
+    recv_stop = function() callback = nil end,
+    close = function() end,
+    is_closing = function() return false end,
+  }
+  local address = { ip = LOOPBACK, port = 9, family = "inet" }
+  run(self, function()
+    local socket <close> = reactor.UdpSocket(handle)
+    local function feed(...)
+      local args = table.pack(...)
+      reactor.fork(function()
+        for _ = 1, 5000 do
+          if callback then break end
+          reactor.sleep(0.001)
+        end
+        callback(table.unpack(args, 1, args.n))
+      end)
+    end
+    feed(nil, "head of a larger datag", address, { partial = true })
+    local err = self:assert_error(function() socket:receive_from() end)
+    self:assert_true(core.is_instance_of(err, reactor.TransportError), tostring(err))
+    self:assert_equal("EMSGSIZE", err.context.errno)
+    self:assert_equal("receive_from", err.context.operation)
+    self:assert_false(socket:is_closed())
+    feed(nil, "whole", address, {})
+    self:assert_equal("whole", (socket:receive_from())) -- the next datagram is delivered intact
+  end)
+end
+
+function T:test_a_large_datagram_is_delivered_whole()
+  local size = 60000 -- below the 65507-byte limit of IPv4 and above any MTU
+  local data = run(self, function()
+    local server <close> = reactor.bind_udp(LOOPBACK, 0)
+    local client <close> = reactor.bind_udp(LOOPBACK, 0)
+    client:send_to(LOOPBACK, server:local_address().port, string.rep("x", size))
+    return (server:receive_from())
+  end)
+  self:assert_equal(size, #data)
+end
+
+function T:test_datagrams_sent_to_a_socket_nobody_reads_are_dropped_not_merged_or_cut()
+  -- Delivery is not guaranteed: the kernel queue is finite, so a flood to an idle socket loses
+  -- datagrams (no retransmission, no error for the sender); the survivors arrive whole.
+  local count, size, received, whole = 4000, 1000, 0, true
+  run(self, function()
+    local server <close> = reactor.bind_udp(LOOPBACK, 0)
+    local client <close> = reactor.bind_udp(LOOPBACK, 0)
+    local port = server:local_address().port
+    local payload = string.rep("d", size)
+    for _ = 1, count do client:send_to(LOOPBACK, port, payload) end
+    pcall(reactor.deadline, 0.3, function()
+      while true do
+        local data = server:receive_from()
+        received = received + 1
+        if data ~= payload then whole = false end
+      end
+    end)
+  end)
+  -- How many survive depends on the queue size of the operating system: only their integrity is asserted.
+  self:assert_true(received <= count, "received " .. received .. " of " .. count)
+  self:assert_true(whole)
+end
+
 return require("hecate.core").finalise(T)

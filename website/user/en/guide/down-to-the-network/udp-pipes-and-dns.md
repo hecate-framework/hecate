@@ -137,9 +137,13 @@ A UDP socket serves one `receive_from` at a time; a second concurrent call raise
 transport model](transport-model.md)).
 
 > [!WARNING] Do not assume delivery
-> Datagram truncation and loss are neither specified nor tested yet in `hecate.net`. Size your datagrams below the path
-> MTU (about 1200 bytes is safe on the internet), and do not assume delivery. `::` is dual-stack on Linux and macOS,
-> and IPv6 only on Windows by default, with no option to change it.
+> UDP reports nothing: a datagram may be lost, duplicated or reordered, and `send_to` returning only means the
+> operating system accepted it. A receiver that does not read fast enough has the excess dropped by the kernel, and
+> the sender is not told. `hecate.net` adds no retransmission, acknowledgement or ordering: build them above UDP, or
+> use TCP. A datagram is never delivered in part: one too large for the receive buffer (65536 bytes, more than any
+> UDP payload) is discarded and `receive_from` raises `TransportError` with `errno` `EMSGSIZE`; the socket stays open.
+> Size your datagrams below the path MTU (about 1200 bytes is safe on the internet). `::` is dual-stack on Linux and
+> macOS, and IPv6 only on Windows by default, with no option to change it.
 
 ## 3. Local sockets: a stream that never leaves the machine
 

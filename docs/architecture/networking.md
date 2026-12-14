@@ -29,7 +29,7 @@ that application protocols read and write through. Its dependencies are `core` a
 Non-goals: application protocols; connection pooling (a driver concern); a resolver cache (OQ-32), and RFC 8305's
 interleaving of address families (the resolver's order is kept); SOCKS or HTTP proxies; certificate-based
 server selection by SNI on the server (a single certificate per configuration); session resumption configuration,
-OCSP stapling policy and 0-RTT (OQ-41); datagram truncation and loss semantics (OQ-42 (8)); a non-blocking file
+OCSP stapling policy and 0-RTT (OQ-41); reliability over UDP (retransmission, ordering, deduplication: UDP section); a non-blocking file
 API (that is `reactor.fs`).
 
 ## The Stream interface
@@ -216,6 +216,16 @@ resolved address; the only option is `family`. The port is 0..65535. A bind fail
 - `receive_from()` *suspends*. The payload (possibly empty) and the sender's `{ ip, port, family }`. One coroutine
   at a time.
 - `local_address()`, `close()`, `is_closed()`; `<close>`-able.
+- **Datagram size.** A datagram is a unit: it is delivered whole or not at all, never as a head. The receive buffer is
+  libuv's 65536 bytes, which exceeds the largest UDP payload (65507 bytes over IPv4, 65527 over IPv6), so a normal
+  datagram always fits and the buffer is not configurable (no option mechanism exists on `bind_udp` beyond `family`).
+  Should the buffer ever be too small, libuv reports the datagram as `partial`; `receive_from` discards it and raises
+  `TransportError` (`EMSGSIZE`), the socket stays open and the next datagram is delivered intact. `send_to` of a
+  datagram the path refuses raises `TransportError` (`EMSGSIZE`) (OQ-42 (8)).
+- **Loss.** UDP detects and reports nothing (RFC 768): a datagram may be lost, duplicated or reordered, a sender is not
+  told that its datagram was dropped (a full receive queue of the destination drops it silently), and a successful
+  `send_to` means only that the operating system accepted it. The framework adds no retransmission, acknowledgement,
+  ordering or deduplication; an application that needs them builds them above, or uses TCP.
 - There is no `IPV6_V6ONLY` option: `::` is dual-stack on Linux and macOS and v6-only on Windows by default
   (OQ-42 (7)).
 
