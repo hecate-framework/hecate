@@ -683,7 +683,7 @@ RFC 9457 problem details; graceful shutdown drains in-flight requests.
       "options" instead of "configuration" in the English guide (122 occurrences in 33 files) and "réglage" in the French pages, `RunSettings`
       and `ErrorExpectation` in `test`, and the glossary decisions the review asks for (is "settings" allowed for a test run; entries for
       manifest, template and project script). English and French together, `check-translations` stamps. Done (2026-12-13): "settings"/"réglage" replaced in the guide (38 pages, prose only); the owner asked for the decisions to follow the naming rules: glossary rule 4 (configuration, option, key; never "setting"; a product's own name is kept, `.vscode/settings.json`), entries for manifest, project template and project script (English and French), `hecate.test.settings` is `run_options` and `RunSettings`, `CoverageSettings`, `ErrorExpectation` are `RunOptions`, `CoverageOptions`, `ExpectedError`.
-- [ ] `cli`, `test`, `doc`, `openapi`: API consistency of the Phase 3 commands (Phase 3 gate, API review, rows A4-A21): one meaning for `--output`
+- [x] `cli`, `test`, `doc`, `openapi`: API consistency of the Phase 3 commands (Phase 3 gate, API review, rows A4-A21): one meaning for `--output`
       (file or directory), `reporter` against `reporters`, the default of `jobs` in `run_parallel` against `hecate test`, which of `parse_arguments`
       and `settings.parse` scripts use, `--audience` validated in the CLI, `sites` in the `--json` result of `doc build`, error levels and
       constructor shapes, `@async` on `fun` fields, the `SelectOptions` name, help placeholders and defaults, `--min-coverage` without

@@ -2,10 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-14T17:10:00Z
-- last_update: 2026-12-14T15:45:00Z
+- lock_until: 2026-12-14T20:15:00Z
+- last_update: 2026-12-14T18:45:00Z
 
 ## Done
+
+- 2026-12-14 (twenty-sixth session, relay run): API-consistency item ticked (A20 reproduced, not a defect; A21 already validated; `@async` on `fun` fields done in all five packages); review row A4-A21 updated. `await-in-sync` stays off (separate item). Left on the gate: check 3/4 tails, the final clean pass on three platforms, then tick.
 
 - 2026-12-14 (twenty-fifth session, relay run): `@async` on `fun` fields in `http` (serve_request, Server action, ContentStream pull, multipart.build) and `kernel` (Filter.handle/next, Action alias, dispatcher, input, problems.guard, route action, application); typecheck ok, http tests 444 pass (needs `build-native http`; kernel tests need `build-native json`). Remaining packages: `test`, `cli`.
 - 2026-12-14 (twenty-fourth session, 2): `@async` on `fun` fields in `doc` (FileSystem methods, `Site:emit` write, build `write`, `init` build/generate/load fields); typecheck ok, doc tests 532 pass (needs `build-native doc`). Remaining packages: `cli`, `test`, `http`, `kernel`. Note: `await-in-sync` is not enabled in `.luarc.json`, so typecheck does not flag callers; enabling it is an open choice (record in the review if taken).
