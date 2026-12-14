@@ -12,7 +12,7 @@ local serve_command = require("hecate.cli.commands.serve")
 local M = {}
 
 ---@class hecate.cli.ProcessDependencies
----@field run_process fun(program: string, args: string[], options: table): hecate.cli.ProcessResult
+---@field run_process async fun(program: string, args: string[], options: table): hecate.cli.ProcessResult
 ---@field interpreter string
 ---@field interpreter_arguments? string[]
 

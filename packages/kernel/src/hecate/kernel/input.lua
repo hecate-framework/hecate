@@ -158,7 +158,7 @@ local DECODE_STATUS <const> = { size_limit = 413 }
 --- Raises `RouteDeclarationError` (`unsupported_content_type`) for content declared only for another media type.
 ---@param entry hecate.kernel.RouteEntry
 ---@param options? hecate.kernel.input.CompileOptions
----@return (fun(request: hecate.http.Request): hecate.http.Response?)?
+---@return (async fun(request: hecate.http.Request): hecate.http.Response?)?
 function input.compile(entry, options)
   local root, names = compile_parameters(entry)
   local content = compile_content(entry)

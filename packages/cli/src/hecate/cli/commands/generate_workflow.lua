@@ -14,10 +14,10 @@ local line_diff = require("hecate.cli.internal.line_diff")
 local MANIFEST = "hecate.project.lua"
 
 ---@class hecate.cli.GenerateWorkflowDependencies
----@field fs { read: fun(path: string): string? }
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(main: fun(): any): any
+---@field fs { read: fun(path: string): string? }  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- The `generate workflow` command.
 ---@class hecate.cli.commands.generate_workflow: hecate.cli.Command

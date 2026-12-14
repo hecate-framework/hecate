@@ -13,8 +13,8 @@ local MANIFEST = "hecate.project.lua"
 local ENTRY = "main.lua"
 
 ---@class hecate.cli.ServeDependencies
----@field exists fun(path: string): boolean  whether a file exists (called inside `run`)
----@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
+---@field exists async fun(path: string): boolean  whether a file exists (called inside `run`)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field reactor hecate.cli.ServeReactor|table  the reactor: `scope`, `select`, `sleep`, `deadline`, `spawn`, `watch_signals`, `fs`
 ---@field interpreter string  the Lua interpreter that runs the project
 ---@field interpreter_arguments? string[]  the arguments that put it in interpreter mode

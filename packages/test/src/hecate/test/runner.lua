@@ -208,7 +208,7 @@ local synchronous = false -- idem: whether the case runs outside a reactor (case
 
 --- Runs `fn` in a reactor of its own, inside its own scope; `fn(scope)` returns an outcome (or
 --- nothing). Returns the outcome with the failure of the reactor, or a leak, folded in.
----@param fn fun(scope?: hecate.reactor.Scope): table?
+---@param fn async fun(scope?: hecate.reactor.Scope): table?
 ---@return table outcome
 local function in_reactor(fn)
   if synchronous then

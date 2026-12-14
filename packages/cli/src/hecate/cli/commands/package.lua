@@ -37,16 +37,16 @@ local function looks_secret(name)
 end
 
 ---@class hecate.cli.PackageFileSystem  what the command does inside `run` (the reactor): the file system calls suspend
----@field read fun(path: string): string?
----@field exists fun(path: string): boolean
----@field write fun(path: string, text: string)
----@field remove fun(path: string)
----@field list fun(path: string): { name: string, type: string }[]  the entries of a directory
+---@field read async fun(path: string): string?
+---@field exists async fun(path: string): boolean
+---@field write async fun(path: string, text: string)
+---@field remove async fun(path: string)
+---@field list async fun(path: string): { name: string, type: string }[]  the entries of a directory
 
 ---@class hecate.cli.PackageDependencies
 ---@field fs hecate.cli.PackageFileSystem
----@field run fun(main: fun(): any): any
----@field run_process fun(program: string, args: string[], options: table): { code: integer, stdout: string, stderr: string }
+---@field run fun(main: async fun(): any): any
+---@field run_process async fun(program: string, args: string[], options: table): { code: integer, stdout: string, stderr: string }
 ---@field sha256_file fun(path: string): string  raises when the file cannot be read
 ---@field tar string  the program that writes archives (`tar`; on Windows the one of System32)
 ---@field windows boolean

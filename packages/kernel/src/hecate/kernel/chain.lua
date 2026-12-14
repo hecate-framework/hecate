@@ -16,10 +16,10 @@ local core = require("hecate.core")
 --- A filter: one element of the chain of responsibility around an action. Any table with a
 --- `handle` function qualifies (a class instance or a plain object).
 ---@class hecate.kernel.Filter
----@field handle fun(self: hecate.kernel.Filter, request: hecate.kernel.Request, next: fun(request: hecate.kernel.Request): any): any
+---@field handle async fun(self: hecate.kernel.Filter, request: hecate.kernel.Request, next: async fun(request: hecate.kernel.Request): any): any
 
 --- A function that serves a request: an action, or an action wrapped by filters.
----@alias hecate.kernel.Action fun(request: hecate.kernel.Request): ...any
+---@alias hecate.kernel.Action async fun(request: hecate.kernel.Request): ...any
 
 --- The chain of responsibility: composes filters around an action.
 ---@class hecate.kernel.chain

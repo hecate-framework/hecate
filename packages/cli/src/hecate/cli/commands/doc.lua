@@ -12,10 +12,10 @@ local templates = require("hecate.cli.templates")
 local MANIFEST = "hecate.project.lua"
 
 ---@class hecate.cli.DocDependencies
----@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist
----@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
+---@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field ask fun(question: string): boolean  asks a yes/no question; false when nothing answers
----@field generate fun(options: table, module: string): { files: integer, bytes: integer, problems: string[], sites: { audience: string, files: integer, bytes: integer, directory: string }[] }  builds the site (inside the reactor); the real one runs `hecate.doc` in the interpreter of the project
+---@field generate async fun(options: table, module: string): { files: integer, bytes: integer, problems: string[], sites: { audience: string, files: integer, bytes: integer, directory: string }[] }  builds the site (inside the reactor); the real one runs `hecate.doc` in the interpreter of the project
 
 local WARNING = "hecate doc build: the code reference runs LuaLS, which runs the plugin declared by any LuaLS configuration "
   .. "reachable from the documented directory (.luarc.json, .luarc.jsonc, .vscode/settings.json), with full file and command "

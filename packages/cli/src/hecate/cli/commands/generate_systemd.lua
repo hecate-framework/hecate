@@ -75,10 +75,10 @@ local function unit_text(options)
 end
 
 ---@class hecate.cli.SystemdDependencies
----@field fs { read: fun(path: string): string? }
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(main: fun(): any): any
+---@field fs { read: fun(path: string): string? }  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- The `generate systemd` command.
 ---@class hecate.cli.commands.generate_systemd: hecate.cli.Command

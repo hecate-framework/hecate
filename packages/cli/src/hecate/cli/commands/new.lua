@@ -9,9 +9,9 @@ local project_environment = require("hecate.cli.internal.project_environment")
 
 --- What `new` needs: writing a file (creating the directories) and asking whether a path exists.
 ---@class hecate.cli.NewDependencies
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(main: fun(): any): any
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- Names that Windows reserves for devices, with or without an extension: a directory so named cannot be created there,
 --- so they are refused on every platform (a project is meant to move between them).

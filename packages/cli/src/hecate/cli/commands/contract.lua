@@ -153,10 +153,10 @@ io.stdout:write(application:contract(os.getenv("HECATE_CLI_PRETTY") == "1"))
 ]]
 
 ---@class hecate.cli.ContractExportDependencies
----@field read fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
----@field write fun(path: string, text: string)  writes a file (called inside `run`)
----@field run fun(main: fun(): any): any  runs a suspending computation to completion (the reactor)
----@field run_process fun(program: string, args: string[], options: { env?: table<string, string>, cwd?: string }): { code: integer, stdout: string, stderr: string }
+---@field read async fun(path: string): string?  the text of a file, nil when it does not exist (called inside `run`)
+---@field write async fun(path: string, text: string)  writes a file (called inside `run`)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
+---@field run_process async fun(program: string, args: string[], options: { env?: table<string, string>, cwd?: string }): { code: integer, stdout: string, stderr: string }
 ---@field interpreter string
 ---@field interpreter_arguments? string[]
 

@@ -6,9 +6,9 @@ local core = require("hecate.core")
 local http = require("hecate.http")
 
 --- Sends requests to an action in the calling computation (a test runs in a reactor), without a network.
---- The action is what `hecate.kernel.Application:boot()` returns, or any `fun(request): Response`.
+--- The action is what `hecate.kernel.Application:boot()` returns, or any `async fun(request): Response`.
 ---@class hecate.test.Client
----@overload fun(action: fun(request: hecate.http.Request): hecate.http.Response): hecate.test.Client
+---@overload fun(action: async fun(request: hecate.http.Request): hecate.http.Response): hecate.test.Client
 local Client = core.class("Client")
 
 --- Options of one request.
@@ -18,7 +18,7 @@ local Client = core.class("Client")
 ---@field json? any  a value encoded as JSON content (with `Content-Type: application/json` unless the fields set one); excludes `content`
 
 --- Creates a client.
----@param action fun(request: hecate.http.Request): hecate.http.Response
+---@param action async fun(request: hecate.http.Request): hecate.http.Response
 function Client:init(action)
   if type(action) ~= "function" then
     error(core.ArgumentError("test.Client: expects an action (a function of a request), as returned by Application:boot()"), 3)

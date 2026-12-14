@@ -225,9 +225,9 @@ end
 --- at `error` severity for a `5xx` answer, at `warning` for a client-caused
 --- error (a `4xx` answer, such as a `ParseError`). A problem below 500 is a normal answer and is not logged.
 --- Cancellation and deadline errors are never caught: they belong to the scope that raised them (ADR 0003).
----@param action fun(request: hecate.http.Request): hecate.http.Response
+---@param action async fun(request: hecate.http.Request): hecate.http.Response
 ---@param options? hecate.kernel.problems.GuardOptions
----@return fun(request: hecate.http.Request): hecate.http.Response, any?
+---@return async fun(request: hecate.http.Request): hecate.http.Response, any?
 function problems.guard(action, options)
   local logger = options ~= nil and options.logger or nil
   local expose = options ~= nil and options.expose_details == true
