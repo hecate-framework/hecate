@@ -39,7 +39,6 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
-- fix(cli): `hecate install` on a clean Windows: `luv`, a source rock, is built against the embedded Lua and needs the import library `lua55.lib`. The Windows archive now ships it beside `lua55.dll` and `hecate.exe` (`build-cli` copies it, `package-cli` requires it) and `hecate install` gives LuaRocks `LUA_LIBDIR` and `LUALIB` when it is there. The end-to-end test of the native rock now runs with the executable, the DLL and the library alone in a directory and a PATH without any Lua on Windows too. The install guide says what `hecate install` needs (a C compiler and CMake; Visual Studio Build Tools on Windows). Found by the exit-criterion run on `0.1.0rc7` (Linux and macOS passed, Windows did not).
 - fix(release): the licence notices of what the `hecate` executable links statically (Lua, LuaRocks, luv, libuv, luafilesystem, lua-digest, yyjson, the Rust crates of the JSON encoder) travel with it: `build-cli` writes `THIRD_PARTY_LICENSES.txt` beside the executable from the licence files of the components, `package-cli` puts it and the licence of Hecate in every archive and package, and the Debian images copy them (OQ-171). Until now a release archive held the executable alone.
 - fix(cli): `hecate install` on a machine with no Lua headers of its own (a clean machine, a CI runner): a rock that compiles C (`luv`, hence `hecate-reactor` and `hecate`) failed with "Failed finding Lua header lua.h", because LuaRocks ignores `LUA_INCDIR` from a configuration file when it finds no header by itself. The variables of the project are now also given on the command line. Found by the exit-criterion workflow on the released `0.1.0rc6` (Linux and macOS); the end-to-end test of the native rock now runs with the executable alone in a directory and a PATH without any Lua, so it fails on `0.1.0rc6` and passes with the fix.
 - fix(cli): an error message no longer carries a terminal escape sequence raw (it shows as `\x1b...`) nor the credentials of a URL (`https://user:token@host/` becomes `https://***@host/`), on standard error and in the `--json` error (Phase 3 gate, check 4, error messages that quote untrusted text).
@@ -52,6 +51,12 @@ Each release heading states the supported Lua version.
 - fix(doc): the theme script checks the URLs it reads from the page before using them: the search index script must come from the origin of the page (or the file system for a local file), and a result link is never a `javascript:` or `data:` URL (CodeQL `js/xss-through-dom`, two alerts on `theme.js`; the risk was low, the page configuration is written by the generator).
 - fix(json): `Cargo.lock` of the native module updated to `serde_json` 1.0.157 and `serde` 1.0.230 in the `json` and `doc` locks (the yanked 1.0.229 failed `cargo deny`) (RUSTSEC-2026-0649 and RUSTSEC-2026-0650, reported by the OpenSSF Scorecard; patch version, no API change; the module only encodes).
 - fix(ci): the workflow `claude.yml` is read-only at the top level and declares its write permissions on its one job (Scorecard `Token-Permissions`); the nightly `coverage` job installs the `digest` rock like `ci.yml`.
+
+## [0.1.0rc8] — 2026-12-14 — Lua 5.5
+
+### Fixed
+
+- fix(cli): `hecate install` on a clean Windows: `luv`, a source rock, is built against the embedded Lua and needs the import library `lua55.lib`. The Windows archive now ships it beside `lua55.dll` and `hecate.exe` (`build-cli` copies it, `package-cli` requires it) and `hecate install` gives LuaRocks `LUA_LIBDIR` and `LUALIB` when it is there. The end-to-end test of the native rock now runs with the executable, the DLL and the library alone in a directory and a PATH without any Lua on Windows too. The install guide says what `hecate install` needs (a C compiler and CMake; Visual Studio Build Tools on Windows). Found by the exit-criterion run on `0.1.0rc7` (Linux and macOS passed, Windows did not).
 
 ## [0.1.0rc7] — 2026-12-13 — Lua 5.5
 
