@@ -2,11 +2,12 @@
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
 - status: in-progress
-- lock_until: 2026-12-14T08:30:00Z
-- last_update: 2026-12-14T06:55:00Z
+- lock_until: 2026-12-14T11:14:00Z
+- last_update: 2026-12-14T09:44:00Z
 
 ## Done
 
+- 2026-12-14 (twenty-third session, relay run): test gaps, `doc` command: the program of the real `generate` (`doc_command.PROGRAM`) now tested in a child interpreter with a stand-in `hecate.doc` (application of the project built and passed; absent module leaves it out); cli doc tests 10 pass, typecheck ok. The test-gaps item is complete; left on the gate: `@async` on `fun` fields (API item, package by package with `typecheck`), then the rc8 Windows install (#316, own pull request), the exit-criterion run on Windows, final clean pass.
 - 2026-12-14 (twenty-second session, relay run): test gaps: the real dependencies of the `contract` commands (reactor fs, real child process, JSON codec) now tested; typecheck ok (cli: 305+1 tests, only the 4 `digest` errors). Left in the test-gaps item: the `doc` command branches; then API consistency leftovers.
 - 2026-12-14 (twenty-first session, relay run): test gaps: the virtual clock of `serve_command_test` was already done (48d1910); `digest` backend glue now tested with a stand-in rock (`digest_test.lua`; cannot load locally without the real rock, CI runs it; logic checked standalone; typecheck ok). Left in the test-gaps item: `doc`/`contract` command branches; then API consistency leftovers (`--output` meaning, error levels, constructor shapes, `@async` on `fun` fields).
 - 2026-12-14 (twentieth session, relay run): an `examples_test` and tested examples for `openapi`, `doc` and `cli` (tests: openapi 92, doc 532, cli 305 with only the 4 `digest` errors; check-examples, typecheck ok). rc7 release still waits for the owner's approval. Left in the test-gaps item: `digest` backends, `doc`/`contract` command branches, the virtual clock in `serve_command_test`. Fresh container: `eval "$(luarocks path)"` and `lua tools/run.lua build-native json net http doc` before `test`.
