@@ -417,7 +417,7 @@ end
 --- Raises `hecate.core.ArgumentError` for a part without a name, a name or filename with NUL, a content type with CR,
 --- LF or NUL, or content that is neither a string nor a function.
 ---@param parts table[]
----@return string|fun(write: fun(chunk: string)) content
+---@return string|async fun(write: async fun(chunk: string)) content
 ---@return string content_type
 function multipart.build(parts)
   if type(parts) ~= "table" then error(core.ArgumentError("http.multipart.build: expected a list of parts"), 2) end

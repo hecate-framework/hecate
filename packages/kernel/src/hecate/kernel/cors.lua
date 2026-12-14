@@ -140,6 +140,7 @@ end
 ---@param request hecate.kernel.Request
 ---@param next async fun(request: hecate.kernel.Request): hecate.http.Response
 ---@return hecate.http.Response
+---@async
 function CorsFilter:handle(request, next)
   local policy = self._policy
   local origin = request.fields:get("Origin")
