@@ -27,7 +27,7 @@ local errors = require("hecate.kernel.errors")
 ---@field security table[]  requirements, kept as declared (the `security` package defines their shape)
 ---@field filters hecate.kernel.Filter[]  outermost first: those of the controller, then those of the route
 ---@field module_filters? hecate.kernel.Filter[]  set by `routing.collect` for a route of a feature module: the filters of that module, the second layer of the chain (after the global filters, before `filters`)
----@field action string|fun(request: hecate.kernel.Request): any  a method name of `controller`, or an action function
+---@field action string|async fun(request: hecate.kernel.Request): any  a method name of `controller`, or an action function
 ---@field controller? table  the controller class, for a controller route
 ---@field origin string  the route module or the controller that declared it, for diagnostics
 
@@ -54,7 +54,7 @@ local errors = require("hecate.kernel.errors")
 ---@field responses? table<integer, hecate.schema.Schema|table|true>  `true` declares a status without content (`[204] = true`)
 ---@field security? table[]
 ---@field filters? hecate.kernel.Filter[]
----@field action string|fun(request: hecate.kernel.Request): any  a method name (controller) or a function (route module)
+---@field action string|async fun(request: hecate.kernel.Request): any  a method name (controller) or a function (route module)
 
 --- Normalisation and checks of route entries.
 ---@class hecate.kernel.route
