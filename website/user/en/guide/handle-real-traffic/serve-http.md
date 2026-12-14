@@ -330,6 +330,24 @@ The server runs no timeout on your action: an action that never returns holds it
 [Set limits, timeouts and TLS](../ship-it/http-limits-timeouts-and-tls.md) and
 [Deadlines and cancellation](../concurrency-and-processes/deadlines-and-cancellation.md) explain.
 
+## Send a file named by the client
+
+A route such as `/files/{name}` hands the action a name that the client chose. Never join it to a directory yourself:
+`../../etc/passwd` leaves the directory. `http.file.response(root, name, options)` does the checks and builds the
+response:
+
+```lua
+return http.file.response("public", request.params.name, { download_as = request.params.name })
+```
+
+The name must be relative, with no `..`, NUL byte, backslash, colon or Windows device name, and the real path (symbolic
+links followed) must stay inside `root`. A refused name and a missing file give the same `404` problem details, which
+names neither. The response carries `Content-Type` (by extension, or `options.content_type`), `Content-Length` and
+`X-Content-Type-Options: nosniff`; `download_as` adds `Content-Disposition` with `filename` and `filename*`
+([RFC 8187](https://www.rfc-editor.org/rfc/rfc8187)). The file is read whole and bounded by `max_size` (16 MiB). The
+check and the read are two steps: keep `root` out of reach of untrusted writers. To write names taken from an archive,
+test each with `http.file.is_safe_name(name)` first.
+
 ## Going further
 
 - [Filters](filters.md): the next question. Wrap the action of a route to authenticate a request or answer CORS before

@@ -25,6 +25,7 @@ global <const> require, type, pcall, error, string
 ---@field ContentStream hecate.http.ContentStream  message content as a stream
 ---@field ContentError hecate.http.ContentError  content over its limit, truncated, malformed or stalled
 ---@field problem hecate.http.problem  RFC 9457 problem details responses
+---@field file hecate.http.file  sends a file named by untrusted input from inside a root
 ---@field serve_request async fun(action: (async fun(request: hecate.http.Request): hecate.http.Response), request: hecate.http.Request): hecate.http.Response, any?  runs an action without a socket (the server's own code path): the response to send and the failure caught
 local http = {}
 http.version = "0.1.0rc8"
@@ -44,6 +45,7 @@ http.ParseError = require("hecate.http.errors").ParseError
 http.url = require("hecate.http.url")
 http.form = require("hecate.http.form")
 http.multipart = require("hecate.http.multipart")
+http.file = require("hecate.http.file")
 http.Form = http.form.Form
 http.FormError = http.form.FormError
 

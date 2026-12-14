@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(http, reactor): `http.file.response(root, name, options)` sends a file named by untrusted input from inside a root (OQ-168, option 3): the name rules and the real-path check of `reactor.fs.resolve_within`, a `404` problem details that names neither a refused name nor a missing file, `Content-Type` by extension, `Content-Length`, `nosniff`, `Content-Disposition` with `filename*` (RFC 8187), a size bound; `http.file.is_safe_name` and `reactor.fs.is_safe_name` are the same rule for the names written from an archive.
 - feat(reactor, net): datagram truncation and loss are specified and tested (OQ-42 (8)): a datagram the receive buffer cut short is discarded whole and `receive_from` raises `TransportError` (`EMSGSIZE`) instead of returning its head; delivery, order and uniqueness are not guaranteed and nothing retransmits.
 - test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
 - feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), by hand: the exit criterion of Phase 3, checkable by anyone.

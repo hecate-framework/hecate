@@ -119,6 +119,31 @@ local function is_device(segment)
   return (family == "COM" or family == "LPT") and digit ~= "0"
 end
 
+--- Why `name` is not a safe relative name, or nil when it is (the rules of `resolve_within`, without touching the file system).
+---@param name string
+---@return string? reason
+local function unsafe_reason(name)
+  if name == "" then return "empty" end
+  if name:find("\0", 1, true) then return "a NUL byte" end
+  if name:find("\\", 1, true) then return "a backslash" end
+  if name:find(":", 1, true) then return "a colon" end
+  if name:sub(1, 1) == "/" then return "absolute" end
+  for segment in name:gmatch("[^/]+") do
+    if segment == ".." then return "a '..' segment" end
+    if segment ~= "." and (segment:find("[. ]$") or is_device(segment)) then return "a segment Windows reads otherwise" end
+  end
+  return nil
+end
+
+--- Tells whether `name` passes the name rules of `resolve_within`: relative, no NUL byte, backslash or colon, no `..`
+--- segment, no segment Windows reads as a device or that ends with a dot or a space. It is the rule for a name taken
+--- from an archive or any untrusted listing before it is written under a directory; it does not touch the file system.
+---@param name any
+---@return boolean
+function fs.is_safe_name(name)
+  return type(name) == "string" and unsafe_reason(name) == nil
+end
+
 ---@param qualified string
 ---@param root any
 ---@param name any
@@ -129,20 +154,7 @@ local function check_within_arguments(qualified, root, name)
   if type(name) ~= "string" then
     error(core.ArgumentError(("%s: the name must be a string, got %s"):format(qualified, type(name))), 3)
   end
-  local reason
-  if name == "" then reason = "empty"
-  elseif name:find("\0", 1, true) then reason = "a NUL byte"
-  elseif name:find("\\", 1, true) then reason = "a backslash"
-  elseif name:find(":", 1, true) then reason = "a colon"
-  elseif name:sub(1, 1) == "/" then reason = "absolute"
-  else
-    for segment in name:gmatch("[^/]+") do
-      if segment == ".." then reason = "a '..' segment"
-      elseif segment ~= "." and (segment:find("[. ]$") or is_device(segment)) then reason = "a segment Windows reads otherwise"
-      end
-      if reason then break end
-    end
-  end
+  local reason = unsafe_reason(name)
   if reason then
     error(core.ArgumentError({
       message = ("%s: unsafe name (%s)"):format(qualified, reason), context = { reason = "unsafe_name", detail = reason },
