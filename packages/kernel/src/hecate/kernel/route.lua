@@ -185,7 +185,7 @@ function route.normalise(spec, options)
     refuse(NORMALISE, origin, "invalid_path", "path", "path must be a string starting with '/', got " .. got(spec.path))
   end
   local path = join(origin, options.prefix, spec.path)
-  local parsed, reason, detail = template.parse(path, "ignore")
+  local parsed, reason, detail = template._parse(path, "ignore")
   if parsed == nil then
     refuse(NORMALISE, origin, "invalid_path", "path", ("invalid path template %s (%s): %s"):format(path, tostring(reason), tostring(detail)))
   end

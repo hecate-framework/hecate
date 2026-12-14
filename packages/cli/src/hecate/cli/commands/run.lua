@@ -67,7 +67,7 @@ end
 ---@param platform? string  `<os>-<architecture>`; the `.lua` extension ignores case on `windows` and `darwin`
 ---@return string? path
 ---@return string? message
-function command.resolve(manifest, target, platform)
+function command._resolve(manifest, target, platform)
   local declared = (manifest.scripts or {})[target]
   if declared then return declared end
   local ignore_case = platform ~= nil and (platform:match("^windows") ~= nil or platform:match("^darwin") ~= nil)
@@ -105,7 +105,7 @@ function command.execute(context, dependencies)
       error(core.ConfigurationError({ message = MANIFEST .. " not found in the current directory: run `hecate new <name>` to create a project" }), 0)
     end
     local manifest = manifest_module.parse(text)
-    local script, message = command.resolve(manifest, positionals[1], context.runtime.platform)
+    local script, message = command._resolve(manifest, positionals[1], context.runtime.platform)
     if not script then error(core.ConfigurationError({ message = message }), 0) end
     if not command.inside_project(script) then
       error(core.ConfigurationError({ message = "'" .. script .. "' leaves the project: a script is a relative path inside the project directory" }), 0)

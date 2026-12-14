@@ -151,7 +151,7 @@ end
 function Request:media_type()
   local value = self.fields:get("Content-Type")
   if value == nil then return nil end
-  return (require("hecate.http.media_type").parse(value))
+  return (require("hecate.http.media_type").try_parse(value))
 end
 
 return core.finalise(Request)

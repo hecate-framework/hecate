@@ -425,11 +425,12 @@ function LineCoverage:check(thresholds)
   return problems
 end
 
---- Reads a threshold from text: `90`, `92.5`, or `<lua pattern>=<percent>` (the percent follows the last `=`).
----@param text string
+--- The reading of a threshold: the threshold, or `nil` and the reason (private: `parse_threshold` raises with it).
+---@param text any
 ---@return hecate.test.CoverageThreshold? threshold
 ---@return string? reason
-function LineCoverage.parse_threshold(text)
+function LineCoverage._parse_threshold(text)
+  if type(text) ~= "string" then return nil, "the threshold must be a string" end
   local pattern, number = text:match("^(.+)=([^=]*)$")
   if not pattern then number = text end
   local percent = tonumber(number)
@@ -437,6 +438,25 @@ function LineCoverage.parse_threshold(text)
     return nil, ("'%s' is not a threshold: a percentage from 0 to 100, optionally after a pattern and `=` (`packages/core/src/=90`)"):format(text)
   end
   return { pattern = pattern, percent = percent }
+end
+
+--- Reads a threshold from text: `90`, `92.5`, or `<lua pattern>=<percent>` (the percent follows the last `=`). Raises
+--- `hecate.core.ArgumentError` (`context.reason` says why) for a text that is not a threshold.
+---@param text string
+---@return hecate.test.CoverageThreshold threshold
+function LineCoverage.parse_threshold(text)
+  local threshold, reason = LineCoverage._parse_threshold(text)
+  if not threshold then
+    error(core.ArgumentError({ message = "LineCoverage.parse_threshold: " .. reason, context = { reason = reason } }), 2)
+  end
+  return threshold
+end
+
+--- `parse_threshold` for a text that may not be one: the threshold, or `nil` (never raises).
+---@param text any
+---@return hecate.test.CoverageThreshold? threshold
+function LineCoverage.try_parse_threshold(text)
+  return (LineCoverage._parse_threshold(text))
 end
 
 --- The report as LCOV (`SF`, `DA`, `LF`, `LH`, `end_of_record`), the format `genhtml` and most services read.

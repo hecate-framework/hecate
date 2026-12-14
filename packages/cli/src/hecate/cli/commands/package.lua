@@ -47,7 +47,7 @@ end
 ---@field fs hecate.cli.PackageFileSystem
 ---@field run fun(main: fun(): any): any
 ---@field run_process fun(program: string, args: string[], options: table): { code: integer, stdout: string, stderr: string }
----@field sha256_file fun(path: string): string?, string?
+---@field sha256_file fun(path: string): string  raises when the file cannot be read
 ---@field tar string  the program that writes archives (`tar`; on Windows the one of System32)
 ---@field windows boolean
 
@@ -160,9 +160,9 @@ function command.execute(context, dependencies)
         .. (result.stderr:gsub("%s+$", "")))
       return 1
     end
-    local sum, message = dependencies.sha256_file(output)
-    if not sum then
-      context.print_error("hecate package: cannot read the archive to checksum it: " .. tostring(message))
+    local summed, sum = pcall(dependencies.sha256_file, output)
+    if not summed then
+      context.print_error("hecate package: cannot read the archive to checksum it: " .. tostring(type(sum) == "table" and sum.message or sum))
       return 1
     end
     local base = output:match("([^/\\]+)$") or output

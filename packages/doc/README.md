@@ -259,7 +259,7 @@ otherwise the first tree built) and lists:
   bundled: the highlight colours are the own CSS properties of the theme.
 
 The rocks are files read through `options.file_system`: no `luarocks` process runs. A rockspec is Lua but its content is data,
-and it is never executed as code: `hecate.doc.licences.parse_rockspec` refuses a rockspec that, outside strings and
+and it is never executed as code: `hecate.doc.licences.parse_rockspec` (it raises `ArgumentError`; `try_parse_rockspec` returns `nil`) refuses a rockspec that, outside strings and
 comments, holds a call (`(`, `:`, or a name followed by a string or a table), a concatenation (`..`), a loop, a `goto`
 or a loader, and evaluates the rest with an empty environment under a limit of instructions and of memory growth
 (`site.lua` runs under the same limits). Links in the tree are not followed. Not generated for the Hecate website: its rocks are not an

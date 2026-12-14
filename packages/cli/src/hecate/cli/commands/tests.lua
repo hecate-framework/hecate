@@ -242,9 +242,11 @@ function command.execute(context, dependencies)
   if texts and settings.coverage then
     settings.coverage.minimum = {}
     for _, text in ipairs(texts) do
-      local threshold, reason = framework.LineCoverage.parse_threshold(text)
-      if not threshold then
+      local parsed, threshold = pcall(framework.LineCoverage.parse_threshold, text)
+      if not parsed then
         if recorder then recorder:stop() end
+        local failure = threshold --[[@as hecate.core.Error]]
+        local reason = type(failure) == "table" and failure.context and failure.context.reason or tostring(failure)
         context.print_error("hecate test: --min-coverage: " .. tostring(reason))
         return 2
       end

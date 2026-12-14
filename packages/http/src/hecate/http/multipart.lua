@@ -242,7 +242,7 @@ end
 
 -- The parameters of a Content-Disposition, read with the media type parser (quoted strings, escapes, first wins).
 local function parse_disposition(value)
-  local media = MediaType.parse("content-disposition/" .. value)
+  local media = MediaType.try_parse("content-disposition/" .. value)
   if media == nil or media.subtype ~= "form-data" then return nil end
   return media.parameters
 end

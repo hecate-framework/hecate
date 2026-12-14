@@ -213,7 +213,7 @@ end
 function T:test_a_text_with_a_nul_byte_is_never_decoded()
   for seed = 1, 100 do
     local text = random_text(generator(3000 + seed), true) .. "\0"
-    local decoded, reason = path_module.decode(path_module.encode(text))
+    local decoded, reason = path_module._decode(path_module.encode(text))
     self:assert_nil(decoded, ("seed %d"):format(seed))
     self:assert_equal("encoded_nul", reason)
   end

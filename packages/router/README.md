@@ -49,9 +49,9 @@
     `automatic_options` (default `true`).
 - `router.RouteTableError`: a `ConfigurationError` raised at boot; `context.reason` is `invalid_route`,
   `invalid_method`, `invalid_template`, `duplicate_name` or `ambiguous_route`.
-- `router.template`: `parse(text, trailing_slash?)` and `expand(template, parameters)` (errors named
+- `router.template`: `parse(text, trailing_slash?)` (raises `ArgumentError`, `context.reason` and `context.detail`), `try_parse(text, trailing_slash?)` (returns the template or `nil`) and `expand(template, parameters)` (errors named
   `router.template.expand:`; through `url_for` they are named `router.Router:url_for:`).
-- `router.path`: `split(raw, trailing_slash?)`, `decode(text)` and `encode(text, keep_delimiters?)`. The policy
+- `router.path`: `split(raw, trailing_slash?)` and `decode(text)` (both raise `ArgumentError` with `context.reason` for a path or text that cannot be read), `try_split` and `try_decode` (the value or `nil`, never raising) and `encode(text, keep_delimiters?)`. The policy
   defaults to `"ignore"`, as for `Router`; another value is an `ArgumentError`.
 
 ### Behaviour

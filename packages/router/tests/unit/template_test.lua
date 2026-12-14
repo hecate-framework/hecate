@@ -76,12 +76,12 @@ function T:test_invalid_templates_are_refused_with_a_stable_reason()
     { "/{path...}/", "wildcard_not_last" },
   }
   for _, case in ipairs(cases) do
-    local parsed, reason, detail = template.parse(case[1], "strict")
+    local parsed, reason, detail = template._parse(case[1], "strict")
     self:assert_nil(parsed, case[1])
     self:assert_equal(case[2], reason, case[1])
     self:assert_equal("string", type(detail), case[1])
   end
-  self:assert_nil((template.parse(42, "strict")))
+  self:assert_nil((template._parse(42, "strict")))
 end
 
 function T:test_expand_encodes_values_and_keeps_the_declared_shape()
@@ -133,6 +133,28 @@ function T:test_parse_defaults_to_the_ignore_policy_and_refuses_an_unknown_one()
   for _, policy in ipairs({ "redirect", 1, true }) do
     refuses(self, function() template.parse("/a", policy) end)
   end
+end
+
+function T:test_parse_raises_an_argument_error_with_the_reason_and_the_detail()
+  local core = require("hecate.core")
+  for _, case in ipairs({ { "/{a}{b}", "mixed_segment" }, { "a", "not_absolute" }, { "/a/../b", "dot_segment" }, { "/%zz", "malformed_percent_encoding" } }) do
+    local err = self:assert_error(function() template.parse(case[1], "strict") end)
+    self:assert_true(core.is_instance_of(err, core.ArgumentError), case[1])
+    self:assert_equal(case[2], err.context.reason, case[1])
+    self:assert_equal("string", type(err.context.detail), case[1])
+    self:assert_true(string.find(err.message, "router.template.parse: " .. case[2], 1, true) ~= nil, case[1])
+  end
+  local err = self:assert_error(function() template.parse(42) end)
+  self:assert_equal("not_absolute", err.context.reason)
+end
+
+function T:test_try_parse_returns_nil_without_raising()
+  self:assert_equal(1, #template.try_parse("/a/{id}", "strict").names)
+  self:assert_equal(1, #template.try_parse("/a/").segments)
+  self:assert_nil(template.try_parse("/{a}{b}"))
+  self:assert_nil(template.try_parse("a"))
+  self:assert_nil(template.try_parse(42))
+  self:assert_nil(template.try_parse("/a", "redirect"))
 end
 
 return require("hecate.core").finalise(T)

@@ -230,7 +230,7 @@ function Client:request(method, target, options)
   for key in pairs(options) do
     if not REQUEST_OPTIONS[key] then error(core.ArgumentError(option_text.unknown("http.Client:request", key, REQUEST_OPTIONS)), 2) end
   end
-  local parts, reason = url.parse(target)
+  local parts, reason = url._parse(target)
   if parts == nil then error(core.ArgumentError("http.Client:request: invalid URL: " .. tostring(reason)), 2) end
   local fields
   if type(options.fields) == "table" and core.is_instance_of(options.fields, Fields) then

@@ -1,7 +1,7 @@
 -- URLs of the http and https schemes as the client needs them (RFC 3986 section 3, RFC 9110 section 4.2).
 -- Strict on purpose: no userinfo (RFC 9110 section 4.2.4 deprecates it), no control characters, no whitespace, no
 -- non-ASCII bytes (percent-encode them), no scheme other than http and https.
-global <const> require, type, string, math, table
+global <const> require, type, string, math, table, error
 
 local core = require("hecate.core")
 
@@ -22,11 +22,12 @@ local url = {}
 
 local DEFAULT_PORT <const> = { http = 80, https = 443 }
 
---- Parses an absolute http or https URL. Returns nil and a reason for anything else; the fragment is dropped.
+--- Parses an absolute http or https URL; the fragment is dropped. Private: returns nil and a stable reason text on failure,
+--- for the callers that build their own error from it.
 ---@param text any
 ---@return hecate.http.Url? parsed
 ---@return string? reason
-function url.parse(text)
+function url._parse(text)
   if type(text) ~= "string" then return nil, "the URL must be a string" end
   if string.find(text, "[%c%s\127-\255]") then return nil, "the URL holds whitespace, control or non-ASCII characters (percent-encode them)" end
   local scheme, rest = string.match(text, "^(%a[%w+.-]*)://(.*)$")
@@ -77,12 +78,12 @@ end
 
 --- Resolves a `Location` value against the URL of the request (RFC 3986 section 5, enough for redirects: absolute URLs,
 --- network-path (`//host/x`), absolute paths, relative paths with dot segments, and query-only references).
---- Returns the absolute URL text, or nil and a reason.
+--- Private: returns the absolute URL text, or nil and a stable reason text.
 ---@param base hecate.http.Url
----@param reference string
+---@param reference any
 ---@return string? absolute
 ---@return string? reason
-function url.resolve(base, reference)
+function url._resolve(base, reference)
   if type(reference) ~= "string" or reference == "" then return nil, "empty Location" end
   if string.find(reference, "^%a[%w+.-]*:") then return reference end
   local prefix = base.scheme .. "://" .. base.authority
@@ -93,6 +94,47 @@ function url.resolve(base, reference)
   if string.sub(reference, 1, 1) == "/" then return prefix .. url.normalise_path(reference) end
   local directory = string.match(base.path, "^(.*/)") or "/"
   return prefix .. url.normalise_path(directory .. reference)
+end
+
+--- Parses an absolute http or https URL; the fragment is dropped (ADR 0018).
+---@param text string
+---@return hecate.http.Url parsed
+---@raise hecate.core.ArgumentError  when `text` is not a string or not an absolute http or https URL (`context.reason`)
+function url.parse(text)
+  local parsed, reason = url._parse(text)
+  if parsed == nil then
+    error(core.ArgumentError({ message = "http.url.parse: " .. reason, context = { reason = reason } }), 2)
+  end
+  return parsed
+end
+
+--- Like `parse`, but returns nil instead of raising, whatever the argument.
+---@param text any
+---@return hecate.http.Url? parsed
+function url.try_parse(text)
+  return (url._parse(text))
+end
+
+--- Resolves a `Location` value against `base` (see `_resolve`); raises on an empty or non-string reference (ADR 0018).
+---@param base hecate.http.Url
+---@param reference string
+---@return string absolute
+---@raise hecate.core.ArgumentError  (`context.reason`)
+function url.resolve(base, reference)
+  local absolute, reason = url._resolve(base, reference)
+  if absolute == nil then
+    error(core.ArgumentError({ message = "http.url.resolve: " .. reason, context = { reason = reason } }), 2)
+  end
+  return absolute
+end
+
+--- Like `resolve`, but returns nil instead of raising, whatever the arguments.
+---@param base any
+---@param reference any
+---@return string? absolute
+function url.try_resolve(base, reference)
+  if type(base) ~= "table" then return nil end
+  return (url._resolve(base, reference))
 end
 
 --- Removes the dot segments of a path (RFC 3986 section 5.2.4); a query stays as it is.

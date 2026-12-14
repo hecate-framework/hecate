@@ -11,7 +11,7 @@ local function fake(seen, summary)
     LineCoverage = { parse_threshold = function(text)
       local pattern, number = text:match("^(.+)=([^=]*)$")
       local percent = tonumber(number or text)
-      if percent == nil then return nil, "'" .. text .. "' is not a threshold" end
+      if percent == nil then error(require("hecate.core").ArgumentError({ message = "not a threshold", context = { reason = "'" .. text .. "' is not a threshold" } }), 2) end
       return { pattern = pattern, percent = percent }
     end },
     main = { execute = function(settings, options)

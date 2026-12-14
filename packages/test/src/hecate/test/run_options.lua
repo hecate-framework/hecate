@@ -121,7 +121,7 @@ function M.parse(arguments, environment)
     if extra.minimum then
       coverage.minimum = {}
       for _, text in ipairs(extra.minimum --[[@as string[] ]]) do
-        local threshold, reason = LineCoverage.parse_threshold(text)
+        local threshold, reason = LineCoverage._parse_threshold(text)
         if not threshold then refuse("--min-coverage: " .. reason) end
         coverage.minimum[#coverage.minimum + 1] = threshold
       end

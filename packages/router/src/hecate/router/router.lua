@@ -127,7 +127,7 @@ function Router:init(routes, options)
       route_error("invalid_route", index, "a route name is a non-empty string")
     end
     local methods = methods_of(route, index)
-    local parsed, reason, detail = template.parse(route.path, self._trailing_slash)
+    local parsed, reason, detail = template._parse(route.path, self._trailing_slash)
     if parsed == nil then
       route_error("invalid_template", index, ("invalid path template %s (%s): %s"):format(tostring(route.path), reason, detail),
         { template_reason = reason })
@@ -180,7 +180,7 @@ end
 function Router:match(method, raw_path)
   if type(method) ~= "string" or method == "" then error(core.ArgumentError("router.Router:match: method must be a non-empty string"), 2) end
   if type(raw_path) ~= "string" then error(core.ArgumentError("router.Router:match: path must be a string"), 2) end
-  local segments, reason = path.split(raw_path, self._trailing_slash)
+  local segments, reason = path._split(raw_path, self._trailing_slash)
   if segments == nil then return { status = 400, reason = reason } end
   local values = {}
   local entry = tree.find(self._root, segments, method, self._head, values)
