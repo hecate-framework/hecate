@@ -1,8 +1,8 @@
 # Phase 3 gate report
 
-Work in progress (pull request 300, branch `claude/relay-phase-3-gate`). Date of the first slice: 2026-12-10, Linux
-(Ubuntu 24.04 x86_64, Lua 5.5). The report is written row by row as the checks proceed, so that an interruption
-loses nothing. The gate stays unticked until every row has a disposition (see `HANDOFF.md`).
+Complete on 2026-12-14 (pull request 300, branch `claude/relay-phase-3-gate`); verdict in section 7. Date of the first slice:
+2026-12-10, Linux (Ubuntu 24.04 x86_64, Lua 5.5). The report was written row by row as the checks proceeded, so that an
+interruption lost nothing.
 
 Scope: completeness (section 1), it works (section 2), coherence (section 3), safe content (section 4, OQ-111),
 open questions (section 5), findings with their disposition (section 6).
@@ -64,12 +64,12 @@ Rows added 2026-12-10 (fifth session) for the repository tests, the sandbox and 
 | Shared sandbox for data files (`hecate.core.sandbox`) | `packages/core/src/hecate/core/sandbox.lua`; used by `doc/build.lua`, `doc/licences.lua`, `cli/{luarocks,lockfile,resolution,manifest}.lua` and `config/load.lua`; no `internal/sandbox.lua` left in any package | read: delivered |
 | Helper for native modules (`hecate.core.native`, OQ-163) | `packages/core/src/hecate/core/native.lua`, exported by `core/init.lua`; used by `net/tls.lua`, `doc/{markdown,highlight}.lua`, `http/parser.lua` and `json/internal/backend.lua`; tests of `net` and `doc` pass after `build-native` | read: delivered |
 
-Every ticked item of Phase 3 now has a row. Remaining for section 1: the two points to confirm in section 2 (OpenAPI schema validation, `---@meta` generation and project `llms.txt`).
+Every ticked item of Phase 3 now has a row. The two points left to section 2 (OpenAPI schema validation, `---@meta` generation and project `llms.txt`) are confirmed there.
 
 ## 2. It works
 
 Partial (2026-12-09, Linux): 22 static gates pass, `typecheck` ok, native builds ok, `lua tools/run.lua test` gave
-3866 tests, 4 errored (`digest` rock download blocked by the network allowlist; CI installs it). Rest to do.
+3866 tests, 4 errored (`digest` rock download blocked by the network allowlist; CI installs it). Completed later: see the exit criterion below and section 7.
 
 CI of `main` (2026-12-10; `ci` of 4f06566, run 48398950571: `ci (ubuntu-latest)`, `ci (macos-latest)` and `ci (windows-latest)` success; `split`, `docs`, `website`, `benchmarks` success): the nightly of 4f06566 failed in `coverage` (`cli/tests/unit/digest_test.lua` errored: the `digest` rock is not installed). This is the defect already fixed on this pull request (273d341, `nightly.yml` installs the rock), so `main` stays red until the pull request merges. Check the first nightly after the merge.
 
@@ -200,3 +200,11 @@ Other open `due:phase-3` entries do not belong to what this phase delivered. The
 | Tests | Q11 `unicode-data` skips silently when its inputs are missing | not a gap: the job `gen-unicode --check` of `ci.yml:574` runs the same comparison after `fetch-fixtures`; Q12 the official OpenAPI schema test skips locally: `validate-openapi` ran green here (section 2) and CI runs it with `CI=true` |
 | Tests | Q2-Q10, Q13-Q17: coverage of `cli` `project_environment` (34%), `doctor` (44%), `completion` (48%), `doc`/`contract` commands, `digest` (61%), `doc` `html` (52%) and `safe_write` (71%, security-relevant); no property tests for `openapi` diff laws and `unicode` normalisation; the compose guard that passes vacuously outside the monorepo; 0-assertion example tests; real-clock polling in `serve_command_test` | deferred to the roadmap item "test gaps of the Phase 3 packages" (below). Measured line coverage of `src/`: openapi 88.3%, test 90.9%, doc 91.5%, unicode 94.3%, unicode-data 99.9%, cli 85.8% (agent measurement) |
 | Gate (OQ-34) | `hecate-doc` rock has no theme assets: a site built from the installed rock has no CSS, fonts or scripts (found while answering OQ-34: `unzip -l` of the packed rock lists no `theme/assets` file; `theme.assets_directory()` then lacks `theme.css`) | open gap: new roadmap item before the gate ("the rock `hecate-doc` ships its theme assets") |
+
+## 7. Verdict (2026-12-14)
+
+- **Every row has a disposition** (sections 1 to 6): findings fixed, or recorded with their reason, or moved to a roadmap item of a later phase.
+- **The exit criterion is met on the three platforms** with `0.1.0rc8-0`: from a clean machine, install, `hecate new`, `hecate install`, `hecate serve` (`exit-criterion` workflow, run 49288636086, Linux, macOS and Windows). `rc6` and `rc7` failed on clean machines; the causes were fixed in pull requests 309, 314, 316 and 317.
+- **Owner decisions taken:** OQ-18, OQ-45 (2026-12-10); OQ-170 (2026-12-14: the code conforms to ADR 0018, the ADR is not amended, and the `lint` task enforces it); OQ-171 and OQ-172 resolved; OQ-25, 29, 30, 31, 32, 34, 42, 47, 158 and 168 settled. OQ-70 (a client that disconnects while its action runs) is left for the `websocket` item by the owner.
+- **Left to later phases, by item:** the file response helper (OQ-168 option 3) and `check_address(ip)` (OQ-74) in Phase 4; Pagefind and the wasm component in Phase 5; `await-in-sync` in `.luarc.json` (about 90 call sites to tag).
+- **CI** on the head of the branch is green on the three platforms (the `ci-ok` aggregate).

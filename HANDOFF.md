@@ -1,11 +1,13 @@
 # Handoff
 
 - roadmap_item: **Phase 3 gate**: verification of the phase, as described in [Phase gates](docs/roadmap.md#phase-gates).
-- status: in-progress
+- status: done
 - lock_until: 2026-12-14T20:15:00Z
 - last_update: 2026-12-14T18:45:00Z
 
 ## Done
+
+- 2026-12-14 (twenty-seventh session, owner-driven): OQ-170 done by conformance (three forms `_name`, `name`, `try_name`; the `lint` rule exists), `@async` on `fun` fields in `cli`, `test`, `http` and `kernel`, UDP truncation and loss specified and tested (OQ-42 (8)), owner answers recorded (OQ-25, 29-32, 34, 42, 43, 47, 158); verdict written in `docs/reviews/phase-3.md` section 7; the Phase 3 gate is ticked. The owner merges pull request 300.
 
 - 2026-12-14 (twenty-sixth session, relay run): API-consistency item ticked (A20 reproduced, not a defect; A21 already validated; `@async` on `fun` fields done in all five packages); review row A4-A21 updated. `await-in-sync` stays off (separate item). Left on the gate: check 3/4 tails, the final clean pass on three platforms, then tick.
 
