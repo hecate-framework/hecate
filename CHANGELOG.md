@@ -16,6 +16,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(release): `release prepare <version> <revision>` prepares a revision of a released version (`0.1.0` with revision `1`): `VERSION` and the modules stay, the entries of `[Unreleased]` join the section of the version, and the workflow `release-prepare` passes the revision (it failed with "VERSION already is 0.1.0").
 - fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
 - fix(ci): the nightly `coverage` job no longer fails on a cached rock tree without `digest` (the cache key is now specific to the jobs that install it); `security.yml` no longer holds a CodeQL job, which the default setup of the repository already runs (an advanced configuration is refused beside it), so that the workflow can run again: `cargo audit`, `cargo deny`, dependency review and the OpenSSF Scorecard.
 
