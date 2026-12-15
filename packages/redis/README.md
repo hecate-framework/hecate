@@ -52,9 +52,8 @@ server (`HECATE_REDIS_URL`). The guide: [Use Redis](../../website/user/en/guide/
 | `connection:protocol()`, `is_closed()`, `close()` | Protocol in use (2 or 3); `<close>`-able. |
 | `redis.RedisError`, `redis.TransactionAbortedError`, `redis.null`, `redis.resp` | Error classes (`RedisError` is a `core.DatabaseError`), the null of aggregates, the codec (`encode`, `decode`). |
 
-Behaviour to know: computations may share a connection (exchanges are serialised, replies always match requests); an exchange that is
-cancelled or fails on the transport closes the connection; replies are bounded by `limits` (depth 32, 16 Mi elements, 512 MiB
-per string by default).
+Behaviour to know: a password is refused on a plain connection to a host other than the local machine (`tls`, or `allow_cleartext_auth = true`); the text of a refused login is replaced by its kind (it may echo the password); commands that break one-reply-per-request (`SUBSCRIBE`, `MONITOR`, `MULTI`, `CLIENT REPLY`, ...) are refused with `ArgumentError`; the `on_push` callback runs while the connection is held, so it must not use that connection; computations may share a connection (exchanges are serialised, replies always match requests); an exchange that is
+cancelled or fails on the transport closes the connection; replies are bounded by `limits` (`depth` 32, `elements` 1 Mi and `string_bytes` 64 MiB, each also a budget for a whole reply).
 
 ## Not yet
 
