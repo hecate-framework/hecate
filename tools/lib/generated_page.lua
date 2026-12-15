@@ -1,5 +1,5 @@
 -- Writing and checking a generated website page (gen-error-codes, gen-config-reference). The pages live in
--- website/user/en/reference/ and are git-ignored: the website workflow generates them before the site build, like the
+-- website/user/en/reference/ and website/user/fr/reference/ (the French page of each) and are git-ignored: the website workflow generates them before the site build, like the
 -- code reference of gen-reference. A file without the generator's marker is never overwritten.
 local util = require("lib.util")
 
@@ -41,13 +41,15 @@ function M.apply(path, relative, content, options)
   return "written", {}
 end
 
---- Parses `[--check] [--out path]`. Returns the options, or nil and a usage message.
+--- Parses `[--check] [--out path]`, and `[--fr-out path]` when the task has a French page (`default_fr_out`).
+--- Returns the options, or nil and a usage message.
 ---@param args string[]
 ---@param task string
 ---@param default_out string  repository-relative
----@return { check: boolean, out: string }?, string?
-function M.arguments(args, task, default_out)
-  local options = { check = false, out = default_out }
+---@param default_fr_out? string  repository-relative path of the French page
+---@return { check: boolean, out: string, fr_out: string? }?, string?
+function M.arguments(args, task, default_out, default_fr_out)
+  local options = { check = false, out = default_out, fr_out = default_fr_out }
   local i = 1
   while i <= #args do
     local a = args[i]
@@ -55,8 +57,11 @@ function M.arguments(args, task, default_out)
     elseif a == "--out" and args[i + 1] then
       options.out = args[i + 1]
       i = i + 1
+    elseif a == "--fr-out" and default_fr_out and args[i + 1] then
+      options.fr_out = args[i + 1]
+      i = i + 1
     else
-      return nil, ("usage: %s [--check] [--out path]"):format(task)
+      return nil, ("usage: %s [--check] [--out path]%s"):format(task, default_fr_out and " [--fr-out path]" or "")
     end
     i = i + 1
   end

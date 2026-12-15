@@ -26,6 +26,20 @@ function T:test_arguments()
   self:assert_true(assert(usage):find("usage: gen-x", 1, true) ~= nil)
 end
 
+function T:test_the_french_output_is_an_option_of_the_tasks_that_have_one()
+  local options = assert(generated_page.arguments({}, "gen-x", "en.md", "fr.md"))
+  self:assert_equal("fr.md", options.fr_out)
+  options = assert(generated_page.arguments({ "--fr-out", "x.md" }, "gen-x", "en.md", "fr.md"))
+  self:assert_equal("x.md", options.fr_out)
+  self:assert_equal("en.md", options.out)
+  -- A task without a French page does not know the option.
+  local none, usage = generated_page.arguments({ "--fr-out", "x.md" }, "gen-x", "en.md")
+  self:assert_nil(none)
+  self:assert_true(assert(usage):find("usage: gen-x [--check] [--out path]", 1, true) ~= nil)
+  none, usage = generated_page.arguments({ "--nope" }, "gen-x", "en.md", "fr.md")
+  self:assert_true(assert(usage):find("[--fr-out path]", 1, true) ~= nil)
+end
+
 function T:test_write_then_check()
   local path = scratch()
   local options = { check = true, task = "gen-x", is_generated = is_generated }
