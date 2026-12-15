@@ -131,7 +131,7 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       # The error codes and configuration keys pages are git-ignored like the code reference: generated here, before
-      # the site build (pure Lua, no LuaLS).
+      # the site build (pure Lua, no LuaLS), in English and in French (website/user/fr/reference/).
       - name: Generate the error codes and configuration keys pages
         run: |
           lua tools/run.lua gen-error-codes
@@ -166,7 +166,9 @@ jobs:
             test -f "website/dist/user/en/reference/$package/index.html" || { echo "missing reference of $package" >&2; exit 1; }
           done
           for page in error-codes configuration-keys; do
-            test -f "website/dist/user/en/reference/$page/index.html" || { echo "missing reference page $page" >&2; exit 1; }
+            for locale in en fr; do
+              test -f "website/dist/user/$locale/reference/$page/index.html" || { echo "missing reference page $page ($locale)" >&2; exit 1; }
+            done
           done
 
       - name: Upload the site

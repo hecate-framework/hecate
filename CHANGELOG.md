@@ -12,11 +12,13 @@ Each release heading states the supported Lua version.
 ### Changed
 
 - feat(website): the download page asks the GitHub API for the releases when it loads, instead of showing only the list known when the site was built (which is always before the release it announces is published); the list of the build stays, with a note, when the request fails.
+- chore(docker): the Alpine variants of `hecateframework/runtime` and `hecateframework/build` use `alpine:3.25` (was 3.22), pinned by digest; built, smoke-tested and scanned against the `0.1.0-0` release on amd64 and arm64.
 - docs(maintainer): a complete revision of the maintainer documentation against the repository as it is at 0.1.0: the specifications of `docs/architecture/`, the pages of the maintainer site (English and French), the READMEs, `docs/vision.md`, the status of plans and spikes, the dated wording notes of the ADRs concerned, the Docker README and `llms.txt`.
 - chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
 
 ### Fixed
 
+- fix(doc): `gen-error-codes` and `gen-config-reference` also generate the French pages of the user site (`website/user/fr/reference/error-codes.md` and `configuration-keys.md`, option `--fr-out`, git-ignored, checked by `website.yml`), so the French site no longer falls back to the English page; the French meaning of each key is in `tools/lib/config_reference_fr.lua` and `gen-config-reference` fails when a declared key has none.
 - fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
 - fix(ci): the nightly `coverage` job no longer fails on a cached rock tree without `digest` (the cache key is now specific to the jobs that install it); `security.yml` no longer holds a CodeQL job, which the default setup of the repository already runs (an advanced configuration is refused beside it), so that the workflow can run again: `cargo audit`, `cargo deny`, dependency review and the OpenSSF Scorecard.
 
