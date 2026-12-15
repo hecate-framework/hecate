@@ -731,7 +731,7 @@ in under five minutes; tutorial reproducible verbatim.
       `hecate.test`: a fixture that opens a transaction before each test and rolls it back after it (testing.md,
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
       share a database (one schema per worker process, see `test.run_parallel`).
-- [ ] `query`: relational-algebra query builder, dialects.
+- [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements and the database-schema definition API are delivered (OQ-173 to OQ-177 to confirm).
 - [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
