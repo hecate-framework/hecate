@@ -1,6 +1,6 @@
 # Configuration (`hecate.config`)
 
-Package: `config` (layer 3, Framework). Status: implemented in Phase 2 (alpha). Decisions: none specific; the choices
+Package: `config` (layer 3, Framework). Status: implemented (Phase 2, released with `0.1.0` release candidates). Decisions: none specific; the choices
 that no ADR settles were taken conservatively and confirmed by the owner, see [OQ-101](../open-questions.md). Standard: The Twelve-Factor
 App, factor III ("Config"): configuration that varies between deploys is kept apart from the code and read from the
 environment. Vocabulary: [glossary](../glossary.md), section "Configuration".
@@ -264,9 +264,9 @@ logger (`log.default()`, boot step 1 of the `kernel` item) and the loggers of th
 
 Environment variables: `HECATE_ERRORS__EXPOSE_DETAILS`, `HECATE_REQUESTS__INPUTS`. The names `errors` and `requests` are
 reserved like `logging` and `limits` (`ArgumentError`). `Application({ configuration = configuration })` applies them,
-together with `limits.max_depth` and the logging keys; an explicit option of `Application` wins. The generated
-`config/development.lua` and `config/test.lua` (a `cli` task) set `expose_details = true` and `inputs = "lax"`, and
-`server.grace_timeout` to a low value so that Ctrl+C is quick (OQ-115 (6): 2 seconds, to be confirmed by the owner).
+together with `limits.max_depth` and the logging keys; an explicit option of `Application` wins. The `config/development.lua` and `config/test.lua` written by `hecate new` set only `server.workers = 1`; the decision to also set
+`errors.expose_details = true`, `requests.inputs = "lax"` and a low `server.grace_timeout` there (OQ-112, OQ-114, OQ-115 (6)) is
+not carried out yet.
 
 ## The CORS keys
 
@@ -317,8 +317,7 @@ This is the single project setting of [OQ-92](../open-questions.md): one number 
 `config` as a constant, because `config` does not depend on `json`, and a test compares it with `json.MAX_DEPTH_CEILING`.
 
 `config` only validates and exposes the value (`configuration:get("limits.max_depth")`, environment variable
-`HECATE_LIMITS__MAX_DEPTH`). **Applying it:** `json` now has a setter and `schema` reads the value it holds (added by the `kernel` item; the kernel
-calls it at boot). The setter is a process-wide `json.set_max_depth(n)` (lowering only, refusing a value above `json.MAX_DEPTH_CEILING`, reading back
+`HECATE_LIMITS__MAX_DEPTH`). **Applying it:** `json` has a setter and `schema` reads the value it holds; the kernel calls it at boot. The setter is a process-wide `json.set_max_depth(n)` (lowering only, refusing a value above `json.MAX_DEPTH_CEILING`, reading back
 through `json.DEFAULT_MAX_DEPTH`).
 
 ## Errors and messages
