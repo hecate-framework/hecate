@@ -3,16 +3,16 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T08:16:23Z
-- last_update: 2026-12-15T06:46:23Z
+- lock_until: 2026-12-15T10:14:51Z
+- last_update: 2026-12-15T08:44:51Z
 
 ## Done
 
+- Step 2: `sql.transaction(connection, fn, options)` (BEGIN/COMMIT/ROLLBACK, nested = savepoints, isolation, read-only, named savepoints) and `sql.Instrumentation` (debug log event, slow-query warning, counters, hook; parameters never logged). 40 tests green, typecheck, lint, boundaries ok. `connection:transaction(fn)` on real connections will delegate to `sql.transaction` (done with the fake driver, step 4).
 - Step 1: errors + SQLSTATE mapping, URLs, placeholders, `ResultSet`, `NULL`, interfaces (unit tests green, typecheck ok). OQ-178 / issue #333 recorded.
 
 ## Next steps
 
-2. Step 2: transactions and savepoints (`<close>`, rollback on error), instrumentation (log event, timing, slow-query threshold).
 3. Step 3: pool (deadline, health check, lifetime, idle time, reset on return, cancellation safety).
 4. Step 4: in-memory fake driver + conformance suite every driver must pass.
 5. Step 5: type mapping value classes; database fixtures of `hecate.test` (transaction per test, schema per worker).

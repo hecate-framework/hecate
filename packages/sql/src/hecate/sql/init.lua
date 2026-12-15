@@ -5,6 +5,7 @@ local errors = require("hecate.sql.errors")
 local url = require("hecate.sql.url")
 local placeholders = require("hecate.sql.placeholders")
 local interfaces = require("hecate.sql.interfaces")
+local transactions = require("hecate.sql.transaction")
 
 ---@class hecate.sql
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
@@ -23,6 +24,8 @@ local interfaces = require("hecate.sql.interfaces")
 ---@field Connection hecate.sql.Connection
 ---@field Statement hecate.sql.Statement
 ---@field Transaction hecate.sql.Transaction
+---@field Instrumentation hecate.sql.Instrumentation
+---@field transaction fun(connection: table, fn: (fun(tx: hecate.sql.TransactionHandle): any), options?: hecate.sql.TransactionOptions): any
 ---@field error_from_sqlstate fun(sqlstate: string|nil, fields?: hecate.sql.NativeErrorFields): hecate.sql.DatabaseError
 ---@field parse_url fun(url: string): hecate.sql.Url
 ---@field redact_url fun(url: string): string
@@ -32,6 +35,8 @@ local M = {
   version = "0.1.0",
   NULL = require("hecate.sql.null"),
   ResultSet = require("hecate.sql.result_set"),
+  Instrumentation = require("hecate.sql.instrumentation"),
+  transaction = transactions.transaction,
   error_from_sqlstate = errors.error_from_sqlstate,
   parse_url = url.parse_url,
   redact_url = url.redact_url,
