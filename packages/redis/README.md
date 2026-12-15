@@ -47,7 +47,7 @@ server (`HECATE_REDIS_URL`). The guide: [Use Redis](../../website/user/en/guide/
 | `connection:pipeline(fn)` | *suspends*. `fn(pipeline)` queues commands with `pipeline:command(...)`; one write, all replies in order, errors as `RedisError` values in the list. |
 | `connection:transaction(fn)` | *suspends*. `MULTI`, the commands and `EXEC` in one write; the replies of `EXEC`. `EXECABORT` is a `RedisError`; a null `EXEC` (a `WATCH`ed key changed) is a `TransactionAbortedError`. |
 | `connection:subscribe(channels?, patterns?)` | *suspends*. Subscription mode (RESP3 pushes or RESP2); returns a `Subscription` that owns the connection. |
-| `subscription:next()`, `messages()` | *suspends*. The next `{ kind = "message"|"pmessage", channel, payload, pattern? }`, nil once closed. Cancelling the wait loses nothing. |
+| `subscription:next()`, `messages()` | *suspends*. The next `{ kind = `"message"` or `"pmessage"`, channel, payload, pattern? }`, nil once closed. Cancelling the wait loses nothing. |
 | `subscription:subscribe/psubscribe/unsubscribe/punsubscribe(names)`, `count()`, `close()` | Change the subscriptions (acknowledgements are consumed by `next`), the count last acknowledged, close the connection. |
 | `connection:protocol()`, `is_closed()`, `close()` | Protocol in use (2 or 3); `<close>`-able. |
 | `redis.RedisError`, `redis.TransactionAbortedError`, `redis.null`, `redis.resp` | Error classes (`RedisError` is a `core.DatabaseError`), the null of aggregates, the codec (`encode`, `decode`). |
