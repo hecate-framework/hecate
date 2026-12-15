@@ -19,6 +19,8 @@ local types = require("hecate.sql.types")
 ---@field PoolTimeoutError hecate.sql.PoolTimeoutError
 ---@field TransactionError hecate.sql.TransactionError
 ---@field InvalidUrlError hecate.sql.InvalidUrlError
+---@field TranslationError hecate.sql.TranslationError
+---@field dialect hecate.sql.dialect
 ---@field NULL hecate.sql.Null  SQL `NULL` in tuples and parameters
 ---@field ResultSet hecate.sql.ResultSet
 ---@field Driver hecate.sql.Driver
@@ -43,6 +45,7 @@ local types = require("hecate.sql.types")
 ---@field translate_placeholders fun(text: string, style: "dollar"|"question"): string, (integer|string)[]
 ---@field bind fun(order: (integer|string)[], values: table): any[]
 local M = {
+  dialect = require("hecate.sql.dialect"),
   version = "0.1.0",
   NULL = require("hecate.sql.null"),
   ResultSet = require("hecate.sql.result_set"),

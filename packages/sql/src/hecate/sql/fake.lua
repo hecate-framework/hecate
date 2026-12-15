@@ -8,6 +8,7 @@ local core = require("hecate.core")
 local ResultSet = require("hecate.sql.result_set")
 local transactions = require("hecate.sql.transaction")
 local interfaces = require("hecate.sql.interfaces")
+local dialect = require("hecate.sql.dialect")
 
 --- One statement received by a fake connection.
 ---@class hecate.sql.FakeStatementRecord
@@ -63,15 +64,23 @@ function FakeConnection:_send(text, parameters)
   return ResultSet({ columns = {}, rows = {} })
 end
 
----@param text string
+--- Sends a statement, or translates an expression tree (`hecate.query`) with the dialect of the descriptor and sends the
+--- result (`hecate.sql.dialect`): the text and the bound parameters are recorded.
+---@param text string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
-function FakeConnection:execute(text, parameters) return self:_send(text, parameters) end
+function FakeConnection:execute(text, parameters)
+  if dialect.is_expression(text) then return dialect.run(self, text --[[@as hecate.query.Node]], "execute") end
+  return self:_send(text --[[@as string]], parameters)
+end
 
----@param text string
+---@param text string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
-function FakeConnection:query(text, parameters) return self:_send(text, parameters) end
+function FakeConnection:query(text, parameters)
+  if dialect.is_expression(text) then return dialect.run(self, text --[[@as hecate.query.Node]], "query") end
+  return self:_send(text --[[@as string]], parameters)
+end
 
 ---@param text string
 ---@return hecate.sql.FakeStatement

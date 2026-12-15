@@ -48,6 +48,16 @@ local TransactionError = core.error_class("TransactionError", "hecate.sql.Transa
 ---@field context { url?: string, reason?: string }
 local InvalidUrlError = core.error_class("InvalidUrlError", "hecate.sql.InvalidUrlError", DatabaseError)
 
+--- An expression tree that a translator cannot write as SQL for its dialect: a statement that is incomplete or unrestricted,
+--- a clause out of the order SQL allows (rename the inner query to make a derived table), a node the dialect lacks.
+--- It is a programmer error (an `ArgumentError`), raised before anything is sent. `context.reason` is the stable
+--- identifier (`unrestricted_statement`, `incomplete_insert`, `unsupported_shape`, `unsupported_dialect`,
+--- `invalid_text`, `placeholder_mismatch`, `misplaced_rename`), `context.dialect` the dialect.
+---@class hecate.sql.TranslationError : hecate.core.ArgumentError
+---@field context { reason: string, dialect?: string, [string]: any }
+---@overload fun(message: string, extra?: hecate.core.ErrorFields): hecate.sql.TranslationError
+local TranslationError = core.error_class("TranslationError", "hecate.sql.TranslationError", core.ArgumentError)
+
 local INTEGRITY_KINDS = { ["23505"] = "unique", ["23503"] = "foreign_key", ["23502"] = "not_null", ["23514"] = "check" }
 
 --- The fields a driver gives to `error_from_sqlstate`.
@@ -97,5 +107,6 @@ return {
   PoolTimeoutError = PoolTimeoutError,
   TransactionError = TransactionError,
   InvalidUrlError = InvalidUrlError,
+  TranslationError = TranslationError,
   error_from_sqlstate = error_from_sqlstate,
 }

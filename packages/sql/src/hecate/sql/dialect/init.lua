@@ -1,0 +1,56 @@
+-- The registry of the translators and the entry point of `connection:execute(expression)`: the translator is selected from
+-- the descriptor (`{ dialect, version, capabilities }`) that the driver reports (data-access.md, "Translation to a dialect").
+global <const> require, type, ipairs, error, tostring
+
+local core = require("hecate.core")
+local query = require("hecate.query")
+local errors = require("hecate.sql.errors")
+
+---@class hecate.sql.dialect
+local M = {}
+
+--- The translators by dialect name, loaded on first use.
+---@type table<string, { [1]: string, [2]: string }>  module and class name
+local MODULES <const> = { postgresql = { "hecate.sql.dialect.postgresql", "PostgreSqlTranslator" } }
+
+--- The translator class of the dialect that a driver's descriptor names.
+---
+--- Raises `hecate.sql.TranslationError` (`unsupported_dialect`) for a dialect without translator.
+---@param descriptor { dialect: string, [string]: any }
+---@return hecate.sql.Translator translator  a new instance
+function M.translator_for(descriptor)
+  local name = type(descriptor) == "table" and descriptor.dialect or nil
+  local entry = type(name) == "string" and MODULES[name] or nil
+  if entry == nil then
+    error(errors.TranslationError(("sql.dialect: no translator for the dialect %s"):format(tostring(name)),
+      { context = { reason = "unsupported_dialect", dialect = tostring(name) } }), 0)
+  end
+  return require(entry[1])[entry[2]]()
+end
+
+--- Translates `expression` for the dialect of `descriptor`: the statements to send, in order (see `Translator:translate`).
+---@param descriptor { dialect: string, [string]: any }
+---@param expression hecate.query.Node
+---@return hecate.sql.Statement_[] statements
+function M.translate(descriptor, expression) return M.translator_for(descriptor):translate(expression) end
+
+--- Whether `value` is a node of an expression tree (what `connection:execute` translates instead of sending as text).
+---@param value any
+---@return boolean
+function M.is_expression(value) return type(value) == "table" and core.is_instance_of(value, query.Node) end
+
+--- Translates `expression` with the dialect of the connection's descriptor and sends each statement with `method`
+--- (`execute` or `query`); the answer is the one of the last statement. This is what `connection:execute(expression)` of a
+--- driver calls.
+---@param connection table  a connection: `descriptor`, and the `execute` or `query` named by `method`
+---@param expression hecate.query.Node
+---@param method "execute"|"query"
+---@return any result
+function M.run(connection, expression, method)
+  local statements = M.translate(connection:descriptor(), expression)
+  local result
+  for _, statement in ipairs(statements) do result = connection[method](connection, statement.text, statement.parameters) end
+  return result
+end
+
+return M

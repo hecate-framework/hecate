@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T22:45:00Z
-- last_update: 2026-12-15T21:15:00Z
+- lock_until: 2026-12-15T23:30:00Z
+- last_update: 2026-12-15T21:45:00Z
 
 ## Done
+
+- Step 6a: translator core (`translator.lua`), `hecate.sql.dialect.postgresql`, `dialect.translate/run`, `FakeConnection:execute(node)`, `TranslationError`. 105 tests green (needs `eval "$(luarocks path)"` and `build-native json`), typecheck ok. Doubts: OQ-179.
 
 - Stacked on `query`: merged `origin/claude/relay-query` (PR #324, not yet on `main`) into this branch (conflicts in CHANGELOG and open-questions resolved, both sides kept). When #324 merges, merging `main` here leaves no extra diff.
 
@@ -20,7 +22,7 @@
 
 ## Next steps
 
-3. Step 6: translators `hecate.sql.dialect.<name>` and `connection:execute(expression)`: depends on `hecate.query` (PR #324, not merged yet); do it once `query` is on `main`, or stack on it.
+3. Step 6b: dialects `mysql`, `mariadb`, `sqlite`, `sqlserver` on the translator core; check descriptor capabilities (`returning`); real drivers call `sql.dialect.run`; rename `Statement_`; guide example for translation.
 4. Roadmap tick and the link in `handle-real-traffic/index.md` (EN + FR) once step 3 is done.
 
 ## Decisions taken (and where they are recorded)
