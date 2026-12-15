@@ -152,7 +152,9 @@ jobs:
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=user/en/"><link rel="canonical" href="user/en/"><title>hecate</title><a href="user/en/">hecate</a>\n' > website/dist/index.html
 
       # The download page lists the releases published on GitHub (curl and jq are on the runner); with no release yet
-      # it says so. It sits next to the user site: `/user/download/<locale>/`.
+      # it says so. This list is the state at the build, which is before the release it announces: the script of the page
+      # asks the GitHub API again when the page loads, and this list is what stays when that fails. It sits next to the
+      # user site: `/user/download/<locale>/`.
       - name: Build the download page
         env:
           GITHUB_TOKEN: ${{ github.token }}

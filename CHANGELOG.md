@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- feat(website): the download page asks the GitHub API for the releases when it loads, instead of showing only the list known when the site was built (which is always before the release it announces is published); the list of the build stays, with a note, when the request fails.
+
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added
