@@ -1,0 +1,44 @@
+-- hecate.query: the dialect-free query builder: immutable expression trees in the vocabulary of the relational algebra.
+---@diagnostic disable: assign-type-mismatch  -- classes are constructors exported as their class (as `hecate.core` does)
+global <const> require
+
+local expression = require("hecate.query.expression")
+local query_expression = require("hecate.query.query_expression")
+local node = require("hecate.query.node")
+local errors = require("hecate.query.errors")
+
+--- The query builder: a relation, the operators of the relational algebra (selection, projection, rename, ordering, limit,
+--- offset, distinct) and expressions, as immutable values that know no dialect and no data source. The translators to a
+--- dialect live in `hecate.sql`.
+---@class hecate.query
+---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
+---@field null hecate.query.Expression  the NULL of the database; it is projected, never compared (use `is_null`)
+---@field Node hecate.query.Node  base class of every node of a tree
+---@field NodeList hecate.query.NodeList  the immutable list a node holds
+---@field Expression hecate.query.Expression  a node that denotes a value
+---@field QueryExpression hecate.query.QueryExpression  a node that denotes a relation
+---@field Relation hecate.query.Relation  a named relation
+---@field InvalidExpressionError hecate.query.InvalidExpressionError  an operand or an argument that cannot take part in an expression
+---@field InvalidNameError hecate.query.InvalidNameError  a relation, attribute or alias name that is refused
+---@field UnsupportedNodeError hecate.query.UnsupportedNodeError  a visitor without a handler for a node kind
+local query = {}
+query.version = "0.1.0rc8"
+
+query.Node = node.Node
+query.NodeList = node.NodeList
+query.Expression = expression.Expression
+query.QueryExpression = query_expression.QueryExpression
+query.Relation = query_expression.Relation
+query.InvalidExpressionError = errors.InvalidExpressionError
+query.InvalidNameError = errors.InvalidNameError
+query.UnsupportedNodeError = errors.UnsupportedNodeError
+
+query.null = expression.public.null
+query.parameter = expression.public.parameter
+query.conjunction = expression.public.conjunction
+query.disjunction = expression.public.disjunction
+query.negation = expression.public.negation
+query.raw = expression.public.raw
+query.relation = query_expression.public.relation
+
+return query

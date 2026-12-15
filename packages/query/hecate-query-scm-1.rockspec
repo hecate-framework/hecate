@@ -19,5 +19,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.query"] = "src/hecate/query/init.lua",
+    ["hecate.query.errors"] = "src/hecate/query/errors.lua",
+    ["hecate.query.expression"] = "src/hecate/query/expression.lua",
+    ["hecate.query.node"] = "src/hecate/query/node.lua",
+    ["hecate.query.query_expression"] = "src/hecate/query/query_expression.lua",
+  },
 }

@@ -3,24 +3,26 @@
 
 - roadmap_item: `query`: relational-algebra query builder, dialects.
 - status: in-progress
-- lock_until: 2026-12-15T05:11:08Z
-- last_update: 2026-12-15T03:41:08Z
+- lock_until: 2026-12-15T05:34:09Z
+- last_update: 2026-12-15T04:04:09Z
 
 ## Done
 
 - Claimed the item. The `sql` item above it depends on `query` (README, `overview.md`: `sql --> query`), which has no code yet, while `query` depends on `core` only. So `query` is the first startable item; `sql` follows.
 
+- Step 1 (core tree: relation, attributes, expressions, selection/projection/ordering/limit/offset/distinct, raw, errors, README, changelog, OQ-173 with issue #325); gates green.
+
 ## Next steps
 
-1. Read `data-access.md`, ADR 0011 and ADR 0026, `docs/glossary.md#relational-algebra-and-sql` and the `pkg-query` agent; list the decisions missing (record them as open questions).
-2. Tests first, then the immutable expression tree (relation, attributes, predicates, projection, selection, ordering, limit).
-3. Joins, aggregates, grouping, sub-queries, CTE, `INSERT`/`UPDATE`/`DELETE` with `RETURNING`, raw fragments with bound parameters.
-4. The database-schema definition (DDL) API.
-5. README, website reference, changelog, roadmap tick, reviews.
+1. Joins and set operators (`union`, `intersection`, `difference`); aggregates, grouping, `having`; sub-queries (`exists`, `in`, rename of a query); CTE.
+2. `INSERT`/`UPDATE`/`DELETE` with `RETURNING`.
+3. Database-schema DDL API.
+4. Website reference (query page with the relational-algebra table), README, French mirror if required, roadmap tick, reviews (`/review-package`), changelog, roadmap tick, reviews.
 
 ## Decisions taken (and where they are recorded)
 
 - `query` before `sql`, because of the dependency (this file).
+- OQ-173: eight conservative choices of the tree (docs/open-questions.md, issue #325).
 
 ## Doubts and questions for the owner
 

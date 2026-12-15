@@ -1,0 +1,489 @@
+-- Expressions: attributes, bound parameters, NULL, predicates, arithmetic, raw fragments, order keys. Every builder
+-- returns a new immutable node; a literal operand is never interpolated, it becomes a `parameter` node.
+global <const> require, type, ipairs, pairs, error, math, tostring, select, table
+
+local core = require("hecate.core")
+local errors = require("hecate.query.errors")
+local node = require("hecate.query.node")
+
+local Node, NodeList, define = node.Node, node.NodeList, node.define
+local InvalidExpressionError, InvalidNameError = errors.InvalidExpressionError, errors.InvalidNameError
+
+--- The public constructors of this file, completed into `hecate.query` by `init.lua`.
+---@class hecate.query
+local public = {}
+
+--- What the other files of the package use: the classes and the helpers; not public.
+local M = { public = public }
+
+--- Raises an `InvalidExpressionError`; `operation` is the call as the caller wrote it (`query.Expression.equals`).
+local function invalid(operation, reason, message, context)
+  context = context or {}
+  context.reason = reason
+  context.operation = operation
+  error(InvalidExpressionError(operation .. ": " .. message, { context = context }), 4)
+end
+
+--- Raises an `InvalidNameError`.
+local function invalid_name(operation, reason, message, context)
+  context = context or {}
+  context.reason = reason
+  context.operation = operation
+  error(InvalidNameError(operation .. ": " .. message, { context = context }), 4)
+end
+
+--- Checks that `value` is a name: a non-empty string without NUL.
+---@param operation string
+---@param what string  what the name is, for the message
+---@param value any
+---@return string value
+function M.check_name(operation, what, value)
+  if type(value) ~= "string" or value == "" or value:find("\0", 1, true) then
+    invalid_name(operation, "invalid_name", ("%s must be a non-empty string without NUL, got %s"):format(what,
+      type(value) == "string" and ("%q"):format(value) or type(value)), { value = value })
+  end
+  return value
+end
+
+--- An expression: a node that denotes a value (an attribute, a literal, a predicate, a computation). It has the builders of
+--- predicates, arithmetic, order keys and rename; none of them changes the expression, each returns a new one.
+---@class hecate.query.Expression : hecate.query.Node
+---@overload fun(fields: table): hecate.query.Expression
+---@diagnostic disable-next-line: param-type-mismatch  -- the base is a class declared with `---@class`, an overloaded callable
+local Expression = core.value_class("Expression", Node)
+
+local Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction, Disjunction, Negation, Raw
+local OrderKey, Rename
+
+local function is_expression(value) return core.is_instance_of(value, Expression) end
+
+--- Turns a literal into a `parameter` node; an expression stays itself.
+---@param operation string
+---@param value any
+---@param what string  the name of the operand in the message
+---@param allow_null? boolean  `true` where the NULL node is acceptable (a projection, never an operator)
+---@return hecate.query.Expression
+local function coerce(operation, value, what, allow_null)
+  local kind = type(value)
+  if kind == "nil" then
+    invalid(operation, "missing_operand", what .. " is nil: use is_null() or query.null to name NULL", { operand = what })
+  elseif kind == "boolean" or kind == "string" then
+    return Parameter({ value = value })
+  elseif kind == "number" then
+    if value ~= value or value == math.huge or value == -math.huge then
+      invalid(operation, "non_finite_number", ("%s is %s: expected a finite number"):format(what, tostring(value)),
+        { operand = what })
+    end
+    return Parameter({ value = value })
+  elseif kind == "table" and is_expression(value) then
+    local expression = value --[[@as hecate.query.Expression]]
+    if expression.kind == "null" and not allow_null then
+      invalid(operation, "null_operand", what .. " is query.null: NULL never compares equal to anything, use is_null()",
+        { operand = what })
+    end
+    if expression.kind == "order_key" then
+      invalid(operation, "invalid_operand", what .. " is an order key: expected a value expression", { operand = what })
+    end
+    return expression
+  end
+  invalid(operation, "invalid_operand",
+    ("%s must be an expression, a boolean, a number or a string, got %s"):format(what, kind), { operand = what })
+  error("unreachable")
+end
+
+local PREDICATE_KINDS <const> = {
+  comparison = true, is_null = true, between = true, in_list = true, like = true, conjunction = true, disjunction = true,
+  negation = true, raw = true, attribute = true,
+}
+
+--- Turns an operand of a boolean connective or a selection into a predicate.
+---@param operation string
+---@param value any
+---@param what string
+---@return hecate.query.Expression
+local function coerce_predicate(operation, value, what)
+  if type(value) == "boolean" then return Parameter({ value = value }) end
+  local expression = coerce(operation, value, what, true)
+  if PREDICATE_KINDS[expression.kind] or (expression.kind == "parameter" and type((expression --[[@as hecate.query.Parameter]]).value) == "boolean") then
+    return expression
+  end
+  invalid(operation, "not_a_predicate",
+    ("%s must be a predicate (a comparison, a connective, is_null, between, in_list, like, a boolean attribute or a raw fragment), got a %s node")
+      :format(what, expression.kind), { operand = what, kind = expression.kind })
+  error("unreachable")
+end
+M.coerce_predicate = coerce_predicate
+
+--- Collects variadic or array operands into a non-empty array of coerced expressions.
+local function coerce_all(operation, count, convert, ...)
+  if count == 0 then invalid(operation, "empty_list", "at least one operand is required") end
+  local list = {}
+  for index = 1, count do list[index] = convert(operation, (select(index, ...)), "operand " .. index) end
+  return list
+end
+
+local function convert_value(operation, value, what) return coerce(operation, value, what, false) end
+
+-- Comparison -------------------------------------------------------------------------------------------------------
+
+local OPERATORS <const> = {
+  equals = "equals", not_equals = "not_equals", less_than = "less_than", less_than_or_equal = "less_than_or_equal",
+  greater_than = "greater_than", greater_than_or_equal = "greater_than_or_equal",
+}
+
+local function compare(self, name, other)
+  return Comparison({ operator = OPERATORS[name], left = self, right = coerce("query.Expression." .. name, other, "operand", false) })
+end
+
+--- Returns `self = other` (SQL `=`). `other` is an expression or a literal, bound as a parameter. Compare with NULL through `is_null`.
+---@param other hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression comparison  a `comparison` node, operator `equals`
+function Expression:equals(other) return compare(self, "equals", other) end
+
+--- Returns `self <> other`.
+---@param other hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression comparison  a `comparison` node, operator `not_equals`
+function Expression:not_equals(other) return compare(self, "not_equals", other) end
+
+--- Returns `self < other`.
+---@param other hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression comparison  a `comparison` node, operator `less_than`
+function Expression:less_than(other) return compare(self, "less_than", other) end
+
+--- Returns `self <= other`.
+---@param other hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression comparison  a `comparison` node, operator `less_than_or_equal`
+function Expression:less_than_or_equal(other) return compare(self, "less_than_or_equal", other) end
+
+--- Returns `self > other`.
+---@param other hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression comparison  a `comparison` node, operator `greater_than`
+function Expression:greater_than(other) return compare(self, "greater_than", other) end
+
+--- Returns `self >= other`.
+---@param other hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression comparison  a `comparison` node, operator `greater_than_or_equal`
+function Expression:greater_than_or_equal(other) return compare(self, "greater_than_or_equal", other) end
+
+--- Returns `self IS NULL`.
+---@return hecate.query.Expression is_null  an `is_null` node, `negated` false
+function Expression:is_null() return IsNull({ operand = self, negated = false }) end
+
+--- Returns `self IS NOT NULL`.
+---@return hecate.query.Expression is_null  an `is_null` node, `negated` true
+function Expression:is_not_null() return IsNull({ operand = self, negated = true }) end
+
+--- Returns `self BETWEEN low AND high` (bounds included).
+---@param low hecate.query.Expression|boolean|number|string
+---@param high hecate.query.Expression|boolean|number|string
+---@return hecate.query.Expression between
+function Expression:between(low, high)
+  local operation = "query.Expression.between"
+  return Between({ operand = self, low = coerce(operation, low, "low bound", false),
+    high = coerce(operation, high, "high bound", false) })
+end
+
+--- Returns `self IN (items)`. `items` is a non-empty array, copied; each item is bound as a parameter.
+---@param items (hecate.query.Expression|boolean|number|string)[]
+---@return hecate.query.Expression in_list
+function Expression:in_list(items)
+  local operation = "query.Expression.in_list"
+  if type(items) ~= "table" or core.is_instance_of(items, Node) then
+    invalid(operation, "invalid_operand", "items must be an array, got " .. type(items))
+  end
+  local count = 0
+  while items[count + 1] ~= nil do count = count + 1 end
+  local list = coerce_all(operation, count, convert_value, table.unpack(items, 1, count))
+  return InList({ operand = self, items = NodeList(list) })
+end
+
+--- Returns `self LIKE pattern [ESCAPE escape]`. The pattern is bound as a parameter.
+---@param pattern hecate.query.Expression|string
+---@param escape? string  a one-character escape for `%` and `_`
+---@return hecate.query.Expression like
+function Expression:like(pattern, escape)
+  local operation = "query.Expression.like"
+  if escape ~= nil and (type(escape) ~= "string" or #escape ~= 1) then
+    invalid(operation, "invalid_operand", "escape must be a one-character string, got " .. tostring(escape))
+  end
+  return Like({ operand = self, pattern = coerce(operation, pattern, "pattern", false), escape = escape })
+end
+
+--- Returns `self AND other ...`: a `conjunction` of this predicate and the others.
+---@param ... hecate.query.Expression|boolean  further predicates
+---@return hecate.query.Expression conjunction
+function Expression:conjunction(...)
+  local operation = "query.Expression.conjunction"
+  return Conjunction({ operands = NodeList(coerce_all(operation, select("#", ...) + 1, coerce_predicate, self, ...)) })
+end
+
+--- Returns `self OR other ...`: a `disjunction` of this predicate and the others.
+---@param ... hecate.query.Expression|boolean  further predicates
+---@return hecate.query.Expression disjunction
+function Expression:disjunction(...)
+  local operation = "query.Expression.disjunction"
+  return Disjunction({ operands = NodeList(coerce_all(operation, select("#", ...) + 1, coerce_predicate, self, ...)) })
+end
+
+--- Returns `NOT self`.
+---@return hecate.query.Expression negation
+function Expression:negation()
+  return Negation({ operand = coerce_predicate("query.Expression.negation", self, "operand") })
+end
+
+local function calculate(self, name, other)
+  return Arithmetic({ operator = name, left = self, right = coerce("query.Expression." .. name, other, "operand", false) })
+end
+
+--- Returns `self +` `other` (operator `plus`).
+---@param other hecate.query.Expression|number|string
+---@return hecate.query.Expression arithmetic
+function Expression:plus(other) return calculate(self, "plus", other) end
+
+--- Returns `self -` `other` (operator `minus`).
+---@param other hecate.query.Expression|number|string
+---@return hecate.query.Expression arithmetic
+function Expression:minus(other) return calculate(self, "minus", other) end
+
+--- Returns `self *` `other` (operator `times`).
+---@param other hecate.query.Expression|number|string
+---@return hecate.query.Expression arithmetic
+function Expression:times(other) return calculate(self, "times", other) end
+
+--- Returns `self / (the rounding of integers belongs to the dialect)` `other` (operator `divided_by`).
+---@param other hecate.query.Expression|number|string
+---@return hecate.query.Expression arithmetic
+function Expression:divided_by(other) return calculate(self, "divided_by", other) end
+
+--- Returns `self %` `other` (operator `modulo`).
+---@param other hecate.query.Expression|number|string
+---@return hecate.query.Expression arithmetic
+function Expression:modulo(other) return calculate(self, "modulo", other) end
+
+local function sort(self, direction, nulls)
+  local operation = "query.Expression." .. direction
+  if nulls ~= nil and nulls ~= "first" and nulls ~= "last" then
+    invalid(operation, "invalid_nulls_order", ("nulls must be \"first\", \"last\" or nil, got %s"):format(tostring(nulls)))
+  end
+  return OrderKey({ operand = self, direction = direction, nulls = nulls })
+end
+
+--- Returns an ascending order key. `nulls` is `"first"`, `"last"` or `nil` (the dialect's own placement).
+---@param nulls? "first"|"last"
+---@return hecate.query.Expression order_key
+function Expression:ascending(nulls) return sort(self, "ascending", nulls) end
+
+--- Returns a descending order key. `nulls` is `"first"`, `"last"` or `nil` (the dialect's own placement).
+---@param nulls? "first"|"last"
+---@return hecate.query.Expression order_key
+function Expression:descending(nulls) return sort(self, "descending", nulls) end
+
+--- Names the value of this expression in the output (relational algebra rename, ρ; SQL `AS`).
+---@param name string  the output attribute name
+---@return hecate.query.Expression rename
+function Expression:rename(name)
+  M.check_name("query.Expression.rename", "name", name)
+  return Rename({ operand = self, name = name })
+end
+
+core.finalise(Expression)
+
+-- Node kinds -------------------------------------------------------------------------------------------------------
+
+--- An attribute of a relation, qualified by the alias of the relation or, without alias, by its name (`users.id`).
+---@class hecate.query.Attribute : hecate.query.Expression
+---@field qualifier string  the alias of the relation, or its name when it has no alias
+---@field name string  the attribute name
+---@overload fun(fields: { qualifier: string, name: string }): hecate.query.Attribute
+local Attribute = define("Attribute", Expression, "attribute", { "qualifier", "name" })
+
+--- A literal value bound as a parameter, never written into the text of a statement.
+---@class hecate.query.Parameter : hecate.query.Expression
+---@field value boolean|number|string  the value to bind
+---@overload fun(fields: { value: boolean|number|string }): hecate.query.Parameter
+Parameter = define("Parameter", Expression, "parameter", { "value" })
+
+--- The NULL of the database (`query.null`); it never takes part in an operator, only in a projection and in `is_null`.
+---@class hecate.query.Null : hecate.query.Expression
+---@overload fun(fields: table): hecate.query.Null
+Null = define("Null", Expression, "null", {})
+
+--- A comparison of two expressions.
+---@class hecate.query.Comparison : hecate.query.Expression
+---@field operator "equals"|"not_equals"|"less_than"|"less_than_or_equal"|"greater_than"|"greater_than_or_equal"
+---@field left hecate.query.Expression
+---@field right hecate.query.Expression
+---@overload fun(fields: table): hecate.query.Comparison
+Comparison = define("Comparison", Expression, "comparison", { "operator", "left", "right" })
+
+--- An arithmetic operation.
+---@class hecate.query.Arithmetic : hecate.query.Expression
+---@field operator "plus"|"minus"|"times"|"divided_by"|"modulo"
+---@field left hecate.query.Expression
+---@field right hecate.query.Expression
+---@overload fun(fields: table): hecate.query.Arithmetic
+Arithmetic = define("Arithmetic", Expression, "arithmetic", { "operator", "left", "right" })
+
+--- `operand IS NULL`, or `IS NOT NULL` when `negated`.
+---@class hecate.query.IsNull : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field negated boolean
+---@overload fun(fields: table): hecate.query.IsNull
+IsNull = define("IsNull", Expression, "is_null", { "operand", "negated" })
+
+--- `operand BETWEEN low AND high`.
+---@class hecate.query.Between : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field low hecate.query.Expression
+---@field high hecate.query.Expression
+---@overload fun(fields: table): hecate.query.Between
+Between = define("Between", Expression, "between", { "operand", "low", "high" })
+
+--- `operand IN (items)`.
+---@class hecate.query.InList : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field items hecate.query.NodeList  non-empty
+---@overload fun(fields: table): hecate.query.InList
+InList = define("InList", Expression, "in_list", { "operand", "items" })
+
+--- `operand LIKE pattern [ESCAPE escape]`.
+---@class hecate.query.Like : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field pattern hecate.query.Expression
+---@field escape? string
+---@overload fun(fields: table): hecate.query.Like
+Like = define("Like", Expression, "like", { "operand", "pattern", "escape" })
+
+--- `operands` joined by AND.
+---@class hecate.query.Conjunction : hecate.query.Expression
+---@field operands hecate.query.NodeList  non-empty predicates
+---@overload fun(fields: table): hecate.query.Conjunction
+Conjunction = define("Conjunction", Expression, "conjunction", { "operands" })
+
+--- `operands` joined by OR.
+---@class hecate.query.Disjunction : hecate.query.Expression
+---@field operands hecate.query.NodeList  non-empty predicates
+---@overload fun(fields: table): hecate.query.Disjunction
+Disjunction = define("Disjunction", Expression, "disjunction", { "operands" })
+
+--- `NOT operand`.
+---@class hecate.query.Negation : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@overload fun(fields: table): hecate.query.Negation
+Negation = define("Negation", Expression, "negation", { "operand" })
+
+--- A raw fragment: `text` in which each `?` is a placeholder for the next of `parameters` (`??` is a literal question
+--- mark). The text is the caller's responsibility; the values are always bound.
+---@class hecate.query.Raw : hecate.query.Expression
+---@field text string
+---@field parameters hecate.query.NodeList  the bound parameters, in the order of the placeholders
+---@overload fun(fields: table): hecate.query.Raw
+Raw = define("Raw", Expression, "raw", { "text", "parameters" })
+
+--- An expression with a direction and a placement of NULL, for an ordering.
+---@class hecate.query.OrderKey : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field direction "ascending"|"descending"
+---@field nulls? "first"|"last"  `nil`: the dialect's own placement
+---@overload fun(fields: table): hecate.query.OrderKey
+OrderKey = define("OrderKey", Expression, "order_key", { "operand", "direction", "nulls" })
+
+--- An expression named in the output (rename, ρ; SQL `AS`).
+---@class hecate.query.Rename : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field name string
+---@overload fun(fields: table): hecate.query.Rename
+Rename = define("Rename", Expression, "rename", { "operand", "name" })
+
+for _, class in ipairs({ Attribute, Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction,
+  Disjunction, Negation, Raw, OrderKey, Rename }) do
+  core.finalise(class)
+end
+
+M.Expression = Expression
+M.Attribute = Attribute
+M.Parameter = Parameter
+M.coerce = coerce
+M.coerce_all = coerce_all
+M.invalid = invalid
+M.invalid_name = invalid_name
+M.null = Null({})
+public.null = M.null
+
+-- Public constructors ----------------------------------------------------------------------------------------------
+
+--- Returns a parameter node for a literal; an explicit form of what every builder does with a literal operand.
+---@param value boolean|number|string
+---@return hecate.query.Expression parameter
+function public.parameter(value) return coerce("query.parameter", value, "value", false) end
+
+--- Returns the conjunction (AND) of the predicates; at least one.
+---@param ... hecate.query.Expression|boolean
+---@return hecate.query.Expression conjunction
+function public.conjunction(...)
+  local list = coerce_all("query.conjunction", select("#", ...), coerce_predicate, ...)
+  return Conjunction({ operands = NodeList(list) })
+end
+
+--- Returns the disjunction (OR) of the predicates; at least one.
+---@param ... hecate.query.Expression|boolean
+---@return hecate.query.Expression disjunction
+function public.disjunction(...)
+  local list = coerce_all("query.disjunction", select("#", ...), coerce_predicate, ...)
+  return Disjunction({ operands = NodeList(list) })
+end
+
+--- Returns `NOT operand`.
+---@param operand hecate.query.Expression|boolean
+---@return hecate.query.Expression negation
+function public.negation(operand)
+  return Negation({ operand = coerce_predicate("query.negation", operand, "operand") })
+end
+
+--- Returns a raw fragment. Every `?` of `text` is a placeholder bound to the next of `parameters` (`??` is a literal
+--- question mark); a value is never written into `text`. The number of placeholders must equal `#parameters`.
+---
+--- Raises `hecate.query.InvalidExpressionError` for an empty text, a placeholder count that differs from the parameters, or a
+--- parameter that is not a boolean, a number or a string.
+---@param text string  the fragment, written for the dialect it will run on
+---@param parameters? (boolean|number|string)[]  the values to bind, in order
+---@return hecate.query.Expression raw
+function public.raw(text, parameters)
+  local operation = "query.raw"
+  if type(text) ~= "string" or text == "" then
+    invalid(operation, "invalid_text", "text must be a non-empty string, got " .. (type(text) == "string" and "an empty string" or type(text)))
+  end
+  parameters = parameters or {}
+  if type(parameters) ~= "table" then invalid(operation, "invalid_operand", "parameters must be an array, got " .. type(parameters)) end
+  local placeholders = 0
+  local position = 1
+  while true do
+    local found = text:find("?", position, true)
+    if not found then break end
+    if text:sub(found + 1, found + 1) == "?" then position = found + 2 else
+      placeholders = placeholders + 1
+      position = found + 1
+    end
+  end
+  local count = 0
+  while parameters[count + 1] ~= nil do count = count + 1 end
+  for key in pairs(parameters) do
+    if type(key) ~= "number" or key > count then
+      invalid(operation, "missing_operand", ("parameters must be a sequence without holes, found a value at %s after the end"):format(tostring(key)))
+    end
+  end
+  if placeholders ~= count then
+    invalid(operation, "placeholder_mismatch", ("the text has %d placeholder(s) but %d parameter(s) are given"):format(placeholders, count),
+      { placeholders = placeholders, parameters = count })
+  end
+  local bound = {}
+  for index = 1, count do
+    if type(parameters[index]) == "table" then
+      invalid(operation, "invalid_operand", ("parameter %d must be a boolean, a number or a string, got a table"):format(index))
+    end
+    bound[index] = coerce(operation, parameters[index], "parameter " .. index, false)
+  end
+  return Raw({ text = text, parameters = NodeList(bound) })
+end
+
+return M
