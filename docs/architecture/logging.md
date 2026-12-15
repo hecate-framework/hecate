@@ -1,7 +1,7 @@
 # Logging (`hecate.log`)
 
-Package: `log` (layer 1, Runtime). Status: specification of the implemented behaviour (alpha) and of the
-intended contract; decisions in [ADR 0004](../adr/0004-academic-vocabulary.md) (vocabulary),
+Package: `log` (layer 1, Runtime). Status: implemented (alpha, in release candidate 0.1.0rc8-0 of `hecate`); this is the specification of the
+behaviour and of the intended contract; decisions in [ADR 0004](../adr/0004-academic-vocabulary.md) (vocabulary),
 [ADR 0018](../adr/0018-error-signalling.md) (errors) and [ADR 0025](../adr/0025-ambient-context.md)
 (ambient context, Accepted). Where a statement describes something that is not implemented, it says so.
 
@@ -244,7 +244,7 @@ visible in a computation and in the computations it forks or detaches. The packa
   record logged after `fn` returned, or by a computation created before the binding, does not. Bindings made by a
   child are invisible to its parent and siblings.
 - Precedence: logger context over the ambient context. The fields of a call are separate from both.
-- `kernel` binds the request id around each request with `log.bind` (roadmap, not implemented yet).
+- `kernel` binds the request id around each request with `log.bind` (deferred by the owner on 2026-11-11, `docs/roadmap.md` Phase 2 `kernel` item; not implemented yet: no record carries a request id today).
 - `Logger:with_context` and `log.bind` are complementary: `with_context` is explicit and travels with the logger
   value; `log.bind` is implicit and travels with the computation. Use the second for request-scoped values, and
   the first for fields that belong to a component.
