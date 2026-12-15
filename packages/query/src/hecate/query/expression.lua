@@ -53,7 +53,7 @@ end
 local Expression = core.value_class("Expression", Node)
 
 local Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction, Disjunction, Negation, Raw
-local OrderKey, Rename
+local OrderKey, Rename, InQuery
 
 local function is_expression(value) return core.is_instance_of(value, Expression) end
 
@@ -93,7 +93,7 @@ end
 
 local PREDICATE_KINDS <const> = {
   comparison = true, is_null = true, between = true, in_list = true, like = true, conjunction = true, disjunction = true,
-  negation = true, raw = true, attribute = true,
+  negation = true, raw = true, attribute = true, exists = true, in_query = true,
 }
 
 --- Turns an operand of a boolean connective or a selection into a predicate.
@@ -195,6 +195,23 @@ function Expression:in_list(items)
   while items[count + 1] ~= nil do count = count + 1 end
   local list = coerce_all(operation, count, convert_value, table.unpack(items, 1, count))
   return InList({ operand = self, items = NodeList(list) })
+end
+
+--- Returns `self IN (query)`: true when the value of `self` is one of the tuples of `query`, a query of one attribute
+--- (SQL `IN (subquery)`; `negation()` gives `NOT IN`). Raises `hecate.query.InvalidExpressionError` when `query` is not a
+--- query (`not_a_query`) or has a known arity other than 1 (`arity_mismatch`).
+---@param query hecate.query.QueryExpression
+---@return hecate.query.Expression in_query  an `in_query` node
+function Expression:in_query(query)
+  local operation = "query.Expression.in_query"
+  if not (core.is_instance_of(query, Node) and (query --[[@as hecate.query.Node]]).is_query == true) then
+    invalid(operation, "not_a_query", "query must be a query, got " .. (is_expression(query) and "an expression" or type(query)))
+  end
+  local arity = (query --[[@as hecate.query.QueryExpression]]):arity()
+  if arity ~= nil and arity ~= 1 then
+    invalid(operation, "arity_mismatch", ("query must have one attribute, it has %d"):format(arity), { arity = arity })
+  end
+  return InQuery({ operand = self, query = query })
 end
 
 --- Returns `self LIKE pattern [ESCAPE escape]`. The pattern is bound as a parameter.
@@ -354,6 +371,13 @@ InList = define("InList", Expression, "in_list", { "operand", "items" })
 ---@overload fun(fields: table): hecate.query.Like
 Like = define("Like", Expression, "like", { "operand", "pattern", "escape" })
 
+--- `operand IN (query)`, a sub-query of one attribute.
+---@class hecate.query.InQuery : hecate.query.Expression
+---@field operand hecate.query.Expression
+---@field query hecate.query.QueryExpression
+---@overload fun(fields: table): hecate.query.InQuery
+InQuery = define("InQuery", Expression, "in_query", { "operand", "query" })
+
 --- `operands` joined by AND.
 ---@class hecate.query.Conjunction : hecate.query.Expression
 ---@field operands hecate.query.NodeList  non-empty predicates
@@ -396,7 +420,7 @@ OrderKey = define("OrderKey", Expression, "order_key", { "operand", "direction",
 Rename = define("Rename", Expression, "rename", { "operand", "name" })
 
 for _, class in ipairs({ Attribute, Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction,
-  Disjunction, Negation, Raw, OrderKey, Rename }) do
+  Disjunction, Negation, Raw, OrderKey, Rename, InQuery }) do
   core.finalise(class)
 end
 
@@ -405,6 +429,7 @@ M.Attribute = Attribute
 M.Parameter = Parameter
 M.coerce = coerce
 M.coerce_all = coerce_all
+M.is_expression = is_expression
 M.invalid = invalid
 M.invalid_name = invalid_name
 M.null = Null({})

@@ -10,7 +10,8 @@ local users = query.relation("users", { "id", "age" })
 local ALL_KINDS = {
   "relation", "selection", "projection", "ordering", "limit", "offset", "distinct", "attribute", "parameter", "null",
   "comparison", "is_null", "between", "in_list", "like", "conjunction", "disjunction", "negation", "arithmetic", "raw",
-  "order_key", "rename",
+  "order_key", "rename", "join", "union", "intersection", "difference", "aggregate", "grouping", "having",
+  "renamed_query", "scalar_query", "exists", "in_query", "common_table", "with",
 }
 
 --- A visitor that records the kinds of the nodes it reaches, depth first, in walk order.

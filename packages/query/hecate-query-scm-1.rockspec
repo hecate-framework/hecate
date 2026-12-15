@@ -24,6 +24,7 @@ build = {
     ["hecate.query.errors"] = "src/hecate/query/errors.lua",
     ["hecate.query.expression"] = "src/hecate/query/expression.lua",
     ["hecate.query.node"] = "src/hecate/query/node.lua",
+    ["hecate.query.aggregate"] = "src/hecate/query/aggregate.lua",
     ["hecate.query.query_expression"] = "src/hecate/query/query_expression.lua",
   },
 }

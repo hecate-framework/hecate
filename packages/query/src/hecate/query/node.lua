@@ -35,6 +35,7 @@ core.finalise(NodeList)
 ---@class hecate.query.Node
 ---@field kind string  the kind of the node, one of the kinds documented in the README of the package
 ---@field field_names string[]  the documented fields of the kind, in walk order
+---@field is_query? boolean  `true` on the nodes that denote a relation (`QueryExpression`), not on expressions
 ---@overload fun(fields: table): hecate.query.Node
 local Node = core.value_class("Node")
 
@@ -117,4 +118,27 @@ local function define(name, base, kind, field_names)
   return class
 end
 
-return { Node = Node, NodeList = NodeList, define = define, is_node = is_node }
+--- Calls `visit(node)` for `root` and for every node under it, depth first in walk order, without entering a query node
+--- (`is_query`) other than `root`: the nodes of a sub-query belong to that query, not to the expression that holds it.
+---@param root hecate.query.Node
+---@param visit fun(node: hecate.query.Node)
+local function walk(root, visit)
+  visit(root)
+  for _, child in ipairs(root:children()) do
+    if child.is_query ~= true then walk(child, visit) end
+  end
+end
+
+--- Returns the first node of `kind` that `walk` reaches under `root`, or `nil`.
+---@param root hecate.query.Node
+---@param kind string
+---@return hecate.query.Node? found
+local function find_kind(root, kind)
+  local found
+  walk(root, function(visited) if found == nil and visited.kind == kind then found = visited end end)
+  return found
+end
+
+return {
+  Node = Node, NodeList = NodeList, define = define, is_node = is_node, walk = walk, find_kind = find_kind,
+}

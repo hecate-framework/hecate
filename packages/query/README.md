@@ -8,7 +8,7 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, aggregates, sub-queries, common table expressions, data manipulation and the database-schema definition API are specified, not written |
+| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); data manipulation and the database-schema definition API are specified, not written |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
@@ -44,15 +44,34 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
 |---|---|
 | `projection` | `SELECT a, b` |
 | `selection` (also `restriction`) | `WHERE ...` |
+| `join` (⋈) | `JOIN ... ON ...` |
 | `rename` (ρ) | `AS` |
+| `union`, `intersection`, `difference` | `UNION`, `INTERSECT`, `EXCEPT` |
+| `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
 
-`selection` is the SQL `WHERE`, `projection` is the SQL `SELECT` list. (`join`, `union`, `intersection` and `difference` come with the next steps.)
+`selection` is the SQL `WHERE`, `projection` is the SQL `SELECT` list.
 
 - `query.relation(name, attribute_names?, options?)`: a `Relation`. Declared attribute names are fields (`users.id`);
   `relation:attribute(name)` reads any name (also the ones that collide with a member such as `name`). `options.database_schema` qualifies the
   relation. `relation:rename(alias)` is ρ: the alias qualifies its attributes.
 - Operators of a `QueryExpression` (a relation or the result of an operator): `selection(predicate)`, `projection(...)`,
   `ordering(...)`, `limit(count)`, `offset(count)`, `distinct()`.
+- Join, `left:join(right, on)` (inner), `left_join`, `right_join`, `full_join`, `cross_join(right)` (no predicate). An input is
+  a relation, a join or a renamed query; its qualifier is its alias, else its name; two inputs with the same qualifier are
+  refused (`ambiguous_qualifier`, rename one: a self-join), a join condition that reads another qualifier is refused
+  (`unknown_qualifier`), and so is a join input that is a selection, a projection, ... (`unnamed_input`: `rename` it first).
+- Set operators between queries of the same arity (when both are known, `arity_mismatch`; `query:arity()` gives it, or `nil`):
+  `union`, `intersection`, `difference` and the variants that keep duplicates `union_all`, `intersection_all`, `difference_all`.
+- `query:rename(alias)` of any query gives a derived table (`renamed_query`), read with `renamed:attribute(name)`.
+- Aggregates, expressions: `query.count(operand?)` (`COUNT(*)` without operand), `query.count_distinct`, `query.sum`,
+  `query.average`, `query.minimum`, `query.maximum`; an aggregate of an aggregate is refused, and an aggregate is refused in a
+  `selection`, a join condition and a grouping key (`aggregate_misplaced`: use `having` or a projection).
+  `query:grouping(...keys)` (SQL `GROUP BY`), then `:having(predicate)` (only on a grouping or a having: `not_grouped`).
+- Sub-queries: `query:scalar()` or `query.scalar(q)` (a query as a value; one attribute), `query:exists()` or `query.exists(q)`,
+  `expression:in_query(q)` (`negation()` gives `NOT EXISTS`, `NOT IN`).
+- Common table expressions: `query.common_table(name, definition, { attribute_names?, recursive? })` and `query.with(definitions, body)`;
+  the body uses the table through `common_table:relation()`. A recursive table declares its attribute names, takes a
+  function that receives its own relation and returns a `union` or `union_all`; nothing is evaluated.
 - Builders of an `Expression`: `equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`,
   `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
   `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
@@ -60,7 +79,9 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
 - `query.parameter(value)`, `query.null`, `query.conjunction(...)`, `query.disjunction(...)`, `query.negation(operand)`,
   `query.raw(text, parameters?)`: a raw fragment, every `?` of the text is a bound placeholder (`??` is a literal `?`).
 - Errors (all `hecate.core.ArgumentError`, `context.reason` is stable): `query.InvalidExpressionError`,
-  `query.InvalidNameError`, `query.UnsupportedNodeError`.
+  `query.InvalidNameError`, `query.UnsupportedNodeError`. New `context.reason` values: `not_a_query`, `arity_mismatch`,
+  `unnamed_input`, `unknown_qualifier`, `aggregate_misplaced`, `nested_aggregate`, `not_grouped`, `missing_attribute_names`,
+  `invalid_recursion`; `InvalidNameError`: `ambiguous_qualifier`, `duplicate_name` (also for two common tables of a name).
 - For translators: `node.kind`, `node.field_names`, `node:children()`, `node:accept(visitor)` and `tostring(node)` (the canonical text of a tree).
 
 ### NULL
@@ -95,12 +116,22 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `raw` | `text`, `parameters` (`NodeList` of `parameter`, one per placeholder) |
 | `order_key` | `operand`, `direction` (`ascending`, `descending`), `nulls?` (`first`, `last`; `nil`: the dialect's own) |
 | `rename` | `operand`, `name` |
+| `join` | `join_type` (`inner`, `left`, `right`, `full`, `cross`), `left`, `right`, `on?` (absent for `cross`) |
+| `union`, `intersection`, `difference` | `left`, `right`, `all` (boolean: keeps duplicates) |
+| `aggregate` | `operator` (`count`, `count_distinct`, `sum`, `average`, `minimum`, `maximum`), `operand?` (absent only for `count()`) |
+| `grouping` | `input`, `keys` (`NodeList`, non-empty) |
+| `having` | `input` (a `grouping` or a `having`), `predicate` |
+| `renamed_query` | `input`, `alias` |
+| `scalar_query`, `exists` | `query` |
+| `in_query` | `operand`, `query` |
+| `common_table` | `name`, `definition`, `recursive`, `attribute_names` (`NodeList` of strings) |
+| `with` | `definitions` (`NodeList` of `common_table`, non-empty), `body` |
 
 ## Layout
 
 ```text
 src/hecate/query/init.lua   public entry point
-src/hecate/query/{errors,node,expression,query_expression}.lua
+src/hecate/query/{errors,node,expression,aggregate,query_expression}.lua
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```
