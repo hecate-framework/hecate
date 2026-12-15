@@ -8,7 +8,7 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); data manipulation and the database-schema definition API are specified, not written |
+| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API is specified, not written |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
@@ -72,6 +72,21 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
 - Common table expressions: `query.common_table(name, definition, { attribute_names?, recursive? })` and `query.with(definitions, body)`;
   the body uses the table through `common_table:relation()`. A recursive table declares its attribute names, takes a
   function that receives its own relation and returns a `union` or `union_all`; nothing is evaluated.
+- Data manipulation (OQ-175): statements are nodes of kind `insert`, `update`, `delete`; they are not queries (`is_statement`,
+  class `query.Statement`) and every place that expects a query (join, set operator, sub-query, `from`, `common_table`, `with`)
+  refuses them (`not_a_query`). The target is a relation (`not_a_relation` for a selection, ...); an insert refuses an alias.
+  - `query.insert(relation, attribute_names)`, then `:values(row...)` (one array per row, one value per name; literals are
+    parameters, `query.null` and `query.default` (SQL `DEFAULT`) allowed; `arity_mismatch`) or `:from(query)` (`INSERT ... SELECT`,
+    arity checked when known). The source is set once (`source_already_set`); an insert without source is incomplete, a translator refuses it.
+  - `query.update(relation, { attribute = value })` (assignments sorted by name; a value is a literal, an expression over the
+    target, `query.null` or `query.default`) and `query.delete(relation)`, then `:where(predicate)` or `:all_rows()`. Neither is
+    silent: with neither call, `predicate` is absent and `unrestricted` is false, which a translator must refuse; `where` after
+    `all_rows` and the converse are `conflicting_scope`, a second `where` is `where_already_set`.
+  - `:returning(...)` on the three (attributes or expressions; `returning_items` field; once; `returning_already_set`). The
+    capability (`RETURNING`, `OUTPUT`) is checked by the translator.
+  - Every attribute read outside a sub-query is qualified by the target (`unknown_qualifier`); no aggregate (`aggregate_misplaced`);
+    a row of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
+  - Not in this step: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES`, `WITH` before a statement.
 - Builders of an `Expression`: `equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`,
   `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
   `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
@@ -126,12 +141,18 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `in_query` | `operand`, `query` |
 | `common_table` | `name`, `definition`, `recursive`, `attribute_names` (`NodeList` of strings) |
 | `with` | `definitions` (`NodeList` of `common_table`, non-empty), `body` |
+| `insert` | `relation`, `attribute_names` (`NodeList` of strings, non-empty), `rows?` (`NodeList` of `row`) xor `query?`, `returning_items?` (`NodeList`) |
+| `row` | `items` (`NodeList` of value expressions, `null` or `default`) |
+| `default` | none (not an expression) |
+| `update` | `relation`, `assignments` (`NodeList` of `assignment`, sorted by name), `predicate?`, `unrestricted` (boolean), `returning_items?` |
+| `assignment` | `name`, `value` |
+| `delete` | `relation`, `predicate?`, `unrestricted` (boolean), `returning_items?` |
 
 ## Layout
 
 ```text
 src/hecate/query/init.lua   public entry point
-src/hecate/query/{errors,node,expression,aggregate,query_expression}.lua
+src/hecate/query/{errors,node,expression,aggregate,query_expression,statement}.lua
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```

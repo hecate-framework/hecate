@@ -38,7 +38,15 @@ local function is_query(value) return core.is_instance_of(value, QueryExpression
 --- Checks that `value` is a query.
 local function check_query(operation, what, value)
   if not is_query(value) then
-    invalid(operation, "not_a_query", what .. " must be a query, got " .. (is_expression(value) and "an expression" or type(value)))
+    ---@type string
+    local got = type(value)
+    if is_expression(value) then
+      got = "an expression"
+    elseif core.is_instance_of(value, Node) then
+      local found = value --[[@as hecate.query.Node]]
+      got = "a " .. found.kind .. " node" .. (found.is_statement and " (a statement is not a query)" or "")
+    end
+    invalid(operation, "not_a_query", what .. " must be a query, got " .. got)
   end
 end
 
@@ -697,6 +705,7 @@ function public.with(definitions, body)
 end
 
 M.QueryExpression = QueryExpression
+M.check_query = check_query
 M.CommonTable = CommonTable
 M.Relation = Relation
 return M

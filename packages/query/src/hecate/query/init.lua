@@ -5,12 +5,13 @@ global <const> require
 local expression = require("hecate.query.expression")
 local query_expression = require("hecate.query.query_expression")
 local aggregate = require("hecate.query.aggregate")
+local statement = require("hecate.query.statement")
 local node = require("hecate.query.node")
 local errors = require("hecate.query.errors")
 
 --- The query builder: a relation, the operators of the relational algebra (selection, projection, rename, join, union,
 --- intersection, difference, grouping, ordering, limit, offset, distinct), aggregates, sub-queries, common table
---- expressions and expressions, as immutable values that know no dialect and no data source. The translators to a
+--- expressions, expressions and the data manipulation statements (`insert`, `update`, `delete`, `returning`), as immutable values that know no dialect and no data source. The translators to a
 --- dialect live in `hecate.sql`.
 ---@class hecate.query
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
@@ -21,6 +22,8 @@ local errors = require("hecate.query.errors")
 ---@field QueryExpression hecate.query.QueryExpression  a node that denotes a relation
 ---@field Relation hecate.query.Relation  a named relation
 ---@field CommonTable hecate.query.CommonTable  the definition of a common table expression
+---@field Statement hecate.query.Statement  base class of `insert`, `update` and `delete` (nodes that are not queries)
+---@field default hecate.query.Default  the marker of SQL `DEFAULT`, accepted by `values` and the assignments of an update only
 ---@field InvalidExpressionError hecate.query.InvalidExpressionError  an operand or an argument that cannot take part in an expression
 ---@field InvalidNameError hecate.query.InvalidNameError  a relation, attribute or alias name that is refused
 ---@field UnsupportedNodeError hecate.query.UnsupportedNodeError  a visitor without a handler for a node kind
@@ -33,6 +36,7 @@ query.Expression = expression.Expression
 query.QueryExpression = query_expression.QueryExpression
 query.Relation = query_expression.Relation
 query.CommonTable = query_expression.CommonTable
+query.Statement = statement.Statement
 query.InvalidExpressionError = errors.InvalidExpressionError
 query.InvalidNameError = errors.InvalidNameError
 query.UnsupportedNodeError = errors.UnsupportedNodeError
@@ -48,6 +52,10 @@ query.scalar = query_expression.public.scalar
 query.exists = query_expression.public.exists
 query.common_table = query_expression.public.common_table
 query.with = query_expression.public.with
+query.insert = statement.public.insert
+query.update = statement.public.update
+query.delete = statement.public.delete
+query.default = statement.public.default
 query.count = aggregate.public.count
 query.count_distinct = aggregate.public.count_distinct
 query.sum = aggregate.public.sum
