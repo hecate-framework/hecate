@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T20:15:37Z
-- last_update: 2026-12-15T18:45:37Z
+- lock_until: 2026-12-15T22:45:00Z
+- last_update: 2026-12-15T21:15:00Z
 
 ## Done
+
+- Stacked on `query`: merged `origin/claude/relay-query` (PR #324, not yet on `main`) into this branch (conflicts in CHANGELOG and open-questions resolved, both sides kept). When #324 merges, merging `main` here leaves no extra diff.
 
 - Step 7 (docs part): README with API summary, guide page `use-sql.md` (EN + FR, `order: 11`), examples `hecate.sql.transaction` and `hecate.sql.parse_url` with `examples_test.lua`, CHANGELOG. 72 tests green; typecheck, lint, check-links, check-docs-examples, check-changelog, check-translations ok. Index pages of `handle-real-traffic` not edited, to avoid a conflict with PR #332 (redis); link the page there once one of them is merged.
 - Step 5b: `sql.fixture` (`transactional(case, {connect})`: BEGIN before `set_up`, ROLLBACK after `tear_down`, connection released; `worker_schema`, `create_worker_schema`) and `transaction.open`; rockspec modules completed. 71 tests green, typecheck/lint/boundaries/rockspecs ok.

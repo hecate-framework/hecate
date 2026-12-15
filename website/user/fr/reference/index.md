@@ -1,8 +1,8 @@
 ---
 title: Référence
-description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, l’outillage de documentation, les jetons de thème et le glossaire.
+description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, le constructeur de requêtes, l’outillage de documentation, les jetons de thème et le glossaire.
 order: 0
-source_hash: c351471c22194ae5
+source_hash: 3ee876ba8ae53d5b
 ---
 
 # Référence
@@ -61,6 +61,7 @@ documente des modules, des classes et des fonctions Lua, et aucune route HTTP.
 - [`hecate.router`](router/index.md) : le routeur à arbre radix, les gabarits de chemin, la mise en correspondance, le
   routage inverse et les erreurs de table de routes.
 - [`hecate.schema`](schema/index.md) : types raffinés, validation, coercition et émission de JSON Schema.
+- [`hecate.query`](query/index.md) : le constructeur de requêtes sans dialecte : opérateurs de l’algèbre relationnelle, instructions, définitions de schéma de base de données et contrat des nœuds pour les traducteurs.
 - [`hecate.openapi`](openapi/index.md) : le document OpenAPI 3.1 assemblé à partir de la table de routes, son encodage
   canonique, son analyse statique et la différence entre deux versions, avec ses ruptures de compatibilité.
 - [`hecate.container`](container/index.md) : le conteneur d’inversion de contrôle, les durées de vie, l’injection par
@@ -96,6 +97,7 @@ Pages écrites à la main :
 - [Mots-clés et formats de schéma](schema-keywords-and-formats.md) : chaque constructeur et chaque option de
   `hecate.schema`, le mot-clé de JSON Schema qu’il émet, les valeurs de `format` prises en charge et les codes de
   violation.
+- [Le constructeur de requêtes](query-builder.md) : le vocabulaire de `hecate.query`, la correspondance entre algèbre relationnelle et SQL, NULL, instructions, définitions et erreurs.
 - [Documentation d’un projet](project-documentation.md) : les pages générées pour un projet utilisateur, les fichiers
   meta de LuaLS, les points d’extension du thème et `llms.txt`.
 - [Jetons de thème](theme-tokens.md) : chaque propriété personnalisée qu’un projet peut redéfinir (couleurs en clair et en
