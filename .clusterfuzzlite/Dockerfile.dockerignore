@@ -1,0 +1,9 @@
+# The build context of the ClusterFuzzLite image is the checkout (ADR 0034). The root .dockerignore keeps everything out
+# for the product images (docker/); BuildKit prefers this file, named after the Dockerfile, for this one.
+# Keep the history and the build outputs out: they are large and the fuzz build does not read them.
+.git
+.hecate
+spikes
+coverage
+**/target
+**/node_modules

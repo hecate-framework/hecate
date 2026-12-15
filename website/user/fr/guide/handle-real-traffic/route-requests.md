@@ -1,7 +1,7 @@
 ---
 description: Faire grandir les routes de la bibliothèque avec des préfixes et une ressource imbriquée, savoir quelle route l’emporte quand plusieurs conviennent, ce que lit un client quand aucune ne convient (404 et 405), comment construire des URL à partir des noms de routes, et quelles erreurs hecate refuse au démarrage.
 order: 1
-source_hash: 007da0b14e83bddf
+source_hash: ad290ad840801bc2
 ---
 
 # Acheminer les requêtes
@@ -187,7 +187,7 @@ reactor.run(function()
     if match.status == 200 then
       return ("%s %s -> %s %s"):format(method, path, match.route.name, json.encode(match.parameters, { canonical = true }))
     end
-    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow_field or "-")
+    return ("%s %s -> %d %s"):format(method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-")
   end
   print(which("GET", "/books/export"))
   -- Prints: GET /books/export -> books.export {}
@@ -270,7 +270,7 @@ Voici la liste complète de ce que le routeur peut dire.
 | 404 | aucune route n’a ce chemin |
 | 405 | le chemin existe, pas pour cette méthode, avec `Allow` |
 
-Une barre oblique finale ne change pas la route : par défaut `/books` et `/books/` sont le même chemin, et deux routes qui ne diffèrent que par cette barre sont refusées comme ambiguës. L’option `trailing_slash = "strict"` en fait deux chemins, comme le veut la RFC 3986. Dans les deux modes, le routeur ne redirige jamais : un chemin, une réponse.
+Une barre oblique finale ne change pas la route : par défaut `/books` et `/books/` sont le même chemin, et deux routes qui ne diffèrent que par cette barre sont refusées comme ambiguës. L’option `strict_trailing_slash = true` en fait deux chemins, comme le veut la RFC 3986. Dans les deux modes, le routeur ne redirige jamais : un chemin, une réponse.
 
 ## Construire des URL à partir des noms de routes
 
@@ -278,7 +278,7 @@ Il faut dire à un client où se trouvent les choses. Si les chemins sont écrit
 
 `url_for` lève une `ArgumentError` pour un nom inconnu, un paramètre manquant ou inconnu, et pour une valeur qu’aucune requête ne pourrait porter : vide, un octet NUL, ou une valeur qui ferait du segment `.` ou `..`.
 
-Pour la documentation et les outils, `router:routes()` liste les routes déclarées dans l’ordre et `router:route(name)` en trouve une par son nom. Dans une application, le routeur est `application.router`, et `application.entries` contient les entrées de routes construites par le noyau, ce qu’a affiché le script.
+Pour la documentation et les outils, `router:list_routes()` liste les routes déclarées dans l’ordre et `router:route_by_name(name)` en trouve une par son nom. Dans une application, le routeur est `application.router`, et `application.entries` contient les entrées de routes construites par le noyau, ce qu’a affiché le script.
 
 ## Erreurs découvertes au démarrage
 
@@ -329,6 +329,7 @@ Remarquez ce que montre chaque ligne.
 - `%2F` reste à l’intérieur de son segment : une barre oblique encodée est une donnée, pas un séparateur. Un joker refuse même un segment dont le texte décodé contient un `/`, si bien que `..%2F..%2Fsecret` n’atteint jamais une action sous la forme `../../secret`.
 - Les segments point sont résolus, et ne remontent jamais au-dessus de la racine : `/../../files/a` est `/files/a`. `%2E` est aussi un point.
 - Les segments vides sont conservés : `/a//b` ne correspond pas à `/a/{x}/b`.
+- Les segments que le routeur a utilisés sont sur la correspondance (`match.segments`), et le noyau les donne à l’action sous `request.segments`. Testez ceux-là, jamais le `request.path` brut : `/%61dmin/x` et `/admin/x` sont le même chemin pour le routeur, et une vérification sur le texte brut les distinguerait. Ils sont décodés une seule fois : ne les décodez pas de nouveau, sinon `%2541` devient `A`.
 - Un chemin illisible est un 400, pas un 404 : une séquence de pourcentage malformée, un octet NUL encodé, ou un chemin qui ne commence pas par `/`.
 
 ## Utiliser le routeur seul
@@ -355,7 +356,7 @@ local function show(method, path)
   if match.status == 200 then
     return method, path, match.route.name, match.parameters.id or match.parameters.path or "-"
   end
-  return method, path, match.status, match.allow_field or "-"
+  return method, path, match.status, match.allow and table.concat(match.allow, ", ") or "-"
 end
 
 print(show("GET", "/users/42"))
@@ -382,7 +383,7 @@ Le routeur suit la RFC 6570 (gabarits), la RFC 3986 (chemins) et la RFC 9110 (m�
 
 - **RFC 6570, niveaux 2 à 4.** Seulement des expressions de niveau 1 : pas de `{+path}`, `{/path*}`, `{?query}`, pas de modificateurs. Retrouver un gabarit à partir d’une requête n’est pas défini par la RFC 6570, et la chaîne de requête ne fait pas partie d’une route (les schémas la valident). Le niveau 1 est ce qu’un arbre radix peut mettre en correspondance sans ambiguïté.
 - **Plusieurs expressions dans un segment.** `{a}-{b}` est refusé au démarrage (`invalid_template`, avec `template_reason` valant `mixed_segment`). Le partage de `x-y-z` entre `a` et `b` est ambigu, et un algorithme qui essaie tous les partages coûte plus qu’un accès de table par segment.
-- **Joker.** `{path...}` est la notation propre au routeur, dans le dernier segment seulement, pour un ou plusieurs segments non vides. La RFC 6570 n’a pas de notation pour plusieurs segments. Sous `trailing_slash = "strict"`, il ne correspond pas à un chemin qui se termine par une barre oblique, car cela finit par un segment vide.
+- **Joker.** `{path...}` est la notation propre au routeur, dans le dernier segment seulement, pour un ou plusieurs segments non vides. La RFC 6570 n’a pas de notation pour plusieurs segments. Sous `strict_trailing_slash = true`, il ne correspond pas à un chemin qui se termine par une barre oblique, car cela finit par un segment vide.
 - **Valeur vide.** `{id}` ne correspond jamais à un segment vide. La RFC 6570 autorise une expansion vide, mais un identifiant vide n’est pas une valeur qu’on attend d’une route, et un segment vide est une façon classique de brouiller les vérifications de chemin (sécurité).
 - **Barre oblique encodée dans un joker.** Un joker refuse un segment dont le texte décodé contient `/` ; `{id}` l’accepte. La RFC 3986 dit que `%2F` est une donnée. L’accepter dans un joker ferait ressembler `..%2F..%2Fsecret` à un chemin qu’une action de fichier prendrait ensuite pour sûr (sécurité).
 - **Chemin illisible.** Une séquence de pourcentage malformée ou `%00` donne le statut 400, pas 404. NUL tronque les chaînes en code C et dans les systèmes de fichiers (sécurité).

@@ -27,7 +27,7 @@ flowchart TD
 Two words first. A **key** is read from the [configuration](../../reference/glossary.md#configuration), the validated
 tree the process is booted with (files, environment variables, secret files), and
 `Application({ configuration = configuration })` applies it. An explicit **option** of `Application` wins over its key.
-Some settings are options only, with no key and no environment variable: the items say so. How the layers combine is in
+Some items are options only, with no key and no environment variable: they say so. How the layers combine is in
 [Configure an application](configure-an-application.md).
 
 ## Run the checks as a script
@@ -112,7 +112,7 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
 
   Check that no deployment script, image or `.env` file sets `HECATE_ENV=development` or `HECATE_ENV=test`. To fail
   fast, check `configuration:environment() == "production"` in your entry point.
-- [ ] **`config/production.lua` keeps the development settings out.** The development and test values belong in
+- [ ] **`config/production.lua` keeps the development configuration out.** The development and test values belong in
   `config/development.lua` and `config/test.lua` only:
 
   - `errors.expose_details = true`;
@@ -312,6 +312,12 @@ The items below apply to that hook.
 - [ ] **Lower the nesting depth if your documents are shallow.** `limits.max_depth` (default 1000, the ceiling;
   `HECATE_LIMITS__MAX_DEPTH`) bounds the nesting accepted by `hecate.json` and `hecate.schema` together. A lower value
   makes a hostile, deeply nested document cheaper to refuse.
+- [ ] **List the browser origins that may call the API, and no others.** CORS is off until you enable it
+  (`cors.enabled`, `HECATE_CORS__ENABLED`) and allows no origin by default. Enable it only when a browser application
+  served from another origin calls the API. List its origins exactly as the browser writes them
+  (`https://app.example.com`), and only the methods and header fields it needs. Never `*` for an API that uses
+  credentials: boot refuses it. See
+  [Use the shipped CORS filter](../handle-real-traffic/filters.md#use-the-shipped-cors-filter).
 - [ ] **With TLS, bound the handshakes.** `max_handshakes`, `handshake_timeout` and `max_handshake_bytes` limit what a
   silent or slow client can hold before its first request. See the TLS section of
   [the limits page](../ship-it/http-limits-timeouts-and-tls.md).

@@ -1,7 +1,7 @@
 ---
 description: Exécuter un autre programme depuis un processus hecate jusqu’à sa fin ou le garder en vie, lui parler par un tube de messages, lui transférer une connexion ouverte, et connaître les primitives sur lesquelles repose le service multiprocessus - spawn, run_process, Peer, transfert, reuseport et signaux.
 order: 5
-source_hash: 271e6d189b34fa4e
+source_hash: 910bbcb76dda0cfa
 ---
 
 # Lancer des processus et transmettre des connexions
@@ -47,6 +47,12 @@ Le code est le projet `examples/bookshelf-concurrent`. Les programmes qu’il ex
 renvoie `{ code, signal, stdout, stderr }` : le code de sortie, le signal qui l’a terminé (0 s’il n’y en a pas), et tout
 ce que le programme a écrit sur ses deux flux de sortie. C’est l’appel pour un export, une conversion, une commande
 `git`.
+
+> [!WARNING] La sortie est gardée en mémoire
+> `run_process` garde en mémoire tout ce que le programme écrit jusqu’à sa fin, sans limite de taille. Un programme qui
+> écrit sans fin, ou une très grande quantité, épuise la mémoire de votre processus. Utilisez-le pour les programmes dont
+> la sortie est petite. Si un programme peut écrire beaucoup, faites-le écrire dans un fichier (la plupart prennent un
+> argument pour cela) et lisez le fichier par morceaux.
 
 <!-- example: examples/bookshelf-concurrent/tour/run_process.lua -->
 ```lua

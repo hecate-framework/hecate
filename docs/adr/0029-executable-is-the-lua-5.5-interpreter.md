@@ -72,3 +72,12 @@ and `verify_interpreter.ps1` in [`docs/spikes/OQ-13/`](../spikes/OQ-13/), result
 
 All passed; on Windows only after `lfs` was available to the host (the first runs failed at step 3, as described above).
 Not verified: Windows arm64, musl, Lua 5.4, embedding the LuaRocks sources and the headers in the executable.
+
+## Note (2026-12-13, wording, owner)
+
+The decision is unchanged. The components that the executable embeds or links (Lua, LuaRocks, luv with libuv,
+`luafilesystem`, `lua-digest`) are recorded in `THIRD_PARTY_LICENSES.txt`, which `build-cli` generates from their licence
+files and which travels with the executable in every release archive and package (OQ-171), and on the public dependency
+page (`tools/lib/third_party_components.lua`); `THIRD_PARTY_NOTICES` records vendored material only. The headers of Lua for
+the rocks that compile C are carried by the executable (`hecate.cli.lua_headers`) and handed to LuaRocks as `LUA_INCDIR`,
+in the configuration file and on the command line (the file alone is ignored on a machine with no Lua header of its own).

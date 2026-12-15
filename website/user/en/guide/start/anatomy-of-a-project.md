@@ -8,7 +8,7 @@ order: 4
 *What is each file of my project for, and which ones will I touch?*
 
 You created the bookshelf project and changed it without reading most of it. This page opens every file once. When it
-ends you know where to put a new route, a new setting, a new test, and why some folders appear that you did not
+ends you know where to put a new route, a new key, a new test, and why some folders appear that you did not
 write.
 
 ## The map
@@ -96,7 +96,7 @@ reactor.run(function() app:serve() end)
 It does five things, in order:
 
 1. It adds `src/` to the places where Lua looks for modules, so that `require("bookshelf")` finds your application.
-2. It loads the **configuration**: the settings of the current environment, merged with the defaults and with the
+2. It loads the **configuration**: the keys of the current environment, merged with the defaults and with the
    environment variables.
 3. It reads the port from the variable `PORT`, 8080 by default.
 4. It builds the application with `bookshelf.application`, a function that you own (see the next section).
@@ -185,11 +185,11 @@ route in `books.lua`, and the schemas of `schemas.lua` check what the route rece
 
 > [!NOTE] See more: growing the structure
 > One file per feature is enough for a small API. When the application grows, you group the routes, the services they
-> use and their settings into **feature modules**. [Build an application with feature modules](../make-it-serious/build-an-application.md)
+> use and their configuration into **feature modules**. [Build an application with feature modules](../make-it-serious/build-an-application.md)
 > shows the structure, and [Route requests](../handle-real-traffic/route-requests.md) the controllers, the other way
 > to declare routes.
 
-## The settings: `config/`
+## The configuration: `config/`
 
 The folder holds one file per environment. The generated ones are the same:
 
@@ -202,14 +202,14 @@ return {
 }
 ```
 
-A configuration file returns a table of settings. `hecate serve --env development` reads this one, so the application
+A configuration file returns a table of keys. `hecate serve --env development` reads this one, so the application
 serves from a single process. `config/test.lua` does the same for the tests. There is no `production.lua`: production
 uses the defaults, which start several worker processes, and the values that you do not want in a file (a database
-password, a key) come from environment variables. Settings are layered, in increasing precedence: the defaults, then
+password, a key) come from environment variables. The configuration is layered, in increasing precedence: the defaults, then
 `config/default.lua` if you write one, then the file of the environment, then the environment variables.
 
 See more in [Configure an application](../make-it-serious/configure-an-application.md): the layers, how to declare
-your own keys, how secrets are kept out of logs, and how the application refuses to start on a wrong setting.
+your own keys, how secrets are kept out of logs, and how the application refuses to start on a wrong value.
 
 ## The tests: `tests/`
 
@@ -220,7 +220,7 @@ goes further.
 ## The documentation: `docs/`
 
 `hecate doc build` turns the Markdown pages of `docs/maintainer/en/` into a small static site, and adds a reference of
-your code made from the comments of `src/`. The folder holds `site.lua`, the settings of the site (its title, its
+your code made from the comments of `src/`. The folder holds `site.lua`, the configuration of the site (its title, its
 base path), and one first page. These pages are written for the people who work on the project. The command and its
 output are in [Everyday commands](create-and-run-a-project.md).
 
@@ -248,6 +248,6 @@ You do not edit any of them by hand.
   generated values.
 - [Validate input with schemas](../make-it-serious/validate-with-schemas.md): add rules to the schemas of `schemas.lua`
   and see what the client receives.
-- [Configure an application](../make-it-serious/configure-an-application.md): your own settings, per environment.
+- [Configure an application](../make-it-serious/configure-an-application.md): your own keys, per environment.
 - [Build an application with feature modules](../make-it-serious/build-an-application.md): where to put the code of a
   second and a third feature.

@@ -64,3 +64,10 @@ on Lua 5.5.1 and Linux:
 CI builds the modules on Linux, macOS and Windows; `cargo-deny` and `cargo audit` in the
 security workflow; `security-reviewer` and `native-code-reviewer` review the `unsafe`
 boundary and the TLS configuration defaults (certificate verification on by default).
+
+## Note (2026-12-13, wording, owner)
+
+The decision is unchanged; two sentences of it describe the tooling as it was planned. The Rust toolchain is pinned per
+crate by `rust-toolchain.toml` (channel `1.97.0` in `packages/{json,net,doc}/native/`) and installed by the CI jobs and
+by `build-cli`, not by the Lua bootstrap, which installs Lua only. `cargo-deny` and `cargo audit` run in the workflow
+`security.yml`; `check-licenses` covers the licences of the repository and `gen-rust-licences --check` the crates.

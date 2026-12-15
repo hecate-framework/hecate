@@ -45,25 +45,25 @@ end
 
 function T:test_malformed_percent_encoding_is_refused()
   for _, raw in ipairs({ "/%", "/%2", "/%zz", "/a%g0", "/a/%2x" }) do
-    local segments, reason = path.split(raw, "strict")
+    local segments, reason = path._split(raw, "strict")
     self:assert_nil(segments, raw)
     self:assert_equal("malformed_percent_encoding", reason, raw)
   end
 end
 
 function T:test_an_encoded_nul_byte_is_refused()
-  local segments, reason = path.split("/a%00b", "strict")
+  local segments, reason = path._split("/a%00b", "strict")
   self:assert_nil(segments)
   self:assert_equal("encoded_nul", reason)
 end
 
 function T:test_a_path_must_be_absolute()
   for _, raw in ipairs({ "", "a/b", "*", "http://h/x" }) do
-    local segments, reason = path.split(raw, "strict")
+    local segments, reason = path._split(raw, "strict")
     self:assert_nil(segments, raw)
     self:assert_equal("not_absolute", reason, raw)
   end
-  self:assert_nil((path.split(42, "strict")))
+  self:assert_nil((path._split(42, "strict")))
 end
 
 function T:test_dot_segments_are_resolved_like_rfc_3986_section_5_2_4()
@@ -135,6 +135,45 @@ function T:test_split_defaults_to_the_ignore_policy_and_refuses_an_unknown_one()
     self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(err))
     self:assert_true(err.message:find("^router%.path%.split: ") ~= nil, err.message)
   end
+end
+
+function T:test_decode_raises_an_argument_error_with_the_reason()
+  local core = require("hecate.core")
+  for _, case in ipairs({ { "%zz", "malformed_percent_encoding" }, { "a%", "malformed_percent_encoding" }, { "%00", "encoded_nul" }, { "a\0b", "encoded_nul" } }) do
+    local err = self:assert_error(function() path.decode(case[1]) end)
+    self:assert_true(core.is_instance_of(err, core.ArgumentError), case[1])
+    self:assert_equal(case[2], err.context.reason, case[1])
+  end
+  local err = self:assert_error(function() path.decode(42) end)
+  self:assert_equal("not_a_string", err.context.reason)
+  self:assert_equal("a b", path.decode("a%20b"))
+end
+
+function T:test_try_decode_returns_nil_without_raising()
+  self:assert_equal("a b", path.try_decode("a%20b"))
+  self:assert_nil(path.try_decode("%zz"))
+  self:assert_nil(path.try_decode("%00"))
+  self:assert_nil(path.try_decode(42))
+  self:assert_nil(path.try_decode(nil))
+end
+
+function T:test_split_raises_an_argument_error_with_the_reason()
+  local core = require("hecate.core")
+  for _, case in ipairs({ { "/%zz", "malformed_percent_encoding" }, { "/a%00", "encoded_nul" }, { "a/b", "not_absolute" }, { 42, "not_absolute" } }) do
+    local err = self:assert_error(function() path.split(case[1], "strict") end)
+    self:assert_true(core.is_instance_of(err, core.ArgumentError), tostring(case[1]))
+    self:assert_equal(case[2], err.context.reason, tostring(case[1]))
+  end
+  local err = self:assert_error(function() path.split("/a", "redirect") end)
+  self:assert_equal("invalid_policy", err.context.reason)
+end
+
+function T:test_try_split_returns_nil_without_raising()
+  self:assert_equal("[a|b]", joined(path.try_split("/a/b")))
+  self:assert_nil(path.try_split("/%zz"))
+  self:assert_nil(path.try_split("a"))
+  self:assert_nil(path.try_split(42))
+  self:assert_nil(path.try_split("/a", "redirect"))
 end
 
 return require("hecate.core").finalise(T)

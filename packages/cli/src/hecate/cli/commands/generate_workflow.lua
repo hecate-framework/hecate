@@ -14,10 +14,10 @@ local line_diff = require("hecate.cli.internal.line_diff")
 local MANIFEST = "hecate.project.lua"
 
 ---@class hecate.cli.GenerateWorkflowDependencies
----@field fs { read: fun(path: string): string? }
----@field write fun(path: string, text: string)
----@field exists fun(path: string): boolean
----@field run fun(task: fun(): any): any
+---@field fs { read: fun(path: string): string? }  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field write async fun(path: string, text: string)
+---@field exists async fun(path: string): boolean
+---@field run fun(main: async fun(): any): any
 
 --- The `generate workflow` command.
 ---@class hecate.cli.commands.generate_workflow: hecate.cli.Command
@@ -27,9 +27,9 @@ local command = {
   summary = "Generate a CI workflow for the project (ci, contract, docs-pages, release)",
   usage = "<kind> [--provider github] [--doc] [--output <file>] [--force]",
   options = {
-    { name = "provider", takes_value = true, summary = "The CI provider: github (default)" },
+    { name = "provider", takes_value = true, value = "name", summary = "The CI provider: github (default)" },
     { name = "doc", summary = "ci: also build the documentation (hecate doc build --yes)" },
-    { name = "output", takes_value = true, summary = "Write the workflow here (default: .github/workflows/<kind>.yml, docs.yml for docs-pages)" },
+    { name = "output", takes_value = true, value = "file", summary = "Write the workflow here (default: .github/workflows/<kind>.yml, docs.yml for docs-pages)" },
     { name = "force", summary = "Overwrite the output file when it exists" },
   },
 }

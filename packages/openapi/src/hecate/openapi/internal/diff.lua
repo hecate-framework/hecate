@@ -24,6 +24,7 @@ local METHODS <const> = { get = "GET", put = "PUT", post = "POST", delete = "DEL
   head = "HEAD", patch = "PATCH", trace = "TRACE" }
 local REF_PREFIX <const> = "^#/components/schemas/(.+)$"
 local MAX_DEPTH <const> = 64
+local MAX_CHANGES <const> = 5000
 local JSON_TYPES <const> = { "array", "boolean", "integer", "null", "number", "object", "string" }
 
 -- Keywords whose change is reported as unanalysed (and breaking, the conservative reading).
@@ -57,6 +58,15 @@ local function as_table(value)
 end
 
 local function add(context, kind, breaking, path, message)
+  if context.truncated then return end
+  if #context.changes >= MAX_CHANGES then
+    -- A chain of schemas that reference each other twice at every level has one path per combination, and a change at
+    -- its end would be reported once per path (S8 of the Phase 3 security review): the comparison stops, loudly.
+    context.truncated = true
+    context.changes[#context.changes + 1] = { kind = "schema_changed", breaking = true, path = path,
+      message = "more than " .. MAX_CHANGES .. " changes: the comparison stops here and is incomplete" }
+    return
+  end
   context.changes[#context.changes + 1] = { kind = kind, breaking = breaking, path = path, message = message }
 end
 
@@ -239,12 +249,14 @@ end
 
 --- Compares two schemas; `input` selects the direction. `where` locates the schema in the operation.
 function compare_schema(context, raw_old, raw_new, where, input, depth)
-  if depth > MAX_DEPTH then return end
-  local key
+  if depth > MAX_DEPTH or context.truncated then return end
+  local key, before
   if type(raw_old) == "table" and type(raw_new) == "table" and (raw_old["$ref"] or raw_new["$ref"]) then
-    key = tostring(raw_old["$ref"]) .. "|" .. tostring(raw_new["$ref"])
-    if context.active[key] then return end
+    key = tostring(raw_old["$ref"]) .. "|" .. tostring(raw_new["$ref"]) .. (input and "|in" or "|out")
+    -- A pair already compared with no change found compares the same way wherever it is met: skip it (S8).
+    if context.active[key] or context.clean[key] then return end
     context.active[key] = true
+    before = #context.changes
   end
   local old, new = resolve(context.old, raw_old), resolve(context.new, raw_new)
   compare_types(context, old, new, where, input)
@@ -262,7 +274,10 @@ function compare_schema(context, raw_old, raw_new, where, input, depth)
   end
   compare_opaque(context, old, new, where, input)
   compare_documentation(context, old, new, where, SCHEMA_DOCUMENTATION)
-  if key then context.active[key] = nil end
+  if key then
+    context.active[key] = nil
+    if #context.changes == before then context.clean[key] = true end
+  end
 end
 
 --- Compares two `content` maps (media type to Media Type Object). `input` is true for a request body.
@@ -460,7 +475,7 @@ function diff.compare(old, new)
         :format(index, type(document)), { context = { argument = index } }), 0)
     end
   end
-  local context = { old = old, new = new, changes = {}, active = {} }
+  local context = { old = old, new = new, changes = {}, active = {}, clean = {} }
   compare_documentation(context, as_table(old.info), as_table(new.info), "info", { "description", "summary" })
   local old_paths, new_paths = as_table(old.paths), as_table(new.paths)
   for _, path in ipairs(sorted_union(old_paths, new_paths)) do

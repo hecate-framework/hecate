@@ -18,6 +18,7 @@ return {
     if not index then return { ok = false, problems = { "docs/adr/README.md is missing" } } end
     local listed = {}
     for num, file, status in index:gmatch("|%s*%[(%d+)%]%(([^)]+)%)%s*|[^|]*|%s*([^|]-)%s*|") do
+      if listed[file] then problems[#problems + 1] = ("docs/adr/README.md lists %s twice"):format(file) end
       listed[file] = { num = num, status = status }
     end
     for _, f in ipairs(util.list_dir(dir)) do

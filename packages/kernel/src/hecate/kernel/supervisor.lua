@@ -718,7 +718,7 @@ end
 --- is running), `stopping` (the supervisor is stopping) and `not_running` (not started, or stopped).
 --- Raises `hecate.core.ArgumentError` for a malformed argument.
 ---@async
----@param options? { grace_timeout?: number, ready_timeout?: number, on_accepted?: fun() }  `grace_timeout`: seconds the old workers drain, default 30; `ready_timeout`: seconds a replacement may take to become ready, default 30; `on_accepted`: called once, when the reload is accepted (not refused) and before the first worker is replaced
+---@param options? { grace_timeout?: number, ready_timeout?: number, on_accepted?: async fun() }  `grace_timeout`: seconds the old workers drain, default 30; `ready_timeout`: seconds a replacement may take to become ready, default 30; `on_accepted`: called once, when the reload is accepted (not refused) and before the first worker is replaced
 function Supervisor:reload(options)
   if options ~= nil and type(options) ~= "table" then
     error(core.ArgumentError("hecate.kernel.supervisor.reload: options must be a table { grace_timeout?, ready_timeout? }, got " .. type(options)), 2)

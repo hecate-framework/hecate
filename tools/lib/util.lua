@@ -119,7 +119,7 @@ function M.walk(dir, suffix)
     for _, name in ipairs(M.list_dir(d)) do
       local path = d .. "/" .. name
       if M.is_dir(path) then visit(path)
-      elseif name:sub(-#suffix) == suffix then files[#files + 1] = path end
+      elseif suffix == "" or name:sub(-#suffix) == suffix then files[#files + 1] = path end
     end
   end
   visit(dir)

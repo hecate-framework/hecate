@@ -87,6 +87,7 @@ Hand-written pages:
   theme extension points and `llms.txt`.
 - [Theme tokens](theme-tokens.md): every custom property a project can override (colours in light and dark,
   highlighting, fonts, radii, spacing, sidebar width) and how to ship its own fonts.
+- [Third-party dependencies](third-party-dependencies.md): everything Hecate stands on, with its version and licence, and a thank-you to the people who maintain it.
 - [Glossary](glossary.md): the vocabulary used everywhere in the documentation and in the code.
 - [Compatibility](compatibility.md): the Lua lines, platforms and Hecate versions that work together.
 

@@ -272,7 +272,9 @@ jobs:
           path: |
             .hecate/rocks
             !.hecate/rocks/lib/lua/5.5/hecate
-          key: rocks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**', '.github/workflows/ci.yml') }}
+          # `rocks-digest-`: this tree holds `digest`; the same key without it was shared with jobs that install `luv` only,
+          # and the first to save a cache left it without `digest` for the others (nightly `coverage`, 2026-12-14).
+          key: rocks-digest-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**', '.github/workflows/ci.yml') }}
 
       # Native rocks (luv) for the reactor tests; `hecate.project.lua` puts
       # `.hecate/rocks` on the module path and the native module path, so no further environment is needed.

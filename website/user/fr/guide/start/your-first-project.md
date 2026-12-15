@@ -1,7 +1,7 @@
 ---
 description: Partir d’un répertoire vide, créer un projet avec hecate new, le lancer, l’appeler avec curl, puis transformer l’exemple généré en votre propre API d’étagère de livres et regarder le contrat suivre.
 order: 3
-source_hash: a998e89de50be9ce
+source_hash: 725eceb3952d6aa9
 ---
 
 # Créer votre premier projet
@@ -86,7 +86,7 @@ hecate serve --env development
 ```
 
 `hecate serve` exécute `main.lua` et le garde en marche. L’option `--env development` sélectionne l’
-[**environnement**](../../reference/glossary.md#configuration), le nom d’un ensemble de réglages. Le
+[**environnement**](../../reference/glossary.md#configuration), le nom d’un profil de déploiement avec son propre fichier de configuration. Le
 `config/development.lua` généré demande un seul processus, ce que vous voulez sur un portable. Sans l’option,
 l’environnement est `production`, qui démarre plusieurs processus worker.
 

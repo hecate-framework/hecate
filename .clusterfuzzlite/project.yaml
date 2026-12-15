@@ -1,0 +1,2 @@
+# ClusterFuzzLite (ADR 0034): the language of the fuzz targets built by `build.sh`. The only supported sanitizer is address.
+language: rust

@@ -29,21 +29,17 @@ local template = {}
 
 local NAME <const> = "[%a_][%w_]*"
 
---- Parses a path template. Returns nil, a stable reason and a detail text for a template the router refuses: reasons
---- are `not_absolute`, `invalid_character`, `empty_segment`, `dot_segment`, `malformed_percent_encoding`,
---- `encoded_nul`, `malformed_expression`, `mixed_segment`, `duplicate_parameter` and `wildcard_not_last`.
---- Raises `hecate.core.ArgumentError` for a `trailing_slash` policy other than `"strict"` and `"ignore"`.
+-- The parsing of `parse` with a stable reason and a detail text instead of an error, for a valid `trailing_slash`
+-- policy: the router construction builds its `RouteTableError` from them. Reasons are `not_absolute`,
+-- `invalid_character`, `empty_segment`, `dot_segment`, `malformed_percent_encoding`, `encoded_nul`,
+-- `malformed_expression`, `mixed_segment`, `duplicate_parameter` and `wildcard_not_last`.
 ---@param text any
----@param trailing_slash? "strict"|"ignore"  default `"ignore"`, as for `Router`
+---@param trailing_slash? "strict"|"ignore"
 ---@return hecate.router.Template? template
 ---@return string? reason
 ---@return string? detail
-function template.parse(text, trailing_slash)
-  if trailing_slash == nil then
-    trailing_slash = "ignore"
-  elseif trailing_slash ~= "ignore" and trailing_slash ~= "strict" then
-    error(core.ArgumentError("router.template.parse: trailing_slash must be \"strict\" or \"ignore\""), 2)
-  end
+function template._parse(text, trailing_slash)
+  if trailing_slash == nil then trailing_slash = "ignore" end
   if type(text) ~= "string" or string.byte(text, 1) ~= 47 then
     return nil, "not_absolute", "a path template starts with a slash"
   end
@@ -73,10 +69,10 @@ function template.parse(text, trailing_slash)
               return nil, "invalid_character", ("a literal segment holds a character that must be percent-encoded: %s"):format(raw)
             end
           end
-          local decoded_before, reason = path.decode(before)
+          local decoded_before, reason = path._decode(before)
           if decoded_before == nil then return nil, reason, ("a literal segment is not valid percent-encoding: %s"):format(raw) end
           local decoded_after
-          decoded_after, reason = path.decode(after)
+          decoded_after, reason = path._decode(after)
           if decoded_after == nil then return nil, reason, ("a literal segment is not valid percent-encoding: %s"):format(raw) end
           prefix, suffix = decoded_before, decoded_after
         elseif opened == closed and opened >= 2 and not string.find(raw, "{[^}]*{") and string.find(raw, "{" .. NAME .. "%.?%.?%.?}") then
@@ -103,7 +99,7 @@ function template.parse(text, trailing_slash)
         return nil, "invalid_character", ("a literal segment holds a character that must be percent-encoded: %s"):format(raw)
       end
       if raw == "" and not last then return nil, "empty_segment", "an empty segment in the middle of a template" end
-      local decoded, reason = path.decode(raw)
+      local decoded, reason = path._decode(raw)
       if decoded == nil then return nil, reason, ("a literal segment is not valid percent-encoding: %s"):format(raw) end
       if decoded == "." or decoded == ".." then
         return nil, "dot_segment", "a dot segment can never match: the router resolves them in the request path"
@@ -121,6 +117,41 @@ function template.parse(text, trailing_slash)
     slash = #segments > 0
   end
   return { text = text, segments = segments, names = names, slash = slash }
+end
+
+local function policy_ok(trailing_slash) return trailing_slash == nil or trailing_slash == "ignore" or trailing_slash == "strict" end
+
+--- Parses a path template. Raises `hecate.core.ArgumentError` for a template the router refuses: `context.reason` is a
+--- stable reason (`not_absolute`, `invalid_character`, `empty_segment`, `dot_segment`, `malformed_percent_encoding`,
+--- `encoded_nul`, `malformed_expression`, `mixed_segment`, `duplicate_parameter` or `wildcard_not_last`) and
+--- `context.detail` says what is wrong. It also raises for a `trailing_slash` policy other than `"strict"` and
+--- `"ignore"` (`context.reason` is `invalid_policy`). `try_parse` returns nil instead.
+---@param text string
+---@param trailing_slash? "strict"|"ignore"  default `"ignore"`, as for `Router`
+---@return hecate.router.Template template
+function template.parse(text, trailing_slash)
+  if not policy_ok(trailing_slash) then
+    error(core.ArgumentError({
+      message = "router.template.parse: trailing_slash must be \"strict\" or \"ignore\"", context = { reason = "invalid_policy" },
+    }), 2)
+  end
+  local parsed, reason, detail = template._parse(text, trailing_slash)
+  if parsed == nil then
+    error(core.ArgumentError({
+      message = "router.template.parse: " .. reason .. ": " .. detail, context = { reason = reason, detail = detail },
+    }), 2)
+  end
+  return parsed
+end
+
+--- `parse` that returns nil, without a reason and without raising, for a template the router refuses (a non-string
+--- text or an unknown policy included).
+---@param text any
+---@param trailing_slash? "strict"|"ignore"
+---@return hecate.router.Template? template
+function template.try_parse(text, trailing_slash)
+  if not policy_ok(trailing_slash) then return nil end
+  return (template._parse(text, trailing_slash))
 end
 
 --- A reverse-routing value is a string or an integer that stays one segment after matching. Returns the text, or nil

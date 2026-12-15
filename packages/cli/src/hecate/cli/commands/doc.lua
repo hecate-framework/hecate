@@ -12,10 +12,10 @@ local templates = require("hecate.cli.templates")
 local MANIFEST = "hecate.project.lua"
 
 ---@class hecate.cli.DocDependencies
----@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field fs { read: fun(path: string): string? }  reads a file, nil when it does not exist  (`fun`, not `async fun`: it runs a reactor of its own, so it is called outside `run`)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field ask fun(question: string): boolean  asks a yes/no question; false when nothing answers
----@field generate fun(options: table, module: string): { files: integer, bytes: integer, problems: string[], sites: { audience: string, files: integer, bytes: integer, directory: string }[] }  builds the site (inside the reactor); the real one runs `hecate.doc` in the interpreter of the project
+---@field generate async fun(options: table, module: string): { files: integer, bytes: integer, problems: string[], sites: { audience: string, files: integer, bytes: integer, directory: string }[] }  builds the site (inside the reactor); the real one runs `hecate.doc` in the interpreter of the project
 
 local WARNING = "hecate doc build: the code reference runs LuaLS, which runs the plugin declared by any LuaLS configuration "
   .. "reachable from the documented directory (.luarc.json, .luarc.jsonc, .vscode/settings.json), with full file and command "
@@ -28,8 +28,8 @@ local command = {
   name = "doc build",
   summary = "Build the documentation site of the project",
   options = {
-    { name = "audience", takes_value = true, repeatable = true, summary = "Build this audience tree (`user` or `maintainer`, repeatable; default `maintainer`)" },
-    { name = "output", takes_value = true, summary = "Write the sites to this directory (default `docs/dist`)" },
+    { name = "audience", takes_value = true, value = "name", repeatable = true, summary = "Build this audience tree (`user` or `maintainer`, repeatable; default `maintainer`)" },
+    { name = "output", takes_value = true, value = "dir", summary = "Write the sites to this directory (default `docs/dist`)" },
     { name = "yes", summary = "Run the code reference without asking (for CI)" },
   },
 }
@@ -47,6 +47,12 @@ function command.execute(context, dependencies)
   local options = {}
   for key, value in pairs(manifest.doc or {}) do options[key] = value end
   local given = context.arguments.options
+  for _, audience in ipairs((given.audience or {}) --[[@as string[] ]]) do
+    if audience ~= "user" and audience ~= "maintainer" then
+      context.print_error("hecate doc build: --audience takes `user` or `maintainer`, got '" .. audience .. "'")
+      return 2
+    end
+  end
   if given.output then options.output_dir = given.output end
   if given.audience then options.audiences = given.audience end
   options.project_dir = context.runtime.project_dir
@@ -65,7 +71,7 @@ function command.execute(context, dependencies)
     lines[#lines + 1] = string.format("%-11s %d files, %d bytes -> %s", site.audience, site.files, site.bytes, site.directory)
   end
   for _, problem in ipairs(report.problems) do lines[#lines + 1] = "problem: " .. problem end
-  context.emit({ ok = #report.problems == 0, files = report.files, bytes = report.bytes, problems = report.problems }, table.concat(lines, "\n"))
+  context.emit({ ok = #report.problems == 0, files = report.files, bytes = report.bytes, problems = report.problems, sites = report.sites }, table.concat(lines, "\n"))
   return #report.problems > 0 and 1 or 0
 end
 

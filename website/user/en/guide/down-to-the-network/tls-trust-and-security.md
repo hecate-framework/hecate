@@ -262,7 +262,7 @@ is the system's own text: it reports "not standards compliant", and `context.rea
 
 ## 9. What is not provided yet
 
-- session resumption settings;
+- session resumption options;
 - OCSP stapling policy;
 - refreshing or fetching certificate revocation lists;
 - selecting a certificate by SNI on the server;

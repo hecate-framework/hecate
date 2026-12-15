@@ -1,4 +1,4 @@
--- The page "Third-party dependencies" of the maintainer documentation site (gen-third-party-page): parsers of the files that already
+-- The page "Third-party dependencies" of the user documentation site (gen-third-party-page): parsers of the files that already
 -- hold the data, and the renderer. Nothing is typed by hand: the Lua rocks come from the rockspecs, the Rust crates from
 -- the generated `LICENSES-rust.md` of each native module, the vendored C libraries from `VENDORED.md`, and the tooling
 -- and fonts from `THIRD_PARTY_NOTICES`.
@@ -93,13 +93,59 @@ local function rows(list, columns)
   return lines
 end
 
+--- The pins (`{ url = "...", tag = "...", commit = "..." }`) that a script declares.
+---@param text string
+---@return { url: string, tag: string }[]
+function M.parse_pinned(text)
+  local pins = {}
+  for url, tag in text:gmatch('url%s*=%s*"([^"]+)"%s*,%s*tag%s*=%s*"([^"]+)"') do pins[#pins + 1] = { url = url, tag = tag } end
+  return pins
+end
+
+--- The problems of the list of components against what the repository pins and ships: a pin without a component (or at
+--- another tag), a component whose pin the script no longer carries, a font family without a component.
+---@param components table[]
+---@param pins { url: string, tag: string }[]
+---@param font_files string[]  file names found under the `fonts/` directories
+---@return string[] problems
+function M.check_components(components, pins, font_files)
+  local problems = {}
+  for _, pin in ipairs(pins) do
+    local found
+    for _, c in ipairs(components) do if c.pin and c.pin.url == pin.url then found = c end end
+    if not found then
+      problems[#problems + 1] = ("tools/tasks/build_cli.lua pins %s (%s) and tools/lib/third_party_components.lua does not list it"):format(pin.url, pin.tag)
+    elseif found.pin.tag ~= pin.tag then
+      problems[#problems + 1] = ("%s: build_cli.lua pins %s, the component list says %s"):format(found.name, pin.tag, found.pin.tag)
+    end
+  end
+  for _, c in ipairs(components) do
+    if c.pin then
+      local present = false
+      for _, pin in ipairs(pins) do if pin.url == c.pin.url then present = true end end
+      if not present then problems[#problems + 1] = ("%s is listed with a pin that build_cli.lua no longer carries"):format(c.name) end
+    end
+  end
+  local seen = {}
+  for _, file in ipairs(font_files) do
+    local family = file:match("^(.-)%-latin%-")
+    if family and not seen[family] then
+      seen[family] = true
+      local listed = false
+      for _, c in ipairs(components) do if c.kind == "font" and c.family == family then listed = true end end
+      if not listed then problems[#problems + 1] = ("the font family %q is shipped and not listed in tools/lib/third_party_components.lua"):format(family) end
+    end
+  end
+  return problems
+end
+
 --- The page.
----@param data { rocks: table, crates: { module: string, crates: table[] }[], libraries: table[], notices: table[], hecate_rocks: integer }
+---@param data { components?: table[], rocks: table, crates: { module: string, crates: table[] }[], libraries: table[], notices: table[], hecate_rocks: integer }
 ---@return string
 function M.render(data)
   local out = {
     "---",
-    'description: "Every third-party dependency of hecate with its version and licence: Lua rocks, Rust crates, vendored C libraries, fonts and data."',
+    'description: "Everything Hecate stands on that it did not write, with its version and licence: the language, the tools, the libraries, the Rust crates, the fonts. And a thank-you to the people who maintain them."',
     "order: 8",
     "---",
     "",
@@ -107,17 +153,34 @@ function M.render(data)
     "",
     "# Third-party dependencies",
     "",
-    "*What does hecate depend on that it did not write, and under which licence?*",
+    "*What does Hecate stand on, and under which licence?*",
     "",
-    "hecate itself is MIT licensed. This page lists everything else it uses.",
+    "Hecate is MIT licensed, and it would not exist without the work listed here. Thank you to the people who write, fix and",
+    "maintain it, often for free and often without being thanked: Lua and LuaRocks, libuv and `luv`, rustls, comrak, syntect,",
+    "llhttp, yyjson, the font families, Mermaid and every Rust crate below.",
     "",
-    "It is generated, never typed by hand. The sources are the rockspecs, the generated `LICENSES-rust.md` of the Rust native",
-    "modules (`packages/*/native/LICENSES-rust.md`), the `VENDORED.md` of each vendored C library and `THIRD_PARTY_NOTICES`.",
-    "`lua tools/run.lua gen-third-party-page --check` fails when the page is out of date.",
+    "The page lists every direct dependency of every kind, and the crates they bring. It is generated from the files that",
+    "declare them (rockspecs, `Cargo.lock`, `VENDORED.md`, `THIRD_PARTY_NOTICES`, the build script of the executable), and",
+    "the build fails when one of them is missing from it. The licence texts of the Rust crates are in the `LICENSES-rust.md`",
+    "of each native module, one click away in the repository.",
     "",
-    "## Lua rocks",
+    "## Language, tools, libraries and fonts",
     "",
+    "The language Hecate is written for, what the `hecate` executable links in or embeds, and the fonts of the documentation",
+    "theme.",
+    "",
+    "| Name | Version | Licence | Used by |",
+    "|---|---|---|---|",
   }
+  for _, line in ipairs(rows(data.components or {}, {
+    function(c) return ("[%s](%s)"):format(c.name, c.url) end,
+    function(c) return c.version end,
+    function(c) return c.licence end,
+    function(c) return c.used_by end,
+  })) do out[#out + 1] = line end
+  out[#out + 1] = ""
+  out[#out + 1] = "## Lua rocks"
+  out[#out + 1] = ""
   if #data.rocks == 0 then
     out[#out + 1] = ("The %d rocks of hecate depend on Lua 5.5 and on each other only; none requires a Lua rock of a third party."):format(
       data.hecate_rocks)

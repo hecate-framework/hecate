@@ -1,7 +1,7 @@
 ---
 description: Ce qu’est un message HTTP sur le fil, comment une connexion vit de l’acceptation à la fermeture, où finit un message, et pourquoi chaque limite de hecate.http a la valeur par défaut qu’elle a.
 order: 2
-source_hash: 286b925385b642c6
+source_hash: 9b3925c30f87b770
 ---
 
 # Le modèle HTTP
@@ -412,7 +412,7 @@ end)
 
 Remarquez que le serveur n’a exécuté l’action pour aucune d’elles, et que chaque refus est un code d’état distinct :
 `408` pour le client silencieux, `413` pour le contenu au-delà de la limite, `400` pour deux longueurs à la fois, `414`
-pour une cible de 9000 octets. Voici contre quoi chaque réglage protège :
+pour une cible de 9000 octets. Voici contre quoi chaque option protège :
 
 - **La tête** : `head_timeout` est une échéance sur toute la tête, comptée depuis son premier octet, en plus des limites
   de l’analyseur. Il arrête un client qui envoie un octet par intervalle (l’attaque s’appelle slowloris).

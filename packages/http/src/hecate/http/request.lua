@@ -19,6 +19,7 @@ local multipart = require("hecate.http.multipart")
 ---@field fields hecate.http.Fields
 ---@field content any  nil for a request built by the server (read the content with `read_content` or `stream_content`); the string given to the constructor for a request built by hand; the validated value once the kernel has read and validated the content (`set_validated_content`, OQ-76 b)
 ---@field parameters table  values declared by the route; the four keys path, query, fields, cookies
+---@field segments? string[]  set by the kernel once the request is routed: the segments of the path the router matched, percent-decoded once with dot segments resolved (never decode them again)
 ---@field scope? table  the scope of the request (one scope per request)
 ---@overload fun(options: hecate.http.RequestOptions): hecate.http.Request
 local Request = core.class("Request")
@@ -150,7 +151,7 @@ end
 function Request:media_type()
   local value = self.fields:get("Content-Type")
   if value == nil then return nil end
-  return (require("hecate.http.media_type").parse(value))
+  return (require("hecate.http.media_type").try_parse(value))
 end
 
 return core.finalise(Request)

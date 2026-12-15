@@ -21,7 +21,7 @@ local function is_cancellation(err) return core.is_instance_of(err, core.Cancell
 ---
 --- The action runs in the calling computation, so it may suspend: the server calls it in the computation of the request.
 ---@async
----@param action fun(request: hecate.http.Request): hecate.http.Response
+---@param action async fun(request: hecate.http.Request): hecate.http.Response
 ---@param request hecate.http.Request
 ---@return hecate.http.Response response
 ---@return any? failure  the error that was replaced by a problem response, or nil

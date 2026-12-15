@@ -1,7 +1,7 @@
 ---
 description: Répondez à chaque erreur de l’étagère sous la forme standard des détails de problème de la RFC 9457 - les classes intégrées, les vôtres avec problem.define, renvoyer ou lever un problème, ce qui arrive à une erreur inattendue, des champs d’en-tête en plus, et errors.expose_details.
 order: 3
-source_hash: e3d33eb4340568b6
+source_hash: e6ede574ab106752
 ---
 
 # Répondre aux erreurs avec des détails de problème
@@ -472,7 +472,7 @@ lève une `ArgumentError` à la construction du problème. Il en va de même pou
 ## Pour aller plus loin
 
 - [Configurer une application](configure-an-application.md) : la page suivante du parcours. `errors.expose_details`, les
-  environnements, et comment une vraie application garde ses réglages et ses secrets.
+  environnements, et comment une vraie application garde sa configuration et ses secrets.
 - [Journaliser des enregistrements structurés](log-structured-records.md) : la garde journalise la vraie cause d’un
   `500`. Apprenez ce que contient un enregistrement, comment garder un contexte et comment cacher les secrets.
 - [Filtres](../handle-real-traffic/filters.md) : répondre un `401` ou un `403` avant l’exécution de l’action, avec la

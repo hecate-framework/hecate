@@ -442,7 +442,7 @@ rules as the server, because both come from `schemas.lua`.
 - [Answer errors with problem details](map-domain-errors-to-problem-details.md): the next question. The ISBN is valid but
   already on the shelf: how do you answer that?
 - [Configure an application](configure-an-application.md): `errors.expose_details`, `requests.inputs` and the other
-  settings that change what the client sees, per environment.
+  keys that change what the client sees, per environment.
 - [Test an application](../start/test-an-application.md): test the refusals above with `test.boot`, and generate valid and
   invalid values from the same schemas.
 - [Schemas and contracts](../discover/schemas-and-contracts.md): why a schema is a value, and what its limits are.

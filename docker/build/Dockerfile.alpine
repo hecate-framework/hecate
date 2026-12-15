@@ -6,13 +6,17 @@
 # installed by `hecate install` in its own build. The release must exist, so the build fails until it is published.
 # Specification: docs/architecture/versioning-and-distribution.md#docker-images
 
-ARG ALPINE_TAG=3.22
+# The base image is pinned by the digest of its multi-architecture manifest list (OpenSSF Scorecard,
+# Pinned-Dependencies): the tag says which release it is, the digest says which bytes. Dependabot proposes the next one.
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS base
 
 # Stage 1: the executable of the release, for the architecture of the build.
-FROM alpine:${ALPINE_TAG} AS executable
+FROM base AS executable
 ARG TARGETARCH
 ARG HECATE_VERSION=0.0.0-dev
 ARG HECATE_REVISION=1
+# The expected sha256 of the asset, from `tools/ci/docker-asset-sha256.sh` (verified build provenance), never from the release page (S13).
+ARG HECATE_SHA256
 RUN apk add --no-cache ca-certificates curl
 # The release package of Alpine (static musl build), checksum verified, installed in the final stage.
 # The release version `0.4.2rc1` is `0.4.2_rc1` for apk.
@@ -22,11 +26,12 @@ RUN set -eu; \
     apk_version="$(echo "${HECATE_VERSION}" | sed -E 's/(alpha|beta|rc|pre)/_\1/')-r${HECATE_REVISION}"; \
     asset="hecate-${apk_version}.${arch}.apk"; \
     mkdir /opt/hecate-bin && cd /opt/hecate-bin; \
-    curl -fsSL -o hecate.apk "${base}/${asset}" && curl -fsSL -o hecate.apk.sha256 "${base}/${asset}.sha256"; \
-    echo "$(cut -d' ' -f1 hecate.apk.sha256)  hecate.apk" | sha256sum -c -
+    test -n "${HECATE_SHA256}" || { echo "HECATE_SHA256 is required" >&2; exit 1; }; \
+    curl --proto '=https' --tlsv1.2 -fsSL -o hecate.apk "${base}/${asset}"; \
+    echo "${HECATE_SHA256}  hecate.apk" | sha256sum -c -
 
 # Stage 2: the image.
-FROM alpine:${ALPINE_TAG}
+FROM base
 ARG LUA_VERSION=5.5
 ARG HECATE_VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="hecateframework/build" \

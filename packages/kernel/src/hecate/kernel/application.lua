@@ -208,7 +208,7 @@ end
 ---
 --- Raises `hecate.kernel.ModuleError` (including `already_booted`), `hecate.container.GraphError`,
 --- `hecate.kernel.RouteDeclarationError`, the errors of `hecate.router.Router` and `hecate.core.ArgumentError`.
----@return fun(request: hecate.http.Request): hecate.http.Response action  the function given to `http.Server`: serves one request
+---@return async fun(request: hecate.http.Request): hecate.http.Response action  the function given to `http.Server`: serves one request
 function Application:boot()
   if self._booted then
     error(errors.ModuleError("hecate.kernel.application.boot: the application is already booted", { context = { reason = "already_booted" } }), 2)

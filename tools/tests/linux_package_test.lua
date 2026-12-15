@@ -28,6 +28,18 @@ end
 
 function T:tear_down() util.remove_tree(self.dir) end
 
+function T:test_the_notices_of_the_components_are_a_file_of_every_format()
+  local inputs = { executable = "x", license = "l", notices = "n", completions = { bash = "b", zsh = "z", fish = "f" } }
+  local want = { deb = "usr/share/doc/hecate/THIRD_PARTY_LICENSES.txt", rpm = "usr/share/licenses/hecate/THIRD_PARTY_LICENSES.txt",
+    archlinux = "usr/share/licenses/hecate/THIRD_PARTY_LICENSES.txt", apk = "usr/share/licenses/hecate/THIRD_PARTY_LICENSES.txt" }
+  for format, path in pairs(want) do
+    local found
+    for _, file in ipairs(linux_package.files(format, inputs)) do if file.name == path then found = file end end
+    self:assert_true(found ~= nil, format .. ": " .. path)
+    self:assert_equal("n", found.data)
+  end
+end
+
 function T:test_md5_matches_the_rfc_1321_vectors()
   self:assert_equal("d41d8cd98f00b204e9800998ecf8427e", md5.hex(""))
   self:assert_equal("900150983cd24fb0d6963f7d28e17f72", md5.hex("abc"))

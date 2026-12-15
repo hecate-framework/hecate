@@ -13,8 +13,8 @@ local MANIFEST = "hecate.project.lua"
 local ENTRY = "main.lua"
 
 ---@class hecate.cli.ServeDependencies
----@field exists fun(path: string): boolean  whether a file exists (called inside `run`)
----@field run fun(task: fun(): any): any  runs a suspending task to completion (the reactor)
+---@field exists async fun(path: string): boolean  whether a file exists (called inside `run`)
+---@field run fun(main: async fun(): any): any  runs a suspending computation to completion (the reactor)
 ---@field reactor hecate.cli.ServeReactor|table  the reactor: `scope`, `select`, `sleep`, `deadline`, `spawn`, `watch_signals`, `fs`
 ---@field interpreter string  the Lua interpreter that runs the project
 ---@field interpreter_arguments? string[]  the arguments that put it in interpreter mode
@@ -28,8 +28,8 @@ local command = {
   summary = "Run the application of the project (main.lua); with --watch, restart it when the sources change",
   options = {
     { name = "watch", summary = "Restart the application when a .lua file of src, config or main.lua changes" },
-    { name = "workers", takes_value = true, summary = "Number of worker processes (a number, or auto); sets HECATE_SERVER__WORKERS for the application" },
-    { name = "env", takes_value = true, summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
+    { name = "workers", takes_value = true, value = "n|auto", summary = "Number of worker processes (a number, or auto); sets HECATE_SERVER__WORKERS for the application" },
+    { name = "env", takes_value = true, value = "name", summary = "Configuration environment, for example development (sets HECATE_ENV; default: HECATE_ENV as it is, else production)" },
   },
 }
 

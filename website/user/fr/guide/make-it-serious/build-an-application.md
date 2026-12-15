@@ -1,7 +1,7 @@
 ---
 description: Organisez l’étagère qui grandit en modules fonctionnels - un pour le catalogue, un pour les statistiques, un pour la vérification de santé - avec des contrôleurs qui reçoivent leurs services du conteneur, une racine de composition qui liste les modules, et un démarrage qui vérifie tout l’assemblage avant la première requête.
 order: 6
-source_hash: c1a1c80e604091d1
+source_hash: c1e845dc28a43630
 ---
 
 # Construire une application avec des modules fonctionnels
@@ -9,7 +9,7 @@ source_hash: c1a1c80e604091d1
 *Mon étagère a maintenant des livres, des auteurs, une vérification de santé et bientôt des statistiques. Où va chaque morceau de code, et comment les morceaux se trouvent-ils ?*
 
 Jusqu’ici, l’étagère était quelques fichiers : des schémas, un domaine, deux modules de routes. Cela ne passe pas à
-l’échelle. Les livres ont besoin du catalogue. Les statistiques aussi. Un réglage comme la longueur par défaut d’une
+l’échelle. Les livres ont besoin du catalogue. Les statistiques aussi. Une clé comme la longueur par défaut d’une
 liste doit atteindre une route sans que chaque fichier lise la configuration. Cette page réorganise l’étagère des pages
 précédentes en **modules fonctionnels** (*feature modules*), montre les deux manières de déclarer des routes, et montre
 comment un objet obtient ce dont il a besoin. Le code est le projet `examples/bookshelf-structured`, qui prolonge
@@ -341,10 +341,10 @@ Trois choses méritent d’être remarquées.
 
 - **Les modules sont listés dans n’importe quel ordre**, et les statistiques viennent même en premier. Le noyau les
   ordonne selon `requires` (le catalogue, puis les statistiques, puis les autres dans l’ordre donné).
-- **Les réglages sont un service.** Là où la page précédente donnait le `limit` par défaut à un module de routes comme
+- **La configuration de l’étagère est un service.** Là où la page précédente donnait le `limit` par défaut à un module de routes comme
   argument, ici la racine lie la section `shelf` de la configuration sous `"shelf_settings"`, et un contrôleur la
   demande comme n’importe quel service. Aucun contrôleur ne lit la configuration. Cela veut aussi dire qu’un test peut
-  remplacer les réglages sans toucher au contrôleur.
+  remplacer cette configuration sans toucher au contrôleur.
 - **La racine a des options, pas un état global caché.** La fonction renvoie les options de `hecate.Application` et
   l’appelant peut en remplacer n’importe laquelle : les tests passent un journaliseur, le point d’entrée de production
   passe le serveur, et l’export du contrat passe l’option `openapi`.
@@ -491,7 +491,7 @@ une propriété de l’exemple, pas du framework : un service qui garde son ét
 
 L’étagère a trois modules fonctionnels. Le catalogue et les statistiques possèdent un service et un contrôleur, la
 vérification de santé est un module de routes, et une racine les assemble. Un contrôleur reçoit ses services par leur
-nom, les réglages sont un service, et une erreur dans l’assemblage arrête le démarrage avec une raison précise. Un test
+nom, la configuration est un service, et une erreur dans l’assemblage arrête le démarrage avec une raison précise. Un test
 peut remplacer n’importe quel service par son nom.
 
 ## Pour aller plus loin

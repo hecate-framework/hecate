@@ -89,7 +89,7 @@ local function real_probes(context)
       end
       local message = tostring((result --[[@as hecate.core.Error]]).message or result)
       if message:find("module 'hecate.core' not found", 1, true) then return nil end
-      return nil, message
+      return nil, message -- lint: allow-nil-message (an injected dependency of the doctor, not a public API)
     end,
     digest_backend = function()
       local ok, digest = pcall(require, "hecate.cli.digest")
