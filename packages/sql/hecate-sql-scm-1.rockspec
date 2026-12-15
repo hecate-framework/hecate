@@ -23,5 +23,13 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.sql"] = "src/hecate/sql/init.lua",
+    ["hecate.sql.errors"] = "src/hecate/sql/errors.lua",
+    ["hecate.sql.interfaces"] = "src/hecate/sql/interfaces.lua",
+    ["hecate.sql.null"] = "src/hecate/sql/null.lua",
+    ["hecate.sql.placeholders"] = "src/hecate/sql/placeholders.lua",
+    ["hecate.sql.result_set"] = "src/hecate/sql/result_set.lua",
+    ["hecate.sql.url"] = "src/hecate/sql/url.lua",
+  },
 }

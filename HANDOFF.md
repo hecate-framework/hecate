@@ -3,14 +3,15 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T08:06:29Z
-- last_update: 2026-12-15T06:36:29Z
+- lock_until: 2026-12-15T08:16:23Z
+- last_update: 2026-12-15T06:46:23Z
 
 ## Done
 
+- Step 1: errors + SQLSTATE mapping, URLs, placeholders, `ResultSet`, `NULL`, interfaces (unit tests green, typecheck ok). OQ-178 / issue #333 recorded.
+
 ## Next steps
 
-1. Step 1: error hierarchy (`DatabaseError` and subclasses, SQLSTATE mapping), connection URLs, placeholders (`$n` / `:name` to driver style), `ResultSet`, `NULL` sentinel, interfaces `Driver`, `Connection`, `Statement`, `Transaction`, `Pool`.
 2. Step 2: transactions and savepoints (`<close>`, rollback on error), instrumentation (log event, timing, slow-query threshold).
 3. Step 3: pool (deadline, health check, lifetime, idle time, reset on return, cancellation safety).
 4. Step 4: in-memory fake driver + conformance suite every driver must pass.
@@ -20,7 +21,7 @@
 
 ## Decisions taken (and where they are recorded)
 
-- Placeholder syntax: both `$1` (positional) and `:name` (named) accepted, not mixed in one statement; to be confirmed (OQ-178, to add in step 1).
+- Placeholder syntax: both `$1` (positional) and `:name` (named) accepted, not mixed in one statement; to be confirmed (OQ-178, #333).
 
 ## Doubts and questions for the owner
 

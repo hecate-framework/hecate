@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(sql): first step of `hecate.sql`: the `DatabaseError` hierarchy with the shared SQLSTATE mapping (`error_from_sqlstate`), connection URLs (`parse_url`, `redact_url`), uniform placeholders translated to a driver's style (`translate_placeholders`, `bind`; OQ-178), `ResultSet`, the `NULL` sentinel and the interfaces `Driver`, `Connection`, `Statement` and `Transaction`.
+
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added

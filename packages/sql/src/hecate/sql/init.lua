@@ -1,0 +1,42 @@
+-- hecate.sql: driver-agnostic SQL interfaces and the translators to each dialect.
+global <const> require, pairs
+
+local errors = require("hecate.sql.errors")
+local url = require("hecate.sql.url")
+local placeholders = require("hecate.sql.placeholders")
+local interfaces = require("hecate.sql.interfaces")
+
+---@class hecate.sql
+---@field DatabaseError hecate.sql.DatabaseError
+---@field ConnectionError hecate.sql.ConnectionError
+---@field IntegrityViolationError hecate.sql.IntegrityViolationError
+---@field SerializationFailureError hecate.sql.SerializationFailureError
+---@field DeadlockDetectedError hecate.sql.DeadlockDetectedError
+---@field SyntaxError hecate.sql.SyntaxError
+---@field PoolTimeoutError hecate.sql.PoolTimeoutError
+---@field TransactionError hecate.sql.TransactionError
+---@field InvalidUrlError hecate.sql.InvalidUrlError
+---@field NULL hecate.sql.Null  SQL `NULL` in tuples and parameters
+---@field ResultSet hecate.sql.ResultSet
+---@field Driver hecate.sql.Driver
+---@field Connection hecate.sql.Connection
+---@field Statement hecate.sql.Statement
+---@field Transaction hecate.sql.Transaction
+---@field error_from_sqlstate fun(sqlstate: string|nil, fields?: hecate.sql.NativeErrorFields): hecate.sql.DatabaseError
+---@field parse_url fun(url: string): hecate.sql.Url
+---@field redact_url fun(url: string): string
+---@field translate_placeholders fun(text: string, style: "dollar"|"question"): string, (integer|string)[]
+---@field bind fun(order: (integer|string)[], values: table): any[]
+local M = {
+  NULL = require("hecate.sql.null"),
+  ResultSet = require("hecate.sql.result_set"),
+  error_from_sqlstate = errors.error_from_sqlstate,
+  parse_url = url.parse_url,
+  redact_url = url.redact_url,
+  translate_placeholders = placeholders.translate_placeholders,
+  bind = placeholders.bind,
+}
+for name, class in pairs(errors) do M[name] = class end
+for name, interface in pairs(interfaces) do M[name] = interface end
+
+return M
