@@ -14,6 +14,8 @@ local InvalidExpressionError, InvalidNameError = errors.InvalidExpressionError, 
 local public = {}
 
 --- What the other files of the package use: the classes and the helpers; not public.
+---@class hecate.query.ExpressionInternals
+---@field [string] any  the classes and helpers, and `public`, the table of public builders
 local M = { public = public }
 
 --- Raises an `InvalidExpressionError`; `operation` is the call as the caller wrote it (`query.Expression.equals`).

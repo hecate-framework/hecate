@@ -25,6 +25,7 @@ local M = { public = public }
 ---@overload fun(fields: table): hecate.query.Statement
 ---@diagnostic disable-next-line: param-type-mismatch  -- the base is a class declared with `---@class`, an overloaded callable
 local Statement = core.value_class("Statement", Node)
+--- Marks every statement (data manipulation and definition); a statement is not a query expression.
 Statement.is_statement = true
 core.finalise(Statement)
 

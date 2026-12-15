@@ -355,6 +355,7 @@ end
 ---@return hecate.query.Expression exists  an `exists` node
 function QueryExpression:exists() return Exists({ query = self }) end
 
+--- Marks every query expression (a statement is not one).
 QueryExpression.is_query = true
 core.finalise(QueryExpression)
 
@@ -499,10 +500,14 @@ end
 ---@overload fun(fields: table): hecate.query.Relation
 ---@diagnostic disable-next-line: param-type-mismatch  -- the base is a class declared with `---@class`, an overloaded callable
 local Relation = core.value_class("Relation", QueryExpression)
+--- The node kind.
 Relation.kind = "relation"
+--- The fields of the node, in walk order.
 Relation.field_names = { "name", "database_schema", "alias", "attribute_names" }
 node.register("Relation", Relation --[[@as table]], "relation")
 
+--- Builds a relation node from validated fields (use `query.relation`).
+---@param fields table  the node fields
 function Relation:init(fields)
   node.initialise(self, fields)
   local qualifier = fields.alias or fields.name
