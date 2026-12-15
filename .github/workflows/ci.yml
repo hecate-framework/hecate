@@ -66,9 +66,10 @@ jobs:
           packages=$(lua tools/run.lua affected --base "$base" | tr '\n' ' ' | sed 's/ *$//')
           echo "affected: ${packages:-none}"
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
-          # hecate.json has no pure-Lua fallback (OQ-53): its native modules are built whenever json, or a package that
-          # depends on it, is affected.
-          json_native=$(lua tools/run.lua needs json $packages | head -n 1)
+          # hecate.json has no pure-Lua fallback (OQ-53): its native modules are built on every run (below).
+          # `hecate test` itself needs them: its workers send their results as JSON, and `tools/tests` always runs. So a
+          # run that affects only packages without a dependency on json (`redis`) still builds them.
+          json_native=true
           echo "json native modules needed: $json_native"
           echo "json_native=$json_native" >> "$GITHUB_OUTPUT"
           # hecate.http parses with the llhttp binding (ADR 0019, no Lua parser): built whenever http, or a package that
