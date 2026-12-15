@@ -12,6 +12,7 @@ Each release heading states the supported Lua version.
 ### Changed
 
 - feat(website): the download page asks the GitHub API for the releases when it loads, instead of showing only the list known when the site was built (which is always before the release it announces is published); the list of the build stays, with a note, when the request fails.
+- chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
 
 ### Fixed
 
