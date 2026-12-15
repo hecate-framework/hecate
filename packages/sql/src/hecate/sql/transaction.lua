@@ -136,4 +136,12 @@ local function transaction(connection, fn, options)
   return table.unpack(packed, 2, packed.n)
 end
 
-return { transaction = transaction, TransactionHandle = core.finalise(Handle) }
+--- How many transactions (the outermost one and its savepoints) are open on `connection`.
+---@param connection table
+---@return integer
+local function depth(connection)
+  local state = states[connection]
+  return state and state.depth or 0
+end
+
+return { transaction = transaction, depth = depth, TransactionHandle = core.finalise(Handle) }
