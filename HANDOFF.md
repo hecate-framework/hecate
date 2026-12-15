@@ -3,11 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T16:10:26Z
-- last_update: 2026-12-15T14:40:26Z
+- lock_until: 2026-12-15T20:15:37Z
+- last_update: 2026-12-15T18:45:37Z
 
 ## Done
 
+- Step 7 (docs part): README with API summary, guide page `use-sql.md` (EN + FR, `order: 11`), examples `hecate.sql.transaction` and `hecate.sql.parse_url` with `examples_test.lua`, CHANGELOG. 72 tests green; typecheck, lint, check-links, check-docs-examples, check-changelog, check-translations ok. Index pages of `handle-real-traffic` not edited, to avoid a conflict with PR #332 (redis); link the page there once one of them is merged.
 - Step 5b: `sql.fixture` (`transactional(case, {connect})`: BEGIN before `set_up`, ROLLBACK after `tear_down`, connection released; `worker_schema`, `create_worker_schema`) and `transaction.open`; rockspec modules completed. 71 tests green, typecheck/lint/boundaries/rockspecs ok.
 - Step 5a: type mapping value classes `sql.Decimal`, `sql.Date`, `sql.Timestamp`, `sql.Uuid` and the `sql.TypeMap` registry (decode by type name, encode by class). 64 tests green, typecheck/lint/boundaries ok.
 - Step 4: `sql.FakeDriver` (in-memory, scripted responses, records statements and parameters) and `sql.conformance.add(case, {make_driver, target})` (interfaces, close twice, prepare, transactions, savepoints, pool). 59 tests green, typecheck/lint ok.
@@ -18,7 +19,7 @@
 ## Next steps
 
 3. Step 6: translators `hecate.sql.dialect.<name>` and `connection:execute(expression)`: depends on `hecate.query` (PR #324, not merged yet); do it once `query` is on `main`, or stack on it.
-4. README (+ document `sql.fixture`), website pages (EN + FR), CHANGELOG, tick the roadmap.
+4. Roadmap tick and the link in `handle-real-traffic/index.md` (EN + FR) once step 3 is done.
 
 ## Decisions taken (and where they are recorded)
 

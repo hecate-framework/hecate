@@ -13,6 +13,7 @@ Each release heading states the supported Lua version.
 
 - feat(sql): first step of `hecate.sql`: the `DatabaseError` hierarchy with the shared SQLSTATE mapping (`error_from_sqlstate`), connection URLs (`parse_url`, `redact_url`), uniform placeholders translated to a driver's style (`translate_placeholders`, `bind`; OQ-178), `ResultSet`, the `NULL` sentinel and the interfaces `Driver`, `Connection`, `Statement` and `Transaction`.
 - feat(sql): database fixtures for test cases (`sql.fixture.transactional`: a transaction per test rolled back after it, savepoints for the code under test; `worker_schema`, `create_worker_schema`: one schema per worker process of a parallel run) and `transaction.open`.
+- docs(sql): the guide page `Use SQL` (English and French), the package README with its API summary, and two tested examples (`sql.transaction`, `sql.parse_url`).
 
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
