@@ -25,6 +25,14 @@ Read these in order. Each takes a few minutes.
    open the one for the package you will touch.
 3. The [architecture decision records](adr/index.md): why the choices were made, and which are binding.
 
+## Where the project stands
+
+hecate is at version 0.1.0 (Lua 5.5). Phases 0 to 3 of the roadmap are done, and each ended with a gate whose report is
+in the [reviews](reviews/index.md): the runtime, the HTTP stack, the router, schemas, the container, configuration, the
+kernel, OpenAPI contracts, the test framework, the documentation generator and the `hecate` command exist and are tested
+on Linux, macOS and Windows. Phase 4, data access (drivers, query builder, ORM, migrations), is next. Check the
+[roadmap](roadmap.md) for the exact state, as it is the authority.
+
 ## What is on this site
 
 ```mermaid
@@ -75,8 +83,10 @@ documents it points to.
 3. **Pick one item.** Take the next unchecked item of the roadmap, or the one you were given. Read its specification,
    the README of the package and the ADRs they cite. If the item needs a decision that is missing, record it first:
    a new ADR with the status `Proposed`, or an entry in the open questions.
-4. **Write the tests first, then the code.** Run the gates before you push: `lua tools/run.lua lint`, `typecheck`,
-   `test <package>` and the checks of the catalogue (`lua tools/run.lua --list`).
+4. **Write the tests first, then the code.** Tests run under `hecate test`: `lua tools/run.lua test <package>` runs those
+   of one package. Run the gates before you push: `lua tools/run.lua lint`, `typecheck` (after `setup-luals`) and the
+   checks of the catalogue (`lua tools/run.lua --list`); `affected --base origin/main` tells which packages a change
+   reaches.
 5. **Finish the job.** The definition of done includes the tests, the annotations, the reference and the package README,
    the `CHANGELOG.md` entry under `[Unreleased]`, and the benchmarks when a hot path changes.
 6. **Work on a branch and open a pull request.** Commits follow Conventional Commits scoped by package, for example
@@ -101,7 +111,9 @@ freezing a public API, tagging a release, publishing, resolving the open questio
 into `main`. When your work reaches one of these, write down what is needed and stop there.
 
 Most of the work is done with agents, one specialist per package, plus reviewers for architecture, terminology, API,
-developer experience, tests, performance, security, native code and portability. The specification is
+developer experience, tests, performance, security, native code and portability. Sessions usually run in Claude Code
+cloud sessions on Linux, and long work is cut into resumable steps by the *relay* (`.claude/commands/relay.md`, with a
+`HANDOFF.md` note on the branch). macOS and Windows are checked by the CI of the pull request. The specification is
 [AI-assisted development](architecture/ai-assisted-development.md).
 
 ## Going further

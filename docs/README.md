@@ -1,7 +1,10 @@
 # Engineering documentation
 
-This directory holds the design of Hecate. The public, user-facing documentation lives
-in [`../website`](../website).
+This directory holds the design of Hecate and the record of how it is built. The public documentation lives
+in [`../website`](../website): `website/user/` for people who build applications with Hecate, `website/maintainer/` for
+people who change Hecate itself (the maintainer site renders the specifications and the ADRs of this directory).
+
+Read [`../CLAUDE.md`](../CLAUDE.md) first: it gives the order of precedence of these documents.
 
 | Document | Purpose |
 |---|---|
@@ -12,6 +15,9 @@ in [`../website`](../website).
 | [open-questions.md](open-questions.md) | Undecided points and research tasks |
 | [architecture/](architecture/) | Specifications per area |
 | [adr/](adr/) | Architecture Decision Records |
+| [reviews/](reviews/) | Reports of the phase gates (`phase-<n>.md`) and of the package reviews |
+| [spikes/](spikes/) | Time-boxed research that answered an open question |
+| [plans/](plans/) | Working plans of larger pieces of work |
 
 ## Architecture specifications
 
