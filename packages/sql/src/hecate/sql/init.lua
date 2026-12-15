@@ -25,6 +25,7 @@ local transactions = require("hecate.sql.transaction")
 ---@field Statement hecate.sql.Statement
 ---@field Transaction hecate.sql.Transaction
 ---@field Instrumentation hecate.sql.Instrumentation
+---@field Pool hecate.sql.Pool
 ---@field transaction fun(connection: table, fn: (fun(tx: hecate.sql.TransactionHandle): any), options?: hecate.sql.TransactionOptions): any
 ---@field error_from_sqlstate fun(sqlstate: string|nil, fields?: hecate.sql.NativeErrorFields): hecate.sql.DatabaseError
 ---@field parse_url fun(url: string): hecate.sql.Url
@@ -36,6 +37,7 @@ local M = {
   NULL = require("hecate.sql.null"),
   ResultSet = require("hecate.sql.result_set"),
   Instrumentation = require("hecate.sql.instrumentation"),
+  Pool = require("hecate.sql.pool"),
   transaction = transactions.transaction,
   error_from_sqlstate = errors.error_from_sqlstate,
   parse_url = url.parse_url,
