@@ -1,6 +1,6 @@
 # Schemas and contracts
 
-Packages: `schema`, `openapi`. Status: `schema` implemented in Phase 2 (alpha; the section "Generation" is not implemented); `openapi` specification (Phase 3).
+Packages: `schema`, `openapi`. Status: `schema` and `openapi` implemented (Phases 2 and 3, released as `0.1.0` release candidates); the generation of sample values lives in `hecate.test`.
 
 ## `hecate.schema`
 
@@ -28,7 +28,7 @@ value, whereas its name survives `json.encode` and `json.decode` unchanged. Coer
 the code `enum` with the names in `context.values`, the emission is `type` string with `enum`, and `build` turns a name into the
 member. A default is given as a name. The names are read once, at declaration. The schema is inlined unless wrapped in `named`.
 
-`multiple_of` takes a whole-number divisor greater than zero; a fractional divisor such as `0.01` is refused at declaration (OQ-87), because binary floats cannot express decimal steps and JSON Schema has no keyword for decimal places. Use integers in minor units (cents), or a string with a `pattern` for a fixed number of decimals; a decimal type is planned (roadmap).
+`multiple_of` takes a whole-number divisor greater than zero; a fractional divisor such as `0.01` is refused at declaration (OQ-87), because binary floats cannot express decimal steps and JSON Schema has no keyword for decimal places. Use integers in minor units (cents), or a string with a `pattern` for a fixed number of decimals; a decimal type is not implemented.
 
 A union must not contain null (OQ-99): `nullable` is the only way for a property to accept null. `union(alternatives)` therefore
 refuses at declaration, with `ArgumentError`, every alternative that accepts null (OQ-100): `null()`, a `nullable` schema, `literal(json.null)` and an `enumeration` whose
@@ -189,14 +189,17 @@ not emitted**, and are out of scope until a consumer needs them: `allOf`, `not`,
 `patternProperties`, `propertyNames`, `dependentSchemas`, `dependentRequired`, `unevaluatedProperties`, `unevaluatedItems`, `$id`,
 anchors, `$dynamicRef`, remote `$ref` and the `content` keywords. `oneOf` is emitted only by `tagged_union`; a `union` is `anyOf`.
 
-### Generation (not yet implemented, planned)
+### Generation
 
-`schema:generate(seed)` would produce valid sample values (for documentation examples and
-property-based tests); `schema:generate_invalid(seed)` would produce values violating exactly
-one constraint, with the expected violation. Neither exists yet; the `test` package carries them. The same holds for the
-generation of `---@meta` files for LuaLS, carried by `doc` or `cli`.
+`schema` itself generates nothing. `hecate.test.generate(schema, seed?)` produces one valid sample value (for documentation
+examples and property-based tests); `hecate.test.generate_invalid(schema, seed?)` produces a valid value broken in one
+place, with the expected violation (`path` and `code`). The LuaLS `---@meta` files of the schemas are written by
+`hecate generate meta` (OQ-121).
 
 ## `hecate.openapi`
+
+The module offers `build(options)`, `encode(document, options)`, `diff(old, new)` and `lint(document)`; the package README has
+the full API.
 
 - Assembles an OpenAPI **3.1** document from: the route table, route metadata, named
   schemas (components), security declarations, and project configuration (`title`,
@@ -205,13 +208,13 @@ generation of `---@meta` files for LuaLS, carried by `doc` or `cli`.
 - Problem details schemas (RFC 9457) are included and referenced by error responses.
 - Output: JSON. Deterministic ordering, so that diffs are stable. YAML is later, from a library and behind
   `hecate contract export --format yaml`, after an ADR for the dependency (OQ-137).
-- Served at `/openapi.json` when enabled (default on in development). The application serves no
+- Served at `/openapi.json` when enabled (the `openapi` option of `Application`; `enabled` defaults to true in the `development` environment). The application serves no
   reference page: a viewer is the user's own wiring, shown as a compose example of the Docker
   images item (OQ-135).
-- `hecate contract export` writes it; `hecate contract diff <ref>` compares two
-  contracts and classifies changes as breaking or non-breaking (removed route, narrowed
-  input type, removed response field, new required parameter, ...). CI can fail on
-  unannounced breaking changes.
+- `hecate contract export` writes it; `hecate contract lint` reports findings of `openapi.lint`; `hecate contract diff <ref>`
+  compares two contracts and classifies changes as breaking or non-breaking (removed route, narrowed
+  input type, removed response field, new required parameter, ...), with a nonzero exit on a breaking change. CI can fail on
+  unannounced breaking changes (`hecate generate workflow contract`).
 
 ## Single source of truth
 
