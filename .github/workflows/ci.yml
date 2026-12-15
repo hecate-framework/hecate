@@ -600,7 +600,12 @@ jobs:
           HECATE_REQUIRE_DOC_NATIVE: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && '1' || '' }}
         run: |
           set -e
-          hecate_test() { lua packages/cli/bin/hecate.lua test "$@"; }
+          # The log lines of the code under test (stderr: errors an action logs on purpose, progress of the tools) are not
+          # printed: the console shows the test lines only (stdout, failures included). They are kept in a file, which the
+          # step after this one prints when this one fails.
+          STDERR_LOG="${RUNNER_TEMP}/hecate-test-stderr.log"
+          : > "$STDERR_LOG"
+          hecate_test() { lua packages/cli/bin/hecate.lua test "$@" 2>>"$STDERR_LOG"; }
           DIRECTORIES="tools/tests"
           for package in $PACKAGES; do
             if [ -d "packages/$package/tests" ]; then DIRECTORIES="$DIRECTORIES packages/$package/tests"; fi
@@ -631,6 +636,16 @@ jobs:
               echo "::endgroup::"
               ;;
           esac
+
+      - name: Test (log lines of the failed run)
+        if: failure()
+        shell: bash
+        run: |
+          if [ -s "${RUNNER_TEMP}/hecate-test-stderr.log" ]; then
+            echo "::group::stderr of the test run (log lines of the code under test)"
+            cat "${RUNNER_TEMP}/hecate-test-stderr.log"
+            echo "::endgroup::"
+          fi
 
       # The suite of the affected packages also runs under the pinned earlier build of `hecate.test`
       # (`tools/pinned-hecate-test`): a disagreement with the run above is a finding (testing.md, "Self-hosting").
