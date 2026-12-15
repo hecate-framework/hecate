@@ -7,6 +7,7 @@ local placeholders = require("hecate.sql.placeholders")
 local interfaces = require("hecate.sql.interfaces")
 
 ---@class hecate.sql
+---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
 ---@field DatabaseError hecate.sql.DatabaseError
 ---@field ConnectionError hecate.sql.ConnectionError
 ---@field IntegrityViolationError hecate.sql.IntegrityViolationError
@@ -28,6 +29,7 @@ local interfaces = require("hecate.sql.interfaces")
 ---@field translate_placeholders fun(text: string, style: "dollar"|"question"): string, (integer|string)[]
 ---@field bind fun(order: (integer|string)[], values: table): any[]
 local M = {
+  version = "0.1.0",
   NULL = require("hecate.sql.null"),
   ResultSet = require("hecate.sql.result_set"),
   error_from_sqlstate = errors.error_from_sqlstate,
