@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- chore(docker): the Alpine variants of `hecateframework/runtime` and `hecateframework/build` use `alpine:3.25` (was 3.22), pinned by digest; built, smoke-tested and scanned against the `0.1.0-0` release on amd64 and arm64.
 - docs(maintainer): a complete revision of the maintainer documentation against the repository as it is at 0.1.0: the specifications of `docs/architecture/`, the pages of the maintainer site (English and French), the READMEs, `docs/vision.md`, the status of plans and spikes, the dated wording notes of the ADRs concerned, the Docker README and `llms.txt`.
 - chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
 
