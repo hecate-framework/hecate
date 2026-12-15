@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Fixed
+
+- fix(doc): `gen-error-codes` and `gen-config-reference` also generate the French pages of the user site (`website/user/fr/reference/error-codes.md` and `configuration-keys.md`, option `--fr-out`, git-ignored, checked by `website.yml`), so the French site no longer falls back to the English page; the French meaning of each key is in `tools/lib/config_reference_fr.lua` and `gen-config-reference` fails when a declared key has none.
+
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added

@@ -71,6 +71,8 @@ website/maintainer/en/open-questions.md
 # Generated reference pages (gen-error-codes, gen-config-reference; the website workflow generates them).
 website/user/en/reference/error-codes.md
 website/user/en/reference/configuration-keys.md
+website/user/fr/reference/error-codes.md
+website/user/fr/reference/configuration-keys.md
 
 # Editors and OS
 .vscode/
