@@ -133,7 +133,7 @@ function T:test_decode_a_stream_ending_inside_a_reply_raises()
 end
 
 function T:test_decode_enforces_the_limits()
-  self:assert_error(function() decode("$11\r\nhello world\r\n", { bulk = 10 }) end, { class = core.ProtocolError })
+  self:assert_error(function() decode("$11\r\nhello world\r\n", { string_bytes = 10 }) end, { class = core.ProtocolError })
   self:assert_error(function() decode("*100\r\n", { elements = 10 }) end, { class = core.ProtocolError })
   self:assert_error(function() decode(string.rep("*1\r\n", 40) .. ":1\r\n") end, { class = core.ProtocolError })
   self:assert_error(function() decode("*1\r\n*1\r\n:1\r\n", { depth = 1 }) end, { class = core.ProtocolError })

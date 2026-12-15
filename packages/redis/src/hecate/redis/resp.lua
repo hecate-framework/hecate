@@ -44,8 +44,8 @@ core.finalise(Push)
 
 local DEFAULT_LIMITS = {
   depth = 32,                     -- nesting of aggregates
-  elements = 16 * 1024 * 1024,    -- elements of one aggregate
-  bulk = 512 * 1024 * 1024,       -- bytes of one string (the default `proto-max-bulk-len` of the server)
+  elements = 1024 * 1024,         -- elements of one aggregate, and of one whole reply
+  string_bytes = 64 * 1024 * 1024, -- bytes of one string, and of the strings of one whole reply
 }
 
 local function protocol(message, context)
@@ -57,7 +57,7 @@ end
 ---@param args any[]  the command name and its arguments
 ---@return string wire
 function resp.encode(args)
-  local n = #args
+  local n = (args --[[@as table]]).n or #args
   if n == 0 then error(ArgumentError("redis: a command needs at least its name"), 0) end
   local parts = { "*" .. n .. "\r\n" }
   for i = 1, n do
@@ -88,6 +88,8 @@ local read_value
 
 local function read_aggregate(reader, count, limits, depth, into, per)
   if count > limits.elements then protocol("aggregate of " .. count .. " elements exceeds the limit") end
+  limits.spent_elements = limits.spent_elements + count * per
+  if limits.spent_elements > limits.elements then protocol("reply exceeds the limit of " .. limits.elements .. " elements") end
   for i = 1, count * per do
     local value = read_value(reader, limits, depth + 1)
     if value == nil then value = null end
@@ -113,8 +115,10 @@ function read_value(reader, limits, depth)
       if tag == "$" and length == -1 then return nil end
       protocol("negative length " .. length)
     end
-    if length > limits.bulk then protocol("string of " .. length .. " bytes exceeds the limit") end
-    local data = reader:read_exact(length + 2)
+    if length > limits.string_bytes then protocol("string of " .. length .. " bytes exceeds the limit") end
+    limits.spent_bytes = limits.spent_bytes + length
+    if limits.spent_bytes > limits.string_bytes then protocol("reply exceeds the limit of " .. limits.string_bytes .. " bytes") end
+    local data = reader:read_exact(length + 2, limits.string_bytes + 2)
     if data:sub(-2) ~= "\r\n" then protocol("string not terminated by CRLF") end
     data = data:sub(1, length)
     if tag == "!" then return error_reply(data) end
@@ -141,6 +145,7 @@ function read_value(reader, limits, depth)
     local map = {}
     for i = 1, #flat, 2 do
       local key = flat[i]
+      if key ~= key then protocol("a NaN map key") end
       map[key] = flat[i + 1]
     end
     return map
@@ -148,7 +153,7 @@ function read_value(reader, limits, depth)
     local count = parse_integer(rest, "length")
     if count < 0 then protocol("negative length " .. count) end
     read_aggregate(reader, count, limits, depth, {}, 2)
-    return read_value(reader, limits, depth)
+    return read_value(reader, limits, depth + 1)
   elseif tag == "_" then return nil
   elseif tag == "#" then
     if rest == "t" then return true elseif rest == "f" then return false end
@@ -171,15 +176,13 @@ end
 --- Raises `ProtocolError` on malformed input and `net.EndOfStreamError` when the stream ends inside a reply.
 ---@async
 ---@param reader hecate.net.BufferedReader
----@param limits? { depth?: integer, elements?: integer, bulk?: integer }
+---@param limits? { depth?: integer, elements?: integer, string_bytes?: integer }
 ---@return any value
 ---@return boolean? is_push
 function resp.decode(reader, limits)
-  local effective = DEFAULT_LIMITS
-  if limits then
-    effective = {}
-    for key, default in pairs(DEFAULT_LIMITS) do effective[key] = limits[key] or default end
-  end
+  local effective = {}
+  for key, default in pairs(DEFAULT_LIMITS) do effective[key] = limits and limits[key] or default end
+  effective.spent_elements, effective.spent_bytes = 0, 0
   local value = read_value(reader, effective, 1)
   if core.is_instance_of(value, Push) then return value, true end
   return value

@@ -269,4 +269,17 @@ function T:test_a_database_is_selected_from_the_url()
   end)
 end
 
+function T:test_commands_that_break_reply_matching_are_refused_before_anything_is_sent()
+  with_server(self, function(url)
+    local c <close> = redis.connect(url)
+    for _, name in ipairs({ "SUBSCRIBE", "psubscribe", "MONITOR", "MULTI", "EXEC" }) do
+      self:assert_error(function() c:command(name, "x") end, { class = core.ArgumentError })
+    end
+    self:assert_error(function() c:command("CLIENT", "REPLY", "OFF") end, { class = core.ArgumentError })
+    self:assert_error(function() c:pipeline(function(p) p:command("SUBSCRIBE", "x") end) end, { class = core.ArgumentError })
+    self:assert_error(function() c:command("SET", K("nilarg"), nil, "EX", "10") end, { class = core.ArgumentError })
+    self:assert_equal("PONG", c:command("PING")) -- still usable
+  end)
+end
+
 return T

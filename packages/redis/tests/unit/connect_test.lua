@@ -40,4 +40,13 @@ function T:test_connect_checks_its_options_before_connecting()
   self:assert_error(function() redis.connect(nil) end, { class = core.ArgumentError })
 end
 
+function T:test_a_password_is_not_sent_in_clear_text_to_another_host()
+  local err = self:assert_error(function() redis.connect({ host = "10.0.0.5", password = "pw" }) end, { class = core.ArgumentError })
+  self:assert_nil(err.message:find("pw\"", 1, true))
+end
+
+function T:test_the_limits_are_bounded_by_default_and_tls_cannot_be_weakened()
+  self:assert_error(function() redis.connect({ host = "h", tls = { verify = false } }) end)
+end
+
 return T

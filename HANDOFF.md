@@ -3,8 +3,8 @@
 
 - roadmap_item: `redis`: RESP3, pipelining, publish/subscribe, transactions.
 - status: in-progress
-- lock_until: 2026-12-15T08:36:00Z
-- last_update: 2026-12-15T07:06:00Z
+- lock_until: 2026-12-15T08:45:34Z
+- last_update: 2026-12-15T07:15:34Z
 
 ## Done
 
@@ -16,7 +16,7 @@
 ## Next steps
 
 1. Wait for CI on the three platforms (the redis tests start `redis-server` when on PATH, else print SKIP; check what the CI images have).
-2. Run the reviewers (`security-reviewer`, `api-reviewer`, `terminology-reviewer`) on `packages/redis`, apply findings, re-run `typecheck`.
+2. Reviews done (security, API/terminology); applied: command deny list, nil arguments, bounded replies (total budget), login errors redacted, cleartext password refused, send lock. Not applied (deferred, record in README if kept): `on_push` runs under the connection lock; `redis.connect(url, overrides)` shape and `call`/`command` duplication (API review 2, 5); response-time shield of command replies is not used (a per-command deadline closes the connection, documented).
 3. When CI is green and reviews are applied: delete HANDOFF.md, mark ready for review, ask for review in a comment.
 
 ## Decisions taken (and where they are recorded)

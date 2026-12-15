@@ -16,7 +16,7 @@ commands and read replies.
 
 `redis.connect` takes a URL (`redis://[user[:password]@]host[:port][/database]`, `rediss://` for TLS) or a table of
 options (`host`, `port`, `username`, `password`, `database`, `tls`, `protocol`, `client_name`). It logs in and selects
-the database before it returns. A null reply is `nil`.
+the database before it returns. There is no timeout option: bound the call with `reactor.deadline`, and a login that does not finish closes the connection. A null reply is `nil`.
 
 <!-- example: packages/redis/examples/hecate.redis.connect.lua -->
 ```lua
@@ -77,7 +77,7 @@ end)
 `connection:transaction` sends `MULTI`, your commands and `EXEC` in one write and returns the replies of `EXEC`. Redis does
 not roll back a command that fails while it runs; it is a value in the list. A command refused at queuing time (an unknown
 command) makes `EXEC` raise a `RedisError` of kind `EXECABORT`. For optimistic locking send `WATCH` with `command` on a
-connection no other task uses, then `transaction`: if a watched key changed, `TransactionAbortedError` is raised.
+connection no other computation uses, then `transaction`: if a watched key changed, `TransactionAbortedError` is raised.
 
 <!-- example: packages/redis/examples/hecate.redis.Connection.transaction.lua -->
 ```lua
@@ -115,7 +115,7 @@ end)
 `connection:subscribe(channels, patterns)` puts the connection in subscription mode and returns a `Subscription` that owns
 it: open another connection to publish or to run commands. `subscription:next()` waits for the next message and returns
 `{ kind, channel, payload, pattern? }`, or nil when the subscription is closed. `subscription:messages()` iterates them.
-`subscribe`, `psubscribe`, `unsubscribe` and `punsubscribe` change the subscriptions while another task waits in `next`.
+`subscribe`, `psubscribe`, `unsubscribe` and `punsubscribe` change the subscriptions while another computation waits in `next`.
 
 <!-- example: packages/redis/examples/hecate.redis.Connection.subscribe.lua -->
 ```lua
@@ -144,13 +144,13 @@ end)
 
 ## Cancellation and sharing a connection
 
-Tasks may share one connection: each exchange holds it until its replies are read, so replies always match their
+Computations may share one connection: each exchange holds it until its replies are read, so replies always match their
 requests. If an exchange is cancelled (a deadline) or fails on the transport, the connection **is closed**, because the
 stream can no longer be matched to requests; later calls raise `StateError`. Give a slow command such as `BLPOP` a
 connection of its own. Waiting in `subscription:next()` is the exception: cancelling the wait loses nothing and the
 subscription stays usable.
 
-Replies are bounded (`limits`: nesting depth, elements of an aggregate, bytes of a string) so that a misbehaving server cannot
+Replies are bounded (`limits`: `depth`, `elements`, `string_bytes`) so that a misbehaving server cannot
 make the client allocate without limit. RESP3 push messages that arrive between replies are given to the `on_push` option.
 
 Lua scripts, a connection pool, cluster and sentinel are not part of this version.

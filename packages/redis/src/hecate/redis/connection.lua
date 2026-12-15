@@ -14,7 +14,7 @@ local StateError = core.StateError
 -- Seconds a reply may take to finish arriving once its first bytes came, for the replies read under a shield.
 local REPLY_SHIELD = 30
 
---- A stream wrapper with one chunk of pushback, so a task can wait for the first bytes of a reply (cancellable,
+--- A stream wrapper with one chunk of pushback, so a computation can wait for the first bytes of a reply (cancellable,
 --- nothing is lost) and then read the whole reply without being cancelled in its middle.
 ---@param inner hecate.net.Stream
 local function pushback(inner)
@@ -30,7 +30,7 @@ local function pushback(inner)
   return wrapper
 end
 
---- A connection. Concurrent tasks may share one: each exchange (a command, a pipeline, a transaction) holds the
+--- A connection. Concurrent computations may share one: each exchange (a command, a pipeline, a transaction) holds the
 --- connection until its replies are read, so replies always match their requests. An exchange that is cancelled or
 --- fails at the transport level closes the connection, because the stream can no longer be matched to requests.
 ---@class hecate.redis.Connection
@@ -102,6 +102,24 @@ function Connection:_exchange(wire, count)
   return result
 end
 
+-- Commands whose replies do not follow one reply per request: they would desynchronise the connection.
+local DENIED = {
+  SUBSCRIBE = "Connection:subscribe", PSUBSCRIBE = "Connection:subscribe", SSUBSCRIBE = "Connection:subscribe",
+  UNSUBSCRIBE = "Subscription", PUNSUBSCRIBE = "Subscription", SUNSUBSCRIBE = "Subscription",
+  MONITOR = "a connection of its own", PSYNC = "a connection of its own", SYNC = "a connection of its own",
+  MULTI = "Connection:transaction", EXEC = "Connection:transaction", DISCARD = "Connection:transaction",
+}
+
+local function check_command(args)
+  local name = args[1]
+  if type(name) == "string" then
+    name = name:upper()
+    local instead = DENIED[name]
+    if instead == nil and name == "CLIENT" and type(args[2]) == "string" and args[2]:upper() == "REPLY" then instead = "nothing: it breaks reply matching" end
+    if instead then error(ArgumentError(("redis: %s cannot be sent as a plain command (use %s)"):format(name, instead)), 0) end
+  end
+end
+
 local function name_of(args) return type(args[1]) == "string" and args[1]:upper() or "?" end
 
 local function raised(reply, command)
@@ -118,7 +136,7 @@ local function unwrap(value) if value == resp.null then return nil end return va
 ---@param ... string|number  the command name and its arguments
 ---@return any reply
 function Connection:command(...)
-  return self:call({ ... })
+  return self:call(table.pack(...))
 end
 
 --- As `command`, with the arguments in a list.
@@ -126,6 +144,7 @@ end
 ---@param args (string|number)[]
 ---@return any reply
 function Connection:call(args)
+  check_command(args)
   local wire = resp.encode(args)
   local reply = self:_exchange(wire, 1)[1]
   if core.is_instance_of(reply, RedisError) then error(raised(reply, name_of(args)), 0) end
@@ -141,7 +160,8 @@ function Pipeline:init() self._commands = {} end
 ---@param ... string|number
 ---@return hecate.redis.Pipeline
 function Pipeline:command(...)
-  local args = { ... }
+  local args = table.pack(...)
+  check_command(args)
   resp.encode(args) -- validates now, so the error points at the queuing line
   self._commands[#self._commands + 1] = args
   return self
@@ -181,7 +201,7 @@ end
 --- (*suspends*). Returns the list of their replies (an error of one command is a `RedisError` value in the list: Redis
 --- does not roll back). Raises `RedisError` when a command was refused at queuing time (`EXECABORT`), and
 --- `TransactionAbortedError` when `EXEC` returned null because a watched key changed. To use `WATCH`, send it with
---- `command` on a connection no other task uses, before this call: it is cleared by `EXEC`.
+--- `command` on a connection no other computation uses, before this call: it is cleared by `EXEC`.
 ---@async
 ---@param fn fun(transaction: hecate.redis.Pipeline)
 ---@return any[] replies
@@ -216,6 +236,7 @@ function Subscription:init(connection)
   self._connection = connection
   self._count = 0
   self._pending_acks = 0
+  self._send_lock = reactor.Mutex()
 end
 
 --- Normalises a decoded push (RESP3) or array (RESP2) to a message table, or nil for an acknowledgement.
@@ -277,7 +298,11 @@ function Subscription:_send(name, names)
   if #names == 0 then error(ArgumentError("redis: " .. name:lower() .. " needs at least one name"), 0) end
   local args = { name }
   for _, n in ipairs(names) do args[#args + 1] = n end
-  self._connection._stream:write(resp.encode(args))
+  local wire = resp.encode(args)
+  local connection = self._connection
+  local permit <close> = self._send_lock:lock()
+  local ok, err = pcall(connection._stream.write, connection._stream, wire)
+  if not ok then connection:close() error(err, 0) end -- a partial frame may be in the stream
 end
 
 --- Subscribes to more channels (*suspends*; the acknowledgement is consumed by `next`).

@@ -52,7 +52,7 @@ server (`HECATE_REDIS_URL`). The guide: [Use Redis](../../website/user/en/guide/
 | `connection:protocol()`, `is_closed()`, `close()` | Protocol in use (2 or 3); `<close>`-able. |
 | `redis.RedisError`, `redis.TransactionAbortedError`, `redis.null`, `redis.resp` | Error classes (`RedisError` is a `core.DatabaseError`), the null of aggregates, the codec (`encode`, `decode`). |
 
-Behaviour to know: tasks may share a connection (exchanges are serialised, replies always match requests); an exchange that is
+Behaviour to know: computations may share a connection (exchanges are serialised, replies always match requests); an exchange that is
 cancelled or fails on the transport closes the connection; replies are bounded by `limits` (depth 32, 16 Mi elements, 512 MiB
 per string by default).
 

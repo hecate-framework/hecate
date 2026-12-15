@@ -36,11 +36,12 @@ local redis = {
 ---@field nodelay? boolean
 ---@field keepalive? boolean
 ---@field on_push? fun(push: hecate.redis.Push)  called for RESP3 push messages that arrive between replies
----@field limits? { depth?: integer, elements?: integer, bulk?: integer }  bounds on one reply
+---@field allow_cleartext_auth? boolean  allow a password on a plain TCP connection to a host that is not the local machine (default false: refused)
+---@field limits? { depth?: integer, elements?: integer, string_bytes?: integer }  bounds on one reply
 
 local ALLOWED = {
   host = true, port = true, username = true, password = true, database = true, tls = true, protocol = true,
-  client_name = true, nodelay = true, keepalive = true, on_push = true, limits = true,
+  client_name = true, nodelay = true, keepalive = true, on_push = true, limits = true, allow_cleartext_auth = true,
 }
 
 local function bad(message) error(ArgumentError("redis.connect: " .. message), 0) end
@@ -93,6 +94,12 @@ local function validate(options)
   if options.password ~= nil and options.username ~= nil and options.password == "" then bad("an empty password with a user") end
   if options.tls ~= nil and type(options.tls) ~= "boolean" and type(options.tls) ~= "table" then bad("tls must be a boolean or a table") end
   if options.on_push ~= nil and type(options.on_push) ~= "function" then bad("on_push must be a function") end
+  if options.password ~= nil and not options.tls and not options.allow_cleartext_auth then
+    local host = options.host or "127.0.0.1"
+    if not (host == "localhost" or host == "::1" or host:match("^127%.%d+%.%d+%.%d+$")) then
+      bad("a password would travel in clear text to " .. host .. ": use tls, or set allow_cleartext_auth = true")
+    end
+  end
 end
 
 --- Connects, authenticates and selects the database (*suspends*). `target` is a URL or an options table.
@@ -155,7 +162,16 @@ function redis.connect(target, overrides)
     end
     if options.database and options.database ~= 0 then connection:command("SELECT", options.database) end
   end)
-  if not ok then connection:close() error(err, 0) end
+  if not ok then
+    connection:close()
+    local refusal = err --[[@as hecate.redis.RedisError]]
+    if core.is_instance_of(err, errors.RedisError) then
+      -- the text of a refusal may echo the arguments of the login (the password): keep the kind only
+      error(errors.RedisError({ message = "redis: the server refused the connection setup (" .. refusal.context.kind .. ")",
+        context = { kind = refusal.context.kind, command = refusal.context.command } }), 0)
+    end
+    error(err, 0)
+  end
   return connection
 end
 
