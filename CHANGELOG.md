@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(docker): the image `hecateframework/dev` (debian only): the build image plus LuaLS (pinned, sha256 checked on amd64 and arm64) and debugging tools (gdb, strace, lsof, jq), for dev containers; no formatter until one supports Lua 5.5 (OQ-3). `docker.yml` builds, smoke-tests, scans and pushes it with the others.
+
 ## [0.1.0rc8] — 2026-12-14 — Lua 5.5
 
 ### Fixed

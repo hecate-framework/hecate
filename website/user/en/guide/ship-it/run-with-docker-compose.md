@@ -42,6 +42,10 @@ Both come in two variants: `debian` (the default) and `alpine`, a smaller Linux.
 `<version>-lua5.5-debian`, for example `0.1.0-lua5.5-debian`. You also find `<major.minor>` and `latest`, which is the
 Debian one. Both exist for `linux/amd64` and `linux/arm64`.
 
+A third image, **`hecateframework/dev`**, is for development containers (a `devcontainer.json`, for example): the build image
+plus the language server (LuaLS) and debugging tools (gdb, strace, jq). It exists in the `debian` variant only, and it has
+no code formatter, because none supports Lua 5.5 yet. Do not ship it.
+
 The two work together in a **multi-stage build**: one Dockerfile starts from the build image, installs the dependencies,
 then starts again from the runtime image and copies the result in. Only the last stage becomes the image you ship.
 

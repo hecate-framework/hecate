@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: 664a083758b18f22
+source_hash: 9e73444ef7382c87
 ---
 
 # Exécuter une application avec Docker Compose
@@ -45,6 +45,10 @@ hecate publie deux images, et chacune fait un seul travail.
 Les deux existent en deux variantes : `debian` (la valeur par défaut) et `alpine`, un Linux plus petit. L’étiquette dit
 laquelle : `<version>-lua5.5-debian`, par exemple `0.1.0-lua5.5-debian`. Vous trouvez aussi `<major.minor>` et
 `latest`, qui est la Debian. Les deux existent pour `linux/amd64` et `linux/arm64`.
+
+Une troisième image, **`hecateframework/dev`**, sert aux conteneurs de développement (un `devcontainer.json`, par exemple) :
+l’image de construction plus le serveur de langage (LuaLS) et des outils de débogage (gdb, strace, jq). Elle n’existe que
+en variante `debian`, et elle n’a pas de formateur de code, car aucun ne gère encore Lua 5.5. Ne la livrez pas.
 
 Les deux travaillent ensemble dans une **construction en plusieurs étapes** (*multi-stage build*) : un Dockerfile part de
 l’image de construction, installe les dépendances, puis repart de l’image d’exécution et y copie le résultat. Seule la

@@ -67,6 +67,9 @@ jobs:
         include:
           - { arch: amd64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
+          # `dev` has the debian variant only (docs/architecture/versioning-and-distribution.md#docker-images).
+          - { image: dev, variant: debian, arch: amd64, runner: ubuntu-24.04 }
+          - { image: dev, variant: debian, arch: arm64, runner: ubuntu-24.04-arm }
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -88,13 +91,18 @@ jobs:
           # The system trust store is present (ADR 0024): the default of hecate.net depends on it.
           docker run --rm --entrypoint sh "$image" -c 'test -s /etc/ssl/certs/ca-certificates.crt'
           docker inspect --format '{{ index .Config.Labels "org.hecate.lua-version" }}' "$image" | grep -qx 5.5
+          # The development tools of the dev image.
+          if [ "${{ matrix.image }}" = dev ]; then
+            docker run --rm "$image" lua-language-server --version | grep -q 3.19.1
+            docker run --rm "$image" sh -c 'command -v gdb strace jq cmake'
+          fi
       - name: Scan (Trivy)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
             "hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
 
-  # One job per architecture (native runners, no emulation): rebuilds the four images of the release and pushes them under a
+  # One job per architecture (native runners, no emulation): rebuilds the five images of the release and pushes them under a
   # tag that carries the architecture.
   push:
     if: github.event_name == 'release'
@@ -133,8 +141,10 @@ jobs:
         run: |
           set -eo pipefail
           export HECATE_VERSION="${TAG%-*}" HECATE_REVISION="${TAG##*-}"
-          for image in runtime build; do
+          for image in runtime build dev; do
             for variant in debian alpine; do
+              # `dev` has the debian variant only.
+              if [ "$image" = dev ] && [ "$variant" != debian ]; then continue; fi
               docker buildx bake -f docker/bake.hcl "$image-$variant" \
                 --set "*.platform=linux/$ARCH" \
                 --set "*.tags=$REGISTRY/$image:$HECATE_VERSION-lua5.5-$variant-$ARCH" --push
@@ -160,8 +170,9 @@ jobs:
         run: |
           set -eo pipefail
           version="${TAG%-*}"
-          for image in runtime build; do
+          for image in runtime build dev; do
             for variant in debian alpine; do
+              if [ "$image" = dev ] && [ "$variant" != debian ]; then continue; fi
               name="$REGISTRY/$image:$version-lua5.5-$variant"
               docker buildx imagetools create --tag "$name" "$name-amd64" "$name-arm64"
               docker buildx imagetools inspect "$name"

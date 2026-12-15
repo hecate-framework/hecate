@@ -8,11 +8,11 @@
 
 ## Done
 
+- Dockerfile.debian of dev, bake target, docker.yml (matrix, smoke test, push, manifest), README, spec line, guide EN+FR, CHANGELOG, roadmap ticked. `check-docker`, translations, changelog, links ok. The image cannot be built in this session (no Docker daemon); `docker.yml` builds it on this PR.
+
 ## Next steps
 
-1. Read the spec (versioning-and-distribution.md#docker-images), `docker/build/Dockerfile.debian`, `check-docker` task and `docker.yml`.
-2. `docker/dev/Dockerfile.debian` (FROM build: LuaLS pinned + sha256, debugging tools; no formatter, OQ-3), `bake.hcl` target, `check-docker` coverage.
-3. `docker.yml` build/push of `dev`; compose dev file may use it; README, website pages (EN + FR), CHANGELOG, tick roadmap.
+1. Read the CI of this PR (docker.yml only runs static rules on PRs); then mark ready for review and ask the owner.
 
 ## Decisions taken (and where they are recorded)
 

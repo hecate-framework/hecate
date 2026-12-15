@@ -89,7 +89,7 @@ The images are on Docker Hub in the namespace `hecateframework` (the account `he
 |---|---|
 | `hecateframework/runtime` | the `hecate` executable (it embeds Lua 5.5, LuaRocks and libuv, ADR 0029) and the CA certificates; for running applications |
 | `hecateframework/build` | runtime + a C toolchain (compilers, CMake, git); for installing the rocks of a project that compile and for building images (multi-stage) |
-| `hecateframework/dev` | build + development tools (LuaLS, formatter); for dev containers |
+| `hecateframework/dev` | build + development tools (LuaLS, debugging tools; a formatter once one supports Lua 5.5, OQ-3); for dev containers |
 
 Variants: `debian` (default, slim) and `alpine`. Architectures: amd64, arm64. No image contains a rock: the framework is a dependency of
 the application, installed by `hecate install` from its lockfile (the images only carry the executable of the release,
