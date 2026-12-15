@@ -13,8 +13,13 @@ Each release heading states the supported Lua version.
 
 - feat(docker): the image `hecateframework/dev` (debian only): the build image plus LuaLS (pinned, sha256 checked on amd64 and arm64) and debugging tools (gdb, strace, lsof, jq), for dev containers; no formatter until one supports Lua 5.5 (OQ-3). `docker.yml` builds, smoke-tests, scans and pushes it with the others.
 
+### Changed
+
+- chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
+
 ### Fixed
 
+- fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
 - fix(ci): the nightly `coverage` job no longer fails on a cached rock tree without `digest` (the cache key is now specific to the jobs that install it); `security.yml` no longer holds a CodeQL job, which the default setup of the repository already runs (an advanced configuration is refused beside it), so that the workflow can run again: `cargo audit`, `cargo deny`, dependency review and the OpenSSF Scorecard.
 
 ## [0.1.0] — 2026-12-15 — Lua 5.5
