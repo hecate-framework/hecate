@@ -1,6 +1,6 @@
 -- Expressions: attributes, bound parameters, NULL, predicates, arithmetic, raw fragments, order keys. Every builder
 -- returns a new immutable node; a literal operand is never interpolated, it becomes a `parameter` node.
-global <const> require, type, ipairs, pairs, error, math, tostring, select, table
+global <const> require, type, ipairs, pairs, error, math, tostring, select, table, utf8
 
 local core = require("hecate.core")
 local errors = require("hecate.query.errors")
@@ -21,7 +21,7 @@ local function invalid(operation, reason, message, context)
   context = context or {}
   context.reason = reason
   context.operation = operation
-  error(InvalidExpressionError(operation .. ": " .. message, { context = context }), 4)
+  error(InvalidExpressionError(operation .. ": " .. message, { context = context }))
 end
 
 --- Raises an `InvalidNameError`.
@@ -29,20 +29,66 @@ local function invalid_name(operation, reason, message, context)
   context = context or {}
   context.reason = reason
   context.operation = operation
-  error(InvalidNameError(operation .. ": " .. message, { context = context }), 4)
+  error(InvalidNameError(operation .. ": " .. message, { context = context }))
 end
 
---- Checks that `value` is a name: a non-empty string without NUL.
+--- The longest name, in bytes: 128 is the identifier limit of SQL Server and the largest of the four dialects' limits that
+--- a portable name must respect (PostgreSQL stops at 63 and MySQL at 64: a translator or the database refuses what they
+--- cannot hold); a longer name is refused here.
+local MAX_NAME <const> = 128
+
+--- Checks that `value` is a name: a non-empty string of at most 128 bytes, valid UTF-8, without control character (below
+--- 0x20, 0x7F: this includes NUL and the line breaks). Every name of the package goes through here. The message never echoes
+--- an over-long name. A translator still quotes every identifier it writes and doubles the quote character: this check
+--- keeps hostile bytes out of the tree, it does not make a name safe to paste into a statement.
 ---@param operation string
 ---@param what string  what the name is, for the message
 ---@param value any
 ---@return string value
 function M.check_name(operation, what, value)
-  if type(value) ~= "string" or value == "" or value:find("\0", 1, true) then
-    invalid_name(operation, "invalid_name", ("%s must be a non-empty string without NUL, got %s"):format(what,
-      type(value) == "string" and ("%q"):format(value) or type(value)), { value = value })
+  if type(value) ~= "string" then
+    invalid_name(operation, "invalid_name", ("%s must be a non-empty string, got %s"):format(what, type(value)), { value = value })
+  end
+  ---@cast value string
+  if value == "" then
+    invalid_name(operation, "invalid_name", what .. " must be a non-empty string, got an empty string", { value = value })
+  end
+  if #value > MAX_NAME then
+    invalid_name(operation, "invalid_name", ("%s must be at most %d bytes, got %d bytes"):format(what, MAX_NAME, #value),
+      { length = #value })
+  end
+  if value:find("[\0-\31\127]") then
+    invalid_name(operation, "invalid_name", ("%s must not contain a control character, got %s"):format(what, node.quote(value, 32)),
+      { value = node.quote(value, 32) })
+  end
+  if not utf8.len(value) then
+    invalid_name(operation, "invalid_name", ("%s must be valid UTF-8, got %s"):format(what, node.quote(value, 32)),
+      { value = node.quote(value, 32) })
   end
   return value
+end
+
+--- Reads `options`: a table of the `known` keys only (a set); anything else is `unknown_option`, so that a misspelt option is
+--- not silently ignored.
+---@param operation string
+---@param options any
+---@param known table<string, true>
+---@return table options  `{}` when `options` is `nil`
+function M.read_options(operation, options, known)
+  if options == nil then return {} end
+  if type(options) ~= "table" or core.is_instance_of(options, Node) then
+    invalid(operation, "invalid_operand", "options must be a table, got " .. type(options))
+  end
+  for key in pairs(options) do
+    if not known[key] then
+      local names = {}
+      for name in pairs(known) do names[#names + 1] = name end
+      table.sort(names)
+      invalid(operation, "unknown_option", ("unknown option %s (known: %s)"):format(
+        type(key) == "string" and node.quote(key, 32) or tostring(key), table.concat(names, ", ")), { option = tostring(key) })
+    end
+  end
+  return options
 end
 
 --- An expression: a node that denotes a value (an attribute, a literal, a predicate, a computation). It has the builders of
@@ -53,7 +99,7 @@ end
 local Expression = core.value_class("Expression", Node)
 
 local Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction, Disjunction, Negation, Raw
-local OrderKey, Rename, InQuery
+local OrderKey, Rename, InQuery, Constant
 
 local function is_expression(value) return core.is_instance_of(value, Expression) end
 
@@ -104,7 +150,7 @@ local PREDICATE_KINDS <const> = {
 local function coerce_predicate(operation, value, what)
   if type(value) == "boolean" then return Parameter({ value = value }) end
   local expression = coerce(operation, value, what, true)
-  if PREDICATE_KINDS[expression.kind] or (expression.kind == "parameter" and type((expression --[[@as hecate.query.Parameter]]).value) == "boolean") then
+  if PREDICATE_KINDS[expression.kind] or ((expression.kind == "parameter" or expression.kind == "constant") and type((expression --[[@as hecate.query.Parameter]]).value) == "boolean") then
     return expression
   end
   invalid(operation, "not_a_predicate",
@@ -117,6 +163,7 @@ M.coerce_predicate = coerce_predicate
 --- Collects variadic or array operands into a non-empty array of coerced expressions.
 local function coerce_all(operation, count, convert, ...)
   if count == 0 then invalid(operation, "empty_list", "at least one operand is required") end
+  node.check_count(operation, count)
   local list = {}
   for index = 1, count do list[index] = convert(operation, (select(index, ...)), "operand " .. index) end
   return list
@@ -192,7 +239,10 @@ function Expression:in_list(items)
     invalid(operation, "invalid_operand", "items must be an array, got " .. type(items))
   end
   local count = 0
-  while items[count + 1] ~= nil do count = count + 1 end
+  while items[count + 1] ~= nil do
+    count = count + 1
+    node.check_count(operation, count)
+  end
   local list = coerce_all(operation, count, convert_value, table.unpack(items, 1, count))
   return InList({ operand = self, items = NodeList(list) })
 end
@@ -216,12 +266,13 @@ end
 
 --- Returns `self LIKE pattern [ESCAPE escape]`. The pattern is bound as a parameter.
 ---@param pattern hecate.query.Expression|string
----@param escape? string  a one-character escape for `%` and `_`
+---@param escape? string  the escape character of `%` and `_`: one ASCII character that is not a control character; a translator writes it inline, escaped
 ---@return hecate.query.Expression like
 function Expression:like(pattern, escape)
   local operation = "query.Expression.like"
-  if escape ~= nil and (type(escape) ~= "string" or #escape ~= 1) then
-    invalid(operation, "invalid_operand", "escape must be a one-character string, got " .. tostring(escape))
+  if escape ~= nil and (type(escape) ~= "string" or not escape:find("^[\32-\126]$")) then
+    invalid(operation, "invalid_operand", "escape must be one ASCII character that is not a control character, got " ..
+      (type(escape) == "string" and node.quote(escape, 8) or type(escape)))
   end
   return Like({ operand = self, pattern = coerce(operation, pattern, "pattern", false), escape = escape })
 end
@@ -267,7 +318,7 @@ function Expression:minus(other) return calculate(self, "minus", other) end
 ---@return hecate.query.Expression arithmetic
 function Expression:times(other) return calculate(self, "times", other) end
 
---- Returns `self / (the rounding of integers belongs to the dialect)` `other` (operator `divided_by`).
+--- Returns `self / other` (operator `divided_by`); the rounding of the division of two integers belongs to the dialect.
 ---@param other hecate.query.Expression|number|string
 ---@return hecate.query.Expression arithmetic
 function Expression:divided_by(other) return calculate(self, "divided_by", other) end
@@ -314,7 +365,8 @@ core.finalise(Expression)
 ---@overload fun(fields: { qualifier: string, name: string }): hecate.query.Attribute
 local Attribute = define("Attribute", Expression, "attribute", { "qualifier", "name" })
 
---- A literal value bound as a parameter, never written into the text of a statement.
+--- A literal value bound as a parameter, never written into the text of a statement (only a definition writes a literal, as a
+--- `constant`). `tostring` shows its type, not its value (`describe({ values = true })` shows it, for tests).
 ---@class hecate.query.Parameter : hecate.query.Expression
 ---@field value boolean|number|string  the value to bind
 ---@overload fun(fields: { value: boolean|number|string }): hecate.query.Parameter
@@ -397,7 +449,8 @@ Disjunction = define("Disjunction", Expression, "disjunction", { "operands" })
 Negation = define("Negation", Expression, "negation", { "operand" })
 
 --- A raw fragment: `text` in which each `?` is a placeholder for the next of `parameters` (`??` is a literal question
---- mark). The text is the caller's responsibility; the values are always bound.
+--- mark: a translator writes `?`, also when the fragment is the default or the check of a definition, where there is no
+--- placeholder and `??` is still collapsed to `?`). The text is the caller's responsibility; the values are always bound.
 ---@class hecate.query.Raw : hecate.query.Expression
 ---@field text string
 ---@field parameters hecate.query.NodeList  the bound parameters, in the order of the placeholders
@@ -419,7 +472,16 @@ OrderKey = define("OrderKey", Expression, "order_key", { "operand", "direction",
 ---@overload fun(fields: table): hecate.query.Rename
 Rename = define("Rename", Expression, "rename", { "operand", "name" })
 
-for _, class in ipairs({ Attribute, Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction,
+--- A literal written inline in a database-schema definition (a default, a check): DDL binds nothing, so the translator writes
+--- the value into the text, escaped (the quote doubled, the backslash as the dialect needs it, a number in a form that does not
+--- depend on the locale). Only the definition builders make it, from a `parameter`; the value is a boolean, a finite number or a
+--- string of valid UTF-8 without NUL and of at most 4096 bytes. `tostring` shows its type, not its value.
+---@class hecate.query.Constant : hecate.query.Expression
+---@field value boolean|number|string
+---@overload fun(fields: { value: boolean|number|string }): hecate.query.Constant
+Constant = define("Constant", Expression, "constant", { "value" })
+
+for _, class in ipairs({ Attribute, Constant, Parameter, Null, Comparison, Arithmetic, IsNull, Between, InList, Like, Conjunction,
   Disjunction, Negation, Raw, OrderKey, Rename, InQuery }) do
   core.finalise(class)
 end
@@ -427,6 +489,7 @@ end
 M.Expression = Expression
 M.Attribute = Attribute
 M.Parameter = Parameter
+M.Constant = Constant
 M.coerce = coerce
 M.coerce_all = coerce_all
 M.is_expression = is_expression
@@ -466,17 +529,19 @@ function public.negation(operand)
 end
 
 --- Returns a raw fragment. Every `?` of `text` is a placeholder bound to the next of `parameters` (`??` is a literal
---- question mark); a value is never written into `text`. The number of placeholders must equal `#parameters`.
+--- question mark, collapsed to `?` by a translator, also in a default or a check of a definition); a value is never written
+--- into `text`. The number of placeholders must equal `#parameters`.
 ---
---- Raises `hecate.query.InvalidExpressionError` for an empty text, a placeholder count that differs from the parameters, or a
+--- Raises `hecate.query.InvalidExpressionError` for an empty text or a text with a NUL (`invalid_text`), a placeholder count that differs from the parameters, or a
 --- parameter that is not a boolean, a number or a string.
 ---@param text string  the fragment, written for the dialect it will run on
 ---@param parameters? (boolean|number|string)[]  the values to bind, in order
 ---@return hecate.query.Expression raw
 function public.raw(text, parameters)
   local operation = "query.raw"
-  if type(text) ~= "string" or text == "" then
-    invalid(operation, "invalid_text", "text must be a non-empty string, got " .. (type(text) == "string" and "an empty string" or type(text)))
+  if type(text) ~= "string" or text == "" or text:find("\0", 1, true) then
+    invalid(operation, "invalid_text", "text must be a non-empty string without NUL, got " ..
+      (type(text) == "string" and (text == "" and "an empty string" or "a NUL in " .. node.quote(text, 32)) or type(text)))
   end
   parameters = parameters or {}
   if type(parameters) ~= "table" then invalid(operation, "invalid_operand", "parameters must be an array, got " .. type(parameters)) end
@@ -491,7 +556,10 @@ function public.raw(text, parameters)
     end
   end
   local count = 0
-  while parameters[count + 1] ~= nil do count = count + 1 end
+  while parameters[count + 1] ~= nil do
+    count = count + 1
+    node.check_count(operation, count)
+  end
   for key in pairs(parameters) do
     if type(key) ~= "number" or key > count then
       invalid(operation, "missing_operand", ("parameters must be a sequence without holes, found a value at %s after the end"):format(tostring(key)))

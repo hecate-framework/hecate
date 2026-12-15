@@ -35,12 +35,12 @@ core.finalise(Statement)
 local Default = define("Default", Node, "default", {})
 core.finalise(Default)
 
---- A row of values of an insert (SQL `VALUES (a, b)`).
----@class hecate.query.Row : hecate.query.Node
+--- A tuple of values of an insert (SQL `VALUES (a, b)`).
+---@class hecate.query.Tuple : hecate.query.Node
 ---@field items hecate.query.NodeList  one value expression, `null` or `default` per attribute name
----@overload fun(fields: table): hecate.query.Row
-local Row = define("Row", Node, "row", { "items" })
-core.finalise(Row)
+---@overload fun(fields: table): hecate.query.Tuple
+local Tuple = define("Tuple", Node, "tuple", { "items" })
+core.finalise(Tuple)
 
 --- The value given to one attribute by an update (SQL `name = value`).
 ---@class hecate.query.Assignment : hecate.query.Node
@@ -54,11 +54,11 @@ core.finalise(Assignment)
 ---@class hecate.query.Insert : hecate.query.Statement
 ---@field relation hecate.query.Relation  the target, without alias
 ---@field attribute_names hecate.query.NodeList  non-empty, distinct names, in order
----@field rows? hecate.query.NodeList  non-empty `row` nodes (`values`); exclusive with `query`
----@field query? hecate.query.QueryExpression  the source of `INSERT ... SELECT` (`from`); exclusive with `rows`
+---@field tuples? hecate.query.NodeList  non-empty `tuple` nodes (`values`); exclusive with `query`
+---@field query? hecate.query.QueryExpression  the source of `INSERT ... SELECT` (`from`); exclusive with `tuples`
 ---@field returning_items? hecate.query.NodeList  non-empty value expressions (`returning`)
 ---@overload fun(fields: table): hecate.query.Insert
-local Insert = define("Insert", Statement, "insert", { "relation", "attribute_names", "rows", "query", "returning_items" })
+local Insert = define("Insert", Statement, "insert", { "relation", "attribute_names", "tuples", "query", "returning_items" })
 
 --- `UPDATE relation SET assignments [WHERE predicate] [RETURNING ...]`.
 ---@class hecate.query.Update : hecate.query.Statement
@@ -120,14 +120,14 @@ local function check_target(operation, relation)
   return relation --[[@as hecate.query.Relation]]
 end
 
---- Turns a value of a row or of an assignment into a node: a literal is bound, `query.null` and `query.default` are kept.
+--- Turns a value of a tuple or of an assignment into a node: a literal is bound, `query.null` and `query.default` are kept.
 local function coerce_value(operation, value, what, target_qualifier, in_values)
   if core.is_instance_of(value, Default) then return value end
   local coerced = expression.coerce(operation, value, what, true)
   refuse_aggregate(operation, coerced, what)
   if in_values then
     if node.find_kind(coerced, "attribute") then
-      invalid(operation, "attribute_in_values", what .. " reads an attribute: a row of values reads none")
+      invalid(operation, "attribute_in_values", what .. " reads an attribute: a tuple of values reads none")
     end
   else
     check_scope(operation, coerced, target_qualifier, what)
@@ -149,41 +149,42 @@ local function sequence_length(operation, array, what)
   return count
 end
 
---- Returns this insert that takes `rows` as its source (SQL `VALUES`). Each row is an array with one value per attribute
---- name: a literal (bound as a parameter), an expression, `query.null` or `query.default`. A row reads no attribute and holds
+--- Returns this insert that takes `tuples` as its source (SQL `VALUES`). Each tuple is an array with one value per attribute
+--- name: a literal (bound as a parameter), an expression, `query.null` or `query.default`. A tuple reads no attribute and holds
 --- no aggregate. The source is set once.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `arity_mismatch` with
---- `context.row`, `attribute_in_values`, `aggregate_misplaced`, `source_already_set`).
----@param ... (hecate.query.Expression|hecate.query.Default|boolean|number|string)[]  the rows; at least one
----@return hecate.query.Insert insert  an `insert` node with `rows`
+--- `context.tuple`, `attribute_in_values`, `aggregate_misplaced`, `source_already_set`, `too_many_items`).
+---@param ... (hecate.query.Expression|hecate.query.Default|boolean|number|string)[]  the tuples; at least one
+---@return hecate.query.Insert insert  an `insert` node with `tuples`
 function Insert:values(...)
   local operation = "query.Insert.values"
   local count = select("#", ...)
-  if self.rows ~= nil or self.query ~= nil then
+  if self.tuples ~= nil or self.query ~= nil then
     invalid(operation, "source_already_set", "the insert has its source already (values or from)")
   end
-  if count == 0 then invalid(operation, "empty_list", "at least one row is required") end
-  local rows = {}
+  if count == 0 then invalid(operation, "empty_list", "at least one tuple is required") end
+  node.check_count(operation, count)
+  local tuples = {}
   local expected = #self.attribute_names
   for index = 1, count do
-    local row = select(index, ...)
-    if type(row) ~= "table" or core.is_instance_of(row, Node) then
-      invalid(operation, "invalid_operand", ("row %d must be an array of values, got %s"):format(index,
-        type(row) == "table" and "a node" or type(row)))
+    local tuple = select(index, ...)
+    if type(tuple) ~= "table" or core.is_instance_of(tuple, Node) then
+      invalid(operation, "invalid_operand", ("tuple %d must be an array of values, got %s"):format(index,
+        type(tuple) == "table" and "a node" or type(tuple)))
     end
-    local length = sequence_length(operation, row, "row " .. index)
+    local length = sequence_length(operation, tuple, "tuple " .. index)
     if length ~= expected then
-      invalid(operation, "arity_mismatch", ("row %d has %d values but the insert names %d attributes"):format(index, length, expected),
-        { row = index, arity = length, names = expected })
+      invalid(operation, "arity_mismatch", ("tuple %d has %d values but the insert names %d attributes"):format(index, length, expected),
+        { tuple = index, arity = length, names = expected })
     end
     local items = {}
     for position = 1, length do
-      items[position] = coerce_value(operation, row[position], ("row %d value %d"):format(index, position), nil, true)
+      items[position] = coerce_value(operation, tuple[position], ("tuple %d value %d"):format(index, position), nil, true)
     end
-    rows[index] = Row({ items = NodeList(items) })
+    tuples[index] = Tuple({ items = NodeList(items) })
   end
-  return changed(self, { rows = NodeList(rows) })
+  return changed(self, { tuples = NodeList(tuples) })
 end
 
 --- Returns this insert that takes the result of `source` as its source (SQL `INSERT ... SELECT`). The arity of `source`
@@ -194,7 +195,7 @@ end
 ---@return hecate.query.Insert insert  an `insert` node with `query`
 function Insert:from(source)
   local operation = "query.Insert.from"
-  if self.rows ~= nil or self.query ~= nil then
+  if self.tuples ~= nil or self.query ~= nil then
     invalid(operation, "source_already_set", "the insert has its source already (values or from)")
   end
   check_query(operation, "source", source)
@@ -238,14 +239,9 @@ end
 
 -- Update and delete ------------------------------------------------------------------------------------------------
 
---- Returns this statement restricted to the tuples that satisfy `predicate` (SQL `WHERE`). Set once; refused after
---- `all_rows`. Every attribute the predicate reads outside a sub-query is qualified by the target; no aggregate.
----
---- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
---- `unknown_qualifier`, `where_already_set`, `conflicting_scope`).
----@param predicate hecate.query.Expression|boolean
----@return hecate.query.Statement statement  the same kind of statement, with `predicate`
-local function where(self, predicate)
+--- The common rule of `where`: set once, refused after `all_rows`; every attribute the predicate reads outside a sub-query is
+--- qualified by the target; no aggregate.
+local function restrict(self, predicate)
   local operation = ("query.%s.where"):format(CLASS_NAMES[self.kind])
   if self.predicate ~= nil then invalid(operation, "where_already_set", "the statement has a predicate already") end
   if self.unrestricted then invalid(operation, "conflicting_scope", "all_rows() was called: a statement is restricted or unrestricted, not both") end
@@ -258,12 +254,8 @@ local function where(self, predicate)
   return changed(self, { predicate = checked })
 end
 
---- Returns this statement declared to apply to every tuple of the target (no `WHERE`). An update or a delete that has neither
---- `where` nor `all_rows` is incomplete, never silently unrestricted: a translator refuses it. Refused after `where`.
----
---- Raises `hecate.query.InvalidExpressionError` (`conflicting_scope`).
----@return hecate.query.Statement statement  the same kind of statement, with `unrestricted` true
-local function all_rows(self)
+--- The common rule of `all_rows`: refused after `where`.
+local function unrestrict(self)
   if self.predicate ~= nil then
     invalid(("query.%s.all_rows"):format(CLASS_NAMES[self.kind]), "conflicting_scope",
       "the statement has a predicate: it is restricted or unrestricted, not both")
@@ -271,18 +263,8 @@ local function all_rows(self)
   return changed(self, { unrestricted = true })
 end
 
-Update.where, Delete.where = where, where
-Update.all_rows, Delete.all_rows = all_rows, all_rows
-
---- Returns this statement that gives back the given expressions for each tuple it changes (SQL `RETURNING`, `OUTPUT`): attributes
---- of the target or expressions over them, named with `rename` when needed. Set once, at least one item, no aggregate, no
---- `default`. Whether the dialect has it is a translator's check.
----
---- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `aggregate_misplaced`,
---- `unknown_qualifier`, `returning_already_set`).
----@param ... hecate.query.Expression|boolean|number|string  the items; at least one
----@return hecate.query.Statement statement  the same kind of statement, with `returning_items`
-local function returning(self, ...)
+--- The common rule of `returning`: set once, at least one item, no aggregate, every attribute qualified by the target.
+local function give_back(self, ...)
   local operation = ("query.%s.returning"):format(CLASS_NAMES[self.kind])
   if self.returning_items ~= nil then invalid(operation, "returning_already_set", "the statement has a returning already") end
   local qualifier = qualifier_of(self.relation)
@@ -295,7 +277,50 @@ local function returning(self, ...)
   return changed(self, { returning_items = NodeList(items) })
 end
 
-Insert.returning, Update.returning, Delete.returning = returning, returning, returning
+--- Returns this update restricted to the tuples that satisfy `predicate` (SQL `WHERE`). Set once; refused after `all_rows`.
+--- Every attribute the predicate reads outside a sub-query is qualified by the target; no aggregate.
+---
+--- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
+--- `unknown_qualifier`, `where_already_set`, `conflicting_scope`).
+---@param predicate hecate.query.Expression|boolean
+---@return hecate.query.Update update  an `update` node with `predicate`
+function Update:where(predicate) return restrict(self, predicate) end
+
+--- Returns this deletion restricted to the tuples that satisfy `predicate` (SQL `WHERE`); same rules as `Update:where`.
+---@param predicate hecate.query.Expression|boolean
+---@return hecate.query.Delete delete  a `delete` node with `predicate`
+function Delete:where(predicate) return restrict(self, predicate) end
+
+--- Returns this update declared to apply to every tuple of the target (no `WHERE`). An update that has neither `where` nor
+--- `all_rows` is incomplete, never silently unrestricted: a translator refuses it. Refused after `where`.
+---
+--- Raises `hecate.query.InvalidExpressionError` (`conflicting_scope`).
+---@return hecate.query.Update update  an `update` node with `unrestricted` true
+function Update:all_rows() return unrestrict(self) end
+
+--- Returns this deletion declared to apply to every tuple of the target (no `WHERE`); same rules as `Update:all_rows`.
+---@return hecate.query.Delete delete  a `delete` node with `unrestricted` true
+function Delete:all_rows() return unrestrict(self) end
+
+--- Returns this insert that gives back the given expressions for each tuple it adds (SQL `RETURNING`, `OUTPUT`): attributes
+--- of the target or expressions over them, named with `rename` when needed. Set once, at least one item, no aggregate, no
+--- `default`. Whether the dialect has it is a translator's check.
+---
+--- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `aggregate_misplaced`,
+--- `unknown_qualifier`, `returning_already_set`).
+---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
+---@return hecate.query.Insert insert  an `insert` node with `returning_items`
+function Insert:returning(...) return give_back(self, ...) end
+
+--- Returns this update that gives back the given expressions for each tuple it changes; same rules as `Insert:returning`.
+---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
+---@return hecate.query.Update update  an `update` node with `returning_items`
+function Update:returning(...) return give_back(self, ...) end
+
+--- Returns this deletion that gives back the given expressions for each tuple it removes; same rules as `Insert:returning`.
+---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
+---@return hecate.query.Delete delete  a `delete` node with `returning_items`
+function Delete:returning(...) return give_back(self, ...) end
 
 for _, class in ipairs({ Insert, Update, Delete }) do core.finalise(class) end
 

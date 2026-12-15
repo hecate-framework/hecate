@@ -1,6 +1,6 @@
 -- hecate.query: the dialect-free query builder: immutable expression trees in the vocabulary of the relational algebra.
 ---@diagnostic disable: assign-type-mismatch  -- classes are constructors exported as their class (as `hecate.core` does)
-global <const> require
+global <const> require, pairs
 
 local expression = require("hecate.query.expression")
 local query_expression = require("hecate.query.query_expression")
@@ -10,6 +10,89 @@ local data_type = require("hecate.query.data_type")
 local definition = require("hecate.query.definition")
 local node = require("hecate.query.node")
 local errors = require("hecate.query.errors")
+local core = require("hecate.core")
+
+--- The node classes by name, to test a node with `hecate.core.is_instance_of(value, query.nodes.Selection)`; the `kind` of
+--- a node says the same (`node.kind == "selection"`). A class called directly does not validate its fields: build nodes with
+--- the builders, and use the classes to recognise them. Read-only.
+---@class hecate.query.nodes
+---@field AddAttribute hecate.query.AddAttribute
+---@field Aggregate hecate.query.Aggregate
+---@field AlterAttribute hecate.query.AlterAttribute
+---@field AlterRelation hecate.query.AlterRelation
+---@field Arithmetic hecate.query.Arithmetic
+---@field Assignment hecate.query.Assignment
+---@field Attribute hecate.query.Attribute
+---@field AttributeDefinition hecate.query.AttributeDefinition
+---@field Between hecate.query.Between
+---@field BinaryType hecate.query.DataType
+---@field BooleanType hecate.query.DataType
+---@field Check hecate.query.Check
+---@field CommonTable hecate.query.CommonTable
+---@field Comparison hecate.query.Comparison
+---@field Conjunction hecate.query.Conjunction
+---@field Constant hecate.query.Constant
+---@field CreateIndex hecate.query.CreateIndex
+---@field CreateRelation hecate.query.CreateRelation
+---@field DateType hecate.query.DataType
+---@field DecimalType hecate.query.DecimalType
+---@field Default hecate.query.Default
+---@field Delete hecate.query.Delete
+---@field Difference hecate.query.Difference
+---@field Disjunction hecate.query.Disjunction
+---@field Distinct hecate.query.Distinct
+---@field DropAttribute hecate.query.DropAttribute
+---@field DropIndex hecate.query.DropIndex
+---@field DropRelation hecate.query.DropRelation
+---@field Exists hecate.query.Exists
+---@field ForeignKey hecate.query.ForeignKey
+---@field Grouping hecate.query.Grouping
+---@field Having hecate.query.Having
+---@field InList hecate.query.InList
+---@field InQuery hecate.query.InQuery
+---@field IndexKey hecate.query.IndexKey
+---@field Insert hecate.query.Insert
+---@field IntegerType hecate.query.IntegerType
+---@field Intersection hecate.query.Intersection
+---@field IsNull hecate.query.IsNull
+---@field Join hecate.query.Join
+---@field JsonType hecate.query.DataType
+---@field Like hecate.query.Like
+---@field Limit hecate.query.Limit
+---@field Negation hecate.query.Negation
+---@field Null hecate.query.Null
+---@field Offset hecate.query.Offset
+---@field OrderKey hecate.query.OrderKey
+---@field Ordering hecate.query.Ordering
+---@field Parameter hecate.query.Parameter
+---@field PrimaryKey hecate.query.PrimaryKey
+---@field Projection hecate.query.Projection
+---@field Raw hecate.query.Raw
+---@field RawDefinition hecate.query.RawDefinition
+---@field Relation hecate.query.Relation
+---@field Rename hecate.query.Rename
+---@field RenameAttribute hecate.query.RenameAttribute
+---@field RenameRelation hecate.query.RenameRelation
+---@field RenamedQuery hecate.query.RenamedQuery
+---@field ScalarQuery hecate.query.ScalarQuery
+---@field Selection hecate.query.Selection
+---@field TextType hecate.query.DataType
+---@field TimeType hecate.query.DataType
+---@field TimestampType hecate.query.TimestampType
+---@field Tuple hecate.query.Tuple
+---@field Union hecate.query.Union
+---@field Unique hecate.query.Unique
+---@field Update hecate.query.Update
+---@field UuidType hecate.query.DataType
+---@field VarcharType hecate.query.VarcharType
+---@field With hecate.query.With
+local NodeClasses = core.value_class("NodeClasses")
+---@param classes table<string, table>
+function NodeClasses:init(classes)
+  for name, class in pairs(classes) do self[name] = class end
+end
+core.finalise(NodeClasses)
+local nodes = NodeClasses(node.classes)
 
 --- The query builder: a relation, the operators of the relational algebra (selection, projection, rename, join, union,
 --- intersection, difference, grouping, ordering, limit, offset, distinct), aggregates, sub-queries, common table
@@ -18,6 +101,7 @@ local errors = require("hecate.query.errors")
 ---@class hecate.query
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
 ---@field null hecate.query.Expression  the NULL of the database; it is projected, never compared (use `is_null`)
+---@field nodes hecate.query.nodes  the node classes by name (`nodes.Selection`, `nodes.Join`, `nodes.Insert`, ...), read-only
 ---@field Node hecate.query.Node  base class of every node of a tree
 ---@field NodeList hecate.query.NodeList  the immutable list a node holds
 ---@field Expression hecate.query.Expression  a node that denotes a value
@@ -35,6 +119,7 @@ local errors = require("hecate.query.errors")
 local query = {}
 query.version = "0.1.0rc8"
 
+query.nodes = nodes
 query.Node = node.Node
 query.NodeList = node.NodeList
 query.Expression = expression.Expression

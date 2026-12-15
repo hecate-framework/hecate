@@ -25,49 +25,49 @@ function T:test_an_insert_holds_its_target_and_attribute_names_and_no_source_yet
   self:assert_equal(users, insert.relation)
   self:assert_equal(2, #insert.attribute_names)
   self:assert_equal("active", insert.attribute_names[2])
-  self:assert_equal(nil, insert.rows)
+  self:assert_equal(nil, insert.tuples)
   self:assert_equal(nil, insert.query)
   self:assert_equal(nil, insert.returning_items)
 end
 
 function T:test_values_binds_literals_as_parameters_and_keeps_null_and_default()
   local insert = query.insert(users, { "email", "active", "id" }):values({ "a@x", true, query.null }, { "b@x", false, query.default })
-  self:assert_equal(2, #insert.rows)
-  local first, second = insert.rows[1], insert.rows[2]
-  self:assert_equal("row", first.kind)
+  self:assert_equal(2, #insert.tuples)
+  local first, second = insert.tuples[1], insert.tuples[2]
+  self:assert_equal("tuple", first.kind)
   self:assert_equal("parameter", first.items[1].kind)
   self:assert_equal("a@x", first.items[1].value)
   self:assert_equal("null", first.items[3].kind)
   self:assert_equal("default", second.items[3].kind)
   self:assert_equal(
     'insert(relation=relation(name="users", attribute_names=["id", "email", "active"]), attribute_names=["email", "active", "id"], '
-      .. 'rows=[row(items=[parameter(value="a@x"), parameter(value=true), null()]), '
-      .. 'row(items=[parameter(value="b@x"), parameter(value=false), default()])])',
-    tostring(insert))
+      .. 'tuples=[tuple(items=[parameter(value="a@x"), parameter(value=true), null()]), '
+      .. 'tuple(items=[parameter(value="b@x"), parameter(value=false), default()])])',
+    insert:describe({ values = true }))
 end
 
 function T:test_values_does_not_change_the_receiver()
   local empty = query.insert(users, { "email" })
   local filled = empty:values({ "a" })
-  self:assert_equal(nil, empty.rows)
-  self:assert_equal(1, #filled.rows)
+  self:assert_equal(nil, empty.tuples)
+  self:assert_equal(1, #filled.tuples)
 end
 
 function T:test_values_accepts_expressions_and_scalar_sub_queries()
   local insert = query.insert(orders, { "user_id", "total" }):values({ users:projection(users.id):scalar(), query.raw("1 + ?", { 2 }) })
-  self:assert_equal("scalar_query", insert.rows[1].items[1].kind)
-  self:assert_equal("raw", insert.rows[1].items[2].kind)
+  self:assert_equal("scalar_query", insert.tuples[1].items[1].kind)
+  self:assert_equal("raw", insert.tuples[1].items[2].kind)
 end
 
-function T:test_a_row_has_one_value_per_attribute_name()
+function T:test_a_tuple_has_one_value_per_attribute_name()
   local insert = query.insert(users, { "email", "active" })
   local err = raises(self, EXPRESSION, "arity_mismatch", function() insert:values({ "a" }) end)
-  self:assert_equal(1, err.context.row)
+  self:assert_equal(1, err.context.tuple)
   raises(self, EXPRESSION, "arity_mismatch", function() insert:values({ "a", true }, { "a", true, 1 }) end)
   raises(self, EXPRESSION, "arity_mismatch", function() insert:values({}) end)
 end
 
-function T:test_values_refuses_nil_holes_non_rows_and_no_row()
+function T:test_values_refuses_nil_holes_non_tuples_and_no_tuple()
   local insert = query.insert(users, { "email", "active" })
   raises(self, EXPRESSION, "empty_list", function() insert:values() end)
   raises(self, EXPRESSION, "missing_operand", function() insert:values({ "a", nil, true }) end)
@@ -95,7 +95,7 @@ end
 function T:test_from_takes_a_query_and_checks_the_arity_when_known()
   local insert = query.insert(orders, { "user_id", "total" }):from(users:projection(users.id, users.active))
   self:assert_equal("projection", insert.query.kind)
-  self:assert_equal(nil, insert.rows)
+  self:assert_equal(nil, insert.tuples)
   raises(self, EXPRESSION, "arity_mismatch", function() query.insert(orders, { "user_id" }):from(users:projection(users.id, users.email)) end)
   -- unknown arity (a relation without declared attributes) is left to the database
   self:assert_equal("relation", query.insert(orders, { "user_id" }):from(query.relation("t")).query.kind)
@@ -224,7 +224,7 @@ function T:test_a_delete_holds_its_target_predicate_and_returning()
     'delete(relation=relation(name="users", attribute_names=["id", "email", "active"]), '
       .. 'predicate=comparison(operator="equals", left=attribute(qualifier="users", name="active"), right=parameter(value=false)), '
       .. 'unrestricted=false, returning_items=[attribute(qualifier="users", name="id")])',
-    tostring(delete))
+    delete:describe({ values = true }))
 end
 
 function T:test_the_target_of_a_delete_is_a_relation()
@@ -312,8 +312,12 @@ function T:test_statements_are_visited_by_kind_and_immutable()
   self:assert_equal("update", seen)
   local err = self:assert_error(function() query.delete(users):accept({}) end)
   self:assert_true(core.is_instance_of(err, query.UnsupportedNodeError))
-  self:assert_error(function() update.unrestricted = true end)
-  self:assert_error(function() update.assignments[1] = 1 end)
+  for _, write in ipairs({
+    function() update.unrestricted = true end,
+    function() update.assignments[1] = 1 end,
+  }) do
+    self:assert_true(core.is_instance_of(self:assert_error(write), core.ConformanceError))
+  end
 end
 
 return core.finalise(T)

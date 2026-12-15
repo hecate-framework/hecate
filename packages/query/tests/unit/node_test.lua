@@ -11,7 +11,14 @@ local ALL_KINDS = {
   "relation", "selection", "projection", "ordering", "limit", "offset", "distinct", "attribute", "parameter", "null",
   "comparison", "is_null", "between", "in_list", "like", "conjunction", "disjunction", "negation", "arithmetic", "raw",
   "order_key", "rename", "join", "union", "intersection", "difference", "aggregate", "grouping", "having",
-  "renamed_query", "scalar_query", "exists", "in_query", "common_table", "with",
+  "renamed_query", "scalar_query", "exists", "in_query", "common_table", "with", "constant",
+  -- data manipulation
+  "insert", "update", "delete", "tuple", "default", "assignment",
+  -- database-schema definition
+  "attribute_definition", "integer_type", "decimal_type", "varchar_type", "timestamp_type", "text_type", "boolean_type",
+  "binary_type", "date_type", "time_type", "uuid_type", "json_type", "primary_key", "unique", "foreign_key", "check",
+  "create_relation", "drop_relation", "rename_relation", "alter_relation", "add_attribute", "drop_attribute",
+  "rename_attribute", "alter_attribute", "index_key", "create_index", "drop_index", "raw_definition",
 }
 
 --- A visitor that records the kinds of the nodes it reaches, depth first, in walk order.
@@ -78,6 +85,59 @@ function T:test_a_generic_walk_reaches_every_kind_of_a_whole_tree()
   self:assert_equal(
     "ordering,projection,selection,relation,comparison,attribute,parameter,attribute,order_key,attribute",
     table.concat(kinds, ","))
+end
+
+function T:test_all_kinds_lists_the_kind_of_every_node_class()
+  local listed = {}
+  for _, kind in ipairs(ALL_KINDS) do listed[kind] = true end
+  local classes = 0
+  for name, class in pairs(query.nodes) do
+    self:assert_true(listed[class.kind], name .. " is of the kind " .. class.kind .. ", which ALL_KINDS does not list")
+    classes = classes + 1
+  end
+  self:assert_equal(#ALL_KINDS, classes)
+end
+
+function T:test_a_visitor_with_a_handler_per_kind_walks_statements_and_definitions_in_walk_order()
+  local orders = query.relation("orders", { "id", "user_id" })
+  local int = query.types.integer
+  local cases = {
+    {
+      query.insert(users, { "id", "age" }):values({ 1, query.default }, { query.null, 2 }):returning(users.id),
+      "insert,relation,tuple,parameter,default,tuple,null,parameter,attribute",
+    },
+    {
+      query.insert(users, { "id" }):from(orders:projection(orders.id)),
+      "insert,relation,projection,relation,attribute",
+    },
+    {
+      query.update(users, { age = 3, id = query.default }):where(users.id:equals(1)):returning(users.age),
+      "update,relation,assignment,parameter,assignment,default,comparison,attribute,parameter,attribute",
+    },
+    { query.delete(users):where(users.id:equals(1)), "delete,relation,comparison,attribute,parameter" },
+    {
+      query.create_relation("t", query.attribute_definition("a", int, { default = 1 }), query.primary_key({ "a" }),
+        query.check(query.relation("t"):attribute("a"):greater_than(0))),
+      "create_relation,attribute_definition,integer_type,constant,primary_key,check,comparison,attribute,constant",
+    },
+    {
+      query.alter_relation("t", query.add_attribute(query.attribute_definition("b", int)), query.drop_attribute("c"),
+        query.rename_attribute("d", "e"), query.alter_attribute("f", { type = query.types.decimal(5, 2), default = 1 })),
+      "alter_relation,add_attribute,attribute_definition,integer_type,drop_attribute,rename_attribute,alter_attribute,decimal_type,constant",
+    },
+    { query.create_index("i", "t", { "a", "b" }), "create_index,index_key,index_key" },
+    { query.drop_index("i", "t"), "drop_index" },
+    { query.drop_relation("t"), "drop_relation" },
+    { query.rename_relation("t", "u"), "rename_relation" },
+    { query.raw_definition("x"), "raw_definition" },
+    { query.foreign_key({ "a" }, "t", { "id" }), "foreign_key" },
+    { query.unique({ "a" }), "unique" },
+  }
+  for _, case in ipairs(cases) do
+    local kinds = {}
+    case[1]:accept(recording_visitor(kinds))
+    self:assert_equal(case[2], table.concat(kinds, ","))
+  end
 end
 
 function T:test_the_error_codes_are_the_full_class_names()

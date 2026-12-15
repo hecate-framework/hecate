@@ -66,7 +66,7 @@ function T:test_an_attribute_definition_holds_its_options_and_a_deterministic_te
   self:assert_equal(nil, plain.default)
   self:assert_equal("attribute_definition(name=\"age\", type=integer_type(size=\"normal\"), not_null=false, identity=false)", tostring(plain))
   local full = define("active", types.boolean, { not_null = true, default = true })
-  self:assert_equal("parameter", full.default.kind)
+  self:assert_equal("constant", full.default.kind)
   self:assert_equal(true, full.default.value)
   self:assert_equal("null", define("note", types.text, { default = query.null }).default.kind)
   self:assert_equal("raw", define("at", types.timestamp, { default = query.raw("CURRENT_TIMESTAMP") }).default.kind)
@@ -256,8 +256,8 @@ function T:test_alter_relation_holds_its_alterations_in_order()
   self:assert_equal("none", change.default.value)
   self:assert_equal(false, change.drop_default)
   self:assert_equal("age", alter.alterations[4].name)
-  self:assert_equal('alter_attribute(name="alias", type=text_type(), not_null=true, default=parameter(value="none"), drop_default=false)',
-    tostring(change))
+  self:assert_equal('alter_attribute(name="alias", type=text_type(), not_null=true, default=constant(value="none"), drop_default=false)',
+    change:describe({ values = true }))
 end
 
 function T:test_alter_attribute_leaves_what_it_does_not_say_and_can_allow_null_or_drop_the_default()
@@ -384,7 +384,7 @@ function T:test_nodes_follow_the_contract_children_in_walk_order_and_accept()
     for _, child in ipairs(found:children()) do visit(child) end
   end
   visit(check)
-  self:assert_equal("create_relation,attribute_definition,integer_type,parameter,check,between,attribute,parameter,parameter",
+  self:assert_equal("create_relation,attribute_definition,integer_type,constant,check,between,attribute,constant,constant",
     table.concat(kinds, ","))
   local seen = {}
   local result = create:accept({ create_relation = function(_, found) seen[#seen + 1] = found.kind; return "created" end })
@@ -394,9 +394,14 @@ end
 
 function T:test_a_definition_is_immutable()
   local create = users_relation()
-  self:assert_error(function() create.name = "other" end)
-  self:assert_error(function() create.attributes[1] = nil end)
-  self:assert_error(function() types.integer.size = "big" end)
+  for _, write in ipairs({
+    function() create.name = "other" end,
+    function() create.attributes[1] = nil end,
+    function() types.integer.size = "big" end,
+    function() create.constraints[1].attribute_names[1] = "x" end,
+  }) do
+    self:assert_true(core.is_instance_of(self:assert_error(write), core.ConformanceError))
+  end
 end
 
 return core.finalise(T)

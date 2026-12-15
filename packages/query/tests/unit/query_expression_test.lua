@@ -158,7 +158,7 @@ function T:test_the_specification_example_builds_the_expected_tree()
       .. 'name="active"), right=parameter(value=true))), items=[attribute(qualifier="users", name="id"), '
       .. 'attribute(qualifier="users", name="email")]), keys=[order_key(operand=attribute(qualifier="users", '
       .. 'name="created_at"), direction="descending")]), count=20)',
-    tostring(q))
+    q:describe({ values = true }))
 end
 
 function T:test_every_operator_returns_a_new_value_and_leaves_its_receiver_unchanged()

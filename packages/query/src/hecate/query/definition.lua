@@ -4,9 +4,10 @@
 -- Only the structure is built and checked here; the text, the capabilities of a dialect and whether the definitions of a
 -- migration run in one transaction (transactional DDL) are the translators' (`hecate.sql`).
 --
--- In a definition a `parameter` node is a constant: DDL accepts no bound parameter (ISO/IEC 9075-2, section 11.5 `<default clause>`
--- and 11.9 `<check constraint definition>` take literals), so a translator writes it inline, escaped, and never binds it.
-global <const> require, type, ipairs, pairs, select, table, tostring
+-- DDL accepts no bound parameter (ISO/IEC 9075-2, section 11.5 `<default clause>` and 11.9 `<check constraint definition>` take
+-- literals): a literal of a default or of a check is a `constant` node (never a `parameter`), validated here, which a translator
+-- writes inline, escaped, and never binds.
+global <const> require, type, ipairs, pairs, select, table, tostring, utf8
 
 local core = require("hecate.core")
 local node = require("hecate.query.node")
@@ -17,6 +18,7 @@ local data_type = require("hecate.query.data_type")
 
 local Node, NodeList, define = node.Node, node.NodeList, node.define
 local invalid, invalid_name, check_name = expression.invalid, expression.invalid_name, expression.check_name
+local read_options = expression.read_options
 local Relation, DataType = query_expression.Relation, data_type.DataType
 
 --- The public constructors of this file, completed into `hecate.query` by `init.lua`.
@@ -59,7 +61,7 @@ core.finalise(Alteration)
 ---@field name string
 ---@field type hecate.query.DataType
 ---@field not_null boolean  the attribute refuses NULL
----@field default? hecate.query.Node  a constant (`parameter`), `null` or a `raw` without placeholder
+---@field default? hecate.query.Node  a `constant`, `null` or a `raw` without placeholder
 ---@field identity boolean  the database generates the value (identity, auto-increment); an integer attribute only
 ---@overload fun(fields: table): hecate.query.AttributeDefinition
 local AttributeDefinition = define("AttributeDefinition", Node, "attribute_definition",
@@ -185,25 +187,6 @@ end
 
 -- Helpers ----------------------------------------------------------------------------------------------------------------
 
---- Reads `options`: a table of the `known` keys only.
-local function read_options(operation, options, known)
-  if options == nil then return {} end
-  if type(options) ~= "table" or core.is_instance_of(options, Node) then
-    invalid(operation, "invalid_operand", "options must be a table, got " .. type(options))
-  end
-  for key in pairs(options) do
-    if not known[key] then
-      invalid(operation, "unknown_option", ("unknown option %s (known: %s)"):format(tostring(key), (function()
-        local names = {}
-        for name in pairs(known) do names[#names + 1] = name end
-        table.sort(names)
-        return table.concat(names, ", ")
-      end)()), { option = tostring(key) })
-    end
-  end
-  return options
-end
-
 --- Reads a boolean option, `false` when absent.
 local function flag(operation, options, key)
   local value = options[key]
@@ -237,6 +220,7 @@ local function name_list(operation, what, names)
   if type(names) ~= "table" or core.is_instance_of(names, Node) then
     invalid(operation, "invalid_operand", what .. " must be an array of names, got " .. type(names))
   end
+  node.check_count(operation, #names)
   if #names == 0 then invalid(operation, "empty_list", "at least one attribute name is required in " .. what) end
   local list, seen = {}, {}
   for index, name in ipairs(names) do
@@ -250,11 +234,79 @@ local function name_list(operation, what, names)
   return NodeList(list)
 end
 
---- Checks the default of an attribute: a literal (a constant), `query.null` or a `raw` fragment without placeholder.
+--- The longest string of a constant, in bytes: a literal of a default or a check is short; a longer text belongs in the data.
+local MAX_CONSTANT <const> = 4096
+
+--- Turns a `parameter` into a `constant` after checking its value: a string is valid UTF-8, without NUL, of at most 4096 bytes
+--- (`invalid_constant`; the message never echoes the value).
+local function make_constant(operation, parameter)
+  local value = parameter.value
+  if type(value) == "string" then
+    if value:find("\0", 1, true) then
+      invalid(operation, "invalid_constant", "a constant string must not contain NUL")
+    end
+    if #value > MAX_CONSTANT then
+      invalid(operation, "invalid_constant", ("a constant string is at most %d bytes, got %d"):format(MAX_CONSTANT, #value), { length = #value })
+    end
+    if not utf8.len(value) then
+      invalid(operation, "invalid_constant", "a constant string must be valid UTF-8")
+    end
+  end
+  return expression.Constant({ value = value })
+end
+
+--- Returns `root` with every `parameter` replaced by a `constant` (checked): a definition binds nothing. Nodes without
+--- parameter below them are shared, not copied.
+local function constants(operation, root)
+  local done = {}
+  local function convert(current)
+    local cached = done[current]
+    if cached ~= nil then return cached end
+    local result = current
+    if current.kind == "parameter" then
+      result = make_constant(operation, current)
+    else
+      local fields, modified = {}, false
+      for _, name in ipairs(current.field_names) do
+        local value = current[name]
+        if type(value) == "table" and node.is_node(value) then
+          local replaced = convert(value)
+          if replaced ~= value then modified = true end
+          fields[name] = replaced
+        elseif type(value) == "table" and core.is_instance_of(value, NodeList) then
+          local items, list_modified = {}, false
+          for index, item in ipairs(value --[[@as any[] ]]) do
+            if type(item) == "table" and node.is_node(item) then
+              items[index] = convert(item)
+              if items[index] ~= item then list_modified = true end
+            else
+              items[index] = item
+            end
+          end
+          if list_modified then
+            fields[name] = NodeList(items)
+            modified = true
+          else
+            fields[name] = value
+          end
+        else
+          fields[name] = value
+        end
+      end
+      if modified then result = node.by_kind[current.kind](fields) end
+    end
+    done[current] = result
+    return result
+  end
+  return convert(root)
+end
+
+--- Checks the default of an attribute: a literal, `query.null` or a `raw` fragment without placeholder. A literal (or a
+--- `parameter`) becomes a `constant`.
 local function check_default(operation, value)
   local kind = type(value)
   if kind == "boolean" or kind == "number" or kind == "string" then
-    return expression.coerce(operation, value, "default", false)
+    return make_constant(operation, expression.coerce(operation, value, "default", false))
   end
   if core.is_instance_of(value, Node) then
     local found = value --[[@as hecate.query.Node]]
@@ -262,7 +314,7 @@ local function check_default(operation, value)
     if found.kind == "raw" then
       invalid(operation, "placeholder_in_definition", "a default takes no parameter: a raw fragment has placeholders")
     end
-    if found.kind == "parameter" then return found end
+    if found.kind == "parameter" then return make_constant(operation, found) end
     invalid(operation, "invalid_default", "a default is a literal, query.null or a raw fragment, got a " .. found.kind .. " node")
   end
   invalid(operation, "invalid_default", "a default is a literal, query.null or a raw fragment, got " .. kind)
@@ -289,11 +341,11 @@ end
 --- Returns the definition of one attribute of a relation: its name, its type and its options.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`, `invalid_default`, `placeholder_in_definition`,
---- `identity_misuse`, `unknown_option`, `invalid_operand`) or `hecate.query.InvalidNameError` (`invalid_name`).
+--- `invalid_constant`, `identity_misuse`, `unknown_option`, `invalid_operand`) or `hecate.query.InvalidNameError` (`invalid_name`).
 ---@param name string
 ---@param attribute_type hecate.query.DataType  one of `query.types`
 ---@param options? { not_null?: boolean, default?: hecate.query.Expression|boolean|number|string, identity?: boolean }
----   `default` is a literal (a constant written inline), `query.null` or `query.raw(text)` without placeholder; `identity` asks
+---   `default` is a literal (it becomes a `constant`, written inline), `query.null` or `query.raw(text)` without placeholder; `identity` asks
 ---   the database to generate the value (an integer attribute, without default)
 ---@return hecate.query.AttributeDefinition definition
 function public.attribute_definition(name, attribute_type, options)
@@ -398,11 +450,12 @@ local function check_definition_expression(operation, root, what)
 end
 
 --- Returns the check constraint of `predicate`: a predicate over the attributes of the relation (qualified by its name, for
---- instance `query.relation("users"):attribute("age")`), without aggregate and without sub-query. A literal in it is a constant,
---- written inline.
+--- instance `query.relation("users"):attribute("age")`), without aggregate and without sub-query. A literal in it becomes a
+--- `constant` node (the `parameter` nodes of the predicate are replaced), which the translator writes inline, escaped. A `raw`
+--- fragment in it has no placeholder, and a `??` of its text is a `?` for the translator.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
---- `subquery_in_definition`, `placeholder_in_definition`, `unknown_option`); `create_relation` checks the attributes it reads.
+--- `subquery_in_definition`, `placeholder_in_definition`, `invalid_constant`, `unknown_option`); `create_relation` checks the attributes it reads.
 ---@param predicate hecate.query.Expression|boolean
 ---@param options? { name?: string }
 ---@return hecate.query.Check
@@ -414,6 +467,7 @@ function public.check(predicate, options)
   end
   local checked = expression.coerce_predicate(operation, predicate, "predicate")
   check_definition_expression(operation, checked, "predicate")
+  checked = constants(operation, checked)
   return Check({ constraint_name = constraint_name(operation, options), predicate = checked })
 end
 
@@ -445,6 +499,7 @@ function public.create_relation(relation, ...)
   local name, database_schema = target(operation, relation)
   local attributes, constraints, known, constraint_names = {}, {}, {}, {}
   local primary_keys = 0
+  node.check_count(operation, select("#", ...))
   for index = 1, select("#", ...) do
     local part = select(index, ...)
     if core.is_instance_of(part, AttributeDefinition) then
@@ -574,7 +629,7 @@ end
 --- Identity is not alterable in this version.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list` when there is no change, `invalid_data_type`, `invalid_default`,
---- `placeholder_in_definition`, `conflicting_options`, `unknown_option`, `invalid_operand`).
+--- `placeholder_in_definition`, `invalid_constant`, `conflicting_options`, `unknown_option`, `invalid_operand`).
 ---@param name string
 ---@param changes { type?: hecate.query.DataType, not_null?: boolean, default?: hecate.query.Expression|boolean|number|string, drop_default?: boolean }
 ---   `not_null = false` allows NULL again; `default` and `drop_default` exclude each other
@@ -614,6 +669,7 @@ function public.alter_relation(relation, ...)
   local name, database_schema = target(operation, relation)
   local count = select("#", ...)
   if count == 0 then invalid(operation, "empty_list", "at least one alteration is required") end
+  node.check_count(operation, count)
   local list = {}
   for index = 1, count do
     local item = select(index, ...)
@@ -671,6 +727,7 @@ function public.create_index(name, relation, keys, options)
   if type(keys) ~= "table" or core.is_instance_of(keys, Node) then
     invalid(operation, "invalid_operand", "keys must be an array, got " .. type(keys))
   end
+  node.check_count(operation, #keys)
   if #keys == 0 then invalid(operation, "empty_list", "at least one key is required") end
   local list, seen = {}, {}
   for index, key in ipairs(keys) do
@@ -715,7 +772,7 @@ end
 ---@return hecate.query.RawDefinition
 function public.raw_definition(text)
   if type(text) ~= "string" or text == "" or text:find("\0", 1, true) then
-    invalid("query.raw_definition", "invalid_text", "the text must be a non-empty string without NUL, got " .. (type(text) == "string" and ("%q"):format(text) or type(text)))
+    invalid("query.raw_definition", "invalid_text", "the text must be a non-empty string without NUL, got " .. (type(text) == "string" and node.quote(text, 32) or type(text)))
   end
   return RawDefinition({ text = text })
 end

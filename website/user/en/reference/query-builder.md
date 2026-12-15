@@ -65,7 +65,14 @@ Two rules follow from this example.
 
 - A builder never changes its receiver. It returns a new node, so a query can be shared and extended safely.
 - A literal is never written into a statement. It becomes a `parameter` node, and the translator binds it. A query
-  built from user input cannot inject SQL.
+  built from user input cannot inject SQL. The only exception is a [database-schema definition](#database-schema-definitions),
+  which binds nothing: its literals are `constant` nodes.
+- The text of a tree, `tostring(node)`, never prints a bound value: a `parameter` is shown as its type,
+  `parameter(<string>)`, because the text ends in logs and error messages. `node:describe({ values = true })` shows the
+  values and is meant for tests.
+- A name (relation, attribute, alias, database schema, constraint, index) is a non-empty string of valid UTF-8, of at
+  most 128 bytes, without control character. Anything else is refused (`invalid_name`). A tree is at most 256 nodes deep
+  (`too_deep`) and a list holds at most 10000 items (`too_many_items`).
 
 `relation:attribute(name)` reads any attribute name, including the ones that collide with a member of the relation, such
 as `name`. `options.database_schema` of `query.relation` qualifies the relation with a
@@ -148,7 +155,8 @@ The builders of an `Expression` are: `equals`, `not_equals`, `less_than`, `less_
 `ascending(nulls?)`, `descending(nulls?)` and `rename(name)`. The argument `nulls` is `"first"`, `"last"` or `nil`.
 
 `query.raw(text, parameters?)` is a raw fragment. Every `?` of the text is a bound placeholder, and `??` is a literal
-`?`.
+`?` (the translator writes `?`). The text has no NUL (`invalid_text`). The `escape` of `like` is one ASCII character
+that is not a control character.
 
 ### NULL
 
@@ -161,14 +169,15 @@ true. Test it with `is_null()` and `is_not_null()`.
 `query.insert`, `query.update` and `query.delete` build statements. A statement is not a query (`is_statement`, class
 `query.Statement`): every place that expects a query refuses it (`not_a_query`).
 
-- `query.insert(relation, attribute_names)`, then `:values(row...)` (one array per row) or `:from(query)`
+- `query.insert(relation, attribute_names)`, then `:values(tuple...)` (one array per tuple) or `:from(query)`
   (`INSERT ... SELECT`). The source is set once (`source_already_set`). `query.default` is the SQL `DEFAULT`.
 - `query.update(relation, { attribute = value })` and `query.delete(relation)`, then `:where(predicate)` or
   `:all_rows()`. Neither is silent. With neither call, `predicate` is absent
   and `unrestricted` is false, which a translator must refuse. `where` after `all_rows`, and the converse, is
   `conflicting_scope`.
 - `:returning(...)` on the three statements, once (`returning_already_set`). The translator checks that the dialect
-  has the capability (`RETURNING`, `OUTPUT`).
+  has the capability (`RETURNING`, `OUTPUT`). `where`, `all_rows` and `returning` are real methods of each class, with
+  their own return type.
 
 Not provided yet: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES` and `WITH` before a
 statement.
@@ -188,8 +197,11 @@ package `migration` sequences them and `hecate.sql` renders them.
 | Indexes | `create_index`, `drop_index` |
 | Raw | `raw_definition(text)`, a fragment written as it is, with no parameter |
 
-A type belongs to no dialect: the translator maps it. In a definition a `parameter` is a constant, because DDL binds
-nothing: a translator writes it inline, escaped. Whether a migration runs in one transaction, and what a dialect cannot
+A type belongs to no dialect: the translator maps it. DDL binds nothing, so a literal of a default or of a check is a
+`constant` node, never a `parameter`: a translator writes it inline, escaped (the quote doubled, the backslash as the
+dialect needs it, a number in a form that does not depend on the locale). A string constant is valid UTF-8, has no NUL
+and has at most 4096 bytes (`invalid_constant`). A `raw` default or check has no placeholder, and a `??` in its text is
+a literal `?` that the translator collapses. Whether a migration runs in one transaction, and what a dialect cannot
 alter, are the business of the translators.
 
 ## Errors
@@ -208,10 +220,17 @@ ones you meet first are `missing_operand`, `not_a_query`, `arity_mismatch`, `unn
 
 ## For translators
 
-A translator walks the tree and writes the statement. The tools are `node.kind`, `node.field_names`, `node:children()`,
-`node:accept(visitor)` and `tostring(node)`, the canonical text of a tree. `children` returns the nodes among the fields
+A translator walks the tree and writes the statement. The tools are `node.kind`, `node.field_names`, `node.depth`, `node:children()`,
+`node:accept(visitor)` and `tostring(node)`, the canonical text of a tree, without bound values. `children` returns the nodes among the fields
 in the order of the fields. A translator numbers the parameters in a depth-first, left-to-right walk. A `NodeList` is
 read by index, measured with `#`, and immutable.
+
+The node classes are in `query.nodes` (`query.nodes.Selection`, `query.nodes.Join`, ...), a read-only table: use them
+with `hecate.core.is_instance_of` to recognise a node. A class given a `kind`, a `field_names` or a `depth` in its input
+is refused (`reserved_field`), so a table cannot pass for a node of another kind.
+
+A translator must quote every identifier it writes and double the quote character, whatever the check of the names
+above. The package `sql` has a hostile-name golden test for each dialect.
 
 The kinds and their fields are listed in the
 [README of the package](https://github.com/hecate-framework/hecate/blob/main/packages/query/README.md#node-kinds).

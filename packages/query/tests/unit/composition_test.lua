@@ -340,9 +340,15 @@ end
 
 function T:test_a_composed_node_is_immutable()
   local joined = users:join(orders, true)
-  self:assert_error(function() joined.join_type = "left" end)
   local mutable = joined --[[@as table]]
-  self:assert_error(function() mutable.extra = 1 end)
+  for _, write in ipairs({
+    function() joined.join_type = "left" end,
+    function() mutable.extra = 1 end,
+    function() mutable.kind = "union" end,
+    function() mutable.depth = 1 end,
+  }) do
+    self:assert_true(core.is_instance_of(self:assert_error(write), core.ConformanceError))
+  end
 end
 
 return core.finalise(T)

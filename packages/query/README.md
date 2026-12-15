@@ -38,7 +38,8 @@
 
 `local query = require("hecate.query")`. The reference is generated from the annotations. Everything is an immutable value
 that knows no dialect and no data source; a builder never changes its receiver, it returns a new node. A literal is never
-written into a statement: it becomes a `parameter` node, and a translator (`hecate.sql`) binds it.
+written into a statement: it becomes a `parameter` node, and a translator (`hecate.sql`) binds it. The one exception is the
+database-schema definition, which binds nothing: its literals are `constant` nodes (see "Constants of a definition").
 
 | Relational algebra (Hecate API) | SQL |
 |---|---|
@@ -51,6 +52,14 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
 
 `selection` is the SQL `WHERE`, `projection` is the SQL `SELECT` list.
 
+- Names: a name (relation, attribute, alias, database schema, constraint, index) is a non-empty string of valid UTF-8, of at
+  most 128 bytes, without control character (below 0x20, 0x7F, so no NUL and no line break): anything else is
+  `InvalidNameError` `invalid_name`, at every entry point, and the message never echoes an over-long name. **Translators MUST
+  quote every identifier they write and double the quote character** (`"` or `` ` `` or `]`, as the dialect needs): the
+  check keeps hostile bytes out of a tree, it does not make a name safe to paste. `sql` must have a hostile-name golden
+  test for each dialect.
+- Options: every builder that takes an `options` table (`relation`, `common_table`, the definitions) refuses a key it does not
+  know (`unknown_option`, `context.option`).
 - `query.relation(name, attribute_names?, options?)`: a `Relation`. Declared attribute names are fields (`users.id`);
   `relation:attribute(name)` reads any name (also the ones that collide with a member such as `name`). `options.database_schema` qualifies the
   relation. `relation:rename(alias)` is ρ: the alias qualifies its attributes.
@@ -72,10 +81,20 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
 - Common table expressions: `query.common_table(name, definition, { attribute_names?, recursive? })` and `query.with(definitions, body)`;
   the body uses the table through `common_table:relation()`. A recursive table declares its attribute names, takes a
   function that receives its own relation and returns a `union` or `union_all`; nothing is evaluated.
+- Safe text and limits. `tostring(node)` is one line (control characters are written `\xNN`) and never prints a bound value:
+  a `parameter` or a `constant` is shown as its type, `parameter(<string>)`, because the text ends in logs and messages.
+  `node:describe({ values = true })` shows the values and is for tests only. The text is written by plain recursion bounded
+  by the depth of the tree and by a size cap (`...`). A tree is at most 256 nodes deep (`node.depth`, computed when the node is
+  built; `InvalidExpressionError` `too_deep`) and a list holds at most 10000 items (`too_many_items`). A tree is never
+  walked by recursion in the package (`walk` and `find_kind` use a stack).
+- Node classes: `query.nodes.Selection`, `query.nodes.Join`, `query.nodes.Insert`, ... (read-only table) recognise a node with
+  `hecate.core.is_instance_of(value, query.nodes.Selection)`; `node.kind` says the same. A node class given `kind`,
+  `field_names`, `depth`, `is_query`, ... in its input raises `reserved_field`, so a table cannot pass for a node of another
+  kind. A class called directly does not validate its fields: build nodes with the builders.
 - Data manipulation (OQ-175): statements are nodes of kind `insert`, `update`, `delete`; they are not queries (`is_statement`,
   class `query.Statement`) and every place that expects a query (join, set operator, sub-query, `from`, `common_table`, `with`)
   refuses them (`not_a_query`). The target is a relation (`not_a_relation` for a selection, ...); an insert refuses an alias.
-  - `query.insert(relation, attribute_names)`, then `:values(row...)` (one array per row, one value per name; literals are
+  - `query.insert(relation, attribute_names)`, then `:values(tuple...)` (one array per tuple, one value per name; literals are
     parameters, `query.null` and `query.default` (SQL `DEFAULT`) allowed; `arity_mismatch`) or `:from(query)` (`INSERT ... SELECT`,
     arity checked when known). The source is set once (`source_already_set`); an insert without source is incomplete, a translator refuses it.
   - `query.update(relation, { attribute = value })` (assignments sorted by name; a value is a literal, an expression over the
@@ -83,9 +102,10 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
     silent: with neither call, `predicate` is absent and `unrestricted` is false, which a translator must refuse; `where` after
     `all_rows` and the converse are `conflicting_scope`, a second `where` is `where_already_set`.
   - `:returning(...)` on the three (attributes or expressions; `returning_items` field; once; `returning_already_set`). The
-    capability (`RETURNING`, `OUTPUT`) is checked by the translator.
+    capability (`RETURNING`, `OUTPUT`) is checked by the translator. `where`, `all_rows` and `returning` are methods of
+    each class (`Update:where`, `Delete:where`, `Insert:returning`, ...) with their own return type.
   - Every attribute read outside a sub-query is qualified by the target (`unknown_qualifier`); no aggregate (`aggregate_misplaced`);
-    a row of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
+    a tuple of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
   - Not in this step: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES`, `WITH` before a statement.
 - Database-schema definition (OQ-176; the API is owned by `query`, rendered by `hecate.sql`, sequenced by `migration`). The
   nodes are statements (`is_definition`, class `query.Definition`, also `is_statement`), not queries: every place that expects a
@@ -111,19 +131,28 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
   - `query.create_index(name, relation, keys, { unique?, if_not_exists? })` (a key is an attribute name, ascending, or
     `relation.attribute:descending()`) and `query.drop_index(name, relation, { if_exists? })`.
   - `query.raw_definition(text)`: a fragment written as it is, no parameter (`invalid_text`).
-  - In a definition a `parameter` is a constant: DDL binds nothing, a translator writes it inline, escaped. Whether a migration
+  - Constants of a definition: DDL binds nothing, so a literal of a default or of a check is a `constant` node (field `value`),
+    never a `parameter`; the builders replace the `parameter` nodes of a check by `constant` nodes. A string constant is valid
+    UTF-8, without NUL, of at most 4096 bytes (`invalid_constant`). A translator writes a constant inline and escaped: the quote
+    doubled, the backslash as the dialect needs it, a number in a form that does not depend on the locale (`%.17g`); it
+    needs a golden test with a hostile string for each dialect. A `raw` default or check has no placeholder and a `??` in its text is
+    a literal `?`: the translator collapses `??` to `?` there too (`raw_definition` text is written as it is). Whether a migration
     runs in one transaction (transactional DDL), what a dialect cannot alter, and one statement per change are the translators'.
 - Builders of an `Expression`: `equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`,
   `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
   `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
   `ascending(nulls?)`, `descending(nulls?)` (`nulls` is `"first"`, `"last"` or `nil`) and `rename(name)`.
 - `query.parameter(value)`, `query.null`, `query.conjunction(...)`, `query.disjunction(...)`, `query.negation(operand)`,
-  `query.raw(text, parameters?)`: a raw fragment, every `?` of the text is a bound placeholder (`??` is a literal `?`).
+  `query.raw(text, parameters?)`: a raw fragment, every `?` of the text is a bound placeholder (`??` is a literal `?`, which a
+  translator writes as `?`; the text is non-empty and has no NUL, `invalid_text`). `like(pattern, escape?)`: the escape is one
+  ASCII character that is not a control character.
 - Errors (all `hecate.core.ArgumentError`, `context.reason` is stable): `query.InvalidExpressionError`,
-  `query.InvalidNameError`, `query.UnsupportedNodeError`. New `context.reason` values: `not_a_query`, `arity_mismatch`,
+  `query.InvalidNameError`, `query.UnsupportedNodeError`. Limits and safety add: `too_deep`, `too_many_items`,
+  `reserved_field`, `invalid_constant`, `unknown_option` (also for `relation` and `common_table`). Other `context.reason` values: `not_a_query`, `arity_mismatch`,
   `unnamed_input`, `unknown_qualifier`, `aggregate_misplaced`, `nested_aggregate`, `not_grouped`, `missing_attribute_names`,
   `invalid_recursion`; `InvalidNameError`: `ambiguous_qualifier`, `duplicate_name` (also for two common tables of a name). Definitions add (`InvalidExpressionError`): `invalid_data_type`, `invalid_default`, `identity_misuse`, `placeholder_in_definition`, `subquery_in_definition`, `invalid_action`, `unknown_attribute`, `multiple_primary_keys`, `conflicting_options`, `unknown_option`; `InvalidNameError`: `same_name`.
-- For translators: `node.kind`, `node.field_names`, `node:children()`, `node:accept(visitor)` and `tostring(node)` (the canonical text of a tree).
+- For translators: `node.kind`, `node.field_names`, `node.depth`, `node:children()`, `node:accept(visitor)` and `tostring(node)` (the
+  canonical text of a tree, without bound values).
 
 ### NULL
 
@@ -144,7 +173,8 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `limit`, `offset` | `input`, `count` (non-negative integer) |
 | `distinct` | `input` |
 | `attribute` | `qualifier` (alias, else relation name), `name` |
-| `parameter` | `value` (boolean, finite number or string) |
+| `parameter` | `value` (boolean, finite number or string; bound) |
+| `constant` | `value` (boolean, finite number or string; written inline, escaped; definitions only) |
 | `null` | none |
 | `comparison` | `operator` (`equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`), `left`, `right` |
 | `arithmetic` | `operator` (`plus`, `minus`, `times`, `divided_by`, `modulo`), `left`, `right` |
@@ -167,13 +197,13 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `in_query` | `operand`, `query` |
 | `common_table` | `name`, `definition`, `recursive`, `attribute_names` (`NodeList` of strings) |
 | `with` | `definitions` (`NodeList` of `common_table`, non-empty), `body` |
-| `insert` | `relation`, `attribute_names` (`NodeList` of strings, non-empty), `rows?` (`NodeList` of `row`) xor `query?`, `returning_items?` (`NodeList`) |
-| `row` | `items` (`NodeList` of value expressions, `null` or `default`) |
+| `insert` | `relation`, `attribute_names` (`NodeList` of strings, non-empty), `tuples?` (`NodeList` of `tuple`) xor `query?`, `returning_items?` (`NodeList`) |
+| `tuple` | `items` (`NodeList` of value expressions, `null` or `default`) |
 | `default` | none (not an expression) |
 | `update` | `relation`, `assignments` (`NodeList` of `assignment`, sorted by name), `predicate?`, `unrestricted` (boolean), `returning_items?` |
 | `assignment` | `name`, `value` |
 | `delete` | `relation`, `predicate?`, `unrestricted` (boolean), `returning_items?` |
-| `attribute_definition` | `name`, `type` (a data type node), `not_null`, `default?` (`parameter`, `null` or `raw`), `identity` |
+| `attribute_definition` | `name`, `type` (a data type node), `not_null`, `default?` (`constant`, `null` or `raw`), `identity` |
 | `integer_type` | `size` (`small`, `normal`, `big`) |
 | `decimal_type` | `precision`, `scale` |
 | `varchar_type` | `length` |

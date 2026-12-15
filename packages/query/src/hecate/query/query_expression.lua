@@ -12,6 +12,7 @@ local expression = require("hecate.query.expression")
 local Node, NodeList, define = node.Node, node.NodeList, node.define
 local Expression, Attribute = expression.Expression, expression.Attribute
 local invalid, invalid_name, check_name = expression.invalid, expression.invalid_name, expression.check_name
+local read_options = expression.read_options
 
 --- The public constructors of this file, completed into `hecate.query` by `init.lua`.
 ---@class hecate.query
@@ -500,9 +501,10 @@ end
 local Relation = core.value_class("Relation", QueryExpression)
 Relation.kind = "relation"
 Relation.field_names = { "name", "database_schema", "alias", "attribute_names" }
+node.register("Relation", Relation --[[@as table]], "relation")
 
 function Relation:init(fields)
-  for key, value in pairs(fields) do self[key] = value end
+  node.initialise(self, fields)
   local qualifier = fields.alias or fields.name
   for _, attribute_name in ipairs(fields.attribute_names --[[@as string[] ]]) do
     self[attribute_name] = Attribute({ qualifier = qualifier, name = attribute_name })
@@ -531,7 +533,7 @@ function Relation:rename(alias)
 end
 core.finalise(Relation)
 
-local RESERVED <const> = { name = true, database_schema = true, alias = true, attribute_names = true }
+local RESERVED <const> = { name = true, database_schema = true, alias = true, attribute_names = true, depth = true }
 
 --- Options of `query.relation`.
 ---@class hecate.query.RelationOptions
@@ -548,20 +550,17 @@ local RESERVED <const> = { name = true, database_schema = true, alias = true, at
 function public.relation(name, attribute_names, options)
   local operation = "query.relation"
   check_name(operation, "name", name)
+  options = read_options(operation, options, { database_schema = true })
   local database_schema
-  if options ~= nil then
-    if type(options) ~= "table" then error(core.ArgumentError(operation .. ": options must be a table"), 2) end
-    for key in pairs(options) do
-      if key ~= "database_schema" then
-        error(core.ArgumentError(("%s: unknown option %s (known: database_schema)"):format(operation, tostring(key))), 2)
-      end
-    end
-    if options.database_schema ~= nil then
-      database_schema = check_name(operation, "database_schema", options.database_schema)
-    end
+  if options.database_schema ~= nil then
+    database_schema = check_name(operation, "database_schema", options.database_schema)
+  end
+  if attribute_names ~= nil and (type(attribute_names) ~= "table" or core.is_instance_of(attribute_names, Node)) then
+    invalid(operation, "invalid_operand", "attribute_names must be an array of names, got " .. type(attribute_names))
   end
   local names, seen = {}, {}
   for index, attribute_name in ipairs(attribute_names or {}) do
+    node.check_count(operation, index)
     check_name(operation, "attribute name", attribute_name)
     if seen[attribute_name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is declared twice"):format(attribute_name),
@@ -634,17 +633,12 @@ core.finalise(CommonTable)
 function public.common_table(name, definition, options)
   local operation = "query.common_table"
   check_name(operation, "name", name)
-  local attribute_names, recursive = {}, false
-  if options ~= nil then
-    if type(options) ~= "table" then error(core.ArgumentError(operation .. ": options must be a table"), 2) end
-    for key in pairs(options) do
-      if key ~= "attribute_names" and key ~= "recursive" then
-        error(core.ArgumentError(("%s: unknown option %s (known: attribute_names, recursive)"):format(operation, tostring(key))), 2)
-      end
-    end
-    attribute_names = options.attribute_names or attribute_names
-    recursive = options.recursive == true
+  options = read_options(operation, options, { attribute_names = true, recursive = true })
+  local attribute_names = options.attribute_names or {}
+  if options.recursive ~= nil and type(options.recursive) ~= "boolean" then
+    invalid(operation, "invalid_operand", "option recursive must be a boolean, got " .. type(options.recursive))
   end
+  local recursive = options.recursive == true
   local reference = public.relation(name, attribute_names)
   if recursive and #reference.attribute_names == 0 then
     invalid(operation, "missing_attribute_names", "a recursive common table needs attribute_names")

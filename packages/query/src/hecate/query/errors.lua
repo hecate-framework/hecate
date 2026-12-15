@@ -4,20 +4,21 @@ global <const> require
 
 local core = require("hecate.core")
 
---- An operand or an argument that cannot take part in an expression. `context.reason` is the stable identifier:
---- `missing_operand` (a Lua `nil`: NULL is written `query.null` or `is_null`), `invalid_operand` (a value that is neither
---- an expression nor a boolean, a number or a string), `non_finite_number`, `null_operand` (`query.null` compared with an
---- operator: use `is_null`), `not_a_predicate`, `empty_list`, `invalid_count`, `invalid_direction`, `invalid_nulls_order`,
---- `placeholder_mismatch` or `invalid_text`. `context.operation` names the call.
+--- An operand or an argument that cannot take part in an expression, or a tree that exceeds a limit. `context.reason` is
+--- the stable identifier, `context.operation` names the call. The reasons are listed in the README of the package
+--- ("Errors"): among them `missing_operand`, `invalid_operand`, `non_finite_number`, `null_operand`, `not_a_predicate`,
+--- `empty_list`, `invalid_count`, `invalid_text`, `placeholder_mismatch`, `not_a_query`, `arity_mismatch`, `unknown_option`,
+--- `reserved_field`, and the limits `too_deep` and `too_many_items`.
 ---@class hecate.query.InvalidExpressionError : hecate.core.ArgumentError
 ---@field context { reason: string, operation: string, [string]: any }
 ---@overload fun(fields: hecate.core.ErrorFields|string, extra?: hecate.core.ErrorFields): hecate.query.InvalidExpressionError
 local InvalidExpressionError = core.error_class(
   "InvalidExpressionError", "hecate.query.InvalidExpressionError", core.ArgumentError)
 
---- A relation, attribute or alias name that is not a non-empty string without NUL, a duplicated attribute name, or an
---- attribute name that collides with a member of the relation. `context.reason` is `invalid_name`, `duplicate_name` or
---- `reserved_name`.
+--- A relation, attribute or alias name that is not a valid name (a non-empty string of valid UTF-8, without control
+--- character, of at most 128 bytes), a duplicated name, a name that collides with a member of the relation, or two inputs
+--- with the same qualifier. `context.reason` is `invalid_name`, `duplicate_name`, `reserved_name`, `ambiguous_qualifier` or
+--- `same_name`.
 ---@class hecate.query.InvalidNameError : hecate.core.ArgumentError
 ---@field context { reason: string, operation: string, [string]: any }
 ---@overload fun(fields: hecate.core.ErrorFields|string, extra?: hecate.core.ErrorFields): hecate.query.InvalidNameError

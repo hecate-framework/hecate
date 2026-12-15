@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 7d2560b093b72cb0
+source_hash: ca21037ca0f0213a
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -67,7 +67,15 @@ Deux règles découlent de cet exemple.
 - Un constructeur ne modifie jamais son receveur. Il renvoie un nouveau nœud : une requête peut donc être partagée et
   prolongée sans risque.
 - Un littéral n’est jamais écrit dans une instruction. Il devient un nœud `parameter`, que le traducteur lie. Une requête
-  construite à partir d’une saisie d’utilisateur ne peut pas injecter de SQL.
+  construite à partir d’une saisie d’utilisateur ne peut pas injecter de SQL. La seule exception est une
+  [définition de schéma de base de données](#définitions-de-schéma-de-base-de-données), qui ne lie rien : ses littéraux
+  sont des nœuds `constant`.
+- Le texte d’un arbre, `tostring(node)`, n’affiche jamais une valeur liée : un `parameter` est montré par son type,
+  `parameter(<string>)`, car le texte finit dans des journaux et des messages d’erreur. `node:describe({ values = true })`
+  montre les valeurs et sert aux tests.
+- Un nom (relation, attribut, alias, schéma de base de données, contrainte, index) est une chaîne non vide d’UTF-8 valide,
+  d’au plus 128 octets, sans caractère de contrôle. Tout autre nom est refusé (`invalid_name`). Un arbre a au plus 256
+  nœuds de profondeur (`too_deep`) et une liste contient au plus 10000 éléments (`too_many_items`).
 
 `relation:attribute(name)` lit n’importe quel nom d’attribut, y compris ceux qui entrent en collision avec un membre de
 la relation, comme `name`. `options.database_schema` de `query.relation` qualifie la relation par un
@@ -150,7 +158,8 @@ Les constructeurs d’une `Expression` sont : `equals`, `not_equals`, `less_than
 `ascending(nulls?)`, `descending(nulls?)` et `rename(name)`. L’argument `nulls` vaut `"first"`, `"last"` ou `nil`.
 
 `query.raw(text, parameters?)` est un fragment brut. Chaque `?` du texte est un marqueur lié, et `??` est un `?`
-littéral.
+littéral (le traducteur écrit `?`). Le texte ne contient pas de NUL (`invalid_text`). L’`escape` de `like` est un seul
+caractère ASCII qui n’est pas un caractère de contrôle.
 
 ### NULL
 
@@ -163,13 +172,14 @@ jamais vrai. Testez-le avec `is_null()` et `is_not_null()`.
 `query.insert`, `query.update` et `query.delete` construisent des instructions. Une instruction n’est pas une requête
 (`is_statement`, classe `query.Statement`) : tout endroit qui attend une requête la refuse (`not_a_query`).
 
-- `query.insert(relation, attribute_names)`, puis `:values(row...)` (un tableau par ligne) ou `:from(query)`
+- `query.insert(relation, attribute_names)`, puis `:values(tuple...)` (un tableau par n-uplet) ou `:from(query)`
   (`INSERT ... SELECT`). La source se fixe une seule fois (`source_already_set`). `query.default` est le `DEFAULT` de SQL.
 - `query.update(relation, { attribute = value })` et `query.delete(relation)`, puis `:where(predicate)` ou
   `:all_rows()`. Aucun des deux n’est silencieux. Sans l’un ni l’autre, `predicate` est absent et `unrestricted` est
   faux, ce qu’un traducteur doit refuser. `where` après `all_rows`, et l’inverse, est `conflicting_scope`.
 - `:returning(...)` sur les trois instructions, une seule fois (`returning_already_set`). Le traducteur vérifie que le
-  dialecte a la capacité (`RETURNING`, `OUTPUT`).
+  dialecte a la capacité (`RETURNING`, `OUTPUT`). `where`, `all_rows` et `returning` sont de vraies méthodes de
+  chaque classe, avec leur propre type de retour.
 
 Pas encore fournis : `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES` et `WITH` avant une
 instruction.
@@ -189,8 +199,12 @@ requêtes. Le paquet `migration` les ordonne et `hecate.sql` les rend.
 | Index | `create_index`, `drop_index` |
 | Brut | `raw_definition(text)`, un fragment écrit tel quel, sans paramètre |
 
-Un type n’appartient à aucun dialecte : le traducteur le fait correspondre au sien. Dans une définition, un `parameter`
-est une constante, car le DDL ne lie rien : un traducteur l’écrit en ligne, échappé. Savoir si une migration s’exécute
+Un type n’appartient à aucun dialecte : le traducteur le fait correspondre au sien. Le DDL ne lie rien : un littéral
+d’une valeur par défaut ou d’une contrainte `check` est donc un nœud `constant`, jamais un `parameter`, qu’un traducteur
+écrit en ligne, échappé (guillemet doublé, barre oblique inverse selon le dialecte, nombre écrit sans dépendre de la
+locale). Une constante chaîne est de l’UTF-8 valide, sans NUL, d’au plus 4096 octets (`invalid_constant`). Une valeur par
+défaut ou un `check` en `raw` n’a pas de marqueur, et un `??` de son texte est un `?` littéral que le traducteur réduit.
+Savoir si une migration s’exécute
 dans une seule transaction, et ce qu’un dialecte ne peut pas modifier, relève des traducteurs.
 
 ## Erreurs
@@ -211,9 +225,18 @@ générés. Celles que vous rencontrerez d’abord sont `missing_operand`, `not_
 ## Pour les traducteurs
 
 Un traducteur parcourt l’arbre et écrit l’instruction. Ses outils sont `node.kind`, `node.field_names`,
-`node:children()`, `node:accept(visitor)` et `tostring(node)`, le texte canonique d’un arbre. `children` renvoie les
+`node.depth`, `node:children()`, `node:accept(visitor)` et `tostring(node)`, le texte canonique d’un arbre, sans valeur
+liée. `children` renvoie les
 nœuds parmi les champs, dans l’ordre des champs. Un traducteur numérote les paramètres dans un parcours en profondeur,
 de gauche à droite. Une `NodeList` se lit par indice, se mesure avec `#` et est immuable.
+
+Les classes de nœuds sont dans `query.nodes` (`query.nodes.Selection`, `query.nodes.Join`, ...), une table en lecture
+seule : utilisez-les avec `hecate.core.is_instance_of` pour reconnaître un nœud. Une classe à laquelle on donne un `kind`,
+un `field_names` ou un `depth` est refusée (`reserved_field`) : une table ne peut pas se faire passer pour un nœud d’un
+autre genre.
+
+Un traducteur doit mettre entre guillemets tout identifiant qu’il écrit et doubler le guillemet, quelles que soient les
+vérifications de noms ci-dessus. Le paquet `sql` a un test de référence avec un nom hostile pour chaque dialecte.
 
 Les genres et leurs champs sont listés dans le
 [README du paquet](https://github.com/hecate-framework/hecate/blob/main/packages/query/README.md#node-kinds).
