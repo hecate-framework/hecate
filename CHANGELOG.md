@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- docs(maintainer): a complete revision of the maintainer documentation against the repository as it is at 0.1.0: the specifications of `docs/architecture/`, the pages of the maintainer site (English and French), the READMEs, `docs/vision.md`, the status of plans and spikes, the dated wording notes of the ADRs concerned, the Docker README and `llms.txt`.
+
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added
