@@ -3,8 +3,8 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T12:24:02Z
-- last_update: 2026-12-15T10:54:02Z
+- lock_until: 2026-12-15T14:10:59Z
+- last_update: 2026-12-15T12:40:59Z
 
 ## Done
 
