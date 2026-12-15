@@ -1,0 +1,194 @@
+-- Value classes of the type mapping shared by the drivers: Decimal, Date, Timestamp, Uuid, and the TypeMap registry.
+global <const> require, error, type, tostring, tonumber, math, pairs
+
+local core = require("hecate.core")
+
+--- An exact decimal number kept as its text, never as a float.
+---@class hecate.sql.Decimal
+---@field text string  canonical text: optional `-`, digits, optional fraction
+---@overload fun(text: string|integer): hecate.sql.Decimal
+local Decimal = core.value_class("Decimal")
+
+--- Initialises a decimal from text (`"-12.50"`) or an integer.
+---
+--- Raises `hecate.core.ArgumentError` for anything else, floats included.
+---@param value string|integer
+function Decimal:init(value)
+  if math.type(value) == "integer" then value = tostring(value) end
+  if type(value) ~= "string" or not value:match("^%-?%d+%.?%d*$") or value:sub(-1) == "." then
+    error(core.ArgumentError("sql.Decimal: expected a decimal string or an integer, got " .. tostring(value)), 2)
+  end
+  self.text = value
+end
+
+--- Renders the decimal text.
+---@return string
+function Decimal:__tostring() return self.text end
+
+--- A calendar date without time zone.
+---@class hecate.sql.Date
+---@field year integer
+---@field month integer
+---@field day integer
+---@overload fun(year: integer, month: integer, day: integer): hecate.sql.Date
+local Date = core.value_class("Date")
+
+local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+
+--- Returns whether `year` is a leap year.
+---@param year integer
+---@return boolean
+local function leap(year) return year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0) end
+
+--- Initialises a date; raises `hecate.core.ArgumentError` when it does not exist.
+---@param year integer
+---@param month integer
+---@param day integer
+function Date:init(year, month, day)
+  local limit = month and DAYS[month]
+  if limit and month == 2 and leap(year) then limit = 29 end
+  if math.type(year) ~= "integer" or math.type(month) ~= "integer" or math.type(day) ~= "integer"
+      or not limit or day < 1 or day > limit then
+    error(core.ArgumentError(("sql.Date: invalid date %s-%s-%s"):format(tostring(year), tostring(month), tostring(day))), 2)
+  end
+  self.year, self.month, self.day = year, month, day
+end
+
+--- Parses `YYYY-MM-DD`.
+---@param text string
+---@return hecate.sql.Date
+function Date.parse(text)
+  local y, m, d = tostring(text):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+  if not y then error(core.ArgumentError("sql.Date: invalid date text " .. tostring(text)), 2) end
+  return Date(tonumber(y) // 1, tonumber(m) // 1, tonumber(d) // 1)
+end
+
+--- Renders `YYYY-MM-DD`.
+---@return string
+function Date:__tostring() return ("%04d-%02d-%02d"):format(self.year, self.month, self.day) end
+
+--- A point in time with its offset from UTC, in minutes.
+---@class hecate.sql.Timestamp
+---@field date hecate.sql.Date
+---@field hour integer
+---@field minute integer
+---@field second number  seconds, fraction included
+---@field offset integer  minutes east of UTC (0 for UTC)
+---@overload fun(date: hecate.sql.Date, hour: integer, minute: integer, second: number, offset?: integer): hecate.sql.Timestamp
+local Timestamp = core.value_class("Timestamp")
+
+--- Initialises a timestamp; raises `hecate.core.ArgumentError` for out-of-range fields.
+---@param date hecate.sql.Date
+---@param hour integer
+---@param minute integer
+---@param second number
+---@param offset? integer
+function Timestamp:init(date, hour, minute, second, offset)
+  offset = offset or 0
+  if not core.is_instance_of(date, Date) or math.type(hour) ~= "integer" or hour < 0 or hour > 23
+      or math.type(minute) ~= "integer" or minute < 0 or minute > 59
+      or type(second) ~= "number" or second < 0 or second >= 61
+      or math.type(offset) ~= "integer" or offset < -1439 or offset > 1439 then
+    error(core.ArgumentError("sql.Timestamp: a field is out of range"), 2)
+  end
+  self.date, self.hour, self.minute, self.second, self.offset = date, hour, minute, second, offset
+end
+
+--- Parses `YYYY-MM-DD[T ]hh:mm:ss[.fff](Z|±hh[:mm])`; a missing zone means UTC.
+---@param text string
+---@return hecate.sql.Timestamp
+function Timestamp.parse(text)
+  local d, h, mi, s, zone = tostring(text):match("^(%d%d%d%d%-%d%d%-%d%d)[T ](%d%d):(%d%d):(%d%d%.?%d*)(.*)$")
+  if not d then error(core.ArgumentError("sql.Timestamp: invalid text " .. tostring(text)), 2) end
+  local offset = 0
+  if zone ~= "" and zone ~= "Z" then
+    local sign, zh, zm = zone:match("^([+-])(%d%d):?(%d?%d?)$")
+    if not sign then error(core.ArgumentError("sql.Timestamp: invalid zone in " .. tostring(text)), 2) end
+    offset = (tonumber(zh) // 1 * 60 + (tonumber(zm) or 0) // 1) * (sign == "-" and -1 or 1)
+  end
+  return Timestamp(Date.parse(d), tonumber(h) // 1, tonumber(mi) // 1, tonumber(s) or 0, offset)
+end
+
+--- Renders ISO 8601 / RFC 3339 text.
+---@return string
+function Timestamp:__tostring()
+  local sec = self.second == self.second // 1 and ("%02d"):format(self.second) or ("%09.6f"):format(self.second)
+  local zone = "Z"
+  if self.offset ~= 0 then
+    local a = self.offset < 0 and -self.offset or self.offset
+    zone = ("%s%02d:%02d"):format(self.offset < 0 and "-" or "+", a // 60, a % 60)
+  end
+  return ("%s %02d:%02d:%s%s"):format(tostring(self.date), self.hour, self.minute, sec, zone)
+end
+
+--- A UUID (RFC 9562), held as 36 lowercase characters.
+---@class hecate.sql.Uuid
+---@field text string
+---@overload fun(text: string): hecate.sql.Uuid
+local Uuid = core.value_class("Uuid")
+
+--- Initialises a UUID from its canonical text (any letter case); raises `hecate.core.ArgumentError` otherwise.
+---@param text string
+function Uuid:init(text)
+  if type(text) ~= "string" or not text:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$") then
+    error(core.ArgumentError("sql.Uuid: invalid text " .. tostring(text)), 2)
+  end
+  self.text = text:lower()
+end
+
+--- Renders the canonical text.
+---@return string
+function Uuid:__tostring() return self.text end
+
+--- Conversions between database types (by name) and Lua values; each driver registers its own names.
+---@class hecate.sql.TypeMap
+---@overload fun(): hecate.sql.TypeMap
+local TypeMap = core.class("TypeMap")
+
+--- Initialises an empty map.
+function TypeMap:init() self._decoders, self._encoders = {}, {} end
+
+--- Registers the decoder of a database type name (`fun(raw): any`) and, optionally, the encoder of the Lua class
+--- (`fun(value): any`) used for parameters of that class.
+---@param type_name string
+---@param decode fun(raw: any): any
+---@return hecate.sql.TypeMap self
+function TypeMap:register(type_name, decode)
+  self._decoders[type_name] = decode
+  return self
+end
+
+--- Registers how a Lua class is encoded as a parameter.
+---@param class any
+---@param encode fun(value: any): any
+---@return hecate.sql.TypeMap self
+function TypeMap:register_encoder(class, encode)
+  self._encoders[class] = encode
+  return self
+end
+
+--- Decodes a raw value of the named type; `sql.NULL` and unknown types pass through unchanged.
+---@param type_name string|nil
+---@param raw any
+---@return any
+function TypeMap:decode(type_name, raw)
+  local decoder = type_name and self._decoders[type_name]
+  if decoder and raw ~= nil and tostring(raw) ~= "NULL" then return decoder(raw) end
+  return raw
+end
+
+--- Encodes a parameter: value-class instances registered here are converted, everything else passes through.
+---@param value any
+---@return any
+function TypeMap:encode(value)
+  if type(value) == "table" then
+    for class, encode in pairs(self._encoders) do
+      if core.is_instance_of(value, class) then return encode(value) end
+    end
+  end
+  return value
+end
+
+for _, class in pairs({ Decimal, Date, Timestamp, Uuid, TypeMap }) do core.finalise(class) end
+
+return { Decimal = Decimal, Date = Date, Timestamp = Timestamp, Uuid = Uuid, TypeMap = TypeMap }

@@ -6,6 +6,7 @@ local url = require("hecate.sql.url")
 local placeholders = require("hecate.sql.placeholders")
 local interfaces = require("hecate.sql.interfaces")
 local transactions = require("hecate.sql.transaction")
+local types = require("hecate.sql.types")
 
 ---@class hecate.sql
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
@@ -26,6 +27,11 @@ local transactions = require("hecate.sql.transaction")
 ---@field Transaction hecate.sql.Transaction
 ---@field Instrumentation hecate.sql.Instrumentation
 ---@field Pool hecate.sql.Pool
+---@field Decimal hecate.sql.Decimal
+---@field Date hecate.sql.Date
+---@field Timestamp hecate.sql.Timestamp
+---@field Uuid hecate.sql.Uuid
+---@field TypeMap hecate.sql.TypeMap
 ---@field FakeDriver hecate.sql.FakeDriver
 ---@field FakeConnection hecate.sql.FakeConnection
 ---@field conformance { add: fun(case: table, options: hecate.sql.ConformanceOptions) }
@@ -52,6 +58,7 @@ local M = {
 for name, class in pairs(errors) do M[name] = class end
 local fake = require("hecate.sql.fake")
 M.FakeDriver, M.FakeConnection = fake.FakeDriver, fake.FakeConnection
+for name, class in pairs(types) do M[name] = class end
 for name, interface in pairs(interfaces) do M[name] = interface end
 
 return M
