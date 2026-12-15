@@ -8,6 +8,10 @@ local net = require("hecate.net")
 local redis = require("hecate.redis")
 local T = test.Case("RedisClientTest")
 
+-- Keys are unique to a run, so a shared server (HECATE_REDIS_URL) can be reused and nothing is flushed.
+local RUN = ("%d-%d"):format(os.time(), math.random(1, 1000000))
+local function K(name) return "hecate-test:" .. RUN .. ":" .. name end
+
 local function free_port()
   local listener = net.listen("127.0.0.1", 0, { family = "inet" })
   local port = listener:local_address().port
@@ -23,7 +27,7 @@ end
 -- Runs `fn(url)` with a server; returns false (and prints) when none is available.
 local function with_server(self, fn, extra)
   local url = os.getenv("HECATE_REDIS_URL")
-  if url and extra then print("SKIP " .. self:name() .. ": needs its own server") return false end
+  if url and extra then print("SKIP: this test needs its own server") return false end
   if url then fn(url) return true end
   local program
   for _, candidate in ipairs({ "redis-server", "valkey-server" }) do
@@ -31,7 +35,7 @@ local function with_server(self, fn, extra)
   end
   if not program then
     if os.getenv("HECATE_REQUIRE_REDIS") == "1" then self:fail("no Redis server: set HECATE_REDIS_URL or install redis-server") end
-    print("SKIP " .. self:name() .. ": no Redis server")
+    print("SKIP: no Redis server")
     return false
   end
   local port = free_port()
@@ -58,17 +62,17 @@ function T:test_commands_roundtrip_every_scalar_type()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
     self:assert_equal(3, c:protocol())
-    self:assert_equal("OK", c:command("SET", "k", "v"))
-    self:assert_equal("v", c:command("GET", "k"))
-    self:assert_nil(c:command("GET", "absent"))
-    self:assert_equal(1, c:command("INCR", "n"))
-    self:assert_equal("a\r\nb\0c", (function() c:command("SET", "bin", "a\r\nb\0c") return c:command("GET", "bin") end)())
-    c:command("HSET", "h", "f", "1", "g", "2")
-    local map = c:command("HGETALL", "h")
+    self:assert_equal("OK", c:command("SET", K("k"), "v"))
+    self:assert_equal("v", c:command("GET", K("k")))
+    self:assert_nil(c:command("GET", K("absent")))
+    self:assert_equal(1, c:command("INCR", K("n")))
+    self:assert_equal("a\r\nb\0c", (function() c:command("SET", K("bin"), "a\r\nb\0c") return c:command("GET", K("bin")) end)())
+    c:command("HSET", K("h"), "f", "1", "g", "2")
+    local map = c:command("HGETALL", K("h"))
     self:assert_equal("1", map.f)
     self:assert_equal("2", map.g)
-    self:assert_equal(2.5, c:command("INCRBYFLOAT", "x", 2.5) + 0)
-    local list = c:command("MGET", "k", "absent")
+    self:assert_equal(2.5, c:command("INCRBYFLOAT", K("x"), 2.5) + 0)
+    local list = c:command("MGET", K("k"), K("absent"))
     self:assert_equal("v", list[1])
     self:assert_true(list[2] == redis.null)
   end)
@@ -77,11 +81,11 @@ end
 function T:test_a_server_error_is_raised_with_its_kind_and_the_connection_stays_usable()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
-    c:command("SET", "s", "x")
-    local err = self:assert_error(function() c:command("LPUSH", "s", "y") end, { class = redis.RedisError })
+    c:command("SET", K("s"), "x")
+    local err = self:assert_error(function() c:command("LPUSH", K("s"), "y") end, { class = redis.RedisError })
     self:assert_equal("WRONGTYPE", err.context.kind)
     self:assert_equal("LPUSH", err.context.command)
-    self:assert_equal("x", c:command("GET", "s"))
+    self:assert_equal("x", c:command("GET", K("s")))
   end)
 end
 
@@ -89,8 +93,8 @@ function T:test_the_protocol_can_be_forced_to_resp2()
   with_server(self, function(url)
     local c <close> = redis.connect(url, { protocol = 2 })
     self:assert_equal(2, c:protocol())
-    c:command("HSET", "h", "f", "1")
-    local flat = c:command("HGETALL", "h") -- RESP2: a flat list
+    c:command("HSET", K("h"), "f", "1")
+    local flat = c:command("HGETALL", K("h")) -- RESP2: a flat list
     self:assert_equal("f", flat[1])
     self:assert_equal("1", flat[2])
   end)
@@ -100,11 +104,11 @@ function T:test_a_pipeline_sends_one_write_and_matches_replies_to_requests_with_
   with_server(self, function(url)
     local c <close> = redis.connect(url)
     local replies = c:pipeline(function(p)
-      p:command("SET", "a", "1")
-      p:command("LPUSH", "a", "x") -- WRONGTYPE
-      p:command("GET", "a")
-      p:command("GET", "absent")
-      p:command("INCR", "a")
+      p:command("SET", K("a"), "1")
+      p:command("LPUSH", K("a"), "x") -- WRONGTYPE
+      p:command("GET", K("a"))
+      p:command("GET", K("absent"))
+      p:command("INCR", K("a"))
     end)
     self:assert_equal(5, #replies)
     self:assert_equal("OK", replies[1])
@@ -122,8 +126,8 @@ function T:test_a_large_pipeline_does_not_deadlock()
     local c <close> = redis.connect(url)
     local value = string.rep("x", 1000)
     local replies = c:pipeline(function(p)
-      for i = 1, 5000 do p:command("SET", "k" .. i, value) end
-      for i = 1, 5000 do p:command("GET", "k" .. i) end
+      for i = 1, 5000 do p:command("SET", K("k") .. i, value) end
+      for i = 1, 5000 do p:command("GET", K("k") .. i) end
     end)
     self:assert_equal(10000, #replies)
     self:assert_equal(value, replies[10000])
@@ -136,8 +140,8 @@ function T:test_concurrent_tasks_share_one_connection_and_get_their_own_replies(
     local futures = {}
     for i = 1, 50 do
       futures[i] = reactor.fork(function()
-        c:command("SET", "c" .. i, tostring(i))
-        return c:command("GET", "c" .. i)
+        c:command("SET", K("c") .. i, tostring(i))
+        return c:command("GET", K("c") .. i)
       end)
     end
     for i = 1, 50 do self:assert_equal(tostring(i), reactor.join(futures[i])) end
@@ -148,14 +152,14 @@ function T:test_a_transaction_returns_the_replies_of_exec()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
     local replies = c:transaction(function(t)
-      t:command("SET", "t", "1")
-      t:command("INCR", "t")
-      t:command("LPUSH", "t", "x") -- fails at run time, does not roll back
+      t:command("SET", K("t"), "1")
+      t:command("INCR", K("t"))
+      t:command("LPUSH", K("t"), "x") -- fails at run time, does not roll back
     end)
     self:assert_equal("OK", replies[1])
     self:assert_equal(2, replies[2])
     self:assert_true(core.is_instance_of(replies[3], redis.RedisError))
-    self:assert_equal("2", c:command("GET", "t"))
+    self:assert_equal("2", c:command("GET", K("t")))
   end)
 end
 
@@ -163,10 +167,10 @@ function T:test_a_transaction_with_a_refused_command_raises_execabort()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
     local err = self:assert_error(function()
-      c:transaction(function(t) t:command("SET", "t", "1") t:command("NOSUCHCOMMAND") end)
+      c:transaction(function(t) t:command("SET", K("t2"), "1") t:command("NOSUCHCOMMAND") end)
     end, { class = redis.RedisError })
     self:assert_equal("EXECABORT", err.context.kind)
-    self:assert_nil(c:command("GET", "t"))
+    self:assert_nil(c:command("GET", K("t2")))
   end)
 end
 
@@ -174,12 +178,12 @@ function T:test_a_watched_key_that_changed_aborts_the_transaction()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
     local other <close> = redis.connect(url)
-    c:command("SET", "w", "1")
-    c:command("WATCH", "w")
-    other:command("SET", "w", "2")
-    self:assert_error(function() c:transaction(function(t) t:command("SET", "w", "3") end) end,
+    c:command("SET", K("w"), "1")
+    c:command("WATCH", K("w"))
+    other:command("SET", K("w"), "2")
+    self:assert_error(function() c:transaction(function(t) t:command("SET", K("w"), "3") end) end,
       { class = redis.TransactionAbortedError })
-    self:assert_equal("2", c:command("GET", "w"))
+    self:assert_equal("2", c:command("GET", K("w")))
   end)
 end
 
@@ -198,7 +202,10 @@ function T:test_publish_subscribe_delivers_messages_and_pattern_messages()
       if publisher:command("PUBLISH", "news", "hello") > 0 then break end
       reactor.sleep(0.01)
     end
-    publisher:command("PUBLISH", "log.error", "boom")
+    while reactor.now() < deadline do
+      if publisher:command("PUBLISH", "log.error", "boom") > 0 then break end
+      reactor.sleep(0.01)
+    end
     local messages = reactor.join(received)
     self:assert_equal("message", messages[1].kind)
     self:assert_equal("news", messages[1].channel)
@@ -232,10 +239,10 @@ end
 function T:test_a_cancelled_command_closes_the_connection_so_replies_never_mismatch()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
-    self:assert_error(function() reactor.deadline(0.1, function() return c:command("BLPOP", "empty", 5) end) end,
+    self:assert_error(function() reactor.deadline(0.1, function() return c:command("BLPOP", K("empty"), 5) end) end,
       { class = core.DeadlineExceededError })
     self:assert_true(c:is_closed())
-    self:assert_error(function() c:command("GET", "k") end, { class = core.StateError })
+    self:assert_error(function() c:command("GET", K("k")) end, { class = core.StateError })
   end)
 end
 
@@ -257,8 +264,8 @@ function T:test_a_database_is_selected_from_the_url()
   with_server(self, function(url)
     local a <close> = redis.connect(url .. "/1")
     local b <close> = redis.connect(url .. "/2")
-    a:command("SET", "d", "one")
-    self:assert_nil(b:command("GET", "d"))
+    a:command("SET", K("d"), "one")
+    self:assert_nil(b:command("GET", K("d")))
   end)
 end
 

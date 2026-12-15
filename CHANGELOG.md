@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(redis): the Redis client `hecate.redis` (Redis, Valkey, KeyDB): RESP3 with a RESP2 fallback, commands, pipelining, `MULTI`/`EXEC` transactions, publish/subscribe (a cancelled wait loses nothing), TLS and ACL login, bounded replies; an exchange that is cancelled or fails closes the connection so replies never mismatch. Guide page `Use Redis` (English and French). Lua scripts, a connection pool, cluster and sentinel are not included.
+
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added

@@ -3,18 +3,21 @@
 
 - roadmap_item: `redis`: RESP3, pipelining, publish/subscribe, transactions.
 - status: in-progress
-- lock_until: 2026-12-15T08:28:00Z
-- last_update: 2026-12-15T06:58:00Z
+- lock_until: 2026-12-15T08:36:00Z
+- last_update: 2026-12-15T07:06:00Z
 
 ## Done
+
+- Step 5: README, guide page `use-redis` (EN, FR), CHANGELOG, roadmap ticked, 4 tested examples (need HECATE_REDIS_URL).
 
 - Step 1: RESP2/RESP3 codec `hecate.redis.resp` and `hecate.redis.errors`, 13 unit tests, typecheck ok.
 - Steps 2 to 4: `redis.connect` (URL or options, HELLO 3 with RESP2 fallback, AUTH/ACL, SELECT, TLS), `command`, `pipeline`, `transaction`, `subscribe` (RESP3 pushes and RESP2), integration tests against a real redis-server (31 tests green, typecheck, lint, boundaries, rockspecs ok).
 
 ## Next steps
 
-1. Step 5: package README (status, API), website pages (EN + FR; see how other packages do it), CHANGELOG `[Unreleased]`, tick the roadmap, CI service container for redis (HECATE_REDIS_URL) if the workflows have a place for it, then run the other gates (`check-links`, `check-docs-examples`, `check-changelog`, `check-translations` if any) and `/review-package redis` (security, api, terminology).
-2. Lua scripts (EVAL/EVALSHA helper), connection pool, cluster and sentinel are in the README responsibilities but not in this roadmap item: record as deferred in the roadmap/README.
+1. Wait for CI on the three platforms (the redis tests start `redis-server` when on PATH, else print SKIP; check what the CI images have).
+2. Run the reviewers (`security-reviewer`, `api-reviewer`, `terminology-reviewer`) on `packages/redis`, apply findings, re-run `typecheck`.
+3. When CI is green and reviews are applied: delete HANDOFF.md, mark ready for review, ask for review in a comment.
 
 ## Decisions taken (and where they are recorded)
 
