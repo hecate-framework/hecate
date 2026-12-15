@@ -3,11 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-15T14:19:03Z
-- last_update: 2026-12-15T12:49:03Z
+- lock_until: 2026-12-15T16:10:26Z
+- last_update: 2026-12-15T14:40:26Z
 
 ## Done
 
+- Step 5b: `sql.fixture` (`transactional(case, {connect})`: BEGIN before `set_up`, ROLLBACK after `tear_down`, connection released; `worker_schema`, `create_worker_schema`) and `transaction.open`; rockspec modules completed. 71 tests green, typecheck/lint/boundaries/rockspecs ok.
 - Step 5a: type mapping value classes `sql.Decimal`, `sql.Date`, `sql.Timestamp`, `sql.Uuid` and the `sql.TypeMap` registry (decode by type name, encode by class). 64 tests green, typecheck/lint/boundaries ok.
 - Step 4: `sql.FakeDriver` (in-memory, scripted responses, records statements and parameters) and `sql.conformance.add(case, {make_driver, target})` (interfaces, close twice, prepare, transactions, savepoints, pool). 59 tests green, typecheck/lint ok.
 - Step 3: `sql.Pool` (acquire deadline -> `PoolTimeoutError`, health check/`ping`, max lifetime, idle time, `reset` on return, discard after non-database failure or cancellation, `with`, `close`, `stats`). 9 tests green, typecheck/lint ok.
@@ -16,9 +17,8 @@
 
 ## Next steps
 
-3. Step 5b: database fixtures of `hecate.test` (transaction per test, schema per worker).
-4. Step 6: translators `hecate.sql.dialect.<name>` and `connection:execute(expression)`: depends on `hecate.query` (PR #324, not merged yet); do it once `query` is on `main`, or stack on it.
-5. README, website pages (EN + FR), CHANGELOG, tick the roadmap.
+3. Step 6: translators `hecate.sql.dialect.<name>` and `connection:execute(expression)`: depends on `hecate.query` (PR #324, not merged yet); do it once `query` is on `main`, or stack on it.
+4. README (+ document `sql.fixture`), website pages (EN + FR), CHANGELOG, tick the roadmap.
 
 ## Decisions taken (and where they are recorded)
 
@@ -26,6 +26,7 @@
 
 ## Doubts and questions for the owner
 
+- `worker_schema` takes the worker id from the caller: the reactor exposes no own-process-id call. Add one (`reactor.process_id()`) so the default can be the pid?
 - `query` (PR #324) is unmerged, and the translators depend on it.
 
 ## Commands to re-run

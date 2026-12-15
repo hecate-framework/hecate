@@ -136,6 +136,35 @@ local function transaction(connection, fn, options)
   return table.unpack(packed, 2, packed.n)
 end
 
+--- Opens a transaction (a savepoint when nested) that outlives the calling function, for a fixture whose set-up
+--- and tear-down are separate calls. The returned `finish(action)` ends it: `"rollback"` (the default) or
+--- `"commit"`; calling it twice raises `TransactionError`.
+---@param connection { execute: fun(self, text: string, parameters?: any) }
+---@param options? hecate.sql.TransactionOptions
+---@return fun(action?: "commit"|"rollback") finish
+local function open(connection, options)
+  options = options or {}
+  local state = state_of(connection)
+  local depth = state.depth
+  state.counter = state.counter + 1
+  local savepoint = "hecate_sp_" .. state.counter
+  connection:execute(begin_text(options, depth, savepoint))
+  state.depth = depth + 1
+  local finished = false
+  return function(action)
+    if finished then error(TransactionError({ message = "the transaction is already finished" }), 2) end
+    finished = true
+    state.depth = depth
+    local commit = action == "commit"
+    local text
+    if depth == 0 then text = commit and "COMMIT" or "ROLLBACK"
+    elseif commit then text = "RELEASE SAVEPOINT " .. savepoint
+    else text = "ROLLBACK TO SAVEPOINT " .. savepoint end
+    connection:execute(text)
+    if not commit and depth > 0 then connection:execute("RELEASE SAVEPOINT " .. savepoint) end
+  end
+end
+
 --- How many transactions (the outermost one and its savepoints) are open on `connection`.
 ---@param connection table
 ---@return integer
@@ -144,4 +173,4 @@ local function depth(connection)
   return state and state.depth or 0
 end
 
-return { transaction = transaction, depth = depth, TransactionHandle = core.finalise(Handle) }
+return { transaction = transaction, open = open, depth = depth, TransactionHandle = core.finalise(Handle) }

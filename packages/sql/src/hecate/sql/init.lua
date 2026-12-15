@@ -32,6 +32,7 @@ local types = require("hecate.sql.types")
 ---@field Timestamp hecate.sql.Timestamp
 ---@field Uuid hecate.sql.Uuid
 ---@field TypeMap hecate.sql.TypeMap
+---@field fixture hecate.sql.fixture
 ---@field FakeDriver hecate.sql.FakeDriver
 ---@field FakeConnection hecate.sql.FakeConnection
 ---@field conformance { add: fun(case: table, options: hecate.sql.ConformanceOptions) }
@@ -47,6 +48,7 @@ local M = {
   ResultSet = require("hecate.sql.result_set"),
   Instrumentation = require("hecate.sql.instrumentation"),
   Pool = require("hecate.sql.pool"),
+  fixture = require("hecate.sql.fixture"),
   conformance = require("hecate.sql.conformance"),
   transaction = transactions.transaction,
   error_from_sqlstate = errors.error_from_sqlstate,
