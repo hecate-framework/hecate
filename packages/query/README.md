@@ -8,7 +8,7 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API is specified, not written |
+| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API: portable types, `create_relation` with constraints, `alter_relation`, indexes and raw definitions (step 4) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
@@ -87,6 +87,32 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
   - Every attribute read outside a sub-query is qualified by the target (`unknown_qualifier`); no aggregate (`aggregate_misplaced`);
     a row of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
   - Not in this step: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES`, `WITH` before a statement.
+- Database-schema definition (OQ-176; the API is owned by `query`, rendered by `hecate.sql`, sequenced by `migration`). The
+  nodes are statements (`is_definition`, class `query.Definition`, also `is_statement`), not queries: every place that expects a
+  query refuses them (`not_a_query`). A relation is given as a name or as an unaliased `query.relation(...)` (for its database
+  schema, and to write checks as `users.age`).
+  - Types, `query.types`: `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`,
+    `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)` (precision 1 to 38) and `varchar(length)` (1 to 4000).
+    No type of a dialect; the translator maps them (`invalid_data_type`).
+  - `query.attribute_definition(name, type, { not_null?, default?, identity? })`: `default` is a literal, `query.null` or
+    `query.raw(text)` without placeholder; `identity` (generated value, auto-increment) needs an integer type and no default
+    (`identity_misuse`, `invalid_default`, `placeholder_in_definition`).
+  - Constraints: `query.primary_key(names, { name? })`, `query.unique(names, { name? })`,
+    `query.foreign_key(names, referenced, referenced_names, { name?, on_delete?, on_update? })` (actions `no_action` by default,
+    `restrict`, `cascade`, `set_null`, `set_default`; `arity_mismatch`, `invalid_action`), `query.check(predicate, { name? })` (no
+    aggregate, no sub-query: `aggregate_misplaced`, `subquery_in_definition`).
+  - `query.create_relation(relation, attribute_definition..., constraint...)`: at least one attribute (`empty_list`), distinct names
+    (`duplicate_name`), every attribute a constraint names or a check reads is defined (`unknown_attribute`, `unknown_qualifier`),
+    one primary key (`multiple_primary_keys`), `set_null` needs a nullable attribute. `query.drop_relation(relation, { if_exists? })`,
+    `query.rename_relation(relation, new_name)` (`same_name`).
+  - `query.alter_relation(relation, alteration...)` with `query.add_attribute(attribute_definition)`, `query.drop_attribute(name)`,
+    `query.rename_attribute(name, new_name)` and `query.alter_attribute(name, { type?, not_null?, default?, drop_default? })`
+    (what is not said is unchanged; at least one change; identity is not alterable).
+  - `query.create_index(name, relation, keys, { unique?, if_not_exists? })` (a key is an attribute name, ascending, or
+    `relation.attribute:descending()`) and `query.drop_index(name, relation, { if_exists? })`.
+  - `query.raw_definition(text)`: a fragment written as it is, no parameter (`invalid_text`).
+  - In a definition a `parameter` is a constant: DDL binds nothing, a translator writes it inline, escaped. Whether a migration
+    runs in one transaction (transactional DDL), what a dialect cannot alter, and one statement per change are the translators'.
 - Builders of an `Expression`: `equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`,
   `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
   `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
@@ -96,7 +122,7 @@ written into a statement: it becomes a `parameter` node, and a translator (`heca
 - Errors (all `hecate.core.ArgumentError`, `context.reason` is stable): `query.InvalidExpressionError`,
   `query.InvalidNameError`, `query.UnsupportedNodeError`. New `context.reason` values: `not_a_query`, `arity_mismatch`,
   `unnamed_input`, `unknown_qualifier`, `aggregate_misplaced`, `nested_aggregate`, `not_grouped`, `missing_attribute_names`,
-  `invalid_recursion`; `InvalidNameError`: `ambiguous_qualifier`, `duplicate_name` (also for two common tables of a name).
+  `invalid_recursion`; `InvalidNameError`: `ambiguous_qualifier`, `duplicate_name` (also for two common tables of a name). Definitions add (`InvalidExpressionError`): `invalid_data_type`, `invalid_default`, `identity_misuse`, `placeholder_in_definition`, `subquery_in_definition`, `invalid_action`, `unknown_attribute`, `multiple_primary_keys`, `conflicting_options`, `unknown_option`; `InvalidNameError`: `same_name`.
 - For translators: `node.kind`, `node.field_names`, `node:children()`, `node:accept(visitor)` and `tostring(node)` (the canonical text of a tree).
 
 ### NULL
@@ -147,12 +173,33 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `update` | `relation`, `assignments` (`NodeList` of `assignment`, sorted by name), `predicate?`, `unrestricted` (boolean), `returning_items?` |
 | `assignment` | `name`, `value` |
 | `delete` | `relation`, `predicate?`, `unrestricted` (boolean), `returning_items?` |
+| `attribute_definition` | `name`, `type` (a data type node), `not_null`, `default?` (`parameter`, `null` or `raw`), `identity` |
+| `integer_type` | `size` (`small`, `normal`, `big`) |
+| `decimal_type` | `precision`, `scale` |
+| `varchar_type` | `length` |
+| `timestamp_type` | `with_time_zone` |
+| `text_type`, `boolean_type`, `binary_type`, `date_type`, `time_type`, `uuid_type`, `json_type` | none |
+| `primary_key`, `unique` | `constraint_name?`, `attribute_names` (`NodeList` of strings, non-empty) |
+| `foreign_key` | `constraint_name?`, `attribute_names`, `referenced_name`, `referenced_database_schema?`, `referenced_attribute_names`, `on_delete`, `on_update` |
+| `check` | `constraint_name?`, `predicate` |
+| `create_relation` | `name`, `database_schema?`, `attributes` (`NodeList` of `attribute_definition`, non-empty), `constraints` (`NodeList`, in the order given) |
+| `drop_relation` | `name`, `database_schema?`, `if_exists` |
+| `rename_relation` | `name`, `database_schema?`, `new_name` |
+| `alter_relation` | `name`, `database_schema?`, `alterations` (`NodeList`, non-empty, in order) |
+| `add_attribute` | `attribute` (an `attribute_definition`) |
+| `drop_attribute` | `name` |
+| `rename_attribute` | `name`, `new_name` |
+| `alter_attribute` | `name`, `type?`, `not_null?`, `default?`, `drop_default` |
+| `index_key` | `name`, `direction` (`ascending`, `descending`) |
+| `create_index` | `name`, `relation_name`, `database_schema?`, `keys` (`NodeList` of `index_key`, non-empty), `unique`, `if_not_exists` |
+| `drop_index` | `name`, `relation_name`, `database_schema?`, `if_exists` |
+| `raw_definition` | `text` |
 
 ## Layout
 
 ```text
 src/hecate/query/init.lua   public entry point
-src/hecate/query/{errors,node,expression,aggregate,query_expression,statement}.lua
+src/hecate/query/{errors,node,expression,aggregate,query_expression,statement,data_type,definition}.lua
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```

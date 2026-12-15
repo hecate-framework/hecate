@@ -36,7 +36,7 @@ core.finalise(NodeList)
 ---@field kind string  the kind of the node, one of the kinds documented in the README of the package
 ---@field field_names string[]  the documented fields of the kind, in walk order
 ---@field is_query? boolean  `true` on the nodes that denote a relation (`QueryExpression`), not on expressions
----@field is_statement? boolean  `true` on the data manipulation statements (`insert`, `update`, `delete`)
+---@field is_statement? boolean  `true` on the data manipulation statements (`insert`, `update`, `delete`) and the database-schema definitions
 ---@overload fun(fields: table): hecate.query.Node
 local Node = core.value_class("Node")
 
