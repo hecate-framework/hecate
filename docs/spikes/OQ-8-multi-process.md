@@ -1,5 +1,9 @@
 # OQ-8: multi-process serving, how connections spread over workers
 
+Status: **finished (2026-12-15 review)**. The owner decided on its basis ([ADR 0023](../adr/0023-multi-process-serving.md),
+Accepted); the listening strategies are implemented in `reactor` and `kernel` (`hecate.kernel.listening`). The remaining
+question on the Linux speed is OQ-43.
+
 Owner direction (2026-10-18): Hecate is multi-process by design, through an abstraction that
 serves each platform in the best possible way, and Linux, where most servers will run, is never
 compromised for the sake of another platform. This spike measures the candidate listening

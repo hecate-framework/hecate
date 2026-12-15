@@ -1,6 +1,6 @@
 # HTTP, routing and the kernel
 
-Packages: `http`, `router`, `kernel`. Status: implemented in Phase 2 (alpha); a statement about something not implemented says so.
+Packages: `http`, `router`, `kernel`. Status: implemented (Phases 2 and 3, released as `0.1.0` release candidates); a statement about something not implemented says so.
 
 ## `hecate.http`
 
@@ -16,7 +16,8 @@ Packages: `http`, `router`, `kernel`. Status: implemented in Phase 2 (alpha); a 
 - Content is streamed: `request:read_content()` reads fully (bounded by the limit),
   `request:stream_content()` streams (a `ContentStream`: `read()`, `read_all(limit?)`); responses accept strings or writer functions
   (`http` is bytes only and never serialises, OQ-76 a: the `Response` constructor refuses a table with `ArgumentError`; the kernel serialises).
-- Compression (gzip, br) is a later addition.
+- Compression (gzip, br) is not implemented; it is a later addition.
+- A file named by untrusted input is read with `reactor.fs.read_file_within(root, name)` (or `resolve_within`), which refuses absolute names, `..`, `\`, `:`, NUL and Windows device names and checks the real path against the root (OQ-168). A response helper that sends such a file is a Phase 4 roadmap item.
 
 ### Implemented surface
 
@@ -32,8 +33,8 @@ What exists in `hecate.http` (the package README has the full API and the limits
   address (default `127.0.0.1`: a name would bind every address it resolves to), with split timeouts (`head_timeout`,
   `idle_timeout`, `content_timeout`, `request_timeout`, `write_timeout`, `drain_timeout`), `max_content`, optional
   `max_connections`, TLS with handshake limits, and an `on_error` and a `logger` option.
-- `Client`: a pool per origin, redirects, deadlines, TLS, streaming, `read_json()`.
-- `http.problem`, `http.form`, `http.multipart`, `http.url` and the error classes `ParseError`, `ContentError` and `FormError`.
+- `Client`: a pool per origin, redirects, deadlines, TLS, streaming, `read_json()`. It has no default `max_content` (OQ-71): the limit is the caller's choice, and the content is held in memory. The option `check_address(ip)` against requests to internal addresses is a Phase 4 roadmap item (OQ-74).
+- `http.problem`, `http.form`, `http.multipart`, `http.url` (`parse` raises `ArgumentError` with `context.reason`; `try_parse` returns `nil` and the reason, ADR 0018) and the error classes `ParseError`, `ContentError` and `FormError`.
 - The answers sent before any action runs (400 malformed, for an HTTP/1.1 request without a `Host`, for any request with more than one `Host` line or an invalid one, for a target with a fragment, and for the asterisk-form outside OPTIONS, RFC 9112 section 3.2; 408, 413, 414, 417, 431, 501 for an
   upgrade) are problem details built by `http.problem` and never reach the kernel.
 
@@ -89,7 +90,7 @@ it expires while the content is being read. A request on a closed client raises 
 What exists in `hecate.router` (the package README has the API; choices taken are recorded in OQ-83, resolved):
 
 - `Router(routes, options)` compiles a route table once; `match(method, raw_path)` returns a `Match` (200, 204 for the
-  automatic `OPTIONS`, 400 for an unreadable path, 404, 405 with a sorted `Allow`); `url_for`, `list_routes()`, `route_by_name(name)`.
+  automatic `OPTIONS`, 400 for an unreadable path, 404, 405 with a sorted `Allow`); `url_for`, `list_routes()`, `route_by_name(name)`. The options are `strict_trailing_slash` (default `false`: `/a/` matches `/a`), `automatic_head` and `automatic_options` (both default `true`).
 - The tree is a radix tree over whole decoded segments: a static child is one hash lookup, so a static step costs the
   same for any number of routes. The affixed siblings of a node (parameters with literal text around them) are scanned
   linearly, and backtracking visits at most the tree nodes the path reaches. Indexing affixed siblings is deferred.
@@ -98,7 +99,10 @@ What exists in `hecate.router` (the package README has the API; choices taken ar
   the same text length that can match one segment (`a{x}` and `{y}b`) have no precedence between them: two routes
   through them that serve the same method for a common path are `ambiguous_route`.
 - The path is read as OQ-75 asks: `http.Request.path` is raw, the router percent-decodes each segment on its own
-  (`%2F` is data, RFC 3986 section 2.1) and resolves dot segments first (section 5.2.4; `%2E` is a dot).
+  (`%2F` is data, RFC 3986 section 2.1) and resolves dot segments first (section 5.2.4; `%2E` is a dot). The kernel sets
+  `request.segments` to the decoded segments of the match (`Match.segments`): never decode them again. The functions
+  follow ADR 0018: `router.path.decode`, `router.path.split` and `router.template.parse` raise `ArgumentError` with
+  `context.reason`; `try_decode`, `try_split` and `try_parse` return `nil` and the reason.
 - Gaps to RFC 6570 and RFC 3986 are allowed only for security or major performance reasons, and each is documented in
   the guide `how-to/route-requests.md` ("Differences from the standards"); OQ-83 (resolved) records them.
 - Ambiguous tables are `RouteTableError` at boot (`ambiguous_route` names both routes), as are invalid templates,
@@ -131,7 +135,7 @@ OpenAPI term), `path` to `in: path`, `query` to `in: query` and `cookies` to `in
 What exists in `hecate.kernel` (the package [README](../../packages/kernel/README.md) has the full API):
 
 - `Application(options)` boots feature modules, controllers and route modules into one route table and a dispatcher,
-  then serves it (`serve`, `shutdown`, `reload`). With a `configuration`, its options are bound to the configuration
+  then serves it (`serve`, `shutdown`, `reload`), and renders its contract (`contract`, used by `hecate contract export` and by the served `/openapi.json`). With a `configuration`, its options are bound to the configuration
   keys (`limits.max_depth`, `errors.expose_details`, `requests.inputs`, `server.*` and the logging keys); an explicit
   option wins. With `workers` above 1 the process is the primary of a `Supervisor` (ADR 0023).
 - An action returns a value, a `Response`, a problem, or `respond(status, value?, schema?)` for another status or
@@ -158,9 +162,10 @@ What exists in `hecate.kernel` (the package [README](../../packages/kernel/READM
 
 - `Application` is the composition root: configuration, container, modules, filters,
   servers.
-- A **feature module** groups controllers, route modules, services (container bindings),
-  migrations and configuration schema for one feature. Modules may declare dependencies
-  on other modules; the kernel orders initialisation topologically and rejects cycles.
+- A **feature module** (a table with `name`, `requires`, `services`, `routes` and `filters`) groups controllers, route modules,
+  services (container bindings) and filters for one feature. Modules declare the modules they need in `requires`; the kernel
+  orders initialisation topologically and rejects cycles and missing modules with `ModuleError`. Migrations and a
+  configuration schema per module are not part of a module yet (the `migration` package is a Phase 4 specification).
 
 ### Filters (chain of responsibility)
 
@@ -168,10 +173,10 @@ Filters wrap actions. A filter is an object with `handle(request, next)`; it may
 short-circuit, transform the request, or post-process the result. Filters are attached
 globally, per module, per controller or per route, and execute in that order (outermost
 first). The filters of a feature module apply only to the routes of that module; the
-global filters apply to every request. Typical built-in filters: request identifiers,
-access logging, CORS (shipped as `kernel.CorsFilter`: installed as the outermost global filter by the `cors`
+global filters apply to every request. The only shipped filter is CORS; request identifiers, access logging, rate limiting and authentication are not implemented
+(the request id through the ambient context was deferred, ADR 0025). CORS (shipped as `kernel.CorsFilter`: installed as the outermost global filter by the `cors`
 option of `Application` or by the `cors.*` keys, see `configuration.md`, "The CORS keys"; a user filter sees a preflight
-request only if CORS did not answer it), rate limiting (later), authentication (from `security`).
+request only if CORS did not answer it).
 
 The global filters wrap the routing step: the order is the global filters, then the guard
 (which turns an error into a problem response), then the route match and the dispatch to
@@ -192,8 +197,9 @@ An action may return:
 - a problem (`hecate.problem.*`): serialised as `application/problem+json` (RFC 9457), with its header
   fields (`fields`) when it has some.
 
-In development and test modes, responses are validated against the declared response
-schemas; a mismatch is an error. In production this check is off by default.
+In the `development` and `test` environments of the configuration, responses are validated against the declared response
+schemas; a mismatch is a logged `500`. In production this check is off by default; the `validate_responses` option of
+`Application` overrides it (OQ-117).
 
 ### Errors
 
@@ -205,5 +211,5 @@ each with a JSON Pointer (RFC 6901) to the offending location.
 
 JSON (`application/json`) is the only built-in representation until the `template`
 package exists. The negotiation mechanism (`Accept` processing, per-media-type
-serialisers) is designed now so that templates plug in later without changes to
+serialisers, the `serialisers` option of the dispatcher) exists, so that templates plug in later without changes to
 controllers.

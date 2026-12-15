@@ -1,7 +1,7 @@
 ---
 description: Comment hecate est construit - des paquets en couches sans dépendance montante, du Lua d’abord et du code natif seulement là où il le faut, la vie d’une requête, et un démarrage qui valide tout avant de servir.
 order: 6
-source_hash: bf1c42be42cb6369
+source_hash: 7892db9167b2b8bc
 ---
 
 # Architecture et couches
@@ -80,9 +80,14 @@ Les couches, du bas vers le haut :
 - **Outillage** : `test`, `doc` et `cli`.
 - **Méta** : `hecate`, les réexportations de la surface du framework.
 
-Tous les paquets n’existent pas encore. `websocket`, `security`, `template` et les paquets de données sont spécifiés et
-prévus pour des phases ultérieures de la [feuille de route](../roadmap.md). Le README de chaque paquet s’ouvre sur son
-statut.
+Un autre répertoire de `packages/` est hors des couches : `actions` contient les GitHub Actions du projet et n’est pas un
+rock Lua.
+
+Tous les paquets n’existent pas encore. Les phases 0 à 3 de la [feuille de route](../roadmap.md) ont livré tous les
+paquets jusqu’à `cli`, `test`, `doc`, `openapi` et `hecate`. Les paquets de données (`sql`, `query`, `postgresql`,
+`mysql`, `sqlite`, `redis`, `migration`, `orm`) sont la phase 4. `websocket`, `security`, `template`, `mongodb` et
+`sqlserver` sont la phase 5. Le README de chaque paquet s’ouvre sur son statut, et
+[le catalogue](https://github.com/hecate-framework/hecate/blob/main/packages/README.md) les liste tous.
 
 Pourquoi des couches ? Elles gardent chaque paquet utilisable seul. `router` ne dépend que de `core` : il compile une
 table de routes et met des chemins en correspondance, et ne sait rien des connexions HTTP. `http` sert des requêtes et ne
@@ -99,7 +104,11 @@ système nécessaires :
 - les entrées-sorties asynchrones utilisent libuv, par la liaison luv ;
 - l’analyse de HTTP/1.1 utilise llhttp ;
 - JSON utilise le décodeur yyjson (C) et l’encodeur serde_json (Rust) ;
-- TLS utilise rustls.
+- TLS utilise rustls ;
+- le générateur de documentation utilise comrak et syntect, dans un module Rust ;
+- l’exécutable `hecate` est un hôte en C qui embarque Lua 5.5, LuaRocks et les modules natifs ;
+- la cryptographie utilisera libsodium, par `luasodium`, quand les pilotes de bases de données en auront besoin
+  ([ADR 0030](../adr/0030-luasodium-for-cryptography.md)).
 
 Seul `reactor` charge luv. Les autres paquets atteignent le système d’exploitation par lui, ils n’ont donc besoin
 d’aucun code natif qui leur soit propre. Les protocoles de bases de données sont prévus en Lua au-dessus de `hecate.net`,
@@ -108,7 +117,7 @@ pour la même raison : ils coopèrent alors avec le réacteur et n’ont besoin
 Chaque composant natif a une décision derrière lui, et un nouveau exige un ADR. Le code C est du C11, compilé avec les
 avertissements traités comme des erreurs et testé sous AddressSanitizer et UndefinedBehaviorSanitizer sous Linux.
 `lua tools/run.lua build-native <package>` compile un module natif, et vous en avez besoin avant d’exécuter quoi que ce
-soit qui décode du JSON.
+soit qui décode du JSON ou sert du HTTP.
 
 **Pour en savoir plus.** [La politique du code natif](../architecture/overview.md#native-code-policy) liste les
 composants avec leurs décisions, y compris celles qui restent à prendre.

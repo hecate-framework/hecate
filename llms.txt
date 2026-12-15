@@ -3,8 +3,9 @@
 > Hecate is a modular, contract-first web API framework for Lua 5.5, with its own
 > asynchronous runtime (libuv via luv), HTTP stack, schemas, OpenAPI 3.1 generation,
 > test framework, documentation generator, database drivers, ORM and CLI. Status:
-> early implementation (runtime, HTTP stack, schemas, configuration, container and
-> kernel written; OpenAPI, test framework, CLI and data access still specifications).
+> version 0.1.0 (runtime, HTTP stack, router, schemas, configuration, container,
+> kernel, OpenAPI, test framework, documentation generator and the `hecate` command are
+> written; data access, WebSocket, security and templates are still specifications).
 
 ## Start here
 
