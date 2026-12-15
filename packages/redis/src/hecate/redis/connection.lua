@@ -154,6 +154,7 @@ end
 ---@class hecate.redis.Pipeline
 ---@field _commands (string|number)[][]
 local Pipeline = core.class("Pipeline")
+--- Creates an empty pipeline (made by `Connection:pipeline` and `Connection:transaction`).
 function Pipeline:init() self._commands = {} end
 
 --- Queues a command. Returns the pipeline.
@@ -232,6 +233,8 @@ local ACK_KINDS = { subscribe = true, unsubscribe = true, psubscribe = true, pun
 ---@class hecate.redis.Subscription
 local Subscription = core.class("Subscription")
 
+--- Creates the subscription that takes over `connection` (made by `Connection:subscribe`).
+---@param connection hecate.redis.Connection
 function Subscription:init(connection)
   self._connection = connection
   self._count = 0

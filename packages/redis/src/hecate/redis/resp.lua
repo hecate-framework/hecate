@@ -18,6 +18,9 @@ local RedisError = errors.RedisError
 local ProtocolError = core.ProtocolError
 local ArgumentError = core.ArgumentError
 
+--- The RESP2 and RESP3 codec.
+---@class hecate.redis.resp
+---@field null hecate.redis.Null  the null of an aggregate reply
 local resp = {}
 
 --- The null of an aggregate reply (`resp.null`), a unique value that is not `nil` and not `false`.
@@ -36,6 +39,9 @@ local null = resp.null
 ---@field items any[]
 ---@overload fun(kind: string, items: any[]): hecate.redis.Push
 local Push = core.class("Push")
+--- Creates a push message.
+---@param kind string
+---@param items any[]
 function Push:init(kind, items)
   self.kind = kind
   self.items = items
