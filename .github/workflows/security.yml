@@ -2,10 +2,11 @@ name: security
 
 # Rust dependencies of the native modules (ADR 0021): known vulnerabilities (`cargo audit`) and
 # licences, bans and sources (`cargo deny`, policy in `deny.toml`); the tools are built from source at
-# a pinned version. CodeQL for the C code, dependency review of pull requests and the OpenSSF Scorecard
+# a pinned version. Dependency review of pull requests and the OpenSSF Scorecard
 # (docs/architecture/automation.md) use third-party actions, pinned by commit hash like every other
-# action. CodeQL and Scorecard upload SARIF: code scanning must be enabled for the repository
-# (Settings > Code security).
+# action. Scorecard uploads SARIF: code scanning must be enabled for the repository (Settings > Code security).
+# CodeQL is not run here: the default setup of the repository analyses every language, C included, and a
+# second (advanced) configuration is refused while the default setup is on.
 on:
   pull_request:
     paths:
@@ -82,28 +83,6 @@ jobs:
           cargo deny --manifest-path packages/net/native/Cargo.toml --config deny.toml check
           cargo deny --manifest-path packages/json/native/Cargo.toml --config deny.toml check
           cargo deny --manifest-path packages/doc/native/Cargo.toml --config deny.toml check
-
-  codeql:
-    name: codeql (c)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # Build mode `none`: CodeQL extracts the sources of packages/*/csrc without building them.
-      - name: Initialise CodeQL
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          languages: c-cpp
-          build-mode: none
-
-      - name: Analyse
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          category: "/language:c-cpp"
 
   dependency-review:
     name: dependency review
