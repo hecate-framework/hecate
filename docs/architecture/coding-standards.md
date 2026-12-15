@@ -29,7 +29,8 @@ packages/<name>/
   CLAUDE.md               agent context for this package
   hecate-<name>-scm-1.rockspec
   src/hecate/<name>/      Lua sources (init.lua is the public entry point)
-  csrc/                   C sources, if any (C11)
+  csrc/                   C sources, if any (C11); csrc/fuzz/ holds the fuzz targets
+  native/                 Rust crate of a native module, if any (ADR 0021); native/fuzz/ holds cargo-fuzz targets
   tests/unit/             fast tests, no network
   tests/integration/      tests needing I/O or services
   tests/fixtures/
@@ -67,7 +68,11 @@ Decided in [ADR 0018](../adr/0018-error-signalling.md).
 - **Programmer errors and exceptional failures raise** an instance of the
   `hecate.core.Error` hierarchy (`error(SomeError { ... }, level)`).
 - **Expected absence** returns `nil` (e.g. `repository:find(id)` returns `nil` when not
-  found). Never `nil, message` pairs in public APIs.
+  found). Never `nil, message` pairs in public APIs (the `lint` task refuses `return nil, "..."` in a public function).
+- **Three forms of one operation.** A function that must say why it refuses an input has a form `name` that raises an
+  `ArgumentError` whose `context.reason` says why, a form `try_name` that returns the value or `nil`, and, when
+  one is needed, a private form `_name` (`nil, reason`) that the other two wrap (ADR 0018, note of 2026-12-14).
+  Names carry no `_` prefix in a public API: `_name` is private (see "Documentation in code").
 - Error messages: lower case first word, no trailing period, mention the offending value
   and the expected one: `invalid port 70000: expected an integer in [0, 65535]`.
 - Every error class name ends with `Error` and has a stable `code`, the full class name
@@ -154,17 +159,21 @@ Generated pages: `lua tools/run.lua gen-reference` (needs `lua-language-server`)
   OQ-3, 2026-10-12). Style is kept by review and the linter: 2-space indentation,
   100 columns, double quotes. User projects choose their own formatter
   ([cli-and-packaging.md](cli-and-packaging.md#formatter-choice-proposed-oq-3)).
-- Linter: luacheck if compatible, else the `tools/lint` rule set. Mandatory rules:
-  no free names, no unused variables, no shadowing of upvalues, no `_`-member access
-  from outside the class, `check-boundaries` rules.
-- Type checking: LuaLS in CI (`lua-language-server --check`), zero warnings.
+- Linter: the rule set of the repository, `lua tools/run.lua lint` (`tools/lib/lint.lua`; luacheck does not read
+  Lua 5.5). It checks that a chunk compiles, declares no global and returns no `nil, message` from a public function.
+  `check-boundaries` (layers, confinement of `luv` and `setmetatable`), `check-glossary`, `check-annotations` and
+  `check-lua-constructs` complete it. The git hooks (`lua tools/hooks/install.lua`) run `format-check` and `lint` before a
+  commit and check its message.
+- Type checking: LuaLS in CI, zero diagnostics (`lua tools/run.lua setup-luals` installs the pinned version, then
+  `lua tools/run.lua typecheck`).
 
 ## C code
 
 - C11, `-Wall -Wextra -Werror` (GCC/Clang), `/W4 /WX` (MSVC).
 - ASan + UBSan builds on Linux in CI (`native.yml`, task `sanitize`); fuzzing targets for
   parsers (llhttp wrapper, JSON, BSON, protocol frame decoders) with libFuzzer (task `fuzz`:
-  the cargo-fuzz targets of `net` and the C targets of `json`, `packages/json/csrc/fuzz`).
+  the cargo-fuzz targets of `net` and the C targets of `json` and `http`, `packages/<name>/csrc/fuzz`);
+  ClusterFuzzLite runs them continuously in CI ([ADR 0034](../adr/0034-clusterfuzzlite-for-continuous-fuzzing.md)).
 - No global mutable state; every native handle wrapped as userdata with `__gc` and
   `__close`.
 

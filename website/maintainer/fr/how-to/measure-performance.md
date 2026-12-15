@@ -1,7 +1,7 @@
 ---
-description: Exécuter les benchmarks réseau (écho TCP, HTTP en texte brut, JSON par le noyau), lire leurs chiffres de latence et de débit, et comparer votre arbre de travail à une référence Git.
+description: Exécuter les benchmarks réseau (écho TCP, HTTP en texte brut, JSON par le noyau) et les micro-benchmarks des paquets, lire leurs chiffres de latence et de débit, et comparer votre arbre de travail à une référence Git.
 order: 7
-source_hash: b50540789394a542
+source_hash: a3360c4fb0787933
 ---
 
 # Mesurer la performance
@@ -171,7 +171,24 @@ Sur une machine à plusieurs cœurs, donnez au serveur et au générateur des c�
 lua benchmarks/run.lua tcp-echo --server-pin=2 --load-pin=3
 ```
 
-## 5. Publier des chiffres
+## 5. Exécuter les micro-benchmarks d’un paquet
+
+Chaque paquet garde ses micro-benchmarks dans `packages/<package>/benchmarks/<name>.lua` : le codec JSON, la mise en
+correspondance du routeur, les validateurs de schémas, l’ordonnanceur, le journal, l’analyseur HTTP. La même tâche
+`bench` les liste et les exécute :
+
+```sh
+lua tools/run.lua bench --list                      # tous les benchmarks et scénarios
+lua tools/run.lua bench router/match --runs=5       # un benchmark, cinq tours
+lua tools/run.lua bench json --pin=2,3 --yes        # un paquet entier, sur les CPU 2 et 3
+```
+
+Un tour exécute une fois chaque benchmark choisi, pour que la dérive de la machine soit répartie sur tous. La tâche
+avertit quand l’hôte n’est pas calme et écrit un `summary.md` avec le minimum, la médiane, le maximum et le `max/min` de
+chaque mesure dans `benchmarks/results/<host>-<date>/`. Un benchmark est un fichier Lua qui imprime des lignes de la
+forme `<label> <value> <unit>`.
+
+## 6. Publier des chiffres
 
 Les chiffres d’une machine partagée ou virtuelle sont bons pour comparer deux commits, pas pour être cités. Pour des
 chiffres absolus, suivez la procédure pour une machine au calme dans
