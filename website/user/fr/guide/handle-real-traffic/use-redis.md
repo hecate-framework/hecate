@@ -1,7 +1,7 @@
 ---
 description: Parler à Redis, Valkey ou KeyDB avec hecate.redis - se connecter depuis une URL, exécuter des commandes, envoyer un pipeline en une seule écriture, exécuter une transaction avec MULTI et EXEC, s’abonner à des canaux, et savoir ce qu’il advient de la connexion quand un appel est annulé.
 order: 10
-source_hash: c47b1d0b63917142
+source_hash: 97017d8f01bb0ff8
 ---
 
 # Utiliser Redis
@@ -132,7 +132,7 @@ reactor.run(function()
   local received = reactor.fork(function()
     return { subscription:next(), subscription:next() }
   end)
-  -- PUBLISH returns the number of receivers: retry until the subscription is registered
+  -- PUBLISH returns the number of receivers: retry until registered
   while publisher:command("PUBLISH", "example:news", "hello") == 0 do reactor.sleep(0.01) end
   while publisher:command("PUBLISH", "example:log.error", "boom") == 0 do reactor.sleep(0.01) end
   local first, second = table.unpack(reactor.join(received))

@@ -10,7 +10,7 @@ reactor.run(function()
   local received = reactor.fork(function()
     return { subscription:next(), subscription:next() }
   end)
-  -- PUBLISH returns the number of receivers: retry until the subscription is registered
+  -- PUBLISH returns the number of receivers: retry until registered
   while publisher:command("PUBLISH", "example:news", "hello") == 0 do reactor.sleep(0.01) end
   while publisher:command("PUBLISH", "example:log.error", "boom") == 0 do reactor.sleep(0.01) end
   local first, second = table.unpack(reactor.join(received))

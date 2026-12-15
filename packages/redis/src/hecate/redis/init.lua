@@ -11,11 +11,13 @@ local ArgumentError = core.ArgumentError
 
 --- The Redis client.
 ---@class hecate.redis
+---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
 ---@field null hecate.redis.Null  the null of an aggregate reply
 ---@field RedisError hecate.redis.RedisError
 ---@field TransactionAbortedError hecate.redis.TransactionAbortedError
 ---@field Connection hecate.redis.Connection
 local redis = {
+  version = "0.1.0",
   null = resp.null,
   RedisError = errors.RedisError,
   TransactionAbortedError = errors.TransactionAbortedError,
