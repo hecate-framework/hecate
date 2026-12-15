@@ -8,7 +8,7 @@
 --   array, set -> list; map -> table; push (`>`) -> a `Push` (second result of `decode`: `true`)
 --   error (`-`, `!`) -> a `RedisError` value (never raised here: a pipeline holds errors among its replies)
 --   attribute (`|`) -> skipped: the reply that follows is returned
-global <const> require, tonumber, type, setmetatable, getmetatable, pairs, math, string, table, error
+global <const> require, tonumber, type, pairs, math, string, table, error
 
 local core = require("hecate.core")
 local net = require("hecate.net")
@@ -22,7 +22,11 @@ local resp = {}
 
 --- The null of an aggregate reply (`resp.null`), a unique value that is not `nil` and not `false`.
 ---@class hecate.redis.Null
-resp.null = setmetatable({}, { __tostring = function() return "redis.null" end, __name = "hecate.redis.null" })
+---@overload fun(): hecate.redis.Null
+local Null = core.class("Null")
+function Null:__tostring() return "redis.null" end
+core.finalise(Null)
+resp.null = Null()
 local null = resp.null
 
 --- A message pushed by the server outside any request (RESP3 `>`): `kind` is the first element
@@ -30,6 +34,13 @@ local null = resp.null
 ---@class hecate.redis.Push
 ---@field kind string
 ---@field items any[]
+---@overload fun(kind: string, items: any[]): hecate.redis.Push
+local Push = core.class("Push")
+function Push:init(kind, items)
+  self.kind = kind
+  self.items = items
+end
+core.finalise(Push)
 
 local DEFAULT_LIMITS = {
   depth = 32,                     -- nesting of aggregates
@@ -120,7 +131,7 @@ function read_value(reader, limits, depth)
     end
     local list = read_aggregate(reader, count, limits, depth, {}, 1)
     if tag == ">" then
-      return setmetatable({ kind = type(list[1]) == "string" and list[1] or "", items = list }, { __name = "hecate.redis.Push" })
+      return Push(type(list[1]) == "string" and list[1] or "", list)
     end
     return list
   elseif tag == "%" then
@@ -170,9 +181,7 @@ function resp.decode(reader, limits)
     for key, default in pairs(DEFAULT_LIMITS) do effective[key] = limits[key] or default end
   end
   local value = read_value(reader, effective, 1)
-  if type(value) == "table" and getmetatable(value) and getmetatable(value).__name == "hecate.redis.Push" then
-    return value, true
-  end
+  if core.is_instance_of(value, Push) then return value, true end
   return value
 end
 
