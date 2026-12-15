@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
+
 ### Fixed
 
 - fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
