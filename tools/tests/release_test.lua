@@ -197,6 +197,30 @@ function T:test_prepare_refuses_a_bad_version_an_empty_unreleased_and_a_version_
   self:assert_false(task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" }).ok)
 end
 
+function T:test_a_revision_adds_the_unreleased_entries_to_the_section_of_the_released_version()
+  write(self.root .. "/CHANGELOG.md", "# Changelog\n\n## [Unreleased] — Lua 5.5\n\n### Fixed\n\n- `ci`: a fix.\n\n### Added\n\n- `doc`: a page.\n\n"
+    .. "## [0.1.0] — 2026-12-01 — Lua 5.5\n\n### Added\n\n- `core`: first.\n\n## [0.0.9] — 2026-11-01 — Lua 5.5\n\n- `core`: older.\n")
+  local report = task.run({ root = self.root, args = { "prepare", "0.1.0", "1" }, today = "2026-12-24" })
+  self:assert_true(report.ok, table.concat(report.problems, "\n"))
+  local changelog = assert(io.open(self.root .. "/CHANGELOG.md", "rb")):read("a")
+  local expected = "## [Unreleased] — Lua 5.5\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n"
+    .. "### Added\n\n- `core`: first.\n- `doc`: a page.\n\n### Fixed\n\n- `ci`: a fix.\n\n## [0.0.9]"
+  self:assert_true(changelog:find(expected, 1, true) ~= nil, changelog)
+  self:assert_equal("0.1.0\n", assert(io.open(self.root .. "/VERSION", "rb")):read("a"), "VERSION is the version, not the revision")
+  self:assert_true(task.run({ root = self.root, args = { "verify", "--skip-gates" } }).ok)
+end
+
+function T:test_a_revision_needs_the_version_to_be_released_and_entries_to_add()
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n- `core`: pending.\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n- `core`: first.\n")
+  local same = task.run({ root = self.root, args = { "prepare", "0.1.0" }, today = "2026-12-24" })
+  self:assert_false(same.ok)
+  self:assert_true(same.problems[1]:find("revision", 1, true) ~= nil, same.problems[1]) -- it says how to release a revision
+  self:assert_false(task.run({ root = self.root, args = { "prepare", "0.2.0", "1" }, today = "2026-12-24" }).ok, "no revision 1 of an unreleased version")
+  self:assert_false(task.run({ root = self.root, args = { "prepare", "0.1.0", "x" }, today = "2026-12-24" }).ok)
+  write(self.root .. "/CHANGELOG.md", "## [Unreleased] — Lua 5.5\n\n## [0.1.0] — 2026-12-01 — Lua 5.5\n\n- `core`: first.\n")
+  self:assert_false(task.run({ root = self.root, args = { "prepare", "0.1.0", "1" }, today = "2026-12-24" }).ok, "nothing to add")
+end
+
 function T:test_other_subcommands_are_refused()
   self:assert_false(task.run({ root = self.root, args = { "binaries" } }).ok)
 end

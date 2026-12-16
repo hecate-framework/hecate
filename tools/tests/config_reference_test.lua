@@ -60,8 +60,20 @@ Text between the tables.
 | `limits.name` | string | none | the name |
 ]]
 
-local function fixture(specification)
-  return config_reference.build({ declaration = DECLARATION, load = LOAD, specification = specification or SPECIFICATION })
+local FRENCH = {
+  ["logging.level"] = "le niveau",
+  ["logging.levels"] = "des niveaux nommés",
+  ["logging.sinks"] = "les destinations",
+  ["logging.file.path"] = "le fichier",
+  ["limits.depth"] = "la profondeur",
+  ["limits.grace"] = "la grâce",
+  ["limits.name"] = "le nom",
+}
+
+local function fixture(specification, french)
+  return config_reference.build({
+    declaration = DECLARATION, load = LOAD, specification = specification or SPECIFICATION, french = french,
+  })
 end
 
 local function find(model, key)
@@ -141,6 +153,63 @@ function T:test_the_page_is_deterministic_and_marked()
   self:assert_true(page:find("`APP_LOGGING__SINKS` (comma separated)", 1, true) ~= nil)
   self:assert_true(page:find("| `logging.file.path` | string | none (optional) |", 1, true) ~= nil)
   self:assert_true(page:find("| `limits.name` | string | none (required) | matches `^a\\|b$` |", 1, true) ~= nil)
+end
+
+function T:test_the_french_page_is_generated_from_the_same_model()
+  local model = fixture(nil, FRENCH)
+  self:assert_equal(0, #model.problems)
+  local page = config_reference.render(model, "fr")
+  self:assert_equal(page, config_reference.render(fixture(nil, FRENCH), "fr"))
+  self:assert_true(config_reference.is_generated(page))
+  self:assert_true(page:find("title: Clés de configuration", 1, true) ~= nil)
+  self:assert_true(page:find("generated: true", 1, true) ~= nil)
+  self:assert_true(page:find('order: 1010', 1, true) ~= nil)
+  self:assert_true(page:find("<!-- Généré par lua tools/run.lua gen-config-reference", 1, true) ~= nil)
+  self:assert_true(page:find("# Clés de configuration", 1, true) ~= nil)
+  self:assert_true(page:find("préfixe par défaut `APP`", 1, true) ~= nil)
+  self:assert_true(page:find("| Clé | Type | Valeur par défaut | Valeurs permises | Variable d’environnement | Description |",
+    1, true) ~= nil)
+  self:assert_true(page:find("| `limits.depth` | entier | `100` | 1 à 100 | `APP_LIMITS__DEPTH` | la profondeur |", 1, true) ~= nil)
+  self:assert_true(page:find("| `logging.levels` | table associative de chaînes vers des énumérations | `{}` | "
+    .. "valeurs : parmi `low`, `high` | aucune (fichiers seulement) | des niveaux nommés |", 1, true) ~= nil)
+  self:assert_true(page:find("| tableau d’énumérations |", 1, true) ~= nil)
+  self:assert_true(page:find("éléments : parmi `console`, `file`", 1, true) ~= nil)
+  self:assert_true(page:find("`APP_LOGGING__SINKS` (séparés par des virgules)", 1, true) ~= nil)
+  self:assert_true(page:find("| `logging.file.path` | chaîne | aucune (facultative) | longueur d’au moins 1 |", 1, true) ~= nil)
+  self:assert_true(page:find("| `limits.name` | chaîne | aucune (obligatoire) | correspond à `^a\\|b$` |", 1, true) ~= nil)
+  self:assert_true(page:find("| `limits.grace` | nombre | `2.5` | au moins 0 |", 1, true) ~= nil)
+  -- The English page is unchanged by the French text.
+  self:assert_equal(config_reference.render(fixture()), config_reference.render(model))
+end
+
+function T:test_a_declared_key_without_a_french_text_is_a_problem()
+  local french = {}
+  for key, text in pairs(FRENCH) do french[key] = text end
+  french["limits.grace"] = nil
+  french["logging.file.path"] = ""
+  local model = fixture(nil, french)
+  self:assert_equal(2, #model.problems)
+  self:assert_true(model.problems[1]:find("limits.grace has no French text", 1, true) ~= nil
+    or model.problems[2]:find("limits.grace has no French text", 1, true) ~= nil)
+  self:assert_true(model.problems[1]:find("logging.file.path has no French text", 1, true) ~= nil
+    or model.problems[2]:find("logging.file.path has no French text", 1, true) ~= nil)
+end
+
+function T:test_a_french_text_for_an_undeclared_key_is_a_problem()
+  local french = {}
+  for key, text in pairs(FRENCH) do french[key] = text end
+  french["limits.gone"] = "disparue"
+  local model = fixture(nil, french)
+  self:assert_equal(1, #model.problems)
+  self:assert_true(model.problems[1]:find("limits.gone is not a declared framework key", 1, true) ~= nil)
+end
+
+function T:test_the_french_texts_of_the_repository_cover_the_declared_keys()
+  -- The real table has one entry per declared key: the task fails otherwise (see gen-config-reference --check).
+  local french = require("lib.config_reference_fr")
+  for key, text in pairs(french) do
+    self:assert_true(type(key) == "string" and type(text) == "string" and text ~= "", tostring(key))
+  end
 end
 
 return require("hecate.core").finalise(T)

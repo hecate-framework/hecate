@@ -212,4 +212,40 @@ function T:test_the_page_is_deterministic_and_marked()
     .. "No description in the source. |", 1, true) ~= nil)
 end
 
+function T:test_the_french_page_translates_the_frame_and_keeps_the_descriptions()
+  local page = error_codes.render(fixture(), "fr")
+  self:assert_equal(page, error_codes.render(fixture(), "fr"))
+  self:assert_true(error_codes.is_generated(page))
+  self:assert_true(page:find("generated: true", 1, true) ~= nil)
+  self:assert_true(page:find("order: 1000", 1, true) ~= nil)
+  self:assert_true(page:find("title: Codes d’erreur", 1, true) ~= nil)
+  self:assert_true(page:find("<!-- Généré par lua tools/run.lua gen-error-codes", 1, true) ~= nil)
+  self:assert_true(page:find("# Codes d’erreur", 1, true) ~= nil)
+  self:assert_true(page:find("Les descriptions\nviennent des annotations du code source, en anglais.", 1, true) ~= nil)
+  self:assert_true(page:find("| Code | Classe | Paquet | Parent | Description |", 1, true) ~= nil)
+  self:assert_true(page:find("## Raisons", 1, true) ~= nil)
+  self:assert_true(page:find("| Raison | Description |", 1, true) ~= nil)
+  self:assert_true(page:find("D’après le type littéral de `context.reason` dans l’annotation.", 1, true) ~= nil
+    or page:find("D’après l’alias", 1, true) ~= nil)
+  -- The description of the class stays the English sentence of the annotation.
+  self:assert_true(page:find("| [`hecate.net.TlsError`](#hecate-net-tlserror) | `hecate.net.TlsError` | `hecate.net` | "
+    .. "`hecate.core.NetworkError` | Raised when a TLS handshake fails. |", 1, true) ~= nil)
+  self:assert_true(page:find("| `untrusted_issuer` | the issuer is not trusted |", 1, true) ~= nil)
+  self:assert_true(page:find("Aucune description dans le source.", 1, true) ~= nil)
+  self:assert_true(page:find("aucun (racine)", 1, true) ~= nil)
+  self:assert_true(page:find("Le code d’une instance avec une raison est `hecate.kernel.RouteTableError.<reason>`.", 1, true) ~= nil)
+  self:assert_true(page:find("Contexte : `", 1, true) ~= nil)
+  self:assert_nil(page:find("| Reason |", 1, true))
+end
+
+function T:test_the_summary_of_a_derived_class_is_in_the_language_of_the_page()
+  local derived
+  for _, class in ipairs(fixture().classes) do
+    if class.status then derived = class end
+  end
+  if not derived then return end
+  self:assert_true(error_codes.render(fixture(), "fr"):find("Le problème de statut " .. derived.status .. ".", 1, true) ~= nil)
+  self:assert_true(error_codes.render(fixture()):find("The problem of status " .. derived.status .. ".", 1, true) ~= nil)
+end
+
 return require("hecate.core").finalise(T)
