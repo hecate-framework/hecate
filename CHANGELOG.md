@@ -18,6 +18,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(release): `release prepare <version> <revision>` prepares a revision of a released version (`0.1.0` with revision `1`): `VERSION` and the modules stay, the entries of `[Unreleased]` join the section of the version, and the workflow `release-prepare` passes the revision (it failed with "VERSION already is 0.1.0").
 - fix(doc): `gen-error-codes` and `gen-config-reference` also generate the French pages of the user site (`website/user/fr/reference/error-codes.md` and `configuration-keys.md`, option `--fr-out`, git-ignored, checked by `website.yml`), so the French site no longer falls back to the English page; the French meaning of each key is in `tools/lib/config_reference_fr.lua` and `gen-config-reference` fails when a declared key has none.
 - fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
 - fix(ci): the nightly `coverage` job no longer fails on a cached rock tree without `digest` (the cache key is now specific to the jobs that install it); `security.yml` no longer holds a CodeQL job, which the default setup of the repository already runs (an advanced configuration is refused beside it), so that the workflow can run again: `cargo audit`, `cargo deny`, dependency review and the OpenSSF Scorecard.
