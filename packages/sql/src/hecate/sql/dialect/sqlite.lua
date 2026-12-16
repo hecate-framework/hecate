@@ -14,6 +14,7 @@ local refuse <const> = translator.refuse
 --- Translates the expression tree to SQLite.
 ---@class hecate.sql.SqliteTranslator : hecate.sql.Translator
 local Sqlite = core.class("SqliteTranslator", Base)
+--- The dialect name, as reported by `driver:descriptor().dialect`.
 Sqlite.name = "sqlite"
 
 --- ISO/IEC 9075-2, 5.4 (delimited identifier): `"` delimits, `""` stands for one `"`.

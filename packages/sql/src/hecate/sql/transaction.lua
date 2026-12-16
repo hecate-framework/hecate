@@ -29,6 +29,10 @@ local ISOLATION = {
 ---@overload fun(connection: table, depth: integer, options: hecate.sql.TransactionOptions): hecate.sql.TransactionHandle
 local Handle = core.class("TransactionHandle")
 
+--- Creates the handle of a transaction at `depth` on `connection`, with the given `options`.
+---@param connection table
+---@param depth integer
+---@param options hecate.sql.TransactionOptions
 function Handle:init(connection, depth, options)
   self._connection, self.depth = connection, depth
   self.isolation, self.read_only = options.isolation, options.read_only == true

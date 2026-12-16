@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-16T05:14:42Z
-- last_update: 2026-12-16T03:44:42Z
+- lock_until: 2026-12-16T08:01:30Z
+- last_update: 2026-12-16T06:31:30Z
 
 ## Done
+
+- CI fix: `check-annotations` (19 problems: module class of `conformance`, dialect fields, `init`/`close` of fakes and `Handle`) fixed with annotations only. check-annotations, typecheck, lint, 161 sql tests ok.
 
 - CI fix: `query.version` was `0.1.0rc8` (check-versions failed on Linux); set to `0.1.0`. check-versions, typecheck, lint ok.
 

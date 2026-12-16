@@ -10,6 +10,8 @@ local core = require("hecate.core")
 ---@field make_driver fun(): any  a fresh driver able to connect (no database content is assumed)
 ---@field target string|table  what `driver:connect` receives
 
+--- The conformance suite: `add` registers the tests every driver must pass.
+---@class hecate.sql.Conformance
 local M = {}
 
 --- Registers the conformance tests on `case`, named `test_conformance_*`.

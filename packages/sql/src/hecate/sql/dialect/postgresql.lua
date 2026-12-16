@@ -8,6 +8,7 @@ local translator = require("hecate.sql.translator")
 --- Translates the expression tree to PostgreSQL.
 ---@class hecate.sql.PostgreSqlTranslator : hecate.sql.Translator
 local PostgreSql = core.class("PostgreSqlTranslator", translator.Translator)
+--- The dialect name, as reported by `driver:descriptor().dialect`.
 PostgreSql.name = "postgresql"
 
 --- ISO/IEC 9075-2, 5.4 (regular identifier, delimited identifier): `"` delimits, `""` stands for one `"`.

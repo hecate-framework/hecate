@@ -9,8 +9,11 @@ local mysql = require("hecate.sql.dialect.mysql")
 --- Translates the expression tree to MariaDB.
 ---@class hecate.sql.MariaDbTranslator : hecate.sql.MySqlTranslator
 local MariaDb = core.class("MariaDbTranslator", mysql.MySqlTranslator)
+--- The dialect name, as reported by `driver:descriptor().dialect`.
 MariaDb.name = "mariadb"
+--- `CREATE INDEX IF NOT EXISTS` is available.
 MariaDb.index_if_not_exists = true
+--- `DROP INDEX IF EXISTS` is available.
 MariaDb.index_if_exists = true
 
 --- `RETURNING` on an `insert` or a `delete`, when the server is 10.5 or later (`descriptor.version`; a driver that reports

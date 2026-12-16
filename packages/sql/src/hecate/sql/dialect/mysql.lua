@@ -12,10 +12,15 @@ local refuse <const> = translator.refuse
 --- Translates the expression tree to MySQL. MariaDB (`hecate.sql.dialect.mariadb`) refines it.
 ---@class hecate.sql.MySqlTranslator : hecate.sql.Translator
 local MySql = core.class("MySqlTranslator", Base)
+--- The dialect name, as reported by `driver:descriptor().dialect`.
 MySql.name = "mysql"
+--- Placeholders are positional (`?`): values are bound in the order of the placeholders in the text.
 MySql.positional = true
+--- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 MySql.native_nulls_ordering = false
+--- There is no `CREATE INDEX IF NOT EXISTS`.
 MySql.index_if_not_exists = false
+--- There is no `DROP INDEX IF EXISTS`.
 MySql.index_if_exists = false
 
 --- MySQL reference manual, "Schema Object Names": a backtick delimits, two backticks stand for one. (Written with the

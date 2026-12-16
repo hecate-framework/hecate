@@ -19,6 +19,9 @@ local dialect = require("hecate.sql.dialect")
 ---@class hecate.sql.FakeStatement
 local FakeStatement = core.class("FakeStatement", nil, { implements = { interfaces.Statement } })
 
+--- Binds the statement to `connection` for the statement `text`.
+---@param connection hecate.sql.FakeConnection
+---@param text string
 function FakeStatement:init(connection, text)
   self._connection, self._text, self._closed = connection, text, false
 end
@@ -37,6 +40,7 @@ function FakeStatement:query(parameters)
   return self._connection:query(self._text, parameters)
 end
 
+--- Closes the statement; executing it afterwards raises a `StateError`.
 function FakeStatement:close() self._closed = true end
 
 --- A connection of the fake driver.
@@ -46,6 +50,8 @@ function FakeStatement:close() self._closed = true end
 ---@field resets integer  how many times the pool reset it
 local FakeConnection = core.class("FakeConnection", nil, { implements = { interfaces.Connection } })
 
+--- Opens a connection of `driver`, with no statement recorded.
+---@param driver hecate.sql.FakeDriver
 function FakeConnection:init(driver)
   self._driver, self.statements, self.closed, self.resets = driver, {}, false, 0
 end
@@ -116,6 +122,8 @@ function FakeConnection:__close() self:close() end
 ---@overload fun(options?: { dialect?: string, fail_connect?: boolean }): hecate.sql.FakeDriver
 local FakeDriver = core.class("FakeDriver", nil, { implements = { interfaces.Driver } })
 
+--- Creates the driver; `dialect` is the dialect it reports, `fail_connect` makes `connect` fail.
+---@param options? { dialect?: string, fail_connect?: boolean }
 function FakeDriver:init(options)
   options = options or {}
   self._dialect, self._fail_connect = options.dialect or "fake", options.fail_connect == true

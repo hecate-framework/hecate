@@ -13,8 +13,11 @@ local refuse <const> = translator.refuse
 --- Translates the expression tree to SQL Server.
 ---@class hecate.sql.SqlServerTranslator : hecate.sql.Translator
 local SqlServer = core.class("SqlServerTranslator", Base)
+--- The dialect name, as reported by `driver:descriptor().dialect`.
 SqlServer.name = "sqlserver"
+--- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 SqlServer.native_nulls_ordering = false
+--- There is no `CREATE INDEX IF NOT EXISTS`.
 SqlServer.index_if_not_exists = false
 
 --- Transact-SQL, "Database Identifiers": a delimited identifier is written between `[` and `]`, and `]` is doubled.
