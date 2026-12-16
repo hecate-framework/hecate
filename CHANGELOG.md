@@ -13,6 +13,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(net,http): the option `check_address(ip)` against requests to internal addresses (OQ-74). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address and drop the addresses it refuses (none left: a `TransportError` with `context.reason == "check_address"`); `http.Client` takes the option and applies it to every new connection, redirects included. Documented in the client guide (English and French).
 - feat(reactor, net): datagram truncation and loss are specified and tested (OQ-42 (8)): a datagram the receive buffer cut short is discarded whole and `receive_from` raises `TransportError` (`EMSGSIZE`) instead of returning its head; delivery, order and uniqueness are not guaranteed and nothing retransmits.
 - test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
 - feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), by hand: the exit criterion of Phase 3, checkable by anyone.
