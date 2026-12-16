@@ -52,7 +52,9 @@ local InvalidUrlError = core.error_class("InvalidUrlError", "hecate.sql.InvalidU
 --- a clause out of the order SQL allows (rename the inner query to make a derived table), a node the dialect lacks.
 --- It is a programmer error (an `ArgumentError`), raised before anything is sent. `context.reason` is the stable
 --- identifier (`unrestricted_statement`, `incomplete_insert`, `unsupported_shape`, `unsupported_dialect`,
---- `invalid_text`, `placeholder_mismatch`, `misplaced_rename`), `context.dialect` the dialect.
+--- `invalid_text`, `placeholder_mismatch`, `misplaced_rename`; `unsupported_feature` for a construct the dialect lacks,
+--- `unsupported_capability` for one that the server version or capabilities reported by the driver do not allow (`RETURNING`),
+--- `ordering_required` for SQL Server paging without `ORDER BY`), `context.dialect` the dialect.
 ---@class hecate.sql.TranslationError : hecate.core.ArgumentError
 ---@field context { reason: string, dialect?: string, [string]: any }
 ---@overload fun(message: string, extra?: hecate.core.ErrorFields): hecate.sql.TranslationError

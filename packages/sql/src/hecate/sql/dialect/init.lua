@@ -11,7 +11,13 @@ local M = {}
 
 --- The translators by dialect name, loaded on first use.
 ---@type table<string, { [1]: string, [2]: string }>  module and class name
-local MODULES <const> = { postgresql = { "hecate.sql.dialect.postgresql", "PostgreSqlTranslator" } }
+local MODULES <const> = {
+  postgresql = { "hecate.sql.dialect.postgresql", "PostgreSqlTranslator" },
+  mysql = { "hecate.sql.dialect.mysql", "MySqlTranslator" },
+  mariadb = { "hecate.sql.dialect.mariadb", "MariaDbTranslator" },
+  sqlite = { "hecate.sql.dialect.sqlite", "SqliteTranslator" },
+  sqlserver = { "hecate.sql.dialect.sqlserver", "SqlServerTranslator" },
+}
 
 --- The translator class of the dialect that a driver's descriptor names.
 ---
@@ -25,13 +31,13 @@ function M.translator_for(descriptor)
     error(errors.TranslationError(("sql.dialect: no translator for the dialect %s"):format(tostring(name)),
       { context = { reason = "unsupported_dialect", dialect = tostring(name) } }), 0)
   end
-  return require(entry[1])[entry[2]]()
+  return require(entry[1])[entry[2]](descriptor)
 end
 
 --- Translates `expression` for the dialect of `descriptor`: the statements to send, in order (see `Translator:translate`).
 ---@param descriptor { dialect: string, [string]: any }
 ---@param expression hecate.query.Node
----@return hecate.sql.Statement_[] statements
+---@return hecate.sql.TranslatedStatement[] statements
 function M.translate(descriptor, expression) return M.translator_for(descriptor):translate(expression) end
 
 --- Whether `value` is a node of an expression tree (what `connection:execute` translates instead of sending as text).

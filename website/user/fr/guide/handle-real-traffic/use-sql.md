@@ -1,7 +1,7 @@
 ---
 description: Parler à une base SQL avec hecate.sql - se connecter depuis une URL, partager un pool entre les requêtes, exécuter une transaction avec points de sauvegarde, passer les paramètres sans risque, savoir quelle erreur est survenue, et tester sans laisser de lignes derrière soi.
 order: 11
-source_hash: 9fbba1f3f837b55a
+source_hash: e8d4e374c1a4e6a4
 ---
 
 # Utiliser SQL
@@ -21,7 +21,8 @@ Une URL de connexion nomme le pilote, le serveur et la base. `redact_url` masque
 
 <!-- example: packages/sql/examples/hecate.sql.parse_url.lua -->
 ```lua
--- A connection URL names the driver; `redact_url` hides the password so the URL can be logged.
+-- A connection URL names the driver;
+-- `redact_url` hides the password so the URL can be logged.
 local sql = require("hecate.sql")
 
 local url = "postgresql://app:s3cret@db.example.org:5433/bookshelf"
@@ -56,8 +57,9 @@ sur la transaction la plus externe.
 
 <!-- example: packages/sql/examples/hecate.sql.transaction.lua -->
 ```lua
--- A transaction commits when the function returns and rolls back when it fails; a nested one is a savepoint.
--- The fake driver stands in for a real one (`hecate.postgresql`, `hecate.sqlite`, ...): it records what it is sent.
+-- A transaction commits when the function returns and rolls back
+-- when it fails; a nested one is a savepoint.
+-- The fake driver stands in for a real one: it records what it is sent.
 local sql = require("hecate.sql")
 
 local connection = sql.FakeDriver():connect("fake://")
@@ -74,8 +76,14 @@ end)
 
 local sent = {}
 for _, statement in ipairs(connection.statements) do sent[#sent + 1] = statement.text end
-print(table.concat(sent, "; "))
--- Prints: BEGIN; INSERT INTO books (title) VALUES ($1); SAVEPOINT hecate_sp_2; INSERT INTO books (title) VALUES ($1); ROLLBACK TO SAVEPOINT hecate_sp_2; RELEASE SAVEPOINT hecate_sp_2; COMMIT
+print(table.concat(sent, "\n"))
+-- Prints: BEGIN
+-- INSERT INTO books (title) VALUES ($1)
+-- SAVEPOINT hecate_sp_2
+-- INSERT INTO books (title) VALUES ($1)
+-- ROLLBACK TO SAVEPOINT hecate_sp_2
+-- RELEASE SAVEPOINT hecate_sp_2
+-- COMMIT
 ```
 
 La profondeur est gardée par connexion : deux tâches ne doivent donc pas partager une connexion à l’intérieur d’une
@@ -102,7 +110,51 @@ s’exécutent en parallèle sur une même base, `worker_schema` donne à chacun
 résultats scénarisés et enregistre chaque instruction et ses paramètres, pour les tests qui n’ont pas besoin de serveur ;
 `sql.conformance.add` est la suite que tout pilote doit réussir.
 
-## Ce qui n’est pas encore là
+## Traduire une requête pour chaque dialecte
 
-Les traducteurs de l’arbre d’expressions de `hecate.query` vers chaque dialecte, et `connection:execute(expression)`,
-viendront avec le paquet `query`.
+Une requête construite avec `hecate.query` ne connaît aucune base. `connection:execute(arbre)` demande au pilote quel
+dialecte il parle (et quelle version du serveur), traduit l’arbre, puis envoie le texte et les paramètres séparément. On
+peut aussi traduire à la main avec `sql.dialect.translate(descripteur, arbre)`. Chaque nom est délimité comme le veut le
+dialecte, avec le caractère de délimitation doublé ; les valeurs ne sont jamais écrites dans le texte ; les constantes
+d’une définition de table sont échappées.
+
+<!-- example: packages/sql/examples/hecate.sql.translate.lua -->
+```lua
+-- One query tree, one text per dialect: names are quoted, values stay out
+-- of the text as parameters, and what a server lacks is refused.
+local query = require("hecate.query")
+local sql = require("hecate.sql")
+
+local books = query.relation("books", { "id", "title" })
+local find = books:selection(books.title:equals("Dune")):projection(books.id)
+
+local function translate(dialect, tree)
+  return sql.dialect.translate({ dialect = dialect }, tree)[1]
+end
+
+print(translate("postgresql", find).text)
+-- Prints: SELECT "books"."id" FROM "books" WHERE "books"."title" = $1
+print(translate("mysql", find).text)
+-- Prints: SELECT `books`.`id` FROM `books` WHERE `books`.`title` = ?
+print(translate("sqlserver", find).text)
+-- Prints: SELECT [books].[id] FROM [books] WHERE [books].[title] = @p1
+print(translate("sqlite", find).parameters[1])
+-- Prints: Dune
+
+-- SQL Server writes RETURNING as OUTPUT; MySQL has no equivalent.
+local add = query.insert(books, { "title" }):values({ "Dune" }):returning(books.id)
+print(translate("sqlserver", add).text)
+-- Prints: INSERT INTO [books] ([title]) OUTPUT INSERTED.[id] VALUES (@p1)
+
+---@type boolean, any
+local ok, err = pcall(translate, "mysql", add)
+print(ok, err.context.reason)
+-- Prints: false	unsupported_capability
+```
+
+Les dialectes diffèrent, et le traducteur le dit au lieu de deviner. Une construction que le dialecte n’a pas (`FULL JOIN`
+sur MySQL, un `ALTER COLUMN` sur SQLite) lève une `TranslationError` de raison `unsupported_feature`. `RETURNING` dépend du
+serveur : MariaDB 10.5 et suivants, SQLite 3.35 et suivants et PostgreSQL l’ont ; SQL Server l’écrit `OUTPUT` ; MySQL n’en a
+pas. Quand la version rapportée par le pilote est trop ancienne, ou inconnue, la raison est `unsupported_capability`. SQL
+Server pagine avec `OFFSET ... FETCH`, qui exige un `ORDER BY` : un `limit` sans `ordering` est refusé
+(`ordering_required`).

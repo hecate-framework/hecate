@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-16T02:11:29Z
-- last_update: 2026-12-16T00:41:29Z
+- lock_until: 2026-12-16T02:33:07Z
+- last_update: 2026-12-16T01:03:07Z
 
 ## Done
+
+- Step 6b: dialects `mysql`, `mariadb`, `sqlite`, `sqlserver` (golden + hostile-name/string tests), `Statement_` renamed `TranslatedStatement`, guide section and example `hecate.sql.translate`, OQ-180 (conservative choices, no mirror issue yet). 161 tests green; typecheck, lint, check-examples, check-docs-examples, check-translations ok.
 
 - Step 6a: translator core (`translator.lua`), `hecate.sql.dialect.postgresql`, `dialect.translate/run`, `FakeConnection:execute(node)`, `TranslationError`. 105 tests green (needs `eval "$(luarocks path)"` and `build-native json`), typecheck ok. Doubts: OQ-179.
 
@@ -22,8 +24,7 @@
 
 ## Next steps
 
-3. Step 6b: dialects `mysql`, `mariadb`, `sqlite`, `sqlserver` on the translator core; check descriptor capabilities (`returning`); real drivers call `sql.dialect.run`; rename `Statement_`; guide example for translation.
-4. Roadmap tick and the link in `handle-real-traffic/index.md` (EN + FR) once step 3 is done.
+1. Real drivers call `sql.dialect.run` (with each driver item). Roadmap tick and the link in `handle-real-traffic/index.md` (EN + FR) once a driver is merged (OQ-180 is issue #344).
 
 ## Decisions taken (and where they are recorded)
 

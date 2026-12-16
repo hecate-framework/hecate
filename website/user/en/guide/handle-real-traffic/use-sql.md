@@ -18,7 +18,8 @@ A connection URL names the driver, the server and the database. `redact_url` hid
 
 <!-- example: packages/sql/examples/hecate.sql.parse_url.lua -->
 ```lua
--- A connection URL names the driver; `redact_url` hides the password so the URL can be logged.
+-- A connection URL names the driver;
+-- `redact_url` hides the password so the URL can be logged.
 local sql = require("hecate.sql")
 
 local url = "postgresql://app:s3cret@db.example.org:5433/bookshelf"
@@ -51,8 +52,9 @@ the isolation level (`read committed`, `repeatable read`, `serializable`) and `r
 
 <!-- example: packages/sql/examples/hecate.sql.transaction.lua -->
 ```lua
--- A transaction commits when the function returns and rolls back when it fails; a nested one is a savepoint.
--- The fake driver stands in for a real one (`hecate.postgresql`, `hecate.sqlite`, ...): it records what it is sent.
+-- A transaction commits when the function returns and rolls back
+-- when it fails; a nested one is a savepoint.
+-- The fake driver stands in for a real one: it records what it is sent.
 local sql = require("hecate.sql")
 
 local connection = sql.FakeDriver():connect("fake://")
@@ -69,8 +71,14 @@ end)
 
 local sent = {}
 for _, statement in ipairs(connection.statements) do sent[#sent + 1] = statement.text end
-print(table.concat(sent, "; "))
--- Prints: BEGIN; INSERT INTO books (title) VALUES ($1); SAVEPOINT hecate_sp_2; INSERT INTO books (title) VALUES ($1); ROLLBACK TO SAVEPOINT hecate_sp_2; RELEASE SAVEPOINT hecate_sp_2; COMMIT
+print(table.concat(sent, "\n"))
+-- Prints: BEGIN
+-- INSERT INTO books (title) VALUES ($1)
+-- SAVEPOINT hecate_sp_2
+-- INSERT INTO books (title) VALUES ($1)
+-- ROLLBACK TO SAVEPOINT hecate_sp_2
+-- RELEASE SAVEPOINT hecate_sp_2
+-- COMMIT
 ```
 
 The depth is kept per connection, so two tasks must not share a connection inside a transaction: the pool lends it to one
@@ -95,7 +103,49 @@ test sees a clean database and leaves it clean; the code under test uses savepoi
 one database, `worker_schema` gives each worker its own schema. `sql.FakeDriver` answers scripted results and records every
 statement and its parameters, for tests that need no server; `sql.conformance.add` is the suite every driver must pass.
 
-## What is not here yet
+## Translate a query for each dialect
 
-The translators from the `hecate.query` expression tree to each dialect, and `connection:execute(expression)`, come with
-the `query` package.
+A query built with `hecate.query` knows no database. `connection:execute(tree)` asks the driver which dialect it speaks
+(and which server version), translates the tree, then sends the text and the parameters apart. You can also translate by
+hand with `sql.dialect.translate(descriptor, tree)`. Every name is quoted the way the dialect wants it, with the quote
+character doubled; the values are never written into the text; the constants of a table definition are escaped.
+
+<!-- example: packages/sql/examples/hecate.sql.translate.lua -->
+```lua
+-- One query tree, one text per dialect: names are quoted, values stay out
+-- of the text as parameters, and what a server lacks is refused.
+local query = require("hecate.query")
+local sql = require("hecate.sql")
+
+local books = query.relation("books", { "id", "title" })
+local find = books:selection(books.title:equals("Dune")):projection(books.id)
+
+local function translate(dialect, tree)
+  return sql.dialect.translate({ dialect = dialect }, tree)[1]
+end
+
+print(translate("postgresql", find).text)
+-- Prints: SELECT "books"."id" FROM "books" WHERE "books"."title" = $1
+print(translate("mysql", find).text)
+-- Prints: SELECT `books`.`id` FROM `books` WHERE `books`.`title` = ?
+print(translate("sqlserver", find).text)
+-- Prints: SELECT [books].[id] FROM [books] WHERE [books].[title] = @p1
+print(translate("sqlite", find).parameters[1])
+-- Prints: Dune
+
+-- SQL Server writes RETURNING as OUTPUT; MySQL has no equivalent.
+local add = query.insert(books, { "title" }):values({ "Dune" }):returning(books.id)
+print(translate("sqlserver", add).text)
+-- Prints: INSERT INTO [books] ([title]) OUTPUT INSERTED.[id] VALUES (@p1)
+
+---@type boolean, any
+local ok, err = pcall(translate, "mysql", add)
+print(ok, err.context.reason)
+-- Prints: false	unsupported_capability
+```
+
+Dialects differ, and the translator says so instead of guessing. A construct the dialect lacks (`FULL JOIN` on MySQL, an
+`ALTER COLUMN` on SQLite) raises a `TranslationError` with the reason `unsupported_feature`. `RETURNING` depends on the
+server: MariaDB 10.5 and later, SQLite 3.35 and later, and PostgreSQL have it; SQL Server writes it as `OUTPUT`; MySQL has
+none. When the version the driver reported is too old, or unknown, the reason is `unsupported_capability`. SQL Server pages
+with `OFFSET ... FETCH`, which needs an `ORDER BY`: a `limit` without `ordering` is refused (`ordering_required`).

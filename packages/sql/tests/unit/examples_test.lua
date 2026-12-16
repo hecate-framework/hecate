@@ -8,7 +8,7 @@ T.synchronous = true -- its tests run a reactor themselves, which cannot nest in
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local directory = here:match("^(.*)/tests/unit/") .. "/examples"
-local NAMES = { "hecate.sql.transaction", "hecate.sql.parse_url" }
+local NAMES = { "hecate.sql.transaction", "hecate.sql.parse_url", "hecate.sql.translate" }
 
 function T:test_every_example_runs_and_prints_what_it_says()
   examples.check(self, directory, NAMES)

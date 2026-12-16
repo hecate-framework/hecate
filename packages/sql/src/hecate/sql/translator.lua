@@ -11,21 +11,36 @@
 --     `query`), whatever the order of the clauses in the text; a node shared twice is one parameter;
 --   * every identifier is quoted by `quote_identifier`, which doubles the quote character;
 --   * translation is deterministic: the same tree gives the same text.
-global <const> require, type, ipairs, pairs, error, table, tostring, math
+global <const> require, type, ipairs, pairs, error, table, tostring, tonumber, math
 
 local core = require("hecate.core")
 local query = require("hecate.query")
 local errors = require("hecate.sql.errors")
 
 --- One statement ready for a driver.
----@class hecate.sql.Statement_
+---@class hecate.sql.TranslatedStatement
 ---@field text string  SQL with the placeholders of the dialect
----@field parameters any[]  the bound values, by placeholder number
+---@field parameters any[]  the bound values: by placeholder number, or in the order of the placeholders in the text when the dialect's placeholders are positional (`?`)
 
 --- A translator for one dialect. Use `translate`; a dialect subclasses it and overrides the hooks.
 ---@class hecate.sql.Translator
 ---@field name string  the dialect name (`postgresql`)
+---@field positional boolean  the placeholders carry no number (`?`): the parameters are bound in the order of the text
+---@field native_nulls_ordering boolean  the dialect writes `NULLS FIRST`/`NULLS LAST`; otherwise it is emulated
+---@field index_if_not_exists boolean  the dialect writes `CREATE INDEX IF NOT EXISTS`
+---@field index_if_exists boolean  the dialect writes `DROP INDEX IF EXISTS`
+---@field descriptor table  what the driver reports: `{ dialect, version, capabilities }`
 local Translator = core.class("Translator")
+Translator.positional = false
+Translator.native_nulls_ordering = true
+Translator.index_if_not_exists = true
+Translator.index_if_exists = true
+
+local JOINS <const> = { inner = "INNER JOIN", left = "LEFT JOIN", right = "RIGHT JOIN", full = "FULL JOIN", cross = "CROSS JOIN" }
+local SET_OPERATORS <const> = { union = "UNION", intersection = "INTERSECT", difference = "EXCEPT" }
+local ACTIONS <const> = {
+  no_action = "NO ACTION", restrict = "RESTRICT", cascade = "CASCADE", set_null = "SET NULL", set_default = "SET DEFAULT",
+}
 
 --- Raises a `TranslationError`.
 ---@param translator hecate.sql.Translator
@@ -69,7 +84,91 @@ function Translator:type_name(node) refuse(self, "unsupported_dialect", "type_na
 ---@return string
 function Translator:identity_clause() refuse(self, "unsupported_dialect", "identity_clause is not implemented") return "" end
 
+--- The keyword of a join. A dialect refuses a join it lacks (`unsupported_feature`).
+---@param join_type string
+---@return string
+function Translator:join_keyword(join_type) return JOINS[join_type] end
+
+--- The text of a set operator (`UNION ALL`); a dialect refuses a combination it lacks (`unsupported_feature`).
+---@param node any  a `union`, `intersection` or `difference`
+---@return string
+function Translator:set_operator(node) return SET_OPERATORS[node.kind] .. (node.all and " ALL" or "") end
+
+--- The `LIMIT`/`OFFSET` text (with a leading space), or `""`. `limit` and `offset` are counts or nil.
+---@param limit any
+---@param offset any
+---@param ordered boolean  the query has an `ORDER BY`
+---@param is_set boolean  the query is a set operation
+---@return string
+function Translator:paging(limit, offset, ordered, is_set)
+  local tail = ""
+  if limit ~= nil then tail = tail .. " LIMIT " .. self:count(limit) end
+  if offset ~= nil then tail = tail .. " OFFSET " .. self:count(offset) end
+  return tail
+end
+
+--- The text of the `DEFAULT` keyword of a `VALUES` tuple.
+---@return string
+function Translator:default_keyword() return "DEFAULT" end
+
+--- `RECURSIVE` or not after `WITH`.
+---@param recursive boolean
+---@return string
+function Translator:with_keyword(recursive) return recursive and "WITH RECURSIVE " or "WITH " end
+
+--- The text of a referential action; a dialect refuses an action it lacks (`unsupported_feature`).
+---@param action string
+---@return string
+function Translator:referential_action(action) return ACTIONS[action] end
+
+--- Whether the statement `kind` (`insert`, `update`, `delete`) can carry `RETURNING` on the server the driver reported
+--- (`descriptor.version`, `descriptor.capabilities.returning`). A dialect that writes `RETURNING` and has it from a
+--- version on overrides it; the default is yes.
+---@param kind string
+---@return boolean
+function Translator:allows_returning(kind) return true end
+
+--- The `OUTPUT` clause of a statement (without spaces around), or `""`; only the dialects that have `OUTPUT` instead of
+--- `RETURNING` write one.
+---@param node any
+---@return string
+function Translator:output_clause(node) return "" end
+
 -- Helpers --------------------------------------------------------------------------------------------------------------
+
+--- The numbers of a version text (`"10.5.8-MariaDB"` is 10, 5, 8; the `5.5.5-` that MariaDB puts before its version
+--- for replication is dropped). Anything unreadable is 0.0.0.
+---@param text any
+---@return integer major
+---@return integer minor
+---@return integer patch
+local function parse_version(text)
+  if type(text) ~= "string" then return 0, 0, 0 end
+  local stripped = text:gsub("^5%.5%.5%-", "")
+  local major, minor, patch = stripped:match("^v?(%d+)%.?(%d*)%.?(%d*)")
+  return math.tointeger(tonumber(major)) or 0, math.tointeger(tonumber(minor)) or 0, math.tointeger(tonumber(patch)) or 0
+end
+
+--- Whether the version that the driver reported is at least `major.minor.patch`. An unknown version is not.
+---@param major integer
+---@param minor? integer
+---@param patch? integer
+---@return boolean
+function Translator:version_at_least(major, minor, patch)
+  local a, b, c = parse_version(self.descriptor.version)
+  minor, patch = minor or 0, patch or 0
+  if a ~= major then return a > major end
+  if b ~= minor then return b > minor end
+  return c >= patch
+end
+
+--- What the driver reported about `returning`: `true`, `false`, or `nil` when it did not say.
+---@return boolean|nil
+function Translator:reported_returning()
+  local capabilities = self.descriptor.capabilities
+  if type(capabilities) == "table" and type(capabilities.returning) == "boolean" then return capabilities.returning end
+  return nil
+end
 
 --- Quotes `name`, refusing a NUL (the builders already refuse it; a node built directly is not validated).
 ---@param name any
@@ -158,7 +257,17 @@ function Translator:number_parameters(root)
       end
     end
   end
-  self._numbers, self._values = numbers, values
+  self._numbers, self._values, self._bound = numbers, values, {}
+end
+
+--- The placeholder of a parameter node. With positional placeholders the value is also appended to the values bound in
+--- the order of the text, so a node written twice is bound twice.
+---@param node any  a `parameter`
+---@return string
+function Translator:parameter_placeholder(node)
+  local index = self._numbers[node]
+  if self.positional then self._bound[#self._bound + 1] = self._values[index] end
+  return self:placeholder(index)
 end
 
 -- Expressions ----------------------------------------------------------------------------------------------------------
@@ -230,7 +339,6 @@ local function plain(self, node) return self:expression(node) end
 -- Queries --------------------------------------------------------------------------------------------------------------
 
 local STAGE <const> = { selection = 1, grouping = 2, having = 3, projection = 4, distinct = 5, ordering = 6, offset = 7, limit = 8 }
-local SET_OPERATORS <const> = { union = "UNION", intersection = "INTERSECT", difference = "EXCEPT" }
 
 ---@param node any  a `relation`
 ---@param with_alias boolean
@@ -259,12 +367,10 @@ function Translator:source(node, right)
   return ""
 end
 
-local JOINS <const> = { inner = "INNER JOIN", left = "LEFT JOIN", right = "RIGHT JOIN", full = "FULL JOIN", cross = "CROSS JOIN" }
-
 ---@param node any  a `join`
 ---@return string
 function Translator:join(node)
-  local text = self:source(node.left, false) .. " " .. JOINS[node.join_type] .. " " .. self:source(node.right, true)
+  local text = self:source(node.left, false) .. " " .. self:join_keyword(node.join_type) .. " " .. self:source(node.right, true)
   if node.join_type ~= "cross" then text = text .. " ON " .. self:expression(node.on) end
   return text
 end
@@ -272,8 +378,21 @@ end
 ---@param node any  a `union`, `intersection` or `difference`
 ---@return string
 function Translator:set_operation(node)
-  return "(" .. self:select(node.left) .. ") " .. SET_OPERATORS[node.kind] .. (node.all and " ALL" or "") .. " ("
-    .. self:select(node.right) .. ")"
+  return "(" .. self:select(node.left) .. ") " .. self:set_operator(node) .. " (" .. self:select(node.right) .. ")"
+end
+
+--- The layers of a query chain, outermost first, and the node under them (a relation, a join, a renamed query, a set
+--- operation or a `with`).
+---@param node any
+---@return any[] layers
+---@return any base
+function Translator:layers(node)
+  local layers, base = {}, node
+  while STAGE[base.kind] ~= nil do
+    layers[#layers + 1] = base
+    base = base.input
+  end
+  return layers, base
 end
 
 --- The text of a query. The layers of the chain (`selection`, `grouping`, `having`, `projection`, `distinct`, `ordering`,
@@ -284,11 +403,7 @@ end
 ---@param node any  a query
 ---@return string
 function Translator:select(node)
-  local layers, base = {}, node
-  while STAGE[base.kind] ~= nil do
-    layers[#layers + 1] = base
-    base = base.input
-  end
+  local layers, base = self:layers(node)
   local is_set = SET_OPERATORS[base.kind] ~= nil
   local stage, wheres, havings, grouping, projection, distinct, ordering, offset, limit = 0, {}, {}, nil, nil, false, nil, nil, nil
   for index = #layers, 1, -1 do
@@ -322,9 +437,7 @@ function Translator:select(node)
     end
   end
 
-  local tail = ""
-  if limit ~= nil then tail = tail .. " LIMIT " .. self:count(limit) end
-  if offset ~= nil then tail = tail .. " OFFSET " .. self:count(offset) end
+  local tail = self:paging(limit, offset, ordering ~= nil, is_set)
   if is_set then return self:set_operation(base) .. tail end
   if base.kind == "with" then return self:with(base) end
 
@@ -366,6 +479,11 @@ end
 ---@return string
 function Translator:returning(node)
   if node.returning_items == nil then return "" end
+  if not self:allows_returning(node.kind) then
+    refuse(self, "unsupported_capability",
+      ("%s: RETURNING on %s is not available on this server (version %s); read the generated values with a query"):format(
+        self.name, node.kind, tostring(self.descriptor.version)), { kind = node.kind, capability = "returning" })
+  end
   return " RETURNING " .. self:join_list(node.returning_items, Translator.item, ", ")
 end
 
@@ -383,15 +501,12 @@ end
 -- Definitions ----------------------------------------------------------------------------------------------------------
 
 ---@param node any  a `constant`, `null` or `raw` default
+---@param type? any  the data type node of the attribute, when known
 ---@return string
-function Translator:default_value(node)
+function Translator:default_value(node, type)
   if node.kind == "raw" then return "(" .. self:expression(node) .. ")" end
   return self:expression(node)
 end
-
-local ACTIONS <const> = {
-  no_action = "NO ACTION", restrict = "RESTRICT", cascade = "CASCADE", set_null = "SET NULL", set_default = "SET DEFAULT",
-}
 
 ---@param node any  an `attribute_definition`
 ---@return string
@@ -399,7 +514,7 @@ function Translator:attribute_definition(node)
   local text = self:identifier(node.name) .. " " .. self:type_name(node.type)
   if node.identity then text = text .. " " .. self:identity_clause() end
   if node.not_null then text = text .. " NOT NULL" end
-  if node.default ~= nil then text = text .. " DEFAULT " .. self:default_value(node.default) end
+  if node.default ~= nil then text = text .. " DEFAULT " .. self:default_value(node.default, node.type) end
   return text
 end
 
@@ -415,8 +530,8 @@ function Translator:constraint(node)
   elseif kind == "foreign_key" then
     return text .. "FOREIGN KEY (" .. self:identifier_list(node.attribute_names) .. ") REFERENCES "
       .. self:qualified(node.referenced_name, node.referenced_database_schema) .. " ("
-      .. self:identifier_list(node.referenced_attribute_names) .. ") ON DELETE " .. ACTIONS[node.on_delete]
-      .. " ON UPDATE " .. ACTIONS[node.on_update]
+      .. self:identifier_list(node.referenced_attribute_names) .. ") ON DELETE " .. self:referential_action(node.on_delete)
+      .. " ON UPDATE " .. self:referential_action(node.on_update)
   elseif kind == "check" then
     return text .. "CHECK (" .. self:expression(node.predicate) .. ")"
   end
@@ -429,33 +544,144 @@ end
 ---@return string[]
 function Translator:alter_relation(node)
   local statements = {}
-  local prefix = "ALTER TABLE " .. self:qualified(node.name, node.database_schema) .. " "
-  for _, alteration in ipairs(node.alterations) do
-    local kind, action = alteration.kind, nil
-    if kind == "add_attribute" then
-      action = "ADD COLUMN " .. self:attribute_definition(alteration.attribute)
-    elseif kind == "drop_attribute" then
-      action = "DROP COLUMN " .. self:identifier(alteration.name)
-    elseif kind == "rename_attribute" then
-      action = "RENAME COLUMN " .. self:identifier(alteration.name) .. " TO " .. self:identifier(alteration.new_name)
-    elseif kind == "alter_attribute" then
-      local column, actions = "ALTER COLUMN " .. self:identifier(alteration.name) .. " ", {}
-      if alteration.type ~= nil then actions[#actions + 1] = column .. "TYPE " .. self:type_name(alteration.type) end
-      if alteration.not_null ~= nil then
-        actions[#actions + 1] = column .. (alteration.not_null and "SET NOT NULL" or "DROP NOT NULL")
-      end
-      if alteration.default ~= nil then
-        actions[#actions + 1] = column .. "SET DEFAULT " .. self:default_value(alteration.default)
-      elseif alteration.drop_default then
-        actions[#actions + 1] = column .. "DROP DEFAULT"
-      end
-      action = table.concat(actions, ", ")
-    else
-      refuse(self, "unsupported_shape", "unknown alteration " .. tostring(kind), { kind = kind })
-    end
-    statements[#statements + 1] = prefix .. action
-  end
+  for _, alteration in ipairs(node.alterations) do statements[#statements + 1] = self:alteration(node, alteration) end
   return statements
+end
+
+--- The statement of one alteration of an `alter_relation`. A dialect overrides it for the alterations it writes
+--- differently or refuses.
+---@param node any  the `alter_relation`
+---@param alteration any
+---@return string
+function Translator:alteration(node, alteration)
+  local prefix = "ALTER TABLE " .. self:qualified(node.name, node.database_schema) .. " "
+  local kind = alteration.kind
+  if kind == "add_attribute" then
+    return prefix .. "ADD COLUMN " .. self:attribute_definition(alteration.attribute)
+  elseif kind == "drop_attribute" then
+    return prefix .. "DROP COLUMN " .. self:identifier(alteration.name)
+  elseif kind == "rename_attribute" then
+    return prefix .. "RENAME COLUMN " .. self:identifier(alteration.name) .. " TO " .. self:identifier(alteration.new_name)
+  elseif kind == "alter_attribute" then
+    local column, actions = "ALTER COLUMN " .. self:identifier(alteration.name) .. " ", {}
+    if alteration.type ~= nil then actions[#actions + 1] = column .. "TYPE " .. self:type_name(alteration.type) end
+    if alteration.not_null ~= nil then
+      actions[#actions + 1] = column .. (alteration.not_null and "SET NOT NULL" or "DROP NOT NULL")
+    end
+    if alteration.default ~= nil then
+      actions[#actions + 1] = column .. "SET DEFAULT " .. self:default_value(alteration.default, alteration.type)
+    elseif alteration.drop_default then
+      actions[#actions + 1] = column .. "DROP DEFAULT"
+    end
+    return prefix .. table.concat(actions, ", ")
+  end
+  refuse(self, "unsupported_shape", "unknown alteration " .. tostring(kind), { kind = kind })
+  return ""
+end
+
+---@param node any  an `attribute`
+---@return string
+function Translator:attribute_reference(node) return self:identifier(node.qualifier) .. "." .. self:identifier(node.name) end
+
+--- An item of `ORDER BY`. A dialect without `NULLS FIRST`/`NULLS LAST` (`native_nulls_ordering` false, `NULL` sorting as the
+--- lowest value) writes the same order with a leading `CASE` key.
+---@param node any  an `order_key`
+---@return string
+function Translator:order_key(node)
+  local descending = node.direction == "descending"
+  local suffix = descending and " DESC" or " ASC"
+  if node.nulls == nil then return self:expression(node.operand) .. suffix end
+  if self.native_nulls_ordering then
+    return self:expression(node.operand) .. suffix .. (node.nulls == "first" and " NULLS FIRST" or " NULLS LAST")
+  end
+  if (node.nulls == "first") == not descending then return self:expression(node.operand) .. suffix end
+  local rank = node.nulls == "first" and "0 ELSE 1" or "1 ELSE 0"
+  local lead = "CASE WHEN " .. self:operand(node.operand, 4) .. " IS NULL THEN " .. rank .. " END ASC, "
+  return lead .. self:expression(node.operand) .. suffix
+end
+
+---@param node any  an `insert`
+---@return string
+function Translator:insert(node)
+  local text = "INSERT INTO " .. self:relation_reference(node.relation, false) .. " ("
+    .. self:identifier_list(node.attribute_names) .. ") "
+  local output = self:output_clause(node)
+  if output ~= "" then text = text .. output .. " " end
+  if node.tuples ~= nil then
+    text = text .. "VALUES " .. self:join_list(node.tuples, plain, ", ")
+  elseif node.query ~= nil then
+    text = text .. self:select(node.query)
+  else
+    refuse(self, "incomplete_insert", "an insert without values() or from() is refused")
+  end
+  return text .. self:returning(node)
+end
+
+---@param node any  an `update`
+---@return string
+function Translator:update(node)
+  local assignments = {}
+  for index, assignment in ipairs(node.assignments) do
+    assignments[index] = self:identifier(assignment.name) .. " = " .. self:expression(assignment.value)
+  end
+  local text = "UPDATE " .. self:relation_reference(node.relation, true) .. " SET " .. table.concat(assignments, ", ")
+  local output = self:output_clause(node)
+  if output ~= "" then text = text .. " " .. output end
+  return text .. self:where_clause(node) .. self:returning(node)
+end
+
+---@param node any  a `delete`
+---@return string
+function Translator:delete(node)
+  local text = "DELETE FROM " .. self:relation_reference(node.relation, true)
+  local output = self:output_clause(node)
+  if output ~= "" then text = text .. " " .. output end
+  return text .. self:where_clause(node) .. self:returning(node)
+end
+
+---@param node any  a `create_relation`
+---@return string
+function Translator:create_relation(node)
+  local parts = {}
+  for _, attribute in ipairs(node.attributes) do parts[#parts + 1] = self:attribute_definition(attribute) end
+  for _, constraint in ipairs(node.constraints) do parts[#parts + 1] = self:constraint(constraint) end
+  return "CREATE TABLE " .. self:qualified(node.name, node.database_schema) .. " (" .. table.concat(parts, ", ") .. ")"
+end
+
+---@param node any  a `drop_relation`
+---@return string
+function Translator:drop_relation(node)
+  return "DROP TABLE " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)
+end
+
+---@param node any  a `rename_relation`
+---@return string
+function Translator:rename_relation(node)
+  return "ALTER TABLE " .. self:qualified(node.name, node.database_schema) .. " RENAME TO " .. self:identifier(node.new_name)
+end
+
+---@param node any  a `create_index`
+---@return string
+function Translator:create_index(node)
+  if node.if_not_exists and not self.index_if_not_exists then
+    refuse(self, "unsupported_feature", self.name .. " has no CREATE INDEX IF NOT EXISTS", { feature = "index_if_not_exists" })
+  end
+  local keys = {}
+  for index, key in ipairs(node.keys) do
+    keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
+  end
+  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
+    .. self:identifier(node.name) .. " ON " .. self:qualified(node.relation_name, node.database_schema) .. " ("
+    .. table.concat(keys, ", ") .. ")"
+end
+
+---@param node any  a `drop_index`
+---@return string
+function Translator:drop_index(node)
+  if node.if_exists and not self.index_if_exists then
+    refuse(self, "unsupported_feature", self.name .. " has no DROP INDEX IF EXISTS", { feature = "index_if_exists" })
+  end
+  return "DROP INDEX " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)
 end
 
 -- The visitor ----------------------------------------------------------------------------------------------------------
@@ -469,11 +695,11 @@ HANDLERS.with = Translator.select
 HANDLERS.relation = Translator.select
 HANDLERS.join = Translator.select
 
-function HANDLERS.attribute(self, node) return self:identifier(node.qualifier) .. "." .. self:identifier(node.name) end
-function HANDLERS.parameter(self, node) return self:placeholder(self._numbers[node]) end
+function HANDLERS.attribute(self, node) return self:attribute_reference(node) end
+function HANDLERS.parameter(self, node) return self:parameter_placeholder(node) end
 function HANDLERS.constant(self, node) return self:literal(node.value) end
 function HANDLERS.null() return "NULL" end
-function HANDLERS.default() return "DEFAULT" end
+function HANDLERS.default(self) return self:default_keyword() end
 function HANDLERS.comparison(self, node)
   return self:operand(node.left, 4) .. " " .. COMPARISON[node.operator] .. " " .. self:operand(node.right, 4)
 end
@@ -521,16 +747,12 @@ function HANDLERS.raw(self, node)
     if parameter == nil then
       refuse(self, "placeholder_mismatch", "a raw fragment has more placeholders than parameters")
     end
-    return self:placeholder(self._numbers[parameter])
+    return self:parameter_placeholder(parameter)
   end)
   if index ~= count then refuse(self, "placeholder_mismatch", "a raw fragment has fewer placeholders than parameters") end
   return text
 end
-function HANDLERS.order_key(self, node)
-  local text = self:expression(node.operand) .. (node.direction == "descending" and " DESC" or " ASC")
-  if node.nulls ~= nil then text = text .. (node.nulls == "first" and " NULLS FIRST" or " NULLS LAST") end
-  return text
-end
+function HANDLERS.order_key(self, node) return self:order_key(node) end
 function HANDLERS.rename(self, node)
   refuse(self, "misplaced_rename", "a rename (AS) is only an item of a projection or of returning")
   return ""
@@ -547,62 +769,26 @@ function HANDLERS.in_query(self, node)
 end
 function HANDLERS.tuple(self, node) return "(" .. self:join_list(node.items, plain, ", ") .. ")" end
 
-function HANDLERS.insert(self, node)
-  local text = "INSERT INTO " .. self:relation_reference(node.relation, false) .. " ("
-    .. self:identifier_list(node.attribute_names) .. ") "
-  if node.tuples ~= nil then
-    text = text .. "VALUES " .. self:join_list(node.tuples, plain, ", ")
-  elseif node.query ~= nil then
-    text = text .. self:select(node.query)
-  else
-    refuse(self, "incomplete_insert", "an insert without values() or from() is refused")
-  end
-  return text .. self:returning(node)
-end
-function HANDLERS.update(self, node)
-  local assignments = {}
-  for index, assignment in ipairs(node.assignments) do
-    assignments[index] = self:identifier(assignment.name) .. " = " .. self:expression(assignment.value)
-  end
-  return "UPDATE " .. self:relation_reference(node.relation, true) .. " SET " .. table.concat(assignments, ", ")
-    .. self:where_clause(node) .. self:returning(node)
-end
-HANDLERS["delete"] = function(self, node)
-  return "DELETE FROM " .. self:relation_reference(node.relation, true) .. self:where_clause(node) .. self:returning(node)
-end
-
-function HANDLERS.create_relation(self, node)
-  local parts = {}
-  for _, attribute in ipairs(node.attributes) do parts[#parts + 1] = self:attribute_definition(attribute) end
-  for _, constraint in ipairs(node.constraints) do parts[#parts + 1] = self:constraint(constraint) end
-  return "CREATE TABLE " .. self:qualified(node.name, node.database_schema) .. " (" .. table.concat(parts, ", ") .. ")"
-end
-function HANDLERS.drop_relation(self, node)
-  return "DROP TABLE " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)
-end
-function HANDLERS.rename_relation(self, node)
-  return "ALTER TABLE " .. self:qualified(node.name, node.database_schema) .. " RENAME TO " .. self:identifier(node.new_name)
-end
+function HANDLERS.insert(self, node) return self:insert(node) end
+function HANDLERS.update(self, node) return self:update(node) end
+HANDLERS["delete"] = function(self, node) return self:delete(node) end
+function HANDLERS.create_relation(self, node) return self:create_relation(node) end
+function HANDLERS.drop_relation(self, node) return self:drop_relation(node) end
+function HANDLERS.rename_relation(self, node) return self:rename_relation(node) end
 function HANDLERS.alter_relation(self, node) return self:alter_relation(node) end
-function HANDLERS.create_index(self, node)
-  local keys = {}
-  for index, key in ipairs(node.keys) do
-    keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
-  end
-  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
-    .. self:identifier(node.name) .. " ON " .. self:qualified(node.relation_name, node.database_schema) .. " ("
-    .. table.concat(keys, ", ") .. ")"
-end
-function HANDLERS.drop_index(self, node)
-  return "DROP INDEX " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)
-end
+function HANDLERS.create_index(self, node) return self:create_index(node) end
+function HANDLERS.drop_index(self, node) return self:drop_index(node) end
 function HANDLERS.raw_definition(self, node)
   if type(node.text) ~= "string" or node.text:find("%z") then refuse(self, "invalid_text", "a raw definition is text without NUL") end
   return node.text
 end
 
+--- `descriptor` is what the driver reports (`{ dialect, version, capabilities }`); a dialect reads the version and the
+--- capabilities from it (`returning`).
 ---@param self hecate.sql.Translator
-function Translator:init()
+---@param descriptor? table
+function Translator:init(descriptor)
+  self.descriptor = type(descriptor) == "table" and descriptor or {}
   local visitor = {}
   for kind, handler in pairs(HANDLERS) do
     visitor[kind] = function(_, node) return handler(self, node) end
@@ -616,7 +802,7 @@ end
 --- that the dialect cannot write (an update or a delete without `where` or `all_rows`, an insert without source, a
 --- clause out of order, ...) and `hecate.core.ArgumentError` when `expression` is not a node.
 ---@param expression hecate.query.Node
----@return hecate.sql.Statement_[] statements
+---@return hecate.sql.TranslatedStatement[] statements
 function Translator:translate(expression)
   if not query.Node or not core.is_instance_of(expression, query.Node) then
     error(core.ArgumentError("sql.Translator.translate: expected a node of a query expression tree"), 2)
@@ -628,7 +814,8 @@ function Translator:translate(expression)
   for index, text in ipairs(texts) do
     local parameters = {}
     if index == 1 then
-      for position = 1, #self._values do parameters[position] = self._values[position] end
+      local values = self.positional and self._bound or self._values
+      for position = 1, #values do parameters[position] = values[position] end
     end
     statements[index] = { text = text, parameters = parameters }
   end
