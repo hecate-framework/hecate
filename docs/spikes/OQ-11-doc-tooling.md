@@ -1,5 +1,8 @@
 # Spike OQ-11: documentation tooling
 
+Outcome (2026-12-15 review): the owner chose route (a), a generator of our own in Lua ([ADR 0012](../adr/0012-website-generator.md)).
+`hecate.doc` is implemented; `website.yml` builds both sites with it (`packages/doc/bin/build.lua`). The text below is the spike as written.
+
 Status: **partial** (two off-the-shelf generators built and rendered, one Lua prototype
 built and rendered, Lua 5.5 built to WebAssembly and run in a browser; LDoc and the
 Next.js + MDX stack not built; versioning, OpenAPI reference and macOS/Windows builds not

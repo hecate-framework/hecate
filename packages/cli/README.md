@@ -8,7 +8,7 @@
 | Rock | `hecate-cli` |
 | Layer | Tooling |
 | Roadmap phase | 3 |
-| Status | in progress — the `hecate` executable (C host, LuaRocks embedded, `build-cli`, three platforms), dispatcher, argument parser, `--help`, `help`, `--json`, exit codes, `version`, shell completion, the manifest, the lockfile format, SHA-256, LuaRocks constraints and orchestration, `new`, `init`, `install [--frozen]`, `add`, `remove`, `update`, `outdated`, `test`, `serve`, `run`, `contract`, `doc build`, `generate meta`, `generate compose`, `generate systemd`, `generate workflow ci`, `package`, `doctor`; toolchains, migrations and the other workflows (`contract`, `docs-pages`, `release`) to do |
+| Status | alpha — the `hecate` executable (C host, LuaRocks embedded, `build-cli`, three platforms), dispatcher, argument parser, `--help`, `help`, `--json`, exit codes, `version`, shell completion, the manifest, the lockfile format, SHA-256, LuaRocks constraints and orchestration, `new`, `init`, `install [--frozen]`, `add`, `remove`, `update`, `outdated`, `test`, `serve`, `run`, `contract`, `doc build`, `generate meta`, `generate compose`, `generate systemd`, `generate workflow ci`, `package`, `doctor`; toolchains, migrations and the other workflows (`contract`, `docs-pages`, `release`) to do |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`log`](../log), [`json`](../json), [`schema`](../schema); the rocks of the user's project (`test`, `doc`, `openapi`, ...) are run by the project's interpreter, not linked |
 | Used by | — |

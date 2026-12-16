@@ -184,7 +184,7 @@ header of each `LICENSES-rust.md`, which also reproduces the licence texts.
 | `quote` | 1.0.47 | MIT OR Apache-2.0 | MIT |
 | `ring` | 0.17.14 | Apache-2.0 AND ISC | Apache-2.0, ISC |
 | `rustc-hash` | 2.1.3 | Apache-2.0 OR MIT | Apache-2.0 |
-| `rustls` | 0.23.48 | Apache-2.0 OR ISC OR MIT | Apache-2.0 |
+| `rustls` | 0.23.49 | Apache-2.0 OR ISC OR MIT | Apache-2.0 |
 | `rustls-native-certs` | 0.8.5 | Apache-2.0 OR ISC OR MIT | Apache-2.0 |
 | `rustls-pki-types` | 1.15.1 | MIT OR Apache-2.0 | MIT |
 | `rustls-platform-verifier` | 0.7.1 | MIT OR Apache-2.0 | MIT |

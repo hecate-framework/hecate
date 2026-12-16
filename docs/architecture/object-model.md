@@ -1,6 +1,6 @@
 # Object model (`hecate.core`)
 
-Status: specification; see [ADR 0007](../adr/0007-object-model.md) (Accepted).
+Status: implemented in `hecate.core` (Phase 0 onwards); see [ADR 0007](../adr/0007-object-model.md) (Accepted).
 
 Every Hecate component and every application built on Hecate uses this single object
 model. No package may define its own class mechanism.
@@ -115,7 +115,13 @@ A single hierarchy rooted at `hecate.core.Error`:
 - `message` defaults to the class name when none is given;
 - `__tostring` renders the cause chain;
 - errors that cross the HTTP boundary map to problem details (RFC 9457) through an
-  explicit mapping in the kernel, never by exposing internal messages by default.
+  explicit mapping in the kernel, never by exposing internal messages by default;
+- `core.error_class(name, code, parent?)` declares a subclass with its stable `code`
+  (the full class name, for example `hecate.http.FieldTooLargeError`); every package declares its
+  errors with it, never with a parallel mechanism;
+- `core.Problem` is a marker interface (no member): a class that declares
+  `implements = { core.Problem }` and carries the attributes `status` (400 to 599) and `title` is
+  serialisable as an RFC 9457 problem (`hecate.openapi` recognises it by `core.implements`).
 
 The signalling convention is decided in [ADR 0018](../adr/0018-error-signalling.md):
 failures raise error objects, expected absence returns `nil`.
@@ -128,5 +134,12 @@ with `__tostring`, membership tests and schema integration (`schema.enumeration(
 ## Compatibility shims
 
 `hecate.core.compat` exposes the few library functions that differ between Lua versions
-(`table.create`, ...). Library code calls the shim, never the version-specific function
+(`table_create`, ...). Library code calls the shim, never the version-specific function
 directly, so that the 5.4 build (ADR 0001) needs no source changes beyond lowering.
+
+## Other parts of the package
+
+`hecate.core` also holds `core.status` (HTTP status codes and reason phrases, RFC 9110 section 15),
+`core.sandbox` (a run of a chunk that describes data, with limits on instructions and memory; used for
+configuration and project files) and `core.require_native` (loads a native module built on `mlua` on a
+thread kept for the life of the process, OQ-162, OQ-163). The package depends on nothing and does no I/O.

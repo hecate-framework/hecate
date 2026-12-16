@@ -64,3 +64,10 @@ structure with less weight and more throughput.
   SQLAlchemy equivalent and serves more requests per second on the same hardware.
 - Every public API is covered by reference documentation; the website is available in
   at least English and French.
+
+## Where the project stands
+
+Version 0.1.0 delivers the runtime, the HTTP stack, schemas, the container, configuration, the kernel, OpenAPI
+contracts, the test framework, the documentation generator and the `hecate` command (Phases 0 to 3 of the
+[roadmap](roadmap.md)). Data access (drivers, query builder, ORM, migrations) is Phase 4; the criteria above that
+need a database wait for it. The roadmap is the authority on what is built and what comes next.

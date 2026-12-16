@@ -1,5 +1,5 @@
 ---
-description: Run the network benchmarks (TCP echo, plaintext HTTP, JSON through the kernel), read their latency and throughput figures, and compare your working tree with a Git reference.
+description: Run the network benchmarks (TCP echo, plaintext HTTP, JSON through the kernel) and the micro-benchmarks of the packages, read their latency and throughput figures, and compare your working tree with a Git reference.
 order: 7
 ---
 
@@ -165,7 +165,22 @@ On a machine with several cores, give the server and the generator disjoint core
 lua benchmarks/run.lua tcp-echo --server-pin=2 --load-pin=3
 ```
 
-## 5. Publish figures
+## 5. Run the micro-benchmarks of a package
+
+Each package keeps its micro-benchmarks in `packages/<package>/benchmarks/<name>.lua`: the JSON codec, the router
+match, the schema validators, the scheduler, the logger, the HTTP parser. The same `bench` task lists and runs them:
+
+```sh
+lua tools/run.lua bench --list                      # every benchmark and scenario
+lua tools/run.lua bench router/match --runs=5       # one benchmark, five rounds
+lua tools/run.lua bench json --pin=2,3 --yes        # a whole package, on CPUs 2 and 3
+```
+
+A round runs every selected benchmark once, so that the drift of the machine is spread over all of them. The task warns
+when the host is not quiet and writes a `summary.md` with the minimum, median, maximum and `max/min` of each measure in
+`benchmarks/results/<host>-<date>/`. A benchmark is a Lua file that prints lines of the form `<label> <value> <unit>`.
+
+## 6. Publish figures
 
 Numbers from a shared or virtual machine are good for comparing two commits, not for quoting. For absolute figures,
 follow the procedure for a quiet host in

@@ -6,6 +6,12 @@ dependencies allow. Each phase ends with explicit exit criteria. Tick items as t
 Versions: Phases 0–2 produce no release. Phase 3 ends with `0.1.0` (alpha), Phase 4 with
 `0.2.0`. All packages share one version ([ADR 0005](adr/0005-single-brand-monorepo-lockstep-versioning.md)).
 
+Status (2026-12-15): Phases 0 to 3 are done and their gates are ticked (the Phase 3 report is
+[reviews/phase-3.md](reviews/phase-3.md)). The release candidates `0.1.0rc1` to `0.1.0rc8` were published, and `0.1.0`
+is prepared (`VERSION` and the changelog section; the tag, the draft and the publication follow
+[the release procedure](architecture/cli-and-packaging.md#releases)). The data-access packages of Phase 4 are still
+specifications.
+
 ## Phase gates
 
 Every phase ends with a **gate** item, so that no phase is left with holes before the next one starts
@@ -723,7 +729,7 @@ in under five minutes; tutorial reproducible verbatim.
 ## Phase 4 — Data access → `0.2.0`
 
 - [x] `http`, `kernel`: a response helper that sends a file named by untrusted input from inside a root (OQ-168 option 3, on top of `reactor.fs.read_file_within`: content type, length, `Content-Disposition` with `filename*`), and the same rule for the names written into an archive. Owner, 2026-12-13: after the safe-open primitive; not blocking the Phase 3 gate. Done: `http.file.response` (type, length, `nosniff`, `Content-Disposition` with `filename*`, 404 for refused names, hidden segments and name-driven file system errors, `max_size`, sandbox policy for active types), the kernel returns it as any `Response`, and `reactor.fs.is_safe_name` is the rule for names written from an archive (no archive writer exists yet: apply it when one does). Deferred: the file is read whole (16 MiB default); streaming a large file in chunks, and a global bound on concurrent reads, need `reactor.fs` chunked reads and a measurement (check with the `reactor` benchmark scenarios).
-- [ ] `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74, resolved by the owner on 2026-12-10; wanted before `0.1.0` final, so do it first if that release comes before the rest of this phase). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address (an address it refuses is dropped; none left is a `TransportError` that names the refusal); `hecate.http.Client` takes the option and passes it on, so redirects are checked too; the pool reuses a checked connection without a new call. Tests first: a name resolving to a loopback address, a redirect to a private address, a literal IP host, a name resolving to a safe and an unsafe address; document it in the README and the client guide (SSRF, English and French).
+- [x] `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74, resolved by the owner on 2026-12-10; wanted before `0.1.0` final, so do it first if that release comes before the rest of this phase). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address (an address it refuses is dropped; none left is a `TransportError` that names the refusal); `hecate.http.Client` takes the option and passes it on, so redirects are checked too; the pool reuses a checked connection without a new call. Tests first: a name resolving to a loopback address, a redirect to a private address, a literal IP host, a name resolving to a safe and an unsafe address; document it in the README and the client guide (SSRF, English and French).
 - [ ] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
       owner before any `orm` work.
 - [ ] `sql`: driver interfaces, connection pool, transactions and savepoints, type

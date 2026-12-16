@@ -28,7 +28,7 @@ global <const> require, type, pcall, error, string
 ---@field file hecate.http.file  sends a file named by untrusted input from inside a root
 ---@field serve_request async fun(action: (async fun(request: hecate.http.Request): hecate.http.Response), request: hecate.http.Request): hecate.http.Response, any?  runs an action without a socket (the server's own code path): the response to send and the failure caught
 local http = {}
-http.version = "0.1.0rc8"
+http.version = "0.1.0"
 
 http.Fields = require("hecate.http.fields")
 http.MediaType = require("hecate.http.media_type")
