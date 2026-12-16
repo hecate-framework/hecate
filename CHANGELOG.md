@@ -9,20 +9,6 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
-### Changed
-
-- feat(website): the download page asks the GitHub API for the releases when it loads, instead of showing only the list known when the site was built (which is always before the release it announces is published); the list of the build stays, with a note, when the request fails.
-- chore(docker): the Alpine variants of `hecateframework/runtime` and `hecateframework/build` use `alpine:3.25` (was 3.22), pinned by digest; built, smoke-tested and scanned against the `0.1.0-0` release on amd64 and arm64.
-- docs(maintainer): a complete revision of the maintainer documentation against the repository as it is at 0.1.0: the specifications of `docs/architecture/`, the pages of the maintainer site (English and French), the READMEs, `docs/vision.md`, the status of plans and spikes, the dated wording notes of the ADRs concerned, the Docker README and `llms.txt`.
-- chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
-
-### Fixed
-
-- fix(release): `release prepare <version> <revision>` prepares a revision of a released version (`0.1.0` with revision `1`): `VERSION` and the modules stay, the entries of `[Unreleased]` join the section of the version, and the workflow `release-prepare` passes the revision (it failed with "VERSION already is 0.1.0").
-- fix(doc): `gen-error-codes` and `gen-config-reference` also generate the French pages of the user site (`website/user/fr/reference/error-codes.md` and `configuration-keys.md`, option `--fr-out`, git-ignored, checked by `website.yml`), so the French site no longer falls back to the English page; the French meaning of each key is in `tools/lib/config_reference_fr.lua` and `gen-config-reference` fails when a declared key has none.
-- fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
-- fix(ci): the nightly `coverage` job no longer fails on a cached rock tree without `digest` (the cache key is now specific to the jobs that install it); `security.yml` no longer holds a CodeQL job, which the default setup of the repository already runs (an advanced configuration is refused beside it), so that the workflow can run again: `cargo audit`, `cargo deny`, dependency review and the OpenSSF Scorecard.
-
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added
@@ -616,6 +602,10 @@ Each release heading states the supported Lua version.
 - `hecate.doc`: the search index, the page configuration and the LuaLS export go through `hecate.json`; the in-house codec `hecate.doc.internal.json` is removed (OQ-33). Output stays deterministic (`canonical = true`) and `<`, `>`, `&` stay escaped.
 - `hecate.json`: `-0` decodes as the integer `0`; `canonical` orders member names by UTF-16 code units (RFC 8785); `check-boundaries` exempts the JSON markers file from the `setmetatable` rule.
 - Documentation: Linux is the only production target; macOS and Windows are development platforms (`docs/vision.md`). Windows is not a benchmark target: the Windows part of the benchmarks follow-up is dropped from the roadmap and `benchmarks/README.md`.
+- feat(website): the download page asks the GitHub API for the releases when it loads, instead of showing only the list known when the site was built (which is always before the release it announces is published); the list of the build stays, with a note, when the request fails.
+- chore(docker): the Alpine variants of `hecateframework/runtime` and `hecateframework/build` use `alpine:3.25` (was 3.22), pinned by digest; built, smoke-tested and scanned against the `0.1.0-0` release on amd64 and arm64.
+- docs(maintainer): a complete revision of the maintainer documentation against the repository as it is at 0.1.0: the specifications of `docs/architecture/`, the pages of the maintainer site (English and French), the READMEs, `docs/vision.md`, the status of plans and spikes, the dated wording notes of the ADRs concerned, the Docker README and `llms.txt`.
+- chore(deps): `rustls` 0.23.48 to 0.23.49 in `hecate-net` (and its fuzz target), with the licence notices of the native module regenerated.
 
 ### Fixed
 
@@ -696,6 +686,10 @@ Each release heading states the supported Lua version.
 - `hecate.doc`: the reference generator no longer crashes or renames members when a class has undocumented bare fields (the result depended on hash order); `tools`: `check-links` ignores links into a code reference that is not generated.
 - fix(tools): `fetch-fixtures` hardening (owner-approved fix from the package review, 2026-11-19): curl is limited to `https` for the request and for every redirect (`--proto =https --proto-redir =https`; an https URL could redirect to http and leak the request), a download is limited to `max_bytes` (default 16 MiB, per-entry override; `--max-filesize` and a size check before the file is read whole and hashed in Lua, so a hostile endpoint cannot stream gigabytes into memory), a URL holding `%%%%`, `^`, a quote, a space or a line break is refused (`cmd.exe` expands them), a `git` entry needs a `commit` of 40 or 64 hexadecimal digits (quoted in the command: an unquoted commit is an injection if pins were ever generated) and the same name rules as a file entry, an entry that is both a file and a repository is refused, an empty download is a failure, and a stale file is deleted on a failed or mismatching download. `check-unicode-version` uses the same download (at most 1 MiB) in a directory under `.hecate/tmp` instead of `os.tmpname()`.
 - fix(tools): `unicode_ucd.parse_unicode_data` refuses a `First`/`Last` range line that carries a combining class or a decomposition mapping (it was silently reduced to its two ends); `licenses.digests` keeps a row whose digest is not 64 hexadecimal digits so that `check-licenses` names it (it was silently ignored), and `verify` reports a file listed twice.
+- fix(release): `release prepare <version> <revision>` prepares a revision of a released version (`0.1.0` with revision `1`): `VERSION` and the modules stay, the entries of `[Unreleased]` join the section of the version, and the workflow `release-prepare` passes the revision (it failed with "VERSION already is 0.1.0").
+- fix(doc): `gen-error-codes` and `gen-config-reference` also generate the French pages of the user site (`website/user/fr/reference/error-codes.md` and `configuration-keys.md`, option `--fr-out`, git-ignored, checked by `website.yml`), so the French site no longer falls back to the English page; the French meaning of each key is in `tools/lib/config_reference_fr.lua` and `gen-config-reference` fails when a declared key has none.
+- fix(ci): the `Test` step of `ci.yml` prints the test lines only; the log lines of the code under test (stderr) go to a file that a following step prints when the run fails.
+- fix(ci): the nightly `coverage` job no longer fails on a cached rock tree without `digest` (the cache key is now specific to the jobs that install it); `security.yml` no longer holds a CodeQL job, which the default setup of the repository already runs (an advanced configuration is refused beside it), so that the workflow can run again: `cargo audit`, `cargo deny`, dependency review and the OpenSSF Scorecard.
 
 ### Security
 
