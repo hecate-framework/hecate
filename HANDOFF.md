@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-16T08:01:30Z
-- last_update: 2026-12-16T06:31:30Z
+- lock_until: 2026-12-16T11:11:10Z
+- last_update: 2026-12-16T09:41:10Z
 
 ## Done
+
+- CI fix: `gen-catalogue --check` failed on Linux (packages/README.md out of date); regenerated with `gen-catalogue`.
 
 - CI fix: `check-annotations` (19 problems: module class of `conformance`, dialect fields, `init`/`close` of fakes and `Handle`) fixed with annotations only. check-annotations, typecheck, lint, 161 sql tests ok.
 
