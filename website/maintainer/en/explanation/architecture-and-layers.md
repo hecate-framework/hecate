@@ -69,13 +69,19 @@ The layers, from the bottom:
 - **Layer 3, Framework**: `config`, `container` (the
   [container](../../../../user/en/reference/glossary/#object-model-and-architecture)), `kernel` (the application),
   `openapi` and, planned, `security` and `template`.
-- **Data**: `query`, `sql`, the database drivers, `orm`, `migration`, `redis` and `mongodb`. All are specified and
-  planned.
+- **Data**: `query`, `sql`, the database drivers, `orm`, `migration`, `redis` and `mongodb`. They are specified, and
+  none is written yet.
 - **Tooling**: `test`, `doc` and `cli`.
 - **Meta**: `hecate`, the re-exports of the framework surface.
 
-Not every package exists yet. `websocket`, `security`, `template` and the data packages are specified and planned for
-later phases of the [roadmap](../roadmap.md). The README of each package opens with its status.
+One more directory of `packages/` is outside the layers: `actions` holds the GitHub Actions of the project and is not a
+Lua rock.
+
+Not every package exists yet. Phases 0 to 3 of the [roadmap](../roadmap.md) delivered every package up to `cli`, `test`,
+`doc`, `openapi` and `hecate`. The data packages (`sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`,
+`orm`) are Phase 4. `websocket`, `security`, `template`, `mongodb` and `sqlserver` are Phase 5. The README of each
+package opens with its status, and [the catalogue](https://github.com/hecate-framework/hecate/blob/main/packages/README.md)
+lists them all.
 
 Why layers? They keep each package usable on its own. `router` depends only on `core`: it compiles a route table and
 matches paths, and knows nothing of HTTP connections. `http` serves requests and knows nothing of routes. `kernel`,
@@ -91,7 +97,11 @@ needed:
 - asynchronous I/O uses libuv, through the luv binding;
 - HTTP/1.1 parsing uses llhttp;
 - JSON uses the yyjson decoder (C) and the serde_json encoder (Rust);
-- TLS uses rustls.
+- TLS uses rustls;
+- the documentation generator uses comrak and syntect, in a Rust module;
+- the `hecate` executable is a C host that embeds Lua 5.5, LuaRocks and the native modules;
+- cryptography will use libsodium, through `luasodium`, when the database drivers need it
+  ([ADR 0030](../adr/0030-luasodium-for-cryptography.md)).
 
 Only `reactor` loads luv. The other packages reach the operating system through it, so they need no native code of
 their own. Database protocols are planned in Lua on top of `hecate.net`, for the same reason: they then cooperate with

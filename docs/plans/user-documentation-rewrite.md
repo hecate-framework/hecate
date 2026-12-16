@@ -1,7 +1,10 @@
 # Plan: rewrite the documentation as a learning path
 
-Status: **approved by the owner (2026-12-01), in progress.** All stages are done (A to F). The owner approved the pilot on 2026-12-02 and asked for the rest. The owner's answers
-are recorded in section 6.
+Status: **finished (approved by the owner on 2026-12-01; every stage, A to F, is done).** The owner approved the pilot
+on 2026-12-02 and asked for the rest. The owner's answers are recorded in section 6. Later changes are outside this plan:
+the site was split into two trees, `website/user/` and `website/maintainer/` (OQ-144), and the rules of the pages are
+kept in `website/CLAUDE.md`. Where this plan mentions "the maintainer site" or a single `website/` tree, read the two
+trees. This plan is kept as history.
 
 Origin: the owner's review of the website (pull request 240, 2026-12-01). The findings, in short: the home page does
 not send a newcomer anywhere useful; the tutorial runs a repository example from a source checkout, which is

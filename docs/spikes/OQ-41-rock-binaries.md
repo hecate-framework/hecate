@@ -1,5 +1,9 @@
 # OQ-41 (7): shipping the native module inside the rock
 
+Status: **finished and implemented (2026-12-15 review)**. The release builds binary rocks of `net`, `json`, `doc` and
+`http` (`pack-rock`, jobs `binary-rocks` and `binary-rocks-linux` of `release.yml`) and `publish.yml` uploads them to
+luarocks.org. The macOS and Windows checks the report says were pending are done by that CI.
+
 Question (owner, 2026-10-18): can the Rust native module of `net` ship inside the rock, so
 that users need no Rust toolchain? Answer: **yes**, with LuaRocks binary rocks. Verified on
 Linux x86_64 with LuaRocks 3.13 and Lua 5.5.1 (macOS and Windows: by release CI, not yet run).

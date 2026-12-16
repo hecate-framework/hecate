@@ -85,9 +85,9 @@ response is written (a writer included) and every computation of the request's r
 cancellation; in process (no `request.scope`) `serve` closes it before it returns, unless the response has a writer,
 and the caller then calls the `finish` that `dispatcher.build` returns. `hecate.container` does not itself depend on the
 reactor, so the link between the two is the kernel's, not the container's (OQ-105). The service scope is an
-ordinary value: every computation forked during the request receives the same one when the kernel passes it,
-typically through the ambient context (ADR 0025, key owned by the kernel), so a scoped service is **shared
-across `fork`**, not duplicated per computation. A computation forked outside any request (`detach`) has no
+ordinary value: every computation forked during the request receives the same one when the code passes it
+(the kernel hands it to the request as `request.services`; it does not bind it in the ambient context of ADR 0025,
+though a package may), so a scoped service is **shared across `fork`**, not duplicated per computation. A computation forked outside any request (`detach`) has no
 service scope unless one is passed to it; asking the container for a scoped service without one fails (below).
 
 Resolution entry points:
@@ -149,7 +149,7 @@ is an error, and the scope does not close a released instance again.
 `ServiceScope` and `Container` themselves support `<close>` and `:close()`; closing is idempotent. A closed service
 scope or container refuses further `resolve` with `core.StateError`. Closing runs in the caller's computation, so when
 the request is cancelled the kernel closes the service scope under `reactor.shield` (concurrency.md, rule 4, OQ-23) if
-any `__close` suspends (the kernel's bound is `dispatcher.CLOSE_TIMEOUT`, 5 s, a value no decision fixes yet: OQ-127).
+any `__close` suspends (the kernel's bound is `dispatcher.CLOSE_TIMEOUT`, 5 s, owner decision OQ-127 (1)).
 
 ## Boot validation
 

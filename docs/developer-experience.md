@@ -1,7 +1,8 @@
 # Target developer experience
 
 This document describes what using Hecate should feel like. It is the north star for
-API design. **Code below is illustrative**: names and signatures are settled by ADRs and
+API design. Much of it exists today (version 0.1.0, Phases 0 to 3 of the [roadmap](roadmap.md)); the ORM, the database
+drivers and the migrations are still specifications (Phase 4). **Code below is illustrative**: names and signatures are settled by ADRs and
 specifications, which take precedence. In particular, classes are declared with
 `core.class` and finalised with `core.finalise` (ADR 0007), through `require "hecate.core"`; the meta-module `hecate` has no `class` alias
 ([OQ-57](open-questions.md), resolved).
@@ -9,11 +10,11 @@ specifications, which take precedence. In particular, classes are declared with
 ## Installation and a new project
 
 ```sh
-# One self-contained executable; it embeds its own Lua 5.5 (ADR 0010)
-curl -fsSL https://hecate.theandre.dev/install.sh | sh        # Linux, macOS
-winget install Hecate.Hecate                          # Windows
+# One self-contained executable; it embeds Lua 5.5 and LuaRocks (ADR 0010, ADR 0029).
+# Download the archive or the package of your platform from a release and verify its
+# checksum (the website guide "Install hecate" gives the commands).
 
-hecate new acme-api        # scaffolds the project, installs the Lua 5.5 toolchain
+hecate new acme-api        # scaffolds the project (--template api|minimal, --ci github)
 cd acme-api
 hecate install             # resolves and installs dependencies (LuaRocks), writes hecate.lock
 hecate serve --watch       # development server with reload
@@ -21,7 +22,7 @@ hecate serve --watch       # development server with reload
 
 ```text
 $ hecate version
-Hecate 0.3.0 (Lua 5.5.1, LuaRocks 3.x, libuv 1.x) — linux-x86_64
+Hecate 0.1.0 (Lua 5.5.1, LuaRocks 3.13.0) — linux-x86_64
 ```
 
 ## Project layout
@@ -30,17 +31,19 @@ Hecate 0.3.0 (Lua 5.5.1, LuaRocks 3.x, libuv 1.x) — linux-x86_64
 acme-api/
   hecate.project.lua      project manifest (ADR 0009)
   hecate.lock             exact resolved versions
+  main.lua                entry point: loads the configuration and serves (`hecate serve`)
   config/
-    default.lua
+    development.lua       one file per environment
     production.lua
   src/
-    application.lua       composition root
-    users/
-      module.lua          feature module: routes, services, migrations
-      user.lua            entity class
-      user_repository.lua
-      user_controller.lua
-  migrations/
+    acme_api/
+      init.lua            composition root
+      users/
+        module.lua        feature module: routes, services, migrations
+        user.lua          entity class
+        user_repository.lua
+        user_controller.lua
+  migrations/             (with the `migration` package, Phase 4)
   tests/
     users/user_controller_test.lua
   lua_modules/            project-local rocks tree (ignored by git)
@@ -55,12 +58,12 @@ return {
   version = "0.1.0",
   lua     = "5.5",
   dependencies = {
-    ["hecate"]            = "~> 0.3",
-    ["hecate-postgresql"] = "~> 0.3",
-    ["hecate-orm"]        = "~> 0.3",
+    ["hecate"]            = "~> 0.1",
+    ["hecate-postgresql"] = "~> 0.2",   -- Phase 4
+    ["hecate-orm"]        = "~> 0.2",   -- Phase 4
   },
   development_dependencies = {
-    ["hecate-test"] = "~> 0.3",
+    ["hecate-test"] = "~> 0.1",
   },
 }
 ```
@@ -165,6 +168,8 @@ end
 
 ## Entities and the ORM
 
+*Not written yet: the ORM is Phase 4 (see the [roadmap](roadmap.md)).*
+
 ```lua
 local core = require "hecate.core"
 local orm  = require "hecate.orm"
@@ -198,25 +203,22 @@ local test = require "hecate.test"
 local UserControllerTest = test.Case("UserControllerTest")
 
 function UserControllerTest:test_unknown_user_is_not_found()
-  local response = self.client:get("/users/999")
-  self:assert_status(404, response)
-  self:assert_conforms(response)     -- checked against the generated contract
+  local client = test.boot({ routes = require("acme_api").routes() })   -- in-process client, no socket
+  local response = client:get("/users/999")
+  self:assert_equal(404, response.status)
 end
 
 return UserControllerTest
 ```
 
-```text
-$ hecate test
-UserControllerTest ........ 8 passed
-contract conformance ...... 42 routes, 0 violations
-```
+`hecate test` runs the `*_test.lua` files of the project. In test mode the kernel validates every response
+against the schema its route declares.
 
 ## Contracts and documentation
 
 ```text
 $ hecate contract export --format json > openapi.json
-$ hecate contract diff v0.2.0        # breaking-change detection between two versions
+$ hecate contract diff v0.1.0        # breaking-change detection against a Git reference
 $ hecate doc build                   # code reference + configuration reference + guides, static HTML
 ```
 

@@ -49,7 +49,8 @@ the test framework opens one per test. Rules:
    computation was explicitly detached into the application scope, an operation that must be
    visible in code: `reactor.detach(fn)`). A detached failure that nothing waits for when
    it happens is reported to the `on_unobserved_failure(err, future)` hook of the reactor
-   (OQ-26 (1)), which `kernel` binds to `log`; without a hook it stays silent. The hook
+   (OQ-26 (1)); without a hook it stays silent. No package binds the hook to `log` yet (the
+   helper that returns the reactor options is deferred, `docs/roadmap.md`, Phase 2 `kernel` item). The hook
    is not called for a cancelled computation, and an error it raises is discarded.
 3. When a request is aborted (client disconnect, deadline), its scope is cancelled.
 4. Cancellation is **cooperative**: it is delivered as a `CancellationError` raised at
@@ -93,7 +94,7 @@ suspend; they only require a managed coroutine.
 Pure computations never yield. A test (`packages/reactor/tests/unit/suspension_test.lua`) checks that the
 `---@async` tags of `hecate.reactor` match the calls that actually yield.
 
-Guidance for users (to appear in the website's "Explanation" section):
+Guidance for users (the user site explains it in [Concurrency](../../website/user/en/guide/concurrency-and-processes/concurrency.md)):
 
 - Avoid module-level mutable state. Use the container's scoped services.
 - When shared state is unavoidable, protect read-modify-write sequences that span a
@@ -265,7 +266,8 @@ Accepted in [ADR 0023](../adr/0023-multi-process-serving.md), measured in
   whole process group; only the `stop` message of the primary ends a worker. The first signal in the
   primary stops the supervisor with the grace period (`server.grace_timeout`); a second one kills the
   workers at once. `workers` and `strategy` are the `Application` options, bound from the sibling
-  configuration keys `server.workers` (default 1: the single process of before, with no supervisor)
+  configuration keys `server.workers` (default `"auto"`; the `Application` option alone defaults to 1,
+  the single process with no supervisor, and the generated development and test configurations set 1)
   and `server.strategy`. The primary boots the application before it spawns, so a configuration or
   container error appears once.
 - Rolling reload (`Supervisor:reload`, started by `SIGHUP` in the primary or by `Application:reload`): for
