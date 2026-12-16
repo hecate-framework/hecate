@@ -1,7 +1,10 @@
 -- The download page of the Hecate website (owner request of 2026-12-05): classifies the assets of a release by
--- platform and renders the whole page as static HTML from a list of releases. The page works without a script
--- (every asset is listed with its checksum); `website/download/download.js` only puts the asset of the visitor's
--- platform first. Pure functions: no I/O, so the tests run them on a fixture.
+-- platform and renders the whole page as static HTML from a list of releases. The static list is the state of the
+-- releases when the site was built, which is always before the release it announces is published: so
+-- `website/download/download.js` asks the GitHub API for the releases when the page loads (owner request of
+-- 2026-12-15) and renders the same list again from the answer, with the same rules (`M.RULES`, sent to the script).
+-- When the request fails (offline, rate limit), the static list stays, with a note. The page works without a script
+-- (every asset is listed with its checksum). Pure functions: no I/O, so the tests run them on a fixture.
 local M = {}
 
 M.REPOSITORY = "https://github.com/hecate-framework/hecate"
@@ -12,23 +15,59 @@ local function arch_name(a)
   return a
 end
 
--- { pattern, os, kind, label }: the captures of the pattern are (architecture). Names follow the install guide.
-local RULES = {
-  { "^hecate%-[^/]-%-linux%-([%w_]+)%.tar%.gz$", "linux", "archive", "Linux, any distribution (archive)" },
-  { "^hecate_[^/]-_([%w_]+)%.deb$", "linux", "deb", "Debian, Ubuntu (.deb)" },
-  { "^hecate%-[^/]-%.([%w_]+)%.rpm$", "linux", "rpm", "Fedora, RHEL and derivatives (.rpm)" },
-  { "^hecate%-[^/]-%-([%w_]+)%.pkg%.tar%.zst$", "linux", "arch", "Arch Linux (.pkg.tar.zst)" },
-  { "^hecate%-[^/]-%.([%w_]+)%.apk$", "linux", "apk", "Alpine Linux (.apk)" },
-  { "^hecate%-[^/]-%-darwin%-([%w_]+)%.tar%.gz$", "macos", "archive", "macOS (archive)" },
-  { "^hecate%-[^/]-%-windows%-([%w_]+)%.zip$", "windows", "archive", "Windows (zip)" },
+-- { template, os, kind, label }. In a template `*` is any text without `/`, `{arch}` is the architecture, and the
+-- other characters stand for themselves. The page turns a template into a Lua pattern (here) and into a regular
+-- expression (for the script), so that the build and the browser classify the same names. Names follow the install guide.
+M.RULES = {
+  { "hecate-*-linux-{arch}.tar.gz", "linux", "archive", "Linux, any distribution (archive)" },
+  { "hecate_*_{arch}.deb", "linux", "deb", "Debian, Ubuntu (.deb)" },
+  { "hecate-*.{arch}.rpm", "linux", "rpm", "Fedora, RHEL and derivatives (.rpm)" },
+  { "hecate-*-{arch}.pkg.tar.zst", "linux", "arch", "Arch Linux (.pkg.tar.zst)" },
+  { "hecate-*.{arch}.apk", "linux", "apk", "Alpine Linux (.apk)" },
+  { "hecate-*-darwin-{arch}.tar.gz", "macos", "archive", "macOS (archive)" },
+  { "hecate-*-windows-{arch}.zip", "windows", "archive", "Windows (zip)" },
 }
+
+--- Converts a template to a Lua pattern whose capture is the architecture.
+---@param template string
+---@return string
+function M.to_lua_pattern(template)
+  local out, i = { "^" }, 1
+  while i <= #template do
+    if template:sub(i, i + 5) == "{arch}" then out[#out + 1] = "([%w_]+)"; i = i + 6
+    else
+      local c = template:sub(i, i)
+      out[#out + 1] = c == "*" and "[^/]-" or (c:find("[%^%$%(%)%%%.%[%]%+%-%?]") and "%" .. c or c)
+      i = i + 1
+    end
+  end
+  out[#out + 1] = "$"
+  return table.concat(out)
+end
+
+--- Converts a template to the source of a JavaScript regular expression whose first group is the architecture.
+---@param template string
+---@return string
+function M.to_js_pattern(template)
+  local out, i = { "^" }, 1
+  while i <= #template do
+    if template:sub(i, i + 5) == "{arch}" then out[#out + 1] = "([A-Za-z0-9_]+)"; i = i + 6
+    else
+      local c = template:sub(i, i)
+      out[#out + 1] = c == "*" and "[^/]*?" or (c:find("[%^%$%(%)%.%[%]%+%?%*{}|\\]") and "\\" .. c or c)
+      i = i + 1
+    end
+  end
+  out[#out + 1] = "$"
+  return table.concat(out)
+end
 
 --- Classifies an asset of a release by its name.
 ---@param name string
 ---@return { os: string, arch: string, kind: string, label: string }|nil  nil for checksums, keys and other files
 function M.classify(name)
-  for _, rule in ipairs(RULES) do
-    local arch = name:match(rule[1])
+  for _, rule in ipairs(M.RULES) do
+    local arch = name:match(M.to_lua_pattern(rule[1]))
     if arch then return { os = rule[2], arch = arch_name(arch), kind = rule[3], label = rule[4] } end
   end
   return nil
@@ -78,6 +117,8 @@ M.STRINGS = {
     heading = "Download hecate", intro = "The <code>hecate</code> executable is self-contained: nothing else has to be installed.",
     latest = "Latest release:", published = "Published %s.", other = "Other versions", pre_release = "pre-release",
     none = "No release has been published yet.",
+    stale = "The list could not be refreshed from GitHub: it shows the releases known when this page was built. The releases page of the repository is always current.",
+    all_releases = "All releases on GitHub",
     after = 'Verify the checksum, put the file on your <code>PATH</code> and run <code>hecate version</code>: the <a href="%s">install guide</a> gives the commands for each platform.',
     after_heading = "After the download",
     package = "Package", architecture = "Architecture", file = "File", size = "Size",
@@ -106,6 +147,8 @@ M.STRINGS = {
     heading = "Télécharger hecate", intro = "L'exécutable <code>hecate</code> est autonome : rien d'autre n'est à installer.",
     latest = "Dernière version :", published = "Publiée le %s.", other = "Autres versions", pre_release = "préversion",
     none = "Aucune version n'a encore été publiée.",
+    stale = "La liste n'a pas pu être actualisée depuis GitHub : elle montre les versions connues à la construction de cette page. La page des versions du dépôt est toujours à jour.",
+    all_releases = "Toutes les versions sur GitHub",
     after = 'Vérifiez la somme de contrôle, placez le fichier dans votre <code>PATH</code> et lancez <code>hecate version</code> : le <a href="%s">guide d\'installation</a> donne les commandes de chaque plateforme.',
     after_heading = "Après le téléchargement",
     package = "Paquet", architecture = "Architecture", file = "Fichier", size = "Taille",
@@ -208,6 +251,33 @@ function M.js_strings(js, os_names)
   return "{" .. table.concat(fields, ",") .. "}"
 end
 
+local function json_string(v)
+  return '"' .. tostring(v):gsub('[\\"]', "\\%0"):gsub("<", "\\u003c"):gsub("\n", "\\n") .. '"'
+end
+
+--- What the script needs to render the releases again from the GitHub API: the endpoint, the classification rules
+--- (the same templates as `classify`, as regular expressions), the texts of the table and the order of the rows.
+---@param t table  the strings of a locale
+---@return string json
+function M.live_data(t)
+  local rules = {}
+  for _, rule in ipairs(M.RULES) do
+    rules[#rules + 1] = ("{\"re\":%s,\"os\":%s,\"kind\":%s}"):format(json_string(M.to_js_pattern(rule[1])),
+      json_string(rule[2]), json_string(rule[3]))
+  end
+  local labels = {}
+  for _, key in ipairs({ "linux/archive", "linux/deb", "linux/rpm", "linux/arch", "linux/apk", "macos/archive", "windows/archive" }) do
+    labels[#labels + 1] = ("%s:%s"):format(json_string(key), json_string(t.labels[key]))
+  end
+  local words = {}
+  for _, key in ipairs({ "latest", "published", "other", "pre_release", "none", "package", "architecture", "file", "size" }) do
+    words[#words + 1] = ("%s:%s"):format(json_string(key), json_string(t[key]))
+  end
+  local api = M.REPOSITORY:gsub("^https://github.com/", "https://api.github.com/repos/") .. "/releases?per_page=100"
+  return ("{\"api\":%s,\"repository\":%s,\"rules\":[%s],\"labels\":{%s},\"words\":{%s}}"):format(
+    json_string(api), json_string(M.REPOSITORY), table.concat(rules, ","), table.concat(labels, ","), table.concat(words, ","))
+end
+
 --- Renders the page.
 ---@param releases table[]  newest first
 ---@param preview? boolean  show the banner that says the data is fake
@@ -239,6 +309,7 @@ function M.render(releases, preview, locale)
     ('<h1 class="page-title">%s</h1>'):format(esc(t.heading)), ("<p>%s</p>"):format(t.intro),
     '<section id="recommended" class="recommended" hidden></section>',
   }
+  out[#out + 1] = '<div id="releases">'
   local stable = M.latest_stable(releases)
   if stable then
     out[#out + 1] = ('<h2 id="latest">%s <span class="version">%s</span></h2>'):format(esc(t.latest), esc(stable.name))
@@ -259,10 +330,14 @@ function M.render(releases, preview, locale)
       out[#out + 1] = "</details>"
     end
   end
+  out[#out + 1] = "</div>"
+  out[#out + 1] = ('<p id="live-note" class="date" hidden>%s</p>'):format(esc(t.stale))
+  out[#out + 1] = ('<p><a href="%s/releases">%s</a></p>'):format(esc(M.REPOSITORY), esc(t.all_releases))
   out[#out + 1] = ("<h2>%s</h2><p>%s</p>"):format(esc(t.after_heading), t.after:format(esc(t.install_guide)))
   out[#out + 1] = ("<h2>%s</h2><p>%s</p>"):format(esc(t.credits_heading), t.credits:format(esc(t.third_party)))
   out[#out + 1] = '</article></div></div></main></div><footer class="site-footer"><p>hecate</p></footer>'
   out[#out + 1] = ('<script>window.DOWNLOAD_STRINGS = %s;</script>'):format(M.js_strings(t.js, t.os))
+  out[#out + 1] = ('<script>window.DOWNLOAD_LIVE = %s;</script>'):format(M.live_data(t))
   out[#out + 1] = ('<script src="%sdownload.js"></script></body></html>'):format(up)
   return table.concat(out, "\n") .. "\n"
 end

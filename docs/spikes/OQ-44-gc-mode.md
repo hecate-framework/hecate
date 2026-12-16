@@ -1,5 +1,9 @@
 # OQ-44: garbage collector mode for a coroutine-per-request server
 
+Status: **finished as a spike (2026-12-15 review)**. The owner decided on `generational` mode, set explicitly at worker
+start-up (OQ-44 in `docs/open-questions.md`). The `runtime.gc` configuration key is not implemented yet, and the mode
+is to be revisited with the benchmark harness.
+
 Question (owner, 2026-10-18, after a third-party analysis proposing generational mode for
 Hecate): which collector mode and tuning suit a process that serves many short-lived requests
 next to a large long-lived heap (routes, compiled schemas, singletons)? The owner's reason for

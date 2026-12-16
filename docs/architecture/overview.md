@@ -110,8 +110,10 @@ performance or system access:
 | HTTP/1.1 parsing | llhttp | [ADR 0019](../adr/0019-http-parser-llhttp.md) |
 | JSON | yyjson decoder (C), serde_json encoder (Rust) | [ADR 0020](../adr/0020-json-yyjson-decoder-serde-encoder.md), [ADR 0021](../adr/0021-rust-native-modules.md) |
 | TLS | rustls through mlua | ADR 0021 |
-| SQLite | SQLite amalgamation | data-access.md |
-| Hashing for auth protocols (SHA-256, HMAC, PBKDF2) | undecided: OQ-4's assumption is false, see OQ-45 | OQ-45 |
+| SQLite (Phase 4, not written) | SQLite amalgamation | data-access.md |
+| Cryptography (SHA-256, HMAC; hashing for authentication protocols) | libsodium through `luasodium`; PBKDF2 written in Lua over its HMAC-SHA-256 | [ADR 0030](../adr/0030-luasodium-for-cryptography.md), OQ-45 (resolved) |
+| Documentation generator (Markdown, syntax highlighting) | comrak and syntect with two-face, in a Rust native module (`packages/doc/native`) | [ADR 0022](../adr/0022-doc-dependencies.md) |
+| The `hecate` executable | a C host that embeds Lua 5.5, LuaRocks and the native modules | [ADR 0029](../adr/0029-executable-is-the-lua-5.5-interpreter.md) |
 
 C code is C11, compiled with warnings as errors, tested under AddressSanitizer and
 UndefinedBehaviorSanitizer on Linux, and must build with MSVC on Windows.
@@ -161,9 +163,10 @@ aborted. See [concurrency.md](concurrency.md).
 ## Boot sequence
 
 1. Load configuration (layers, environment), validate it against its schema
-   ([configuration.md](configuration.md)). Today the application's caller does it with `kernel.load_configuration`
-   and passes the result as the `configuration` option; `Application:boot()` applies it but does not load it (the
-   Phase 3 CLI does both for `hecate serve`).
+   ([configuration.md](configuration.md)). The application's caller does it, with `hecate.load_configuration`
+   (`kernel.load_configuration`) or `config.load`, and passes the result as the `configuration` option: the
+   `main.lua` of a project does it, and `hecate serve` runs that file (`--env` sets the environment through
+   `HECATE_ENV`). `Application:boot()` applies the configuration but does not load it.
 2. Build the container graph; detect missing bindings and cycles.
 3. Load modules; collect controllers and route modules; build the route table.
 4. Compile schemas; verify that every route's schemas are well-formed and that every

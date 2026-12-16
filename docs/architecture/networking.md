@@ -1,7 +1,7 @@
 # Networking (`hecate.net`)
 
-Package: `net` (layer 1, Runtime). Status: specification of the implemented behaviour (alpha) and of the decided
-contract; decisions in [ADR 0002](../adr/0002-libuv-via-luv.md) (luv wrapped once, in `reactor`),
+Package: `net` (layer 1, Runtime). Status: implemented (alpha, in release candidate 0.1.0rc8-0 of `hecate`); this is the specification of the
+behaviour and of the decided contract; decisions in [ADR 0002](../adr/0002-libuv-via-luv.md) (luv wrapped once, in `reactor`),
 [ADR 0003](../adr/0003-transparent-structured-concurrency.md) (suspension),
 [ADR 0018](../adr/0018-error-signalling.md) (errors), [ADR 0021](../adr/0021-rust-native-modules.md) (native modules)
 and [ADR 0024](../adr/0024-tls-trust-store.md) (TLS trust store, Accepted); the choices of the first implementation
@@ -392,7 +392,7 @@ first word, the offending value and the expected one.
 | `core.ArgumentError` | A malformed host, port, option or argument; checked before anything is resolved or sent. |
 | `core.DeadlineExceededError` | A handshake beyond `handshake_timeout`, or a `reactor.deadline` the caller set. |
 | `core.NonYieldableContextError` | A suspending call outside a managed coroutine. |
-| `core.Error` | A second coroutine reads, accepts or receives at once on the same object. |
+| `core.StateError` | A second coroutine reads, accepts or receives at once on the same object (OQ-77). |
 
 `TransportError` and `IoError` are siblings (`core` has no multiple inheritance): a transport failure is not an
 `IoError`. A failure of the `reactor` layer is renamed to the net call (`reactor.connect_pipe: ...` becomes
@@ -401,7 +401,7 @@ first word, the offending value and the expected one.
 ## Cancellation rules
 
 There is no `timeout` argument on any operation. A deadline or cancellation comes from the caller:
-`reactor.deadline(seconds, fn, ...)`, a scope, or `reactor.cancel`. Cancellation is level-triggered
+`reactor.deadline(seconds, fn, ...)`, a scope, or `Future:cancel`. Cancellation is level-triggered
 ([concurrency.md](concurrency.md)). What each cancelled operation leaves behind:
 
 | Operation | After cancellation |

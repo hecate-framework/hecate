@@ -1,7 +1,7 @@
 # Docker images
 
 Specification: [docs/architecture/versioning-and-distribution.md](../docs/architecture/versioning-and-distribution.md#docker-images).
-Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, alpine) are written and checked by `lua tools/run.lua check-docker`. An image is the `hecate` executable of a release (it embeds Lua, LuaRocks and libuv) on a base image with the system CA certificates, `build` adding a C toolchain; no rock is installed (the framework is a dependency of the application, installed by `hecate install`). The Dockerfiles download the executable from the release, so **they cannot be built until the first release is published**: `docker.yml` builds them when a release is published and by hand. arm64 needs the Linux aarch64 executable of the release workflow. `dev` comes later.
+Built from Phase 3 by `docker.yml`. **Status:** `runtime` and `build` (debian, alpine) are written and checked by `lua tools/run.lua check-docker`. An image is the `hecate` executable of a release (it embeds Lua, LuaRocks and libuv) on a base image with the system CA certificates, `build` adding a C toolchain; no rock is installed (the framework is a dependency of the application, installed by `hecate install`). The Dockerfiles download the executable from the release, so `docker.yml` builds them when a release is published (and by hand, for a release that exists: `workflow_dispatch` with its tag), and runs the smoke test and the Trivy scan before anything is pushed. arm64 needs the Linux aarch64 executable of the release workflow. `dev` is not written yet.
 
 | Image | Purpose | Base variants |
 |---|---|---|
@@ -18,7 +18,7 @@ Requirements:
 - Small: runtime image without compilers; multi-stage builds in the generated
   Dockerfile (`hecate docker init`).
 - Out-of-the-box TLS: the runtime and build images install the system CA certificates, because the default trust store of `net` is the operating system's ([ADR 0024](../docs/adr/0024-tls-trust-store.md)); a release check fails otherwise.
-- Secure: non-root user, Trivy scan in CI, weekly rebuild.
+- Secure: non-root user, Trivy scan in CI (the weekly rebuild for the security updates of the base images is not implemented yet).
 - Labelled: OCI labels including `org.hecate.lua-version`.
 
 Layout: `docker/<image>/Dockerfile.<variant>` (`runtime`, `build`; `dev` planned) and `docker/bake.hcl` (buildx bake
