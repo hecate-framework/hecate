@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-16T02:33:07Z
-- last_update: 2026-12-16T01:03:07Z
+- lock_until: 2026-12-16T05:14:42Z
+- last_update: 2026-12-16T03:44:42Z
 
 ## Done
+
+- CI fix: `query.version` was `0.1.0rc8` (check-versions failed on Linux); set to `0.1.0`. check-versions, typecheck, lint ok.
 
 - Step 6b: dialects `mysql`, `mariadb`, `sqlite`, `sqlserver` (golden + hostile-name/string tests), `Statement_` renamed `TranslatedStatement`, guide section and example `hecate.sql.translate`, OQ-180 (conservative choices, no mirror issue yet). 161 tests green; typecheck, lint, check-examples, check-docs-examples, check-translations ok.
 
