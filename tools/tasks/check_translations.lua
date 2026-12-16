@@ -1,5 +1,6 @@
 -- check-translations: every French page has an English source and a `source_hash` stamp (the hash of the content of
--- the English page it translates), and the English page has not changed since. The stamp depends on the content only, so
+-- the English page it translates), and the English page has not changed since. The generated French pages of the
+-- reference (`error-codes`, `configuration-keys`) are exempt: their generator writes them. The stamp depends on the content only, so
 -- a squash merge cannot break it and an uncommitted change of the English page is seen at once. English pages without a
 -- translation fall back to English (listed only with --missing).
 -- Usage: check-translations [--missing] [--stamp <french page>...]
@@ -7,6 +8,7 @@
 -- updated to match the English one, never before.
 local util = require("lib.util")
 local translations = require("lib.translations")
+local links = require("lib.links")
 
 local TREES = { "website/user", "website/maintainer" }
 
@@ -16,6 +18,14 @@ local function read(path)
   local s = f:read("a")
   f:close()
   return s
+end
+
+--- Whether a path below a locale directory is a generated page of the reference (`gen-error-codes`,
+--- `gen-config-reference`): the generator writes its French page itself, from the same model as the English one, so
+--- the page has no `source_hash` to keep and no English source is needed on disk.
+local function is_generated_page(rel)
+  local name = rel:match("^reference/([^/]+%.md)$")
+  return name ~= nil and links.GENERATED_PAGES[name] == true
 end
 
 --- The English source of a French page (repository-relative paths), or nil when the path is not one.
@@ -60,7 +70,7 @@ return {
       for _, path in ipairs(util.walk(fr_dir, ".md")) do
         local rel = path:sub(#fr_dir + 2)
         local en_rel = tree .. "/en/" .. rel
-        if rel ~= "README.md" and rel ~= "glossary-terms.md" then
+        if rel ~= "README.md" and rel ~= "glossary-terms.md" and not is_generated_page(rel) then
           local english = read(ctx.root .. "/" .. en_rel)
           if not english then
             problems[#problems + 1] = ("%s/fr/%s: no English source %s"):format(tree, rel, en_rel)

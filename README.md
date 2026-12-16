@@ -8,7 +8,7 @@
 <h3 align="center"><em>A modular, contract-first web API framework for Lua 5.5.</em></h3>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-early%20implementation-2F6F64?style=flat-square&labelColor=1C2766">
+  <img alt="status" src="https://img.shields.io/badge/status-0.1.0-2F6F64?style=flat-square&labelColor=1C2766">
   <img alt="Lua" src="https://img.shields.io/badge/Lua-5.5-1C2766?style=flat-square&labelColor=1C2766&logo=lua&logoColor=white">
   <img alt="platforms" src="https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-tested--in--CI-2F6F64?style=flat-square&labelColor=1C2766">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-2F6F64?style=flat-square&labelColor=1C2766">
@@ -31,13 +31,16 @@
 </p>
 
 > [!NOTE]
-> **Status: early implementation, not usable yet.** The foundations exist and are tested on
-> Linux, macOS and Windows: the object model and errors (`core`), the asynchronous runtime
-> (`reactor`), networking with TLS (`net`), the JSON codec (`json`), structured logging (`log`)
-> and the documentation generator that builds the website (`doc`); then the HTTP server and
-> client (`http`), the router, schemas, the container, configuration and the kernel with
-> multi-process workers; then OpenAPI contracts (`openapi`), the test framework (`test`) and the
-> `hecate` command-line tool (`cli`). Data access is specified in `docs/` and not written yet; the [roadmap](docs/roadmap.md) says what comes next.
+> **Status: version 0.1.0 (Lua 5.5); Phases 0 to 3 of the [roadmap](docs/roadmap.md) are done, data access is not.** You can
+> build, test, document and ship an HTTP API with Hecate today, on Linux, macOS and Windows. The `hecate` executable is
+> published with each release (see [Install hecate](website/user/en/guide/start/install-hecate.md)).
+> The packages that exist: the object model and errors (`core`), the asynchronous runtime (`reactor`), networking
+> with TLS (`net`), JSON (`json`), structured logging (`log`), the HTTP server and client (`http`), the router, schemas,
+> the container, configuration and the kernel with multi-process workers, OpenAPI contracts (`openapi`), the test
+> framework (`test`), the documentation generator (`doc`), Unicode normalisation (`unicode`, `unicode-data`), the
+> `hecate` command-line tool (`cli`), the meta-rock `hecate` and the GitHub Actions of the project (`actions`). The
+> database drivers, the query builder, the ORM and the migrations are specified in `docs/` and not written yet (Phase 4);
+> WebSocket, security and templates come later (Phase 5).
 
 Hecate is a complete ecosystem for building HTTP APIs in Lua: an asynchronous runtime,
 an HTTP server, a router, schemas and validation, automatic OpenAPI contracts, a test
@@ -78,7 +81,7 @@ See [docs/vision.md](docs/vision.md) and the target
 | Protocol | [`http`](packages/http) · [`schema`](packages/schema) · [`router`](packages/router) · [`websocket`](packages/websocket) |
 | Framework | [`container`](packages/container) · [`config`](packages/config) · [`kernel`](packages/kernel) · [`openapi`](packages/openapi) · [`security`](packages/security) · [`template`](packages/template) |
 | Data | [`sql`](packages/sql) · [`query`](packages/query) · [`postgresql`](packages/postgresql) · [`mysql`](packages/mysql) · [`sqlite`](packages/sqlite) · [`redis`](packages/redis) · [`mongodb`](packages/mongodb) · [`sqlserver`](packages/sqlserver) · [`migration`](packages/migration) · [`orm`](packages/orm) |
-| Tooling | [`cli`](packages/cli) · [`test`](packages/test) · [`doc`](packages/doc) |
+| Tooling | [`cli`](packages/cli) · [`test`](packages/test) · [`doc`](packages/doc) · [`actions`](packages/actions) (GitHub Actions, not a rock) |
 | Meta | [`hecate`](packages/hecate): the standard edition in one dependency |
 
 The full catalogue, with status and dependencies, is in [packages/README.md](packages/README.md).
@@ -87,7 +90,7 @@ The full catalogue, with status and dependencies, is in [packages/README.md](pac
 
 | Hecate | Lua | Status |
 |---|---|---|
-| 0.x | 5.5 | early implementation |
+| 0.x | 5.5 | implemented up to Phase 3 (data access not yet) |
 | future | 5.4 | planned, through source lowering ([ADR 0001](docs/adr/0001-lua-5.5-as-sole-target.md)) |
 
 The supported Lua version is always visible: in `hecate version`, in every rockspec,
@@ -101,12 +104,26 @@ docs/          Engineering documentation: vision, architecture, ADRs, roadmap, s
 packages/      One directory per component; each becomes a LuaRocks rock
 tools/         Repository scripts: bootstrap, checks, generators, release (Lua)
 .claude/       Claude Code agents (one per package + reviewers), commands, settings
-.github/       Workflows, issue templates, labels
-website/       Public documentation site (multilingual)
-docker/        Base images
+.github/       Workflows, issue templates, labels, relay templates
+website/       Documentation sites: user/ (applications built on Hecate) and maintainer/ (work on Hecate itself), en/ and fr/
+docker/        Runtime and build images
 benchmarks/    Performance suite
-examples/      Reference applications
+examples/      Reference applications (hello, bookshelf-*)
 ```
+
+## Working on Hecate
+
+The repository tasks are Lua scripts run by `lua tools/run.lua <task>`; `lua tools/run.lua --list` shows the
+catalogue (specification: [automation](docs/architecture/automation.md)). Tests run under `hecate test`:
+
+```sh
+lua tools/run.lua test <package>     # tests of one package (no argument: all)
+lua tools/run.lua lint               # also: typecheck, check-boundaries, check-glossary, check-links
+lua tools/run.lua check-docs-examples
+```
+
+The maintainer site (`website/maintainer/`) explains how the project is organised, and the
+[roadmap](docs/roadmap.md) says what to build next.
 
 ## Repositories
 

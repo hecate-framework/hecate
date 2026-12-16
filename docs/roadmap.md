@@ -6,6 +6,12 @@ dependencies allow. Each phase ends with explicit exit criteria. Tick items as t
 Versions: Phases 0–2 produce no release. Phase 3 ends with `0.1.0` (alpha), Phase 4 with
 `0.2.0`. All packages share one version ([ADR 0005](adr/0005-single-brand-monorepo-lockstep-versioning.md)).
 
+Status (2026-12-15): Phases 0 to 3 are done and their gates are ticked (the Phase 3 report is
+[reviews/phase-3.md](reviews/phase-3.md)). The release candidates `0.1.0rc1` to `0.1.0rc8` were published, and `0.1.0`
+is prepared (`VERSION` and the changelog section; the tag, the draft and the publication follow
+[the release procedure](architecture/cli-and-packaging.md#releases)). The data-access packages of Phase 4 are still
+specifications.
+
 ## Phase gates
 
 Every phase ends with a **gate** item, so that no phase is left with holes before the next one starts

@@ -73,6 +73,20 @@ other packages beyond what its task requires (it reports needed changes instead)
   `security-reviewer` for parsers and protocols).
 - **GitHub**: issues and PRs can be delegated with `@claude` (workflow `claude.yml`).
 
+## Checks before a push
+
+Every agent runs the gates of the repository before it pushes (catalogue: [automation.md](automation.md);
+`lua tools/run.lua --list` is the authority):
+
+- `lua tools/run.lua test <package>` (or `affected --base origin/main` to find what a diff reaches);
+- `lua tools/run.lua lint`, then `setup-luals` once per session and `typecheck`: CI fails on every LuaLS diagnostic;
+- the static gates that concern the change: `check-boundaries`, `check-glossary`, `check-links`,
+  `check-adr-index`, `check-docs-examples`, `check-translations`, `check-changelog`, and the generators with `--check`
+  (`gen-catalogue`, `gen-maintainer-docs`, `gen-dependency-graph`, `gen-llms-txt`);
+- for a Markdown file, `npx -y markdownlint-cli2`.
+
+The native modules the tests need are built with `lua tools/run.lua build-native <package>`.
+
 ## Claude Code in the cloud
 
 Implementation sessions run primarily as Claude Code cloud sessions (claude.ai/code,
@@ -81,8 +95,8 @@ Implementation sessions run primarily as Claude Code cloud sessions (claude.ai/c
 
 - **Environment**: `hecate`, configured as described in
   [`tools/cloud/README.md`](../../tools/cloud/README.md): custom network allowlist
-  (lua.org, luarocks.org, ...), longer command timeouts, setup script installing Lua 5.5
-  and LuaRocks 3.13+. Phase 0 replaced the setup script with the pinned bootstrap.
+  (lua.org, luarocks.org, ...), longer command timeouts, and a setup script that runs the pinned
+  bootstrap (`tools/bootstrap/bootstrap.sh`: Lua 5.5 and LuaRocks 3.13.0, checked against SHA-256 sums).
 - **Platforms**: cloud VMs are Linux x86_64. macOS and Windows are covered by the CI
   matrix; sessions iterate on pull requests with Auto-fix.
 - **Parallelism**: one cloud session per independent roadmap item or package, each on
@@ -109,7 +123,8 @@ makes every interruption harmless instead.
 - **Procedure**: `.claude/commands/relay.md` (resume an unfinished relay pull request
   first, otherwise start the next unblocked roadmap item; one item per run; never merge).
 - **Phase gates**: the last item of every phase is a verification (completeness, it works,
-  coherence, safe content, open questions) that produces `docs/reviews/phase-<n>.md`; the relay starts no
+  coherence, safe content, open questions) that produces `docs/reviews/phase-<n>.md` (those of Phases 0 to 3 exist
+  and are ticked); the relay starts no
   item of the next phase until the gate is ticked (`docs/roadmap.md`, "Phase gates"). The relay triages the minor
   findings of a gate itself: a defect of something the phase delivered is fixed in the gate's pull request, anything
   that needs a later phase or a measurement is deferred into that phase's roadmap item, so nothing is forgotten.

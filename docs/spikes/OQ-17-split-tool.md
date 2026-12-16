@@ -1,5 +1,9 @@
 # OQ-17: split tool for the read-only mirrors
 
+Status: **finished (2026-12-15 review)**. The owner chose `splitsh-lite`, pinned, with `git subtree split` as the
+fallback (same commit SHAs). `split.yml` runs the `git subtree split` engine today; the pinned `splitsh-lite` build is a
+follow-up that rewrites no mirror.
+
 Question: which tool splits `packages/<name>` of the monorepo into the history of
 `hecate-framework/hecate-<name>` (ADR 0017, `split.yml`): `splitsh-lite`, `git subtree split` or
 `git filter-repo`? Criteria: determinism, speed, maintenance. Windows is irrelevant (the split runs in CI on Linux).

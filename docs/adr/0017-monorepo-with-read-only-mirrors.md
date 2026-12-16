@@ -56,6 +56,13 @@ The organisation is `hecate-framework` (OQ-10, resolved).
 - The split must be deterministic so that mirror histories are stable across runs
   (tool choice: OQ-17).
 
+## Note (2026-12-15, wording, documentation review)
+
+The decision is unchanged. Two sentences describe the implementation as it was planned. The release tag is
+`<version>-<revision>` in LuaRocks form, without a `v` (`0.1.0rc8-0`), the same in every mirror, and `unicode-data` has
+the tag `v<Unicode version>`. `check-mirrors` is a task that runs by hand (`release publish-rocks` also checks the tags of the
+mirrors before it uploads); it is not yet a job of `nightly.yml`. The mirror of `actions` is not a rock; the meta-rock `hecate` has no mirror.
+
 ## Verification
 
 `split.yml` runs on `main` and tags; `check-mirrors` (nightly) verifies that each
