@@ -32,6 +32,11 @@ Every base image is pinned by the digest of its multi-architecture manifest list
 Pinned-Dependencies): `FROM <image>:<tag>@sha256:<digest> AS base` once per Dockerfile, the stages start `FROM base`.
 Dependabot (`.github/dependabot.yml`, ecosystem `docker`) proposes the next digest of these Dockerfiles in a pull request.
 
+The Dockerfiles of `examples/bookshelf-shipped` start from the published images of Hecate (`hecateframework/build` and
+`hecateframework/runtime`, tag `0.1.0-lua5.5-debian`) pinned by digest too; Dependabot does not read them, because the guide
+quotes them (`<!-- example: ... -->` blocks, English and French): after a release, change the tag and the digest in the two
+files and in the guide page `run-with-docker-compose.md`.
+
 The images of `.github/workflows/release.yml` (`docker run` of the Linux builds, the `pin` of the install matrix) are pinned
 the same way but Dependabot does not read them: refresh them when preparing a release. `fedora:latest` and `archlinux:base`
 are rolling by design and stay unpinned. To resolve the digest of a tag (the `Docker-Content-Digest` of the manifest list):

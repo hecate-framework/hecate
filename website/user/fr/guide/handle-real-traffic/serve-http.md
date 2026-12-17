@@ -1,7 +1,7 @@
 ---
 description: Comprendre ce qu’est un serveur hecate - une fonction appelée à chaque requête - démarrer la bibliothèque sur une vraie socket, lire la requête, construire des réponses, poser des cookies, voir à quoi ressemble une erreur côté client, et arrêter le serveur sans perdre une requête en cours.
 order: 2
-source_hash: d16b105b722923fd
+source_hash: 52ae29a942ef8282
 ---
 
 # Servir du HTTP
@@ -275,6 +275,25 @@ Le serveur n’applique aucun délai à votre action : une action qui ne rend j
 `reactor.deadline` dans l’action, comme l’expliquent
 [Fixer les limites, les délais et TLS](../ship-it/http-limits-timeouts-and-tls.md) et
 [Échéances et annulation](../concurrency-and-processes/deadlines-and-cancellation.md).
+
+## Envoyer un fichier désigné par le client
+
+Une route comme `/files/{name}` donne à l’action un nom choisi par le client. Ne le concaténez jamais vous-même à un
+répertoire : `../../etc/passwd` sort du répertoire. `http.file.response(root, name, options)` fait les vérifications et
+construit la réponse :
+
+```lua
+return http.file.response("public", request.params.name, { download_as = request.params.name })
+```
+
+Le nom doit être relatif, sans `..`, octet NUL, barre oblique inverse, deux-points ni nom de périphérique Windows, et le
+chemin réel (liens symboliques suivis) doit rester dans `root`. Un nom refusé et un fichier absent donnent le même
+problème `404`, qui ne nomme ni l’un ni l’autre. La réponse porte `Content-Type` (selon l’extension, ou
+`options.content_type`), `Content-Length` et `X-Content-Type-Options: nosniff` ; `download_as` ajoute
+`Content-Disposition` avec `filename` et `filename*` ([RFC 8187](https://www.rfc-editor.org/rfc/rfc8187)). Un nom dont un segment commence par un point (`.env`) donne aussi `404`, sauf `allow_hidden = true`, et les fichiers `html`, `svg`, `js` et `xml` portent `Content-Security-Policy: sandbox`. Le fichier est
+lu en entier et borné par `max_size` (16 Mio). La vérification et la lecture sont deux étapes : gardez `root` hors de
+portée d’écrivains non fiables. Pour écrire des noms tirés d’une archive, testez chacun avec
+`reactor.fs.is_safe_name(name)` d’abord.
 
 ## Aller plus loin
 
