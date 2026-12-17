@@ -17,10 +17,16 @@ Each release heading states the supported Lua version.
 
 - fix(ci): the `json` native modules are built on every run of `ci.yml`, because the workers of `hecate test` need them and `tools/tests` always runs; a run that affected only packages without a dependency on `json` (`redis`) failed to load every test file.
 
+### Security
+
+- chore(security): the OpenSSF Scorecard findings: `serde_json` 1.0.157 in the lockfiles of the OQ-52 spikes (it was 1.0.154: RUSTSEC-2026-0649, -0650 and -0659); an `osv-scanner.toml` for the `bincode` advisory that `deny.toml` already accepts (OQ-59); the base images of the shipped bookshelf example pinned by the digest of their manifest list (Hecate 0.1.0); the test of the Dockerfile rules renamed so that the Scorecard no longer reads its fixtures as a Dockerfile.
+
 ## [0.1.0] — 2026-12-15 — Lua 5.5
 
 ### Added
 
+- feat(http, reactor): `http.file.response(root, name, options)` sends a file named by untrusted input from inside a root (OQ-168, option 3): the name rules and the real-path check of `reactor.fs.resolve_within`, a `404` problem details that names neither a refused name nor a missing file, `Content-Type` by extension, `Content-Length`, `nosniff`, `Content-Disposition` with `filename*` (RFC 8187), a size bound; `reactor.fs.is_safe_name` is the same rule for the names written from an archive.
+- feat(net,http): the option `check_address(ip)` against requests to internal addresses (OQ-74). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address and drop the addresses it refuses (none left: a `TransportError` with `context.reason == "check_address"`); `http.Client` takes the option and applies it to every new connection, redirects included. Documented in the client guide (English and French).
 - feat(reactor, net): datagram truncation and loss are specified and tested (OQ-42 (8)): a datagram the receive buffer cut short is discarded whole and `receive_from` raises `TransportError` (`EMSGSIZE`) instead of returning its head; delivery, order and uniqueness are not guaranteed and nothing retransmits.
 - test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
 - feat(ci): the workflow `exit-criterion.yml` tries the published release on Linux, macOS and Windows from a clean machine (download and checksum of the archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check), by hand: the exit criterion of Phase 3, checkable by anyone.
