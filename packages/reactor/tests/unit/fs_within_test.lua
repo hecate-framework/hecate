@@ -101,4 +101,10 @@ function T:test_a_root_that_is_a_prefix_of_a_sibling_does_not_admit_it()
   end)
 end
 
+function T:test_is_safe_name_follows_the_rules_of_resolve_within()
+  for _, name in ipairs({ "a.txt", "dir/a.txt", "./a" }) do self:assert_true(reactor.fs.is_safe_name(name), name) end
+  for _, name in ipairs({ "", "/a", "../a", "a\\b", "a:b", "a\0b", "NUL", "a." }) do self:assert_false(reactor.fs.is_safe_name(name), name) end
+  self:assert_false(reactor.fs.is_safe_name(nil))
+end
+
 return T
