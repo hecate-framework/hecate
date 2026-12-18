@@ -3,22 +3,20 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: in-progress
-- lock_until: 2026-12-18T20:34:03Z
-- last_update: 2026-12-18T19:04:03Z
+- lock_until: 2026-12-18T20:50:00Z
+- last_update: 2026-12-18T19:20:00Z
 
 ## Done
 
 - Claimed. Branch stacked on `claude/relay-sql` (PR #331, itself stacked on #324): `hecate.sql` is not merged yet, merge #324 then #331 first.
-- Step 1: message codec (`messages.lua`, backend builders in `backend.lua`, scripted stream in `scripted.lua`), startup and authentication (`connection.lua`: trust, cleartext over TLS only, SCRAM-SHA-256 in `scram.lua`/`crypto.lua`; md5/GSS refused), SSLRequest negotiation, server errors by SQLSTATE (`errors.lua`). 64 unit tests.
+- Step 1: message codec (`messages.lua`, backend builders in `backend.lua`, scripted stream in `scripted.lua`), startup and authentication (`connection.lua`: trust, cleartext over TLS only, SCRAM-SHA-256 in `scram.lua`/`crypto.lua`; md5/GSS refused), SSLRequest negotiation, server errors by SQLSTATE (`errors.lua`). 64 unit tests (commit a770205).
+- Step 2: `connect`/`Driver`, simple and extended query protocol (statement cache, drain to ReadyForQuery, plan-change retry), type codecs (`codecs.lua`), `Statement`, transactions, `ping`/`reset`, conformance suite passing on a scripted server, loopback TCP test. 116 tests.
 
 ## Next steps
 
-1. `postgresql.connect(target, overrides)` and `Driver` (URL and table options, validation, unix socket, connect timeout, descriptor).
-2. Simple query (`Q`) and extended protocol (statement cache, `Parse`/`Describe`/`Bind`/`Execute`/`Sync`), exchange drain to `ReadyForQuery`, `ResultSet` with command tags.
-3. Type codecs (text and binary per OID) mapped to `hecate.sql` types, parameter encoding.
-4. `Connection`/`Statement` interfaces, transactions, `ping`, `reset`, conformance suite, integration tests (env var, skip otherwise).
-5. COPY in and out, LISTEN/NOTIFY, `cancel` (CancelRequest), pipelining.
-6. README, website docs (English), CHANGELOG, benchmarks note; owner questions (OQ entries and mirror issues).
+1. COPY in and out (`copy_from`, `copy_to`), LISTEN/NOTIFY (`listen`, `unlisten`, `next_notification`), `cancel` (CancelRequest), pipelining (`pipeline`), with unit tests.
+2. Integration tests against a real server (`tests/integration/server_test.lua`, env var `HECATE_POSTGRESQL_URL`, skipped without it).
+3. README, website docs (English), CHANGELOG, benchmarks note; owner questions (OQ entries and mirror issues); examples.
 
 ## Decisions taken (and where they are recorded)
 

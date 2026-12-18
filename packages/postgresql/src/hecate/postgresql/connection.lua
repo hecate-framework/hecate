@@ -3,7 +3,7 @@
 -- the replies always match the requests. A failure of the transport, a cancellation or a violation of the protocol
 -- closes the connection, because the stream can no longer be matched to requests; a server error does not (the exchange
 -- is drained to `ReadyForQuery` first).
-global <const> require, type, error, pcall, ipairs, pairs, table, string, tostring, math, next, select
+global <const> require, type, error, pcall, ipairs, pairs, table, string, tostring, tonumber, math, next, select
 
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -12,10 +12,14 @@ local sql = require("hecate.sql")
 local messages = require("hecate.postgresql.messages")
 local errors = require("hecate.postgresql.errors")
 local scram = require("hecate.postgresql.scram")
+local codecs = require("hecate.postgresql.codecs")
+local transactions = sql.transaction
 
 local AuthenticationError = errors.AuthenticationError
 local ProtocolViolationError = errors.ProtocolViolationError
 local AUTH = messages.AUTH
+local NULL = sql.NULL
+local ArgumentError = core.ArgumentError
 
 --- The transaction status the server reports with each `ReadyForQuery`.
 ---@alias hecate.postgresql.TransactionStatus "idle"|"transaction"|"failed"
@@ -30,7 +34,7 @@ local STATUS = { I = "idle", T = "transaction", E = "failed" }
 ---@field private _parameters table<string, string>
 ---@field private _status string  the last `ReadyForQuery` status byte
 ---@overload fun(stream: hecate.net.Stream, options: table): hecate.postgresql.Connection
-local Connection = core.class("Connection")
+local Connection = core.class("Connection", nil, { implements = { sql.Connection } })
 
 --- Wraps an established stream. Prefer `postgresql.connect`, or `Connection.establish` for a stream of your own.
 ---@param stream hecate.net.Stream
@@ -49,6 +53,8 @@ function Connection:init(stream, options)
   self._on_notification = options.on_notification
   self._notifications = {}
   self._secure = options.secure == true
+  self._cache, self._tick, self._to_close, self._counter = {}, 0, {}, 0
+  self._cache_size = options.statement_cache_size or 64
 end
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -240,7 +246,7 @@ function Connection.establish(stream, options)
       allow_cleartext_auth = options.allow_cleartext_auth, max_scram_iterations = options.max_scram_iterations,
       max_message_size = options.max_message_size, on_notice = options.on_notice,
       on_notification = options.on_notification, host = options.host, port = options.port, tls = options.tls,
-      max_queued_notifications = options.max_queued_notifications })
+      max_queued_notifications = options.max_queued_notifications, statement_cache_size = options.statement_cache_size })
     stream = secured
     local started, failure = pcall(connection._startup, connection)
     if not started then
@@ -320,5 +326,387 @@ function Connection:terminate()
 end
 
 function Connection:__close() self:close() end
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Exchanges
+
+---@package
+function Connection:_check_open()
+  if self._closed then error(core.StateError("postgresql: the connection is closed"), 0) end
+end
+
+local function violation(message, context)
+  error(ProtocolViolationError({ message = "postgresql: " .. message, context = context }), 0)
+end
+
+--- Reads the replies of one batch up to `ReadyForQuery` (PostgreSQL documentation, "Simple Query" and "Extended Query": after an
+--- error the server skips to the `Sync`, so reading to `ReadyForQuery` always resynchronises). Server errors are recorded in
+--- `state.error` (the first one), not raised: the stream is in step again when they are.
+---@async
+---@param state table
+---@return table state
+---@private
+function Connection:_drain(state)
+  while true do
+    local tag, message = self:_read()
+    if tag == "Z" then
+      self._status = message.status
+      return state
+    elseif tag == "T" then
+      if state.describing then
+        state.fields = message.fields
+      else
+        local formats = {}
+        for i, field in ipairs(message.fields) do formats[i] = field.format end
+        state.current = { fields = message.fields, formats = formats, rows = {} }
+      end
+    elseif tag == "D" then
+      local current = state.current
+      if not current then violation("a DataRow without a RowDescription", { tag = tag }) end
+      current.rows[#current.rows + 1] = message
+    elseif tag == "C" then
+      local result = state.current or { rows = {} }
+      result.tag = message.command_tag
+      state.results[#state.results + 1] = result
+      state.current = nil
+    elseif tag == "I" then
+      state.results[#state.results + 1] = { rows = {}, tag = "" }
+    elseif tag == "E" then
+      state.error = state.error or message
+    elseif tag == "t" then
+      state.parameter_oids = message.oids
+    elseif tag == "1" or tag == "2" or tag == "3" or tag == "n" or tag == "s" or tag == "d" or tag == "c" then
+      -- ParseComplete, BindComplete, CloseComplete, NoData, PortalSuspended, and the data of a COPY we refuse
+    elseif tag == "G" then
+      state.copy_refused = "COPY FROM STDIN"
+      self:_send(messages.copy_fail("COPY needs copy_from"))
+    elseif tag == "H" then
+      state.copy_refused = "COPY TO STDOUT"
+    else
+      violation("unexpected " .. (messages.name_of(tag) or tag) .. " message in a reply", { tag = tag })
+    end
+  end
+end
+
+--- Sends `wire` and reads its replies, holding the connection. A failure of the transport, a cancellation or a
+--- violation of the protocol closes the connection; a server error is raised after the exchange is drained.
+---@async
+---@param wire string
+---@param state? table
+---@return table state
+---@private
+function Connection:_exchange(wire, state)
+  self:_check_open()
+  state = state or {}
+  state.results = state.results or {}
+  local permit <close> = self._lock:lock()
+  self:_check_open()
+  local ok, failure = pcall(function()
+    self:_send(wire)
+    return self:_drain(state)
+  end)
+  if not ok then
+    self:_abandon()
+    error(failure, 0)
+  end
+  if state.copy_refused then
+    error(ArgumentError("postgresql: " .. state.copy_refused .. " is not a query: use copy_from or copy_to"), 0)
+  end
+  if state.error then
+    local fields = state.error
+    local err = errors.from_response(fields)
+    local severity = fields.severity_nonlocalized or fields.severity
+    if severity == "FATAL" or severity == "PANIC" then self:_abandon() end
+    error(err, 0)
+  end
+  return state
+end
+
+local AFFECTING = { INSERT = true, UPDATE = true, DELETE = true, MERGE = true, COPY = true }
+
+--- The `ResultSet` of one result of an exchange.
+---@param result table
+---@return hecate.sql.ResultSet
+local function result_set(result)
+  local fields = result.fields or {}
+  local columns, oids, formats = {}, {}, result.formats or {}
+  for i, field in ipairs(fields) do
+    columns[i] = { name = field.name, type = codecs.type_name(field.type_oid) }
+    oids[i] = field.type_oid
+  end
+  local rows = {}
+  for r, raw in ipairs(result.rows) do
+    if #raw ~= #fields then violation("a DataRow does not match its RowDescription", { reason = "row_width" }) end
+    local row = {}
+    for i = 1, #fields do row[i] = codecs.decode(oids[i], formats[i] or 0, raw[i]) end
+    rows[r] = row
+  end
+  local affected = 0
+  local verb, count = (result.tag or ""):match("^(%u+) .-(%d+)$")
+  if verb and AFFECTING[verb] then affected = math.tointeger(tonumber(count)) or 0 end
+  return sql.ResultSet({ columns = columns, rows = rows, affected = affected })
+end
+
+---@param state table
+---@return hecate.sql.ResultSet
+local function last_result(state)
+  local result = state.results[#state.results]
+  if not result then return sql.ResultSet({ columns = {}, rows = {} }) end
+  return result_set(result)
+end
+
+--- Runs `text` with the simple query protocol (no parameters; several statements allowed; results in text format). The result
+--- is the one of the last statement.
+---@async
+---@param text string
+---@return hecate.sql.ResultSet
+---@private
+function Connection:_simple(text)
+  local wire = messages.query(text)
+  return last_result(self:_exchange(wire))
+end
+
+-- Prepared statements ------------------------------------------------------------------------------------------
+
+---@return string
+function Connection:_next_name()
+  self._counter = self._counter + 1
+  return "hecate_s" .. self._counter
+end
+
+--- Prepares `text` on the server under `name` (`Parse`, `Describe`, `Sync`) and returns what the server says about it.
+---@async
+---@param name string
+---@param text string
+---@return table entry  `{ name, oids, fields, formats }`
+---@private
+function Connection:_parse(name, text)
+  local parts = {}
+  for _, closing in ipairs(self._to_close) do parts[#parts + 1] = messages.close("S", closing) end
+  parts[#parts + 1] = messages.parse(name, text, {})
+  parts[#parts + 1] = messages.describe("S", name)
+  parts[#parts + 1] = messages.sync()
+  local state = self:_exchange(table.concat(parts), { describing = true })
+  self._to_close = {}
+  local fields = state.fields
+  local formats = {}
+  if fields then for i, field in ipairs(fields) do formats[i] = codecs.result_format(field.type_oid) end end
+  return { name = name, oids = state.parameter_oids or {}, fields = fields, formats = formats }
+end
+
+--- The prepared statement of `text` from the cache of the session (prepared on first use; the least recently used is
+--- forgotten beyond `statement_cache_size`).
+---@async
+---@param text string
+---@return table entry
+---@private
+function Connection:_cached(text)
+  self._tick = self._tick + 1
+  local entry = self._cache[text]
+  if entry then
+    entry.used = self._tick
+    return entry
+  end
+  entry = self:_parse(self:_next_name(), text)
+  entry.used = self._tick
+  self._cache[text] = entry
+  local count = 0
+  local oldest, oldest_text
+  for key, candidate in pairs(self._cache) do
+    count = count + 1
+    if not oldest or candidate.used < oldest.used then oldest, oldest_text = candidate, key end
+  end
+  if count > self._cache_size and oldest ~= entry then
+    self._cache[oldest_text] = nil
+    self._to_close[#self._to_close + 1] = oldest.name
+  end
+  return entry
+end
+
+--- Binds `values` to a prepared `entry` and executes it (`Bind`, `Execute`, `Sync`).
+---@async
+---@param entry table
+---@param values any[]
+---@return hecate.sql.ResultSet
+---@package
+function Connection:_run(entry, values)
+  if #values ~= #entry.oids then
+    error(ArgumentError(("postgresql: the statement takes %d parameter(s), %d given"):format(#entry.oids, #values)), 0)
+  end
+  local bytes, formats = {}, {}
+  for i = 1, #entry.oids do bytes[i], formats[i] = codecs.encode(values[i], entry.oids[i]) end
+  local parts = {}
+  for _, closing in ipairs(self._to_close) do parts[#parts + 1] = messages.close("S", closing) end
+  parts[#parts + 1] = messages.bind("", entry.name, formats, bytes, entry.formats)
+  parts[#parts + 1] = messages.execute("", 0)
+  parts[#parts + 1] = messages.sync()
+  local state = { results = {} }
+  if entry.fields then state.current = { fields = entry.fields, formats = entry.formats, rows = {} } end
+  state = self:_exchange(table.concat(parts), state)
+  self._to_close = {}
+  return last_result(state)
+end
+
+-- The server forgot the statement (`DISCARD ALL`, a failover to a pooler) or its result type changed (a `SELECT *` after
+-- an `ALTER TABLE`): prepare again, once, when no transaction is aborted by it.
+local function stale(err)
+  if not core.is_instance_of(err, sql.DatabaseError) then return false end
+  local sqlstate = err.context and err.context.sqlstate
+  return sqlstate == "26000" or (sqlstate == "0A000" and err.message:find("cached plan must not change result type", 1, true) ~= nil)
+end
+
+---@async
+---@param text string  the statement with `$n` placeholders
+---@param values any[]
+---@return hecate.sql.ResultSet
+---@private
+function Connection:_extended(text, values)
+  for attempt = 1, 2 do
+    local entry = self:_cached(text)
+    local ok, result = pcall(self._run, self, entry, values)
+    if ok then return result end
+    if attempt == 2 or not stale(result) or self._status ~= "I" or self._closed then error(result, 0) end
+    self._cache[text] = nil
+    self._to_close[#self._to_close + 1] = entry.name
+  end
+  error("unreachable", 0)
+end
+
+--- Translates uniform placeholders and binds the parameters; returns the text for the server and the list of values.
+---@param text string
+---@param parameters table
+---@return string text
+---@return any[] values
+local function bind_parameters(text, parameters)
+  local translated, order = sql.translate_placeholders(text, "dollar")
+  if #parameters > 0 and #parameters ~= #order then
+    error(ArgumentError(("postgresql: the statement takes %d parameter(s), %d given"):format(#order, #parameters)), 0)
+  end
+  return translated, sql.bind(order, parameters)
+end
+
+--- Sends a statement and returns its result set (*suspends*). Without parameters the simple query protocol is used (several
+--- statements may be given; the result is the last one's); with parameters, the extended protocol: the statement is
+--- prepared on first use and cached in the session, and the parameters are bound, never interpolated, in the format of
+--- the type the server inferred. The placeholders are `$n` (positional list) or `:name` (a table of names); `sql.NULL`
+--- binds NULL. An expression tree of `hecate.query` is translated first (`hecate.sql.dialect`).
+---
+--- Raises the `hecate.sql` error of the SQLSTATE the server reported, `hecate.core.ArgumentError` for a parameter that
+--- does not fit its type or a wrong count (before anything is sent), and closes the connection on a failure of the
+--- transport or a cancellation.
+---@async
+---@param text string|hecate.query.Node
+---@param parameters? any[]|table<string, any>
+---@return hecate.sql.ResultSet
+function Connection:query(text, parameters)
+  if sql.dialect.is_expression(text) then return sql.dialect.run(self, text --[[@as hecate.query.Node]], "query") end
+  if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  if parameters == nil or next(parameters) == nil then return self:_simple(text) end
+  local translated, values = bind_parameters(text, parameters)
+  return self:_extended(translated, values)
+end
+
+--- As `query`; the name says the statement is run for its effect (`affected()` of the result).
+---@async
+---@param text string|hecate.query.Node
+---@param parameters? any[]|table<string, any>
+---@return hecate.sql.ResultSet
+function Connection:execute(text, parameters)
+  if sql.dialect.is_expression(text) then return sql.dialect.run(self, text --[[@as hecate.query.Node]], "execute") end
+  return self:query(text, parameters)
+end
+
+--- A prepared statement of the session, reusable until closed.
+---@class hecate.postgresql.Statement
+---@overload fun(connection: hecate.postgresql.Connection, entry: table, order: (integer|string)[]): hecate.postgresql.Statement
+local Statement = core.class("Statement", nil, { implements = { sql.Statement } })
+
+---@param connection hecate.postgresql.Connection
+---@param entry table
+---@param order (integer|string)[]
+function Statement:init(connection, entry, order)
+  self._connection, self._entry, self._order, self._closed = connection, entry, order, false
+end
+
+---@return string[]
+function Statement:_values(parameters)
+  if self._closed then error(core.StateError("postgresql: the statement is closed"), 3) end
+  parameters = parameters or {}
+  if #parameters > 0 and #parameters ~= #self._order then
+    error(ArgumentError(("postgresql: the statement takes %d parameter(s), %d given"):format(#self._order, #parameters)), 3)
+  end
+  return sql.bind(self._order, parameters)
+end
+
+--- Executes the statement with `parameters` (*suspends*).
+---@async
+---@param parameters? any[]|table<string, any>
+---@return hecate.sql.ResultSet
+function Statement:execute(parameters) return self._connection:_run(self._entry, self:_values(parameters)) end
+
+--- As `execute`.
+---@async
+---@param parameters? any[]|table<string, any>
+---@return hecate.sql.ResultSet
+function Statement:query(parameters) return self._connection:_run(self._entry, self:_values(parameters)) end
+
+--- Closes the statement; the server forgets it with the next exchange of the connection (never suspends).
+function Statement:close()
+  if self._closed then return end
+  self._closed = true
+  local connection = self._connection
+  if not connection:is_closed() then connection._to_close[#connection._to_close + 1] = self._entry.name end
+end
+
+function Statement:__close() self:close() end
+
+core.finalise(Statement)
+
+--- Prepares `text` now (*suspends*), so that a syntax error is raised here, and returns the statement.
+---@async
+---@param text string
+---@return hecate.postgresql.Statement
+function Connection:prepare(text)
+  if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  local translated, order = sql.translate_placeholders(text, "dollar")
+  local entry = self:_parse(self:_next_name(), translated)
+  return Statement(self, entry, order)
+end
+
+--- Runs `fn(tx)` in a transaction: `BEGIN`, then `COMMIT`, or `ROLLBACK` when `fn` raises; a nested call is a savepoint
+--- (`hecate.sql.transaction`).
+---@async
+---@param fn fun(tx: hecate.sql.TransactionHandle): any
+---@param options? hecate.sql.TransactionOptions
+---@return any
+function Connection:transaction(fn, options) return transactions(self, fn, options) end
+
+--- The descriptor of the session: `{ dialect = "postgresql", version, capabilities }`. `version` is the server's
+--- `server_version`.
+---@return { dialect: string, version: string|nil, capabilities: table }
+function Connection:descriptor()
+  return { dialect = "postgresql", version = self._parameters.server_version,
+    capabilities = { returning = true, prepared_statements = true, savepoints = true, copy = true, listen_notify = true } }
+end
+
+--- Whether the server answers (*suspends*): an empty query, which costs one round trip and no planning. Never raises.
+---@async
+---@return boolean
+function Connection:ping()
+  if self._closed then return false end
+  local ok = pcall(self._simple, self, "")
+  return ok
+end
+
+--- Restores the state of the session for the next user (the pool calls it when the connection comes back): rolls back a
+--- transaction left open, then `DISCARD ALL` (prepared statements, temporary tables, session parameters, listeners), and
+--- forgets the statement cache.
+---@async
+function Connection:reset()
+  self:_check_open()
+  if self._status ~= "I" then self:_simple("ROLLBACK") end
+  self:_simple("DISCARD ALL")
+  self._cache, self._to_close, self._notifications = {}, {}, {}
+end
 
 return core.finalise(Connection)

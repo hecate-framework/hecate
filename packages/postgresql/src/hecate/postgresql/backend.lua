@@ -121,4 +121,42 @@ M.copy_out_response = copy_response("H")
 function M.copy_data(data) return frame("d", data) end
 function M.copy_done() return frame("c") end
 
+--- A responder for `ScriptedStream` that plays a trivial server: it accepts any startup (trust login, UTF8), answers
+--- every `Query` with a `CommandComplete` named after its first word (an empty query with `EmptyQueryResponse`), tracks
+--- `BEGIN`/`COMMIT`/`ROLLBACK` in the status of `ReadyForQuery`, and answers an extended batch (`Parse`, `Describe`, `Bind`,
+--- `Execute`, `Close`, `Sync`) with the matching completions and no rows. For the conformance suite.
+---@return fun(data: string): string|nil responder
+function M.trivial_server()
+  local status = "I"
+  return function(data)
+    if #data >= 8 and string.unpack(">I4", data, 5) == 196608 then
+      return M.auth_ok() .. M.parameter_status("server_version", "16.0") .. M.parameter_status("client_encoding", "UTF8")
+        .. M.backend_key_data(1, "\1\2\3\4") .. M.ready("I")
+    end
+    local out, pos = {}, 1
+    while pos <= #data do
+      local tag, length = string.unpack(">c1I4", data, pos)
+      local body = data:sub(pos + 5, pos + length)
+      pos = pos + 1 + length
+      if tag == "Q" then
+        local sql = body:sub(1, -2)
+        local word = sql:match("^%s*(%a*)"):upper()
+        if word == "" then out[#out + 1] = M.empty_query()
+        else
+          if word == "BEGIN" then status = "T" elseif word == "COMMIT" or word == "ROLLBACK" then status = "I" end
+          out[#out + 1] = M.command_complete(word)
+        end
+        out[#out + 1] = M.ready(status)
+      elseif tag == "P" then out[#out + 1] = M.parse_complete()
+      elseif tag == "D" then out[#out + 1] = M.parameter_description({}) .. M.no_data()
+      elseif tag == "B" then out[#out + 1] = M.bind_complete()
+      elseif tag == "E" then out[#out + 1] = M.command_complete("SELECT 0")
+      elseif tag == "C" then out[#out + 1] = M.close_complete()
+      elseif tag == "S" then out[#out + 1] = M.ready(status)
+      end
+    end
+    return table.concat(out)
+  end
+end
+
 return M
