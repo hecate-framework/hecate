@@ -1001,6 +1001,7 @@ end
 ---@overload fun(): hecate.postgresql.Pipeline
 local Pipeline = core.class("Pipeline")
 
+--- Creates an empty pipeline (made by `Connection:pipeline`).
 function Pipeline:init() self._items = {} end
 
 --- Queues a statement with its parameters (as `Connection:query`).

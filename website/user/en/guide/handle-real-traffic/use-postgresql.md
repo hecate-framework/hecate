@@ -19,8 +19,9 @@ there is no `libpq` and nothing to compile. Every call *suspends* the running co
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.parse_url.lua -->
 ```lua
--- A PostgreSQL URL gives the options of `postgresql.connect`; `sslmode` says whether TLS is
--- used (`require`, `verify-ca` and `verify-full` all verify the certificate).
+-- A PostgreSQL URL gives the options of `postgresql.connect`.
+-- `sslmode` says whether TLS is used (`require`, `verify-ca` and
+-- `verify-full` all verify the certificate).
 local postgresql = require("hecate.postgresql")
 
 local options = postgresql.parse_url("postgresql://app:s3cret@db.example.org:5433/bookshelf?sslmode=require&application_name=web")
@@ -52,8 +53,9 @@ gives a `Statement` you run many times. A value that does not fit its parameter 
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.connect.lua -->
 ```lua
--- Connect, bind parameters and read the result. `HECATE_POSTGRESQL_URL` names the server
--- (default postgresql://postgres@127.0.0.1:5432/postgres); the parameters travel apart from the text.
+-- Connect, bind parameters and read the result. `HECATE_POSTGRESQL_URL`
+-- names the server (default postgresql://postgres@127.0.0.1:5432/postgres);
+-- the parameters travel apart from the text.
 local reactor = require("hecate.reactor")
 local postgresql = require("hecate.postgresql")
 
@@ -91,8 +93,9 @@ A date outside the years 1 to 9999, `infinity` and the like come back as text, b
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.codecs.lua -->
 ```lua
--- The type mapping: values the server sends become Lua values (a `numeric` is a `Decimal`, never a float; NULL is
--- `sql.NULL`), and Lua values are encoded for the type the server inferred.
+-- The type mapping: values the server sends become Lua values (a
+-- `numeric` is a `Decimal`, never a float; NULL is `sql.NULL`), and Lua
+-- values are encoded for the type the server inferred.
 local sql = require("hecate.sql")
 local codecs = require("hecate.postgresql.codecs")
 
@@ -131,7 +134,8 @@ sink)` calls the sink for each chunk. The format (text, CSV, binary) is the one 
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua
--- Load rows with `COPY ... FROM STDIN` and read them back with `COPY ... TO STDOUT`. A chunk may split a row anywhere.
+-- Load rows with `COPY ... FROM STDIN` and read them back with
+-- `COPY ... TO STDOUT`. A chunk may split a row anywhere.
 local reactor = require("hecate.reactor")
 local postgresql = require("hecate.postgresql")
 
@@ -156,7 +160,8 @@ holds the connection.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.listen.lua -->
 ```lua
--- LISTEN and NOTIFY: one connection listens, another sends. The payload is bound, never written into SQL.
+-- LISTEN and NOTIFY: one connection listens, another sends. The payload
+-- is bound, never written into SQL.
 local reactor = require("hecate.reactor")
 local postgresql = require("hecate.postgresql")
 

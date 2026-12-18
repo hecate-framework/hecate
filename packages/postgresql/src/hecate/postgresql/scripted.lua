@@ -72,6 +72,7 @@ end
 ---@return string
 function ScriptedStream:written() return table.concat(self.writes) end
 
+--- Closes the stream: later reads and writes raise.
 function ScriptedStream:close() self.closed = true end
 function ScriptedStream:__close() self.closed = true end
 

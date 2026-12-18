@@ -22,34 +22,61 @@ M.message = frame
 ---@param rest? string
 local function auth(code, rest) return frame("R", pack(">I4", code) .. (rest or "")) end
 
+--- The `auth ok` message.
+---@return string
 function M.auth_ok() return auth(0) end
+--- The `auth cleartext` message.
+---@return string
 function M.auth_cleartext() return auth(3) end
 ---@param salt string
+---@return string
 function M.auth_md5(salt) return auth(5, salt) end
+--- The `auth gss` message.
+---@return string
 function M.auth_gss() return auth(7) end
 ---@param mechanisms string[]
+---@return string
 function M.auth_sasl(mechanisms) return auth(10, table.concat(mechanisms, "\0") .. "\0\0") end
 ---@param data string
+---@return string
 function M.auth_sasl_continue(data) return auth(11, data) end
 ---@param data string
+---@return string
 function M.auth_sasl_final(data) return auth(12, data) end
 ---@param name string
 ---@param value string
+---@return string
 function M.parameter_status(name, value) return frame("S", name .. "\0" .. value .. "\0") end
 ---@param pid integer
 ---@param secret string
+---@return string
 function M.backend_key_data(pid, secret) return frame("K", pack(">I4", pid) .. secret) end
 ---@param status? string  `I` (default), `T` or `E`
+---@return string
 function M.ready(status) return frame("Z", status or "I") end
 ---@param tag string
+---@return string
 function M.command_complete(tag) return frame("C", tag .. "\0") end
+--- The `parse complete` message.
+---@return string
 function M.parse_complete() return frame("1") end
+--- The `bind complete` message.
+---@return string
 function M.bind_complete() return frame("2") end
+--- The `close complete` message.
+---@return string
 function M.close_complete() return frame("3") end
+--- The `no data` message.
+---@return string
 function M.no_data() return frame("n") end
+--- The `empty query` message.
+---@return string
 function M.empty_query() return frame("I") end
+--- The `portal suspended` message.
+---@return string
 function M.portal_suspended() return frame("s") end
 ---@param oids integer[]
+---@return string
 function M.parameter_description(oids)
   local parts = { pack(">I2", #oids) }
   for _, oid in ipairs(oids) do parts[#parts + 1] = pack(">I4", oid) end
@@ -58,6 +85,7 @@ end
 
 --- `RowDescription` from `{ name, type_oid, format?, modifier? }` entries.
 ---@param fields { [1]: string, [2]: integer, [3]?: integer, [4]?: integer }[]
+---@return string
 function M.row_description(fields)
   local parts = { pack(">I2", #fields) }
   for _, field in ipairs(fields) do
@@ -68,6 +96,7 @@ end
 
 --- `DataRow`: strings, `false` for NULL.
 ---@param values (string|false)[]
+---@return string
 function M.data_row(values)
   local parts = { pack(">I2", #values) }
   for _, value in ipairs(values) do
@@ -94,11 +123,13 @@ end
 
 --- `ErrorResponse` from named fields (`severity`, `sqlstate`, `message`, `detail`, ...).
 ---@param fields table<string, string>
+---@return string
 function M.error_response(fields)
   fields.severity = fields.severity or "ERROR"
   return frame("E", fields_body(fields))
 end
 ---@param fields table<string, string>
+---@return string
 function M.notice(fields)
   fields.severity = fields.severity or "NOTICE"
   return frame("N", fields_body(fields))
@@ -106,6 +137,7 @@ end
 ---@param pid integer
 ---@param channel string
 ---@param payload string
+---@return string
 function M.notification(pid, channel, payload) return frame("A", pack(">I4", pid) .. channel .. "\0" .. payload .. "\0") end
 
 local function copy_response(tag)
@@ -118,7 +150,10 @@ end
 M.copy_in_response = copy_response("G")
 M.copy_out_response = copy_response("H")
 ---@param data string
+---@return string
 function M.copy_data(data) return frame("d", data) end
+--- The `copy done` message.
+---@return string
 function M.copy_done() return frame("c") end
 
 --- A responder for `ScriptedStream` that plays a trivial server: it accepts any startup (trust login, UTF8), answers

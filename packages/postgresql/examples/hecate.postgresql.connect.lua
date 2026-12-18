@@ -1,5 +1,6 @@
--- Connect, bind parameters and read the result. `HECATE_POSTGRESQL_URL` names the server
--- (default postgresql://postgres@127.0.0.1:5432/postgres); the parameters travel apart from the text.
+-- Connect, bind parameters and read the result. `HECATE_POSTGRESQL_URL`
+-- names the server (default postgresql://postgres@127.0.0.1:5432/postgres);
+-- the parameters travel apart from the text.
 local reactor = require("hecate.reactor")
 local postgresql = require("hecate.postgresql")
 

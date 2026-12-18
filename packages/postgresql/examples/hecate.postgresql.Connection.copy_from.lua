@@ -1,4 +1,5 @@
--- Load rows with `COPY ... FROM STDIN` and read them back with `COPY ... TO STDOUT`. A chunk may split a row anywhere.
+-- Load rows with `COPY ... FROM STDIN` and read them back with
+-- `COPY ... TO STDOUT`. A chunk may split a row anywhere.
 local reactor = require("hecate.reactor")
 local postgresql = require("hecate.postgresql")
 

@@ -1,4 +1,5 @@
--- LISTEN and NOTIFY: one connection listens, another sends. The payload is bound, never written into SQL.
+-- LISTEN and NOTIFY: one connection listens, another sends. The payload
+-- is bound, never written into SQL.
 local reactor = require("hecate.reactor")
 local postgresql = require("hecate.postgresql")
 

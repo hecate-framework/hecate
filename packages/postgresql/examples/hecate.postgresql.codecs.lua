@@ -1,5 +1,6 @@
--- The type mapping: values the server sends become Lua values (a `numeric` is a `Decimal`, never a float; NULL is
--- `sql.NULL`), and Lua values are encoded for the type the server inferred.
+-- The type mapping: values the server sends become Lua values (a
+-- `numeric` is a `Decimal`, never a float; NULL is `sql.NULL`), and Lua
+-- values are encoded for the type the server inferred.
 local sql = require("hecate.sql")
 local codecs = require("hecate.postgresql.codecs")
 
