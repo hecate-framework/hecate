@@ -3,21 +3,21 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: in-progress
-- lock_until: 2026-12-18T21:10:00Z
-- last_update: 2026-12-18T19:40:00Z
+- lock_until: 2026-12-18T21:30:00Z
+- last_update: 2026-12-18T20:00:00Z
 
 ## Done
 
 - Claimed. Branch stacked on `claude/relay-sql` (PR #331, itself stacked on #324): `hecate.sql` is not merged yet, merge #324 then #331 first.
 - Step 1: message codec (`messages.lua`, backend builders in `backend.lua`, scripted stream in `scripted.lua`), startup and authentication (`connection.lua`: trust, cleartext over TLS only, SCRAM-SHA-256 in `scram.lua`/`crypto.lua`; md5/GSS refused), SSLRequest negotiation, server errors by SQLSTATE (`errors.lua`). 64 unit tests (commit a770205).
 - Step 2: `connect`/`Driver`, simple and extended query protocol (statement cache, drain to ReadyForQuery, plan-change retry), type codecs (`codecs.lua`), `Statement`, transactions, `ping`/`reset`, conformance suite passing on a scripted server, loopback TCP test. 116 tests (commit dd752d2).
-- Step 3: COPY in/out, LISTEN/NOTIFY, `cancel`, `pipeline`; integration tests written AND run against a real PostgreSQL 16 started in `spikes/pg` (SCRAM over TCP and TLS, md5 refusal, wrong password, all types, COPY, listen, cancel): 22 pass.
+- Step 3: COPY in/out, LISTEN/NOTIFY, `cancel`, `pipeline`; integration tests written AND run against a real PostgreSQL 16 started in `spikes/pg` (SCRAM over TCP and TLS, md5 refusal, wrong password, all types, COPY, listen, cancel): 22 pass (commit f846b96).
+- Step 4: README, guide page `use-postgresql.md`, five tested examples, benchmark `postgresql/protocol`, CHANGELOG, OQ-181 (issue #348).
 
 ## Next steps
 
-1. README (public API, status, limits), website docs (English), examples (tested), CHANGELOG refresh, benchmarks note, roadmap items left unticked.
-2. Open questions for the owner (OQ entries in `docs/open-questions.md` and their mirror issues): SASLprep, channel binding, JSON as text, timestamp offsets, query timeout/cancel-on-deadline, `tls = "prefer"` default, CI needs `luasodium` and a PostgreSQL service for `integration.yml`.
-3. Push, check CI on three platforms (do not tick the roadmap before it is green and the owner confirms).
+1. CI on three platforms: check the runs of the head commit (`gh api repos/hecate-framework/hecate/commits/<sha>/check-runs`); fix failures. `ci.yml` has no `luasodium` (SCRAM tests skip) and `integration.yml` has no PostgreSQL service (two major versions, ADR 0014 "Verification"): both are outside this package, to be added by the owner or `ci-engineer`.
+2. Not done and needed before ticking the roadmap: the integration matrix in CI, a run on macOS and Windows, a review pass (`/review-package`), the owner's answers to OQ-181.
 
 ## Decisions taken (and where they are recorded)
 
@@ -28,6 +28,7 @@
 
 ## Doubts and questions for the owner
 
+- OQ-181 (issue #348): ten choices of the driver to confirm.
 - CI does not install `luasodium` (`ci.yml`, outside this package): the SCRAM and crypto tests print `SKIP` there until a step installs `luasodium` and libsodium on the three platforms (ADR 0030 "Verification" says Windows and macOS builds were not checked).
 
 ## Commands to re-run
