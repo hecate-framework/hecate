@@ -1,0 +1,124 @@
+-- Encoders of the messages a *server* sends, for the tests of the driver (they play the server on a
+-- `hecate.postgresql.scripted` stream). The driver itself never needs them.
+global <const> require, type, string, table, ipairs
+
+local pack = string.pack
+
+--- Builders of backend messages, as bytes.
+---@class hecate.postgresql.backend
+local M = {}
+
+---@param tag string
+---@param body? string
+---@return string
+local function frame(tag, body)
+  body = body or ""
+  return pack(">c1I4", tag, #body + 4) .. body
+end
+--- A message of any type byte and body.
+M.message = frame
+
+---@param code integer
+---@param rest? string
+local function auth(code, rest) return frame("R", pack(">I4", code) .. (rest or "")) end
+
+function M.auth_ok() return auth(0) end
+function M.auth_cleartext() return auth(3) end
+---@param salt string
+function M.auth_md5(salt) return auth(5, salt) end
+function M.auth_gss() return auth(7) end
+---@param mechanisms string[]
+function M.auth_sasl(mechanisms) return auth(10, table.concat(mechanisms, "\0") .. "\0\0") end
+---@param data string
+function M.auth_sasl_continue(data) return auth(11, data) end
+---@param data string
+function M.auth_sasl_final(data) return auth(12, data) end
+---@param name string
+---@param value string
+function M.parameter_status(name, value) return frame("S", name .. "\0" .. value .. "\0") end
+---@param pid integer
+---@param secret string
+function M.backend_key_data(pid, secret) return frame("K", pack(">I4", pid) .. secret) end
+---@param status? string  `I` (default), `T` or `E`
+function M.ready(status) return frame("Z", status or "I") end
+---@param tag string
+function M.command_complete(tag) return frame("C", tag .. "\0") end
+function M.parse_complete() return frame("1") end
+function M.bind_complete() return frame("2") end
+function M.close_complete() return frame("3") end
+function M.no_data() return frame("n") end
+function M.empty_query() return frame("I") end
+function M.portal_suspended() return frame("s") end
+---@param oids integer[]
+function M.parameter_description(oids)
+  local parts = { pack(">I2", #oids) }
+  for _, oid in ipairs(oids) do parts[#parts + 1] = pack(">I4", oid) end
+  return frame("t", table.concat(parts))
+end
+
+--- `RowDescription` from `{ name, type_oid, format?, modifier? }` entries.
+---@param fields { [1]: string, [2]: integer, [3]?: integer, [4]?: integer }[]
+function M.row_description(fields)
+  local parts = { pack(">I2", #fields) }
+  for _, field in ipairs(fields) do
+    parts[#parts + 1] = field[1] .. "\0" .. pack(">I4i2I4i2i4I2", 0, 0, field[2], -1, field[4] or -1, field[3] or 0)
+  end
+  return frame("T", table.concat(parts))
+end
+
+--- `DataRow`: strings, `false` for NULL.
+---@param values (string|false)[]
+function M.data_row(values)
+  local parts = { pack(">I2", #values) }
+  for _, value in ipairs(values) do
+    parts[#parts + 1] = value == false and pack(">i4", -1) or (pack(">I4", #value) .. value)
+  end
+  return frame("D", table.concat(parts))
+end
+
+local FIELD_CODES = {
+  severity = "S", severity_nonlocalized = "V", sqlstate = "C", message = "M", detail = "D", hint = "H", position = "P",
+  schema = "s", table = "t", column = "c", datatype = "d", constraint = "n", where = "W",
+}
+local FIELD_ORDER = { "severity", "severity_nonlocalized", "sqlstate", "message", "detail", "hint", "position", "schema",
+  "table", "column", "datatype", "constraint", "where" }
+
+local function fields_body(fields)
+  local parts = {}
+  for _, name in ipairs(FIELD_ORDER) do
+    if fields[name] then parts[#parts + 1] = FIELD_CODES[name] .. fields[name] .. "\0" end
+  end
+  parts[#parts + 1] = "\0"
+  return table.concat(parts)
+end
+
+--- `ErrorResponse` from named fields (`severity`, `sqlstate`, `message`, `detail`, ...).
+---@param fields table<string, string>
+function M.error_response(fields)
+  fields.severity = fields.severity or "ERROR"
+  return frame("E", fields_body(fields))
+end
+---@param fields table<string, string>
+function M.notice(fields)
+  fields.severity = fields.severity or "NOTICE"
+  return frame("N", fields_body(fields))
+end
+---@param pid integer
+---@param channel string
+---@param payload string
+function M.notification(pid, channel, payload) return frame("A", pack(">I4", pid) .. channel .. "\0" .. payload .. "\0") end
+
+local function copy_response(tag)
+  return function(format, columns)
+    local parts = { pack(">I1I2", format, columns) }
+    for _ = 1, columns do parts[#parts + 1] = pack(">I2", format) end
+    return frame(tag, table.concat(parts))
+  end
+end
+M.copy_in_response = copy_response("G")
+M.copy_out_response = copy_response("H")
+---@param data string
+function M.copy_data(data) return frame("d", data) end
+function M.copy_done() return frame("c") end
+
+return M
