@@ -134,25 +134,26 @@ local function connect(target, overrides, defaults)
   if options.tls == nil then options.tls = (not unix and not options.stream) and "prefer" or false end
   if unix and options.tls then bad("a Unix-domain socket cannot use TLS") end
 
-  local function open()
-    local stream = options.stream
-    if not stream then
-      local ok, result
-      if unix then
-        ok, result = pcall(net.connect_pipe, options.host .. "/.s.PGSQL." .. options.port)
-      else
-        ok, result = pcall(net.connect, options.host, options.port, { nodelay = options.nodelay, keepalive = options.keepalive })
-      end
-      if not ok then
-        if core.is_instance_of(result, core.NetworkError) then
-          error(sql.ConnectionError({ message = ("postgresql: cannot connect to %s:%d"):format(options.host, options.port),
-            cause = result, context = { reason = "unreachable", host = options.host, port = options.port } }), 0)
-        end
-        error(result, 0)
-      end
-      stream = result
+  --- Opens a transport stream to the server (also used by `Connection:cancel`, which needs a second one).
+  local function opener()
+    local ok, result
+    if unix then
+      ok, result = pcall(net.connect_pipe, options.host .. "/.s.PGSQL." .. options.port)
+    else
+      ok, result = pcall(net.connect, options.host, options.port, { nodelay = options.nodelay, keepalive = options.keepalive })
     end
-    return Connection.establish(stream, options)
+    if not ok then
+      if core.is_instance_of(result, core.NetworkError) then
+        error(sql.ConnectionError({ message = ("postgresql: cannot connect to %s:%d"):format(options.host, options.port),
+          cause = result, context = { reason = "unreachable", host = options.host, port = options.port } }), 0)
+      end
+      error(result, 0)
+    end
+    return result
+  end
+  if not options.stream then options.opener = opener end
+  local function open()
+    return Connection.establish(options.stream or opener(), options)
   end
   if options.connect_timeout then return reactor.deadline(options.connect_timeout, open) end
   return open()
