@@ -221,3 +221,12 @@ katex, khroma, marked, roughjs, stylis, ts-dedent, @mermaid-js/parser), ISC (d3)
 (chevrotain), MPL-2.0 OR Apache-2.0 (dompurify, used under Apache-2.0; its notice stays in the file as a comment) and
 EPL-2.0 OR GPL-3.0-or-later (elkjs, used under EPL-2.0). The full licence texts of the bundled packages are not
 reproduced: whether naming them is enough for release artefacts is for the owner to decide (ADR 0033).
+
+
+9. SQLite (embedded database engine)
+------------------------------------
+
+Location: packages/sqlite/csrc/vendor/ (sqlite3.c, sqlite3.h, LICENSE; version, upstream and SHA-256
+of each file in VENDORED.md in the same directory).
+Source: https://sqlite.org/, amalgamation 3.55.0 (https://sqlite.org/2026/sqlite-amalgamation-3550000.zip).
+Unmodified by Hecate. Licence: public domain (the author disclaims copyright; the blessing is in LICENSE next to the files).

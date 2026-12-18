@@ -8,7 +8,7 @@
 | Rock | `hecate-sqlite` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | specified — no code yet |
+| Status | in progress — the synchronous C binding `hecate.sqlite.native` exists; thread-pool execution and the `hecate.sql` driver are not written yet |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql) |
 | Used by | — |
