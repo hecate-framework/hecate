@@ -18,7 +18,7 @@ PostgreSQL driver implementing the frontend/backend protocol v3 in Lua.
 
 - Allowed dependencies: `hecate.core`, `hecate.reactor`, `hecate.net`, `hecate.sql`.
   Anything else requires an ADR; `check-boundaries` fails otherwise.
-- Native code: none (crypto via TLS binding).
+- Native code: none. Cryptography comes from `luasodium` (ADR 0030), a third-party rock allowed by that ADR, behind `hecate.postgresql.crypto`.
 - Out of scope: logical replication (later).
 - If your task needs a change in another package, stop and describe the needed change
   instead of making it (unless the task explicitly spans packages).
@@ -26,6 +26,9 @@ PostgreSQL driver implementing the frontend/backend protocol v3 in Lua.
 ## Invariants (must hold after every change)
 
 - implements `sql` interfaces and passes the conformance suite
+- errors and logs never hold a parameter value, row data or the password (OQ-111): DETAIL, CONTEXT and the internal query of a server error are dropped
+- after a server error the exchange is drained to `ReadyForQuery`; any other failure closes the connection
+- the password is only sent to the server in a form the channel protects (SCRAM, or cleartext over TLS)
 
 ## Test strategy
 

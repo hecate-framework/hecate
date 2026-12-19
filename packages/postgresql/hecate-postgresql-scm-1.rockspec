@@ -18,9 +18,22 @@ dependencies = {
   "hecate-reactor",
   "hecate-net",
   "hecate-sql",
+  "luasodium",
 }
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.postgresql"] = "src/hecate/postgresql/init.lua",
+    ["hecate.postgresql.backend"] = "src/hecate/postgresql/backend.lua",
+    ["hecate.postgresql.codecs"] = "src/hecate/postgresql/codecs.lua",
+    ["hecate.postgresql.connect"] = "src/hecate/postgresql/connect.lua",
+    ["hecate.postgresql.connection"] = "src/hecate/postgresql/connection.lua",
+    ["hecate.postgresql.crypto"] = "src/hecate/postgresql/crypto.lua",
+    ["hecate.postgresql.driver"] = "src/hecate/postgresql/driver.lua",
+    ["hecate.postgresql.errors"] = "src/hecate/postgresql/errors.lua",
+    ["hecate.postgresql.messages"] = "src/hecate/postgresql/messages.lua",
+    ["hecate.postgresql.scram"] = "src/hecate/postgresql/scram.lua",
+    ["hecate.postgresql.scripted"] = "src/hecate/postgresql/scripted.lua",
+  },
 }
