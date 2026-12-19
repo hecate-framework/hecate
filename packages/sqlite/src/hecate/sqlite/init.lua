@@ -316,6 +316,7 @@ function Driver:descriptor()
 end
 
 return {
+  version = "0.1.0",
   Driver = core.finalise(Driver), Connection = core.finalise(Connection), Statement = core.finalise(Statement),
   --- A driver ready to connect.
   ---@return hecate.sqlite.Driver
