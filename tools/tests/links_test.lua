@@ -45,6 +45,12 @@ function T:test_a_link_to_a_generated_reference_page_that_is_not_generated_is_no
   self:assert_false(links.is_ungenerated_reference("website/user/en/reference/configuration-keys.md", exists))
   self:assert_false(links.is_ungenerated_reference("website/user/en/reference/other.md", exists))
 end
+function T:test_a_link_to_a_french_generated_reference_page_that_is_not_generated_is_not_broken()
+  local present = { ["website/user/fr/reference/configuration-keys.md"] = true }
+  local function exists(path) return present[path] == true end
+  self:assert_true(links.is_ungenerated_reference("website/user/fr/reference/error-codes.md", exists))
+  self:assert_false(links.is_ungenerated_reference("website/user/fr/reference/configuration-keys.md", exists))
+end
 function T:test_a_url_link_to_the_other_tree_resolves_to_its_page()
   -- From website/user/en/explanation/object-model.md the page is served at /user/en/explanation/object-model/.
   local from = "website/user/en/explanation/object-model.md"

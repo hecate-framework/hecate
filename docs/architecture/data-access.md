@@ -1,7 +1,7 @@
 # Data access
 
 Packages: `sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`, `orm`,
-later `mongodb`, `sqlserver`. Status: specification.
+later `mongodb`, `sqlserver`. Status: specification (Phase 4, not started: the ORM spike OQ-18 is done; no package of this page has code yet).
 
 ## Driver coverage
 
@@ -34,7 +34,7 @@ Driver-agnostic interfaces (object-model interfaces, checked for conformance):
   identifier when the database supports it.
 
 Parameters are always bound (never interpolated). The placeholder syntax exposed to
-users is uniform (`$1` or `:name`, decided in implementation, see OQ list) and
+users is uniform (`$1` or `:name`; no decision is recorded yet, to settle with the `sql` item) and
 translated per driver.
 
 ### Type mapping
@@ -67,7 +67,7 @@ descriptor (dialect name, server version, capabilities such as `RETURNING`; this
 written in Lua or native. `connection:execute(expression)` selects the translator from the
 descriptor, translates, then sends. The translation layer is an interface whose first
 implementations are SQL; a cross-paradigm query language for Redis or MongoDB is not
-promised ([ADR 0026](../adr/0026-query-sql-layering.md), OQ-58 resolved).
+promised ([ADR 0026](../adr/0026-query-sql-layering.md), Proposed; OQ-58 resolved).
 
 ## `hecate.query` — query builder
 

@@ -31,6 +31,7 @@ build = {
     ["hecate.http.date"] = "src/hecate/http/date.lua",
     ["hecate.http.errors"] = "src/hecate/http/errors.lua",
     ["hecate.http.fields"] = "src/hecate/http/fields.lua",
+    ["hecate.http.file"] = "src/hecate/http/file.lua",
     ["hecate.http.form"] = "src/hecate/http/form.lua",
     ["hecate.http.grammar"] = "src/hecate/http/grammar.lua",
     ["hecate.http.handshake_stream"] = "src/hecate/http/handshake_stream.lua",
