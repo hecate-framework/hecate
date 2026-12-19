@@ -1,0 +1,21 @@
+== S1 create one author with 3 books, one transaction
+data mapper                                    queries=  6  alloc=   10.1 KiB  cpu=  0.17 ms
+active record                                  queries=  6  alloc=    9.0 KiB  cpu=  0.15 ms
+   inserted books:	3
+== S2 list 50 authors with their book titles
+data mapper, eager (with books)                queries=  2  alloc=  312.3 KiB  cpu=  0.74 ms
+active record, eager (hand-written)            queries=  2  alloc=  305.9 KiB  cpu=  0.69 ms
+active record, lazy a:books() (N+1)            queries= 51  alloc=  326.0 KiB  cpu=  1.88 ms
+== S3 load 50 authors + books, change pages of 100 books, flush
+   second flush (nothing changed) issued	0	statements besides BEGIN/COMMIT
+data mapper (change tracking, no explicit save) queries=106  alloc=  391.0 KiB  cpu=  2.78 ms
+active record (set + save each)                queries=104  alloc=  362.0 KiB  cpu=  2.55 ms
+== S4 failure inside the transaction (duplicate author name)
+   data mapper:   ok=false	rows after:	1
+   active record: ok=false	rows after:	1
+== S5 identity: find the same author twice
+   data mapper:   same instance=true	queries=1
+   active record: same instance=false	queries=2
+== S6 domain object without a database
+   data mapper: constructed and used, no connection needed:	pure
+   active record: construct needs no connection either; save/find need the ambient one:	false	./active.lua:53: attempt to index a nil value (upvalue 'conn')

@@ -1,7 +1,7 @@
 # Data access
 
 Packages: `sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`, `orm`,
-later `mongodb`, `sqlserver`. Status: specification (Phase 4, not started: the first item is the ORM spike OQ-18; no package of this page has code yet).
+later `mongodb`, `sqlserver`. Status: specification (Phase 4, not started: the ORM spike OQ-18 is done; no package of this page has code yet).
 
 ## Driver coverage
 
@@ -92,12 +92,14 @@ local q = users
 
 ## `hecate.orm` — object-relational mapping
 
-Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Proposed; the spike OQ-18, the first Phase 4 item, decides).
+Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). Where the mapping of an entity is declared is open: OQ-173.
 
 - **Data mapper**: entities are ordinary classes; persistence lives in mappers and
   repositories, not in entities.
 - **Unit of work**: tracks new, modified and removed entities; `commit` computes the
   change set, orders operations by dependencies, and executes them in one transaction.
+  It owns one pooled connection for its life and is `<close>`-able; a commit with an empty change set opens no
+  transaction (spike OQ-18).
 - **Identity map** per unit of work.
 - **Mapping metadata** declared next to the entity class (`relation`, `attribute`,
   associations: `belongs_to`, `has_one`, `has_many`, `many_to_many`), validated at boot
