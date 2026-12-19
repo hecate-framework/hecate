@@ -1,6 +1,6 @@
 # Spike OQ-18: Data Mapper or Active Record
 
-Status: **done (time-boxed)**; report submitted to the owner. The owner decides; ADR 0011 stays `Proposed`.
+Status: **done (time-boxed)**. Owner decision, 2026-12-19: Data Mapper with Unit of Work; ADR 0011 is `Accepted`.
 
 ## Question
 

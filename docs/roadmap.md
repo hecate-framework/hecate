@@ -725,7 +725,7 @@ in under five minutes; tutorial reproducible verbatim.
 - [ ] `http`, `kernel`: a response helper that sends a file named by untrusted input from inside a root (OQ-168 option 3, on top of `reactor.fs.read_file_within`: content type, length, `Content-Disposition` with `filename*`), and the same rule for the names written into an archive. Owner, 2026-12-13: after the safe-open primitive; not blocking the Phase 3 gate.
 - [ ] `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74, resolved by the owner on 2026-12-10; wanted before `0.1.0` final, so do it first if that release comes before the rest of this phase). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address (an address it refuses is dropped; none left is a `TransportError` that names the refusal); `hecate.http.Client` takes the option and passes it on, so redirects are checked too; the pool reuses a checked connection without a new call. Tests first: a name resolving to a loopback address, a redirect to a private address, a literal IP host, a name resolving to a safe and an unsafe address; document it in the README and the client guide (SSRF, English and French).
 - [x] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
-      owner before any `orm` work. Done (2026-12-15): [report](spikes/OQ-18-orm-pattern.md), recommendation: keep Data Mapper; the owner decides (OQ-18).
+      owner before any `orm` work. Done (2026-12-15): [report](spikes/OQ-18-orm-pattern.md), the owner decided Data Mapper on 2026-12-19 (OQ-18 resolved, ADR 0011 Accepted).
 - [ ] `sql`: driver interfaces, connection pool, transactions and savepoints, type
       mapping, instrumentation. **Also (from the `test` item, owner decision of 2026-11-16):** the database fixtures of
       `hecate.test`: a fixture that opens a transaction before each test and rolls it back after it (testing.md,
@@ -738,7 +738,7 @@ in under five minutes; tutorial reproducible verbatim.
 - [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [ ] `redis`: RESP3, pipelining, publish/subscribe, transactions.
 - [ ] `migration`: versioned, reversible migrations, CLI integration.
-- [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
+- [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
 - [ ] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
       (service containers).
 - [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared

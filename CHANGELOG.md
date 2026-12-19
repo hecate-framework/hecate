@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- docs(orm): the owner chose Data Mapper with Unit of Work (OQ-18 resolved, ADR 0011 `Accepted`); OQ-173 records where an entity declares its mapping.
 - docs(orm): spike OQ-18 report (`docs/spikes/OQ-18-orm-pattern.md`): Data Mapper and Active Record prototyped on PostgreSQL 16 with the same domain; recommendation to keep Data Mapper (ADR 0011, still `Proposed`); the owner decides.
 - feat(reactor, net): datagram truncation and loss are specified and tested (OQ-42 (8)): a datagram the receive buffer cut short is discarded whole and `receive_from` raises `TransportError` (`EMSGSIZE`) instead of returning its head; delivery, order and uniqueness are not guaranteed and nothing retransmits.
 - test(openapi, doc, cli): an `examples_test` and tested examples in each of the three packages that had none (`hecate.openapi.diff`, `hecate.openapi.encode`, `hecate.doc.markdown.render`, `hecate.doc.front_matter.parse`, `hecate.cli.constraint.satisfies`), as the Phase 3 gate test review asks.
