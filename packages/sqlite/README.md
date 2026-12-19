@@ -8,7 +8,7 @@
 | Rock | `hecate-sqlite` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress — the synchronous C binding `hecate.sqlite.native` exists; thread-pool execution and the `hecate.sql` driver are not written yet |
+| Status | in progress — the synchronous driver of `hecate.sql` (`hecate.sqlite`) works over the C binding; execution on the libuv thread pool waits for OQ-182 |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql) |
 | Used by | — |
@@ -34,8 +34,15 @@
 
 ## Public API
 
-*To be filled during implementation: list every exported class and function with a one-line
-description, linking to the generated reference.*
+- `sqlite.connect(target)`, `sqlite.driver()`: open a database from `sqlite://:memory:`, `sqlite:///path/to.db?readonly=true` or a table
+  (`path`, `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file)).
+- `Connection`: `execute`, `query` (text with `$n` or `:name` placeholders, or an expression tree of `hecate.query`),
+  `prepare`, `transaction` (savepoints when nested; only `serializable` isolation, no `read_only`), `reset`, `ping`, `close`.
+- `Statement`: `execute`, `query`, `close`. `hecate.sqlite.native`: the synchronous binding (internal).
+- Errors follow `hecate.sql`: `IntegrityViolationError` (`unique`, `foreign_key`, `not_null`, `check`), `SyntaxError`,
+  `SerializationFailureError` (busy or locked), `ConnectionError`.
+
+Calls block the calling thread until the thread-pool execution is built (OQ-182).
 
 ## Layout (once implemented)
 

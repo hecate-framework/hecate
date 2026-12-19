@@ -4,18 +4,20 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-18T23:30:00Z
-- last_update: 2026-12-18T22:00:00Z
+- lock_until: 2026-12-19T11:30:00Z
+- last_update: 2026-12-19T09:55:00Z
 
 ## Done
 
 - Claimed. Branch stacked on `claude/relay-sql` (PR #331, itself stacked on #324): `hecate.sql` is not merged yet.
 - Step 1: vendored SQLite 3.55.0, C binding `hecate.sqlite.native`, 21 unit tests, `build-native sqlite` (commit e7f175b). OQ-182 recorded (issue #350).
 
+- Step 2: synchronous driver `packages/sqlite/src/hecate/sqlite/init.lua`, conformance suite and 21 driver tests, rockspec modules, README, CHANGELOG, OQ-182 point 5 (setup: `eval "$(luarocks path)"`, `build-native json sqlite`).
+
 ## Next steps
 
-1. Settle the offload design (OQ-182 point 3, issue #350) with the `reactor` maintainer: it needs a change in `hecate.reactor` (offload passing a lightuserdata, or work pinned to a thread). Until the owner answers, the async layer cannot be built; a synchronous `hecate.sqlite` driver (conformance suite of `hecate.sql`, `:memory:`) may proceed meanwhile.
-2. Then: Lua entry point, `hecate.sql` driver, docs, README, examples, benchmark, `/review-package`, CI on three platforms.
+1. Settle the offload design (OQ-182 point 3, issue #350) with the owner: it needs a change in `hecate.reactor`. Until then, no async layer.
+2. Meanwhile: docs page `use-sqlite.md`, examples, benchmark, `/review-package`, CI on three platforms (check the head commit's runs).
 
 ## Decisions taken (and where they are recorded)
 

@@ -21,5 +21,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.sqlite"] = "src/hecate/sqlite/init.lua",
+    ["hecate.sqlite.native"] = {
+      sources = { "csrc/native.c", "csrc/vendor/sqlite3.c" },
+      defines = { "SQLITE_THREADSAFE=1", "SQLITE_OMIT_LOAD_EXTENSION", "SQLITE_DQS=0", "SQLITE_DEFAULT_FOREIGN_KEYS=0" },
+    },
+  },
 }
