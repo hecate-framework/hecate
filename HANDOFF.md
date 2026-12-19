@@ -3,8 +3,8 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: in-progress
-- lock_until: 2026-12-18T21:45:00Z
-- last_update: 2026-12-18T20:15:00Z
+- lock_until: 2026-12-19T02:15:00Z
+- last_update: 2026-12-19T00:45:00Z
 
 ## Done
 
@@ -14,6 +14,7 @@
 - Step 3: COPY in/out, LISTEN/NOTIFY, `cancel`, `pipeline`; integration tests written AND run against a real PostgreSQL 16 started in `spikes/pg` (SCRAM over TCP and TLS, md5 refusal, wrong password, all types, COPY, listen, cancel): 22 pass (commit f846b96).
 - Step 4: README, guide page `use-postgresql.md`, five tested examples, benchmark `postgresql/protocol`, CHANGELOG, OQ-181 (issue #348) (commit 72dbdf5).
 - Step 5: CI feedback on 72dbdf5 (ubuntu: `check-examples` wanted comments of at most 80 characters): examples reflowed; also ran `check-annotations`, `gen-catalogue`, `gen-third-party-page` (regenerated), all green locally.
+- CI of 7729533 green on the three platforms (checked 2026-12-19).
 
 ## Next steps
 
