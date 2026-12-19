@@ -1,0 +1,4 @@
+== S7a active record, ONE ambient connection shared by two tasks
+   rows:		(task A expected both A and A2 committed; task B none)
+== S7b data mapper, one connection per unit of work (from a pool)
+   rows:	A,A2
