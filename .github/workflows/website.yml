@@ -131,7 +131,7 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       # The error codes and configuration keys pages are git-ignored like the code reference: generated here, before
-      # the site build (pure Lua, no LuaLS).
+      # the site build (pure Lua, no LuaLS), in English and in French (website/user/fr/reference/).
       - name: Generate the error codes and configuration keys pages
         run: |
           lua tools/run.lua gen-error-codes
@@ -152,7 +152,9 @@ jobs:
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=user/en/"><link rel="canonical" href="user/en/"><title>hecate</title><a href="user/en/">hecate</a>\n' > website/dist/index.html
 
       # The download page lists the releases published on GitHub (curl and jq are on the runner); with no release yet
-      # it says so. It sits next to the user site: `/user/download/<locale>/`.
+      # it says so. This list is the state at the build, which is before the release it announces: the script of the page
+      # asks the GitHub API again when the page loads, and this list is what stays when that fails. It sits next to the
+      # user site: `/user/download/<locale>/`.
       - name: Build the download page
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -164,7 +166,9 @@ jobs:
             test -f "website/dist/user/en/reference/$package/index.html" || { echo "missing reference of $package" >&2; exit 1; }
           done
           for page in error-codes configuration-keys; do
-            test -f "website/dist/user/en/reference/$page/index.html" || { echo "missing reference page $page" >&2; exit 1; }
+            for locale in en fr; do
+              test -f "website/dist/user/$locale/reference/$page/index.html" || { echo "missing reference page $page ($locale)" >&2; exit 1; }
+            done
           done
 
       - name: Upload the site

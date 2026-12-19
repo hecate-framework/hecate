@@ -3,7 +3,8 @@ name: release-prepare
 # Step 1 of a release (OQ-156, owner decision of 2026-12-05): run this workflow by hand from the Actions tab with the version
 # (`0.1.0`, `0.4.2rc1`: no `v`, no revision) and the revision (default `0`, the `-R` of the tag `0.1.0-0`). It runs
 # `release prepare` (writes `VERSION`, the `version` field of each module, turns `[Unreleased]` of the changelog into the section
-# of the release) and `release verify`, then opens a pull request from the branch `release/<version>-<revision>` labelled
+# of the release; for a revision of a version that is already released, `0.1.0` with revision `1`, `VERSION` and the modules stay
+# and the entries of `[Unreleased]` join the section of that version) and `release verify`, then opens a pull request from the branch `release/<version>-<revision>` labelled
 # `release`. Merge it: `release-tag.yml` then pushes the tag, `release.yml` builds the draft release, and the owner
 # publishes it. Nothing is merged, tagged or published here.
 #
@@ -84,7 +85,7 @@ jobs:
 
       - name: Prepare and verify the release
         run: |
-          lua tools/run.lua release prepare "$VERSION"
+          lua tools/run.lua release prepare "$VERSION" "$REVISION"
           lua tools/run.lua release verify
 
       - name: Open the pull request
@@ -101,12 +102,14 @@ jobs:
           git config user.email "hecate-release[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add -A
-          git commit -m "chore(release): $VERSION"
+          name="$VERSION"
+          if [ "$REVISION" != "0" ]; then name="$VERSION-$REVISION"; fi
+          git commit -m "chore(release): $name"
           git push origin "$branch"
           gh label create release --color 0E8A16 --description "Release preparation pull request" 2>/dev/null || true
           cat > "$RUNNER_TEMP/body.md" <<BODY
-          Release $VERSION, revision $REVISION: \`VERSION\`, the \`version\` field of each module and the changelog section of the release (\`lua tools/run.lua release prepare $VERSION\`), checked by \`release verify\`.
+          Release $VERSION, revision $REVISION: \`VERSION\`, the \`version\` field of each module and the changelog section of the release (\`lua tools/run.lua release prepare $VERSION $REVISION\`), checked by \`release verify\`.
 
           Merging this pull request makes \`release-tag.yml\` push the tag \`$VERSION-$REVISION\`; \`release.yml\` then builds the draft release, which you review and publish.
           BODY
-          gh pr create --base main --head "$branch" --title "chore(release): $VERSION" --body-file "$RUNNER_TEMP/body.md" --label release
+          gh pr create --base main --head "$branch" --title "chore(release): $name" --body-file "$RUNNER_TEMP/body.md" --label release

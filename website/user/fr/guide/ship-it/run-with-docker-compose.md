@@ -1,7 +1,7 @@
 ---
 description: Exécuter l’étagère à livres dans des conteneurs avec Docker Compose - ce que sont une image, un conteneur et Compose, les deux images de hecate, un environnement de développement qui recharge à chaque modification, et un environnement de production verrouillé construit en deux étapes.
 order: 3
-source_hash: 23136987e0b934fc
+source_hash: 0ca60026aa74f9de
 ---
 
 # Exécuter une application avec Docker Compose
@@ -150,9 +150,10 @@ verrou change. Voici le `Dockerfile.dev` du projet :
 <!-- example: examples/bookshelf-shipped/Dockerfile.dev -->
 ```dockerfile
 # The development image: the dependencies are installed in a layer, and the
-# source is mounted over it by compose.dev-layers.yaml. Replace <version>
-# with a published Hecate version.
-FROM hecateframework/build:<version>-lua5.5-debian
+# source is mounted over it by compose.dev-layers.yaml. The base image is
+# Hecate 0.1.0, pinned by the digest of its manifest list: for another version,
+# change the tag and the digest (`docker buildx imagetools inspect <image>`).
+FROM hecateframework/build:0.1.0-lua5.5-debian@sha256:29206258665202792ba9824dc4e8853b1847dff64800971049abec7e9260c56b
 WORKDIR /app
 # The manifest and the lockfile alone: this layer is rebuilt only when they
 # change.
@@ -218,12 +219,13 @@ un registre, et le serveur l’exécute. Voici le `Dockerfile` du projet :
 
 <!-- example: examples/bookshelf-shipped/Dockerfile -->
 ```dockerfile
-# The image of the bookshelf, in two stages. Replace <version> with a
-# published Hecate version (for example 0.1.0).
+# The image of the bookshelf, in two stages. The base images are Hecate 0.1.0,
+# pinned by the digest of their manifest list: for another version, change the
+# tag and the digest (`docker buildx imagetools inspect hecateframework/build:<tag>`).
 
 # Stage 1: the build image has a C toolchain, so that `hecate install` can
 # compile the rocks that need it.
-FROM hecateframework/build:<version>-lua5.5-debian AS build
+FROM hecateframework/build:0.1.0-lua5.5-debian@sha256:29206258665202792ba9824dc4e8853b1847dff64800971049abec7e9260c56b AS build
 WORKDIR /app
 COPY --chown=hecate . .
 # Exactly what hecate.lock records, nothing newer.
@@ -231,7 +233,7 @@ RUN hecate install --frozen
 
 # Stage 2: the runtime image has the `hecate` executable and the CA
 # certificates, and no compiler. It runs as the user `hecate`, not as root.
-FROM hecateframework/runtime:<version>-lua5.5-debian
+FROM hecateframework/runtime:0.1.0-lua5.5-debian@sha256:d839337d1947df6bcd70cdde21ae545e50770201d307a6dc8bd987818728257c
 COPY --from=build --chown=hecate /app /app
 # Inside a container the application listens on every interface; the
 # platform decides who reaches the port.

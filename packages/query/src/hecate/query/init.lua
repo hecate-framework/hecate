@@ -117,7 +117,7 @@ local nodes = NodeClasses(node.classes)
 ---@field InvalidNameError hecate.query.InvalidNameError  a relation, attribute or alias name that is refused
 ---@field UnsupportedNodeError hecate.query.UnsupportedNodeError  a visitor without a handler for a node kind
 local query = {}
-query.version = "0.1.0rc8"
+query.version = "0.1.0"
 
 query.nodes = nodes
 query.Node = node.Node

@@ -60,7 +60,7 @@
 
 - `kernel.results.serialise(result, request, route_responses, options?)`: serialises the result of an
   action into a `hecate.http.Response`, a pure function (no socket, no application). A `Response`
-  (a problem of `http.problem.response` included) is returned as is; `nil` gives `204` when the route
+  (a problem of `http.problem.response` included, and the response of `http.file.response`, which sends a file named by untrusted input from inside a root) is returned as is; `nil` gives `204` when the route
   declares one, else an empty `200`; a value gives `200` (`201` when `options.created` is true, or for a
   `POST` whose route declares a `201` and no `200`), represented with `route_responses[status]`
   (for example `schema.of(User)`, then `schema:represent`) and encoded; with no schema the value is

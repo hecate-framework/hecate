@@ -183,6 +183,9 @@ function T:test_a_new_project_exports_lints_and_generates()
     self:assert_true(created:read("a"):find("hecate test", 1, true) ~= nil)
     created:close()
     out, ok = run("generate meta", project)
+    -- `generate meta` loads the native module of `doc`, which a run builds only when `doc` is affected (CI sets
+    -- HECATE_REQUIRE_DOC_NATIVE then, and the missing module is a failure); elsewhere the step is skipped.
+    if not ok and out:find("hecate.doc.native is not built", 1, true) and os.getenv("HECATE_REQUIRE_DOC_NATIVE") ~= "1" then return end
     self:assert_true(ok, out)
     local meta = assert(io.open(project .. "/meta/shop.schemas.lua", "rb"))
     self:assert_true(meta:read("a"):find("---@meta shop.schemas", 1, true) ~= nil)

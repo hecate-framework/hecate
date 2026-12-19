@@ -1,7 +1,7 @@
 # Data access
 
 Packages: `sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`, `orm`,
-later `mongodb`, `sqlserver`. Status: specification.
+later `mongodb`, `sqlserver`. Status: specification (Phase 4, not started: the ORM spike OQ-18 is done; no package of this page has code yet).
 
 ## Driver coverage
 
@@ -34,7 +34,7 @@ Driver-agnostic interfaces (object-model interfaces, checked for conformance):
   identifier when the database supports it.
 
 Parameters are always bound (never interpolated). The placeholder syntax exposed to
-users is uniform (`$1` or `:name`, decided in implementation, see OQ list) and
+users is uniform (`$1` or `:name`; no decision is recorded yet, to settle with the `sql` item) and
 translated per driver. The one exception is the database-schema definition (DDL), which
 binds nothing: a literal of a default or of a check is a `constant` node that the translator
 writes inline, escaped (see "Translation to a dialect").
@@ -69,7 +69,7 @@ descriptor (dialect name, server version, capabilities such as `RETURNING`; this
 written in Lua or native. `connection:execute(expression)` selects the translator from the
 descriptor, translates, then sends. The translation layer is an interface whose first
 implementations are SQL; a cross-paradigm query language for Redis or MongoDB is not
-promised ([ADR 0026](../adr/0026-query-sql-layering.md), OQ-58 resolved).
+promised ([ADR 0026](../adr/0026-query-sql-layering.md), Proposed; OQ-58 resolved).
 
 ## `hecate.query` — query builder
 
@@ -104,12 +104,14 @@ local q = users
 
 ## `hecate.orm` — object-relational mapping
 
-Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Proposed; spike OQ-18 decides).
+Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). Where the mapping of an entity is declared is open: OQ-173.
 
 - **Data mapper**: entities are ordinary classes; persistence lives in mappers and
   repositories, not in entities.
 - **Unit of work**: tracks new, modified and removed entities; `commit` computes the
   change set, orders operations by dependencies, and executes them in one transaction.
+  It owns one pooled connection for its life and is `<close>`-able; a commit with an empty change set opens no
+  transaction (spike OQ-18).
 - **Identity map** per unit of work.
 - **Mapping metadata** declared next to the entity class (`relation`, `attribute`,
   associations: `belongs_to`, `has_one`, `has_many`, `many_to_many`), validated at boot

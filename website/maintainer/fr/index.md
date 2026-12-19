@@ -1,6 +1,6 @@
 ---
 description: La documentation pour les personnes qui modifient hecate lui-même - comment le projet est organisé, où vivent ses spécifications, ses décisions, sa feuille de route, ses questions ouvertes et ses revues, comment la performance est mesurée, et comment commencer à contribuer.
-source_hash: f919eeb0e676ed3c
+source_hash: 406d1d7693685629
 ---
 
 # hecate pour les mainteneurs
@@ -27,6 +27,15 @@ Lisez ces pages dans l’ordre. Chacune prend quelques minutes.
    puis ouvrez celui du paquet que vous allez toucher.
 3. Les [enregistrements de décision d’architecture](adr/index.md) : pourquoi les choix ont été faits, et lesquels sont
    contraignants.
+
+## Où en est le projet
+
+hecate est en version 0.1.0 (Lua 5.5). Les phases 0 à 3 de la feuille de route sont terminées, et chacune s’est achevée
+par une porte dont le rapport est dans les [revues](reviews/index.md) : le runtime, la pile HTTP, le routeur, les
+schémas, le conteneur, la configuration, le noyau, les contrats OpenAPI, le framework de test, le générateur de
+documentation et la commande `hecate` existent et sont testés sous Linux, macOS et Windows. La phase 4, l’accès aux
+données (pilotes, constructeur de requêtes, ORM, migrations), vient ensuite. Consultez la
+[feuille de route](roadmap.md) pour l’état exact : elle fait autorité.
 
 ## Ce que contient ce site
 
@@ -108,7 +117,9 @@ fusionner dans `main`. Quand votre travail atteint l’une d’elles, écrivez c
 
 L’essentiel du travail se fait avec des agents, un spécialiste par paquet, plus des relecteurs pour l’architecture, la
 terminologie, l’API, l’expérience développeur, les tests, la performance, la sécurité, le code natif et la
-portabilité. La spécification est [Développement assisté par IA](architecture/ai-assisted-development.md).
+portabilité. Les sessions s’exécutent le plus souvent dans le cloud de Claude Code, sous Linux, et un long travail est
+découpé en étapes reprenables par le *relais* (`.claude/commands/relay.md`, avec une note `HANDOFF.md` sur la branche).
+macOS et Windows sont vérifiés par la CI de la pull request. La spécification est [Développement assisté par IA](architecture/ai-assisted-development.md).
 
 ## Pour aller plus loin
 

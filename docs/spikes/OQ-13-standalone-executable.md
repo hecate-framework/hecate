@@ -1,5 +1,10 @@
 # Spike OQ-13: the `hecate` executable
 
+Outcome (2026-12-15 review): the executable is built and released for Linux, macOS and Windows (`build-cli`,
+`package-cli`, `release.yml`; [ADR 0029](../adr/0029-executable-is-the-lua-5.5-interpreter.md)). The owner dropped
+Scoop and Chocolatey (winget is enough; [ADR 0010](../adr/0010-self-contained-cli-and-managed-toolchains.md), amended
+2026-11-25), and winget publication is postponed. The text below is the spike as written.
+
 Status: **partial (Linux x86_64 only, time-boxed)**. Recommendation only; the owner decides. macOS and Windows
 were not built; what is said of them is an assessment, marked as such.
 

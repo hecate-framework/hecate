@@ -4,6 +4,9 @@
 -- `GITHUB_TOKEN` variable, when set, authenticates the request); `--from-tsv` reads the lines that the jq filter of
 -- `lib/download_page.lua` writes; `--fixture` builds the preview from the FAKE releases of
 -- website/download/fixture-releases.lua. The output (default website/dist/user/download) is git-ignored.
+-- The list written here is the state of the releases at the build, always before the release that the page announces is
+-- published: the script of the page (website/download/download.js) asks the GitHub API again when the page loads and
+-- renders the list from the answer; this list is what stays when that request fails.
 local util = require("lib.util")
 local page = require("lib.download_page")
 

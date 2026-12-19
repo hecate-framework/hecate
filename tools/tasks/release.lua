@@ -201,26 +201,64 @@ function M.promote_unreleased(text, version, date)
   return ("%s## [Unreleased] — %s\n\n## [%s] — %s — %s\n%s%s"):format(head, lua, version, date, lua, body:gsub("%%", "%%%%"), tail), nil
 end
 
+--- For a revision of a released version (`0.1.0-1`): moves the entries of `[Unreleased]` into the section of `version`, merged by
+--- kind (`### Added`, ...), and leaves `[Unreleased]` empty. The section keeps its heading and date: it describes the version,
+--- and a revision is a new build of it.
+---@param text string
+---@param version string
+---@return string? text
+---@return string? problem
+function M.add_unreleased_to_release(text, version)
+  local head, lua_line, rest = text:match("^(.-\n?)## %[Unreleased%]([^\n]*)\n(.*)$")
+  if not head then return nil, "CHANGELOG.md has no [Unreleased] section" end
+  local body, tail = rest:match("^(.-)(\n## %[.*)$")
+  if not body or not body:match("%S") then
+    return nil, "the [Unreleased] section of CHANGELOG.md has no entry to add to the release"
+  end
+  local at = tail:find("\n## %[" .. version:gsub("%p", "%%%0") .. "%]")
+  if not at then return nil, ("CHANGELOG.md has no section [%s]"):format(version) end
+  local heading_end = tail:find("\n", at + 1) or #tail + 1
+  local heading = tail:sub(at + 1, heading_end - 1)
+  local after = tail:sub(heading_end + 1)
+  local section, remainder = after:match("^(.-)(\n## %[.*)$")
+  if not section then section, remainder = after, "" end
+  local merged = merge_bodies({ section, body })
+  return head .. "## [Unreleased]" .. lua_line .. "\n" .. tail:sub(1, at - 1) .. "\n" .. heading .. "\n" .. merged .. remainder, nil
+end
+
 M.description = "release verify: the static gates, the changelog section of VERSION and the Proposed ADRs (no publishing)"
 
 ---@param ctx { root: string, args: string[], today?: string }
 ---@return table
 function M.prepare(ctx)
   local version = ctx.args[2]
-  if not require("lib.release_version").is_base(version) then
-    return { ok = false, problems = { "usage: release prepare <X.Y.Z[pre]> (no `v`, no revision)" } }
+  local revision = ctx.args[3] or "0"
+  if not require("lib.release_version").is_base(version) or not revision:match("^%d+$") then
+    return { ok = false, problems = { "usage: release prepare <X.Y.Z[pre]> [<revision>] (no `v`; the revision is a number, default 0)" } }
   end
   local current = (read(ctx.root .. "/VERSION") or ""):match("^%s*(%S+)")
-  if current == version then return { ok = false, problems = { "VERSION already is " .. version } } end
+  local revised = current == version
+  if revised and tonumber(revision) == 0 then
+    return { ok = false, problems = { ("VERSION already is %s: to release a revision of it, pass the revision (`release prepare %s 1`)"):format(version, version) } }
+  end
+  if not revised and tonumber(revision) > 0 then
+    return { ok = false, problems = { ("revision %s of %s: that version is not released (VERSION is %s); its first release has revision 0"):format(revision, version, tostring(current)) } }
+  end
   local changelog = read(ctx.root .. "/CHANGELOG.md")
   if not changelog then return { ok = false, problems = { "CHANGELOG.md is missing" } } end
-  local updated, problem = M.promote_unreleased(changelog, version, ctx.today or tostring(os.date("!%Y-%m-%d")))
+  local updated, problem
+  if revised then
+    updated, problem = M.add_unreleased_to_release(changelog, version)
+  else
+    updated, problem = M.promote_unreleased(changelog, version, ctx.today or tostring(os.date("!%Y-%m-%d")))
+  end
   if not updated then return { ok = false, problems = { problem } } end
   -- The `version` field of each top-level module follows VERSION (`check-versions`).
-  local files = { { "/VERSION", version .. "\n" }, { "/CHANGELOG.md", updated } }
+  local files = { { "/CHANGELOG.md", updated } }
+  if not revised then files[#files + 1] = { "/VERSION", version .. "\n" } end
   local package_kind = require("lib.package_kind")
   local rockspec = require("lib.rockspec")
-  for _, name in ipairs(package_kind.rocks(ctx.root)) do
+  for _, name in ipairs(revised and {} or package_kind.rocks(ctx.root)) do
     if not rockspec.version_field_exempt[name] then
       local rel = name == "hecate" and "/packages/hecate/src/hecate/init.lua"
         or ("/packages/%s/src/hecate/%s/init.lua"):format(name, (name:gsub("-", "_")))
