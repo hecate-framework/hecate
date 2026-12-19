@@ -51,6 +51,7 @@ function Connection:init(stream, options)
   self._parameters = {}
   self._status = "I"
   self._max_message = options.max_message_size
+  self._max_rows = options.max_rows
   self._on_notice = options.on_notice
   self._on_notification = options.on_notification
   self._notifications = {}
@@ -261,7 +262,7 @@ function Connection.establish(stream, options)
     local connection = Connection(secured, { secure = secure, user = options.user, password = options.password,
       database = options.database, application_name = options.application_name, parameters = options.parameters,
       allow_cleartext_auth = options.allow_cleartext_auth, max_scram_iterations = options.max_scram_iterations,
-      max_message_size = options.max_message_size, on_notice = options.on_notice,
+      max_message_size = options.max_message_size, max_rows = options.max_rows, on_notice = options.on_notice,
       on_notification = options.on_notification, host = options.host, port = options.port, tls = options.tls,
       opener = options.opener, tls_upgrade = options.tls_upgrade,
       max_queued_notifications = options.max_queued_notifications, statement_cache_size = options.statement_cache_size })
@@ -380,6 +381,12 @@ function Connection:_absorb(tag, message, state)
   elseif tag == "D" then
     local current = state.current
     if not current then violation("a DataRow without a RowDescription", { tag = tag }) end
+    if state.max_rows then
+      state.row_count = (state.row_count or 0) + 1
+      if state.row_count > state.max_rows then
+        violation("a result exceeds max_rows", { reason = "max_rows", max_rows = state.max_rows })
+      end
+    end
     current.rows[#current.rows + 1] = message
   elseif tag == "C" then
     local result = state.current or { rows = {} }
@@ -430,6 +437,7 @@ function Connection:_exchange(wire, state)
   self:_check_open()
   state = state or {}
   state.results = state.results or {}
+  state.max_rows = state.max_rows or self._max_rows
   local permit <close> = self._lock:lock()
   self:_check_open()
   local ok, failure = pcall(function()
@@ -591,7 +599,7 @@ function Connection:_run(entry, values)
   parts[#parts + 1] = messages.bind("", entry.name, formats, bytes, entry.formats)
   parts[#parts + 1] = messages.execute("", 0)
   parts[#parts + 1] = messages.sync()
-  local state = { results = {} }
+  local state = { results = {}, max_rows = self._max_rows, row_count = 0 }
   if entry.fields then state.current = { fields = entry.fields, formats = entry.formats, rows = {} } end
   state = self:_exchange(table.concat(parts), state)
   self._to_close = {}
@@ -829,7 +837,7 @@ function Connection:copy_from(statement, source)
     error(ArgumentError("postgresql: the source of copy_from is a list of strings or a function"), 2)
   end
   local rows, source_failure = self:_guarded(function()
-    local state = { results = {} }
+    local state = { results = {}, max_rows = self._max_rows, row_count = 0 }
     self:_send(messages.query(statement))
     self:_await_copy("G", state)
     local buffer, size = {}, 0
@@ -889,7 +897,7 @@ function Connection:copy_to(statement, sink)
   if sink ~= nil and type(sink) ~= "function" then error(ArgumentError("postgresql: the sink of copy_to is a function"), 2) end
   local chunks = not sink and {} or nil
   local count, collected = self:_guarded(function()
-    local state = { results = {} }
+    local state = { results = {}, max_rows = self._max_rows, row_count = 0 }
     self:_send(messages.query(statement))
     self:_await_copy("H", state)
     local failure
@@ -1072,6 +1080,7 @@ function Connection:_drain_batch(count, init)
   local function fresh()
     local state = init and init(#segments + 1) or {}
     state.results = {}
+    state.max_rows = self._max_rows
     return state
   end
   local state = fresh()

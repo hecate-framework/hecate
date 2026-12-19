@@ -37,6 +37,19 @@ function T:test_a_simple_query_decodes_text_values_and_null()
   self:assert_equal(messages.query("SELECT 42 AS n, 'hi' AS t, NULL AS z"), stream.writes[#stream.writes])
 end
 
+function T:test_max_rows_bounds_the_rows_one_call_receives_and_fails_the_connection()
+  local c, stream = open({ max_rows = 2 })
+  stream:push(backend.row_description({ { "a", INT4 } }) .. backend.data_row({ "1" }) .. backend.data_row({ "2" })
+    .. backend.command_complete("SELECT 2") .. backend.ready("I"))
+  self:assert_equal(2, c:query("SELECT a"):count())
+  stream:push(backend.row_description({ { "a", INT4 } }) .. backend.data_row({ "1" }) .. backend.data_row({ "2" })
+    .. backend.data_row({ "3" }) .. backend.command_complete("SELECT 3") .. backend.ready("I"))
+  local ok, err = pcall(c.query, c, "SELECT a")
+  self:assert_false(ok)
+  self:assert_equal("hecate.postgresql.ProtocolViolationError", err.code)
+  self:assert_equal("max_rows", err.context.reason)
+end
+
 function T:test_command_tags_give_the_affected_count()
   local c, stream = open()
   for tag, expected in pairs({ ["INSERT 0 3"] = 3, ["UPDATE 2"] = 2, ["DELETE 0"] = 0, ["MERGE 5"] = 5, ["CREATE TABLE"] = 0 }) do

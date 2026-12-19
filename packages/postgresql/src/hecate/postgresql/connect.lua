@@ -26,6 +26,7 @@ local ArgumentError = core.ArgumentError
 ---@field max_message_size? integer  largest backend message body accepted (default 1 GiB - 1)
 ---@field statement_cache_size? integer  prepared statements kept per session (default 64)
 ---@field allow_cleartext_auth? boolean  allow a password sent in clear text on an unencrypted connection (default false: refused)
+---@field max_rows? integer  most rows one call may receive in total (default: unbounded); beyond it the connection fails with a protocol error
 ---@field max_scram_iterations? integer  most iterations a SCRAM server may ask for (default 100000)
 ---@field nodelay? boolean
 ---@field keepalive? boolean
@@ -34,7 +35,7 @@ local ArgumentError = core.ArgumentError
 local ALLOWED = {
   host = true, port = true, user = true, password = true, database = true, tls = true, application_name = true,
   parameters = true, connect_timeout = true, on_notice = true, on_notification = true, max_queued_notifications = true,
-  max_message_size = true, statement_cache_size = true, allow_cleartext_auth = true, max_scram_iterations = true,
+  max_message_size = true, statement_cache_size = true, allow_cleartext_auth = true, max_scram_iterations = true, max_rows = true,
   nodelay = true, keepalive = true, stream = true,
 }
 
@@ -90,7 +91,7 @@ local function validate(options)
   if options.connect_timeout ~= nil and (type(options.connect_timeout) ~= "number" or options.connect_timeout <= 0) then
     bad("connect_timeout must be a positive number")
   end
-  for _, key in ipairs({ "max_queued_notifications", "max_message_size", "statement_cache_size", "max_scram_iterations" }) do
+  for _, key in ipairs({ "max_queued_notifications", "max_message_size", "statement_cache_size", "max_scram_iterations", "max_rows" }) do
     local value = options[key]
     if value ~= nil and (math.type(value) ~= "integer" or value < 1) then bad(key .. " must be a positive integer") end
   end
