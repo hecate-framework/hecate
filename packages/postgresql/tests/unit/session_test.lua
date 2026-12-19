@@ -327,6 +327,23 @@ function T:test_a_cached_statement_is_not_prepared_again_by_a_pipeline()
   self:assert_equal(after + 1, #stream.writes)
 end
 
+function T:test_a_pipeline_larger_than_the_cache_keeps_every_statement_it_still_needs()
+  local c, stream, mark = open({ statement_cache_size = 1 })
+  stream:push(prepare_replies({ INT4 }) .. prepare_replies({ TEXT }))
+  stream:push(backend.bind_complete() .. backend.command_complete("SELECT 0") .. backend.ready("I")
+    .. backend.bind_complete() .. backend.command_complete("SELECT 0") .. backend.ready("I"))
+  local results = c:pipeline(function(p)
+    p:query("SELECT $1::int4 -- one", { 1 })
+    p:query("SELECT $1::text -- two", { "x" })
+  end)
+  self:assert_equal(2, #results)
+  for _, r in ipairs(results) do self:assert_true(core.is_instance_of(r, sql.ResultSet)) end
+  -- the statement evicted by the second Parse is used by the first Bind: its Close must not ride in the same write
+  local run = stream.writes[#stream.writes]
+  self:assert_true(run:find(messages.close("S", "hecate_s1"), 1, true) == nil)
+  self:assert_equal(2, #stream.writes - mark)
+end
+
 
 function T:test_copy_both_response_is_a_protocol_violation_and_closes()
   local c, stream = open()
