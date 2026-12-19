@@ -209,6 +209,25 @@ function T:test_a_statement_whose_result_type_changed_is_prepared_again_once()
   self:assert_equal("x", c:query("SELECT * FROM t WHERE a = $1", { 1 }):scalar())
 end
 
+function T:test_a_statement_the_server_forgot_is_prepared_again_once_and_a_second_failure_is_raised()
+  local c, stream = open()
+  stream:push(parse_replies({ INT4 }, { { "a", INT4 } }))
+  -- 26000: invalid_sql_statement_name (DISCARD ALL, a pooler failover): prepare again
+  stream:push(backend.error_response({ sqlstate = "26000", message = 'prepared statement "hecate_s1" does not exist' }) .. backend.ready("I"))
+  stream:push(parse_replies({ INT4 }, { { "a", INT4 } }))
+  stream:push(backend.bind_complete() .. backend.data_row({ string.pack(">i4", 7) }) .. backend.command_complete("SELECT 1") .. backend.ready("I"))
+  self:assert_equal(7, c:query("SELECT $1::int4 AS a -- forgotten", { 1 }):scalar())
+  -- a second 26000 in a row is not retried again
+  local d, other = open()
+  other:push(parse_replies({ INT4 }, { { "a", INT4 } }))
+  other:push(backend.error_response({ sqlstate = "26000", message = "gone" }) .. backend.ready("I"))
+  other:push(parse_replies({ INT4 }, { { "a", INT4 } }))
+  other:push(backend.error_response({ sqlstate = "26000", message = "gone again" }) .. backend.ready("I"))
+  local ok = pcall(d.query, d, "SELECT $1::int4 AS a -- forgotten twice", { 1 })
+  self:assert_false(ok)
+  self:assert_false(d:is_closed())
+end
+
 function T:test_a_prepared_statement_is_reusable_and_closed_with_the_next_exchange()
   local c, stream, mark = open()
   stream:push(parse_replies({ INT4 }, { { "a", INT4 } }))

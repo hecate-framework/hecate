@@ -3,8 +3,8 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: in-progress
-- lock_until: 2026-12-19T17:11:02Z
-- last_update: 2026-12-19T15:41:02Z
+- lock_until: 2026-12-19T17:15:20Z
+- last_update: 2026-12-19T15:45:20Z
 
 ## Done
 
@@ -24,10 +24,12 @@
 
 - Step 9: tests for FATAL mid-exchange and a duplicate SASLContinue (178 tests pass locally, typecheck ok).
 
+- Step 10: test for the stale 26000 retry (once, a second failure raised); the NUL-in-startup test already existed (180 tests, typecheck ok).
+
 ## Next steps
 
 1. CI on three platforms: check the runs of the head commit (`gh api repos/hecate-framework/hecate/commits/<sha>/check-runs`); fix failures. `ci.yml` has no `luasodium` (SCRAM tests skip) and `integration.yml` has no PostgreSQL service (two major versions, ADR 0014 "Verification"): both are outside this package, to be added by the owner or `ci-engineer`.
-2. Review findings still open (points 11-17 of OQ-181 are only recorded; fix what is cheap: `max_rows`, SASLprep limitation OQ, missing tests: FATAL mid-exchange, duplicate SASLContinue, stale 26000 retry, pipeline eviction, NUL in startup parameter). Old list: TLS `prefer` default allows downgrade (security 1; consider `tls=true` for non-loopback); unbounded `_parameters` accumulation; password kept in `_options` (drop after startup); `cancel` ignores TLS outcome; default startup deadline; SASLprep absent (record as known limitation OQ); notification queue overflow silently drops; typed `Notification`/`Notice` classes; `tls` option mix (`"disable"`/`false`); AuthenticationError message lacks SQLSTATE; missing tests (FATAL mid-exchange, duplicate SASLContinue, stale 26000 retry, pipeline eviction, NUL in startup parameter). SCRAM unit tests may SKIP without luasodium: check.
+2. Review findings still open (points 11-17 of OQ-181 are only recorded; fix what is cheap: `max_rows`, SASLprep limitation OQ, missing tests: pipeline eviction). Old list: TLS `prefer` default allows downgrade (security 1; consider `tls=true` for non-loopback); unbounded `_parameters` accumulation; password kept in `_options` (drop after startup); `cancel` ignores TLS outcome; default startup deadline; SASLprep absent (record as known limitation OQ); notification queue overflow silently drops; typed `Notification`/`Notice` classes; `tls` option mix (`"disable"`/`false`); AuthenticationError message lacks SQLSTATE; missing tests (FATAL mid-exchange, duplicate SASLContinue, stale 26000 retry, pipeline eviction, NUL in startup parameter). SCRAM unit tests may SKIP without luasodium: check.
 3. Not done and needed before ticking the roadmap: the integration matrix in CI, a run on macOS and Windows, a review pass (`/review-package`), the owner's answers to OQ-181.
 
 ## Decisions taken (and where they are recorded)
