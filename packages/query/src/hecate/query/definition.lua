@@ -220,10 +220,11 @@ local function name_list(operation, what, names)
   if type(names) ~= "table" or core.is_instance_of(names, Node) then
     invalid(operation, "invalid_operand", what .. " must be an array of names, got " .. type(names))
   end
-  node.check_count(operation, #names)
-  if #names == 0 then invalid(operation, "empty_list", "at least one attribute name is required in " .. what) end
+  local count = node.sequence_length(operation, names, what)
+  if count == 0 then invalid(operation, "empty_list", "at least one attribute name is required in " .. what) end
   local list, seen = {}, {}
-  for index, name in ipairs(names) do
+  for index = 1, count do
+    local name = names[index]
     check_name(operation, "attribute name", name)
     if seen[name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is named twice in %s"):format(name, what), { value = name })
@@ -499,7 +500,7 @@ function public.create_relation(relation, ...)
   local name, database_schema = target(operation, relation)
   local attributes, constraints, known, constraint_names = {}, {}, {}, {}
   local primary_keys = 0
-  node.check_count(operation, select("#", ...))
+  node.argument_count(operation, "item", ...)
   for index = 1, select("#", ...) do
     local part = select(index, ...)
     if core.is_instance_of(part, AttributeDefinition) then
@@ -669,7 +670,7 @@ function public.alter_relation(relation, ...)
   local name, database_schema = target(operation, relation)
   local count = select("#", ...)
   if count == 0 then invalid(operation, "empty_list", "at least one alteration is required") end
-  node.check_count(operation, count)
+  node.argument_count(operation, "alteration", ...)
   local list = {}
   for index = 1, count do
     local item = select(index, ...)
@@ -727,10 +728,11 @@ function public.create_index(name, relation, keys, options)
   if type(keys) ~= "table" or core.is_instance_of(keys, Node) then
     invalid(operation, "invalid_operand", "keys must be an array, got " .. type(keys))
   end
-  node.check_count(operation, #keys)
-  if #keys == 0 then invalid(operation, "empty_list", "at least one key is required") end
+  local count = node.sequence_length(operation, keys, "keys")
+  if count == 0 then invalid(operation, "empty_list", "at least one key is required") end
   local list, seen = {}, {}
-  for index, key in ipairs(keys) do
+  for index = 1, count do
+    local key = keys[index]
     local converted = index_key(operation, relation_name, key, index)
     if seen[converted.name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is a key twice"):format(converted.name), { value = converted.name })

@@ -166,6 +166,7 @@ M.coerce_predicate = coerce_predicate
 local function coerce_all(operation, count, convert, ...)
   if count == 0 then invalid(operation, "empty_list", "at least one operand is required") end
   node.check_count(operation, count)
+  node.argument_count(operation, "operand", ...)
   local list = {}
   for index = 1, count do list[index] = convert(operation, (select(index, ...)), "operand " .. index) end
   return list
@@ -240,11 +241,7 @@ function Expression:in_list(items)
   if type(items) ~= "table" or core.is_instance_of(items, Node) then
     invalid(operation, "invalid_operand", "items must be an array, got " .. type(items))
   end
-  local count = 0
-  while items[count + 1] ~= nil do
-    count = count + 1
-    node.check_count(operation, count)
-  end
+  local count = node.sequence_length(operation, items, "items")
   local list = coerce_all(operation, count, convert_value, table.unpack(items, 1, count))
   return InList({ operand = self, items = NodeList(list) })
 end
@@ -557,16 +554,7 @@ function public.raw(text, parameters)
       position = found + 1
     end
   end
-  local count = 0
-  while parameters[count + 1] ~= nil do
-    count = count + 1
-    node.check_count(operation, count)
-  end
-  for key in pairs(parameters) do
-    if type(key) ~= "number" or key > count then
-      invalid(operation, "missing_operand", ("parameters must be a sequence without holes, found a value at %s after the end"):format(tostring(key)))
-    end
-  end
+  local count = node.sequence_length(operation, parameters, "parameters")
   if placeholders ~= count then
     invalid(operation, "placeholder_mismatch", ("the text has %d placeholder(s) but %d parameter(s) are given"):format(placeholders, count),
       { placeholders = placeholders, parameters = count })

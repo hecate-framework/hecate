@@ -564,8 +564,9 @@ function public.relation(name, attribute_names, options)
     invalid(operation, "invalid_operand", "attribute_names must be an array of names, got " .. type(attribute_names))
   end
   local names, seen = {}, {}
-  for index, attribute_name in ipairs(attribute_names or {}) do
-    node.check_count(operation, index)
+  attribute_names = attribute_names or {}
+  for index = 1, node.sequence_length(operation, attribute_names, "attribute_names") do
+    local attribute_name = attribute_names[index]
     check_name(operation, "attribute name", attribute_name)
     if seen[attribute_name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is declared twice"):format(attribute_name),
@@ -687,9 +688,11 @@ function public.with(definitions, body)
   if type(definitions) ~= "table" or core.is_instance_of(definitions, Node) then
     invalid(operation, "invalid_operand", "definitions must be an array of common tables, got " .. type(definitions))
   end
-  if #definitions == 0 then invalid(operation, "empty_list", "at least one common table is required") end
+  local count = node.sequence_length(operation, definitions, "definitions")
+  if count == 0 then invalid(operation, "empty_list", "at least one common table is required") end
   local list, seen = {}, {}
-  for index, definition in ipairs(definitions) do
+  for index = 1, count do
+    local definition = definitions[index]
     if not core.is_instance_of(definition, CommonTable) then
       invalid(operation, "invalid_operand", ("definition %d must be a common table (query.common_table)"):format(index))
     end

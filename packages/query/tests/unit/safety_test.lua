@@ -20,6 +20,106 @@ end
 local users = query.relation("users", { "id", "email", "active" })
 local HOSTILE = "x'; DROP TABLE users; --"
 
+-- A hole in an array is refused, never read as the end of the array --------------------------------------------------
+
+function T:test_in_list_refuses_a_hole_instead_of_dropping_what_follows_it()
+  local err = raises(self, EXPRESSION, "missing_operand", function() return users.id:in_list({ 1, nil, 3 }) end)
+  self:assert_true(err.message:find("holes", 1, true) ~= nil, err.message)
+  raises(self, EXPRESSION, "missing_operand", function() return users.id:in_list({ [1] = 1, [3] = 3 }) end)
+  raises(self, EXPRESSION, "missing_operand", function() return users.id:in_list({ 1, 2, x = 3 }) end)
+  self:assert_equal(2, #users.id:in_list({ 1, 2 }).items)
+end
+
+-- Every entry point that reads a caller-supplied array: `holed` has a hole at position 2 of 3, `valid` is the same call
+-- without it. A table is checked by `sequence_length`, a vararg by `argument_count`.
+local function entry_points()
+  local orders = users.id:ascending()
+  local base = users:projection(users.id)
+  return {
+    { "in_list", function(a, b, c) return users.id:in_list({ a, b, c }) end, { 1, 2, 3 } },
+    { "raw parameters", function(a, b, c) return query.raw("? ? ?", { a, b, c }) end, { 1, 2, 3 } },
+    { "primary_key", function(a, b, c) return query.primary_key({ a, b, c }) end, { "a", "b", "c" } },
+    { "unique", function(a, b, c) return query.unique({ a, b, c }) end, { "a", "b", "c" } },
+    { "foreign_key names", function(a, b, c) return query.foreign_key({ a, b, c }, "t", { "x", "y", "z" }) end, { "a", "b", "c" } },
+    { "foreign_key referenced", function(a, b, c) return query.foreign_key({ "x", "y", "z" }, "t", { a, b, c }) end, { "a", "b", "c" } },
+    { "create_index keys", function(a, b, c) return query.create_index("i", "users", { a, b, c }) end, { "a", "b", "c" } },
+    { "relation attribute_names", function(a, b, c) return query.relation("r", { a, b, c }) end, { "a", "b", "c" } },
+    { "common_table attribute_names", function(a, b, c)
+      return query.common_table("c", base, { attribute_names = { a, b, c } })
+    end, { "a", "b", "c" } },
+    { "with definitions", function(a, b, c) return query.with({ a, b, c }, base) end,
+      { query.common_table("a", base), query.common_table("b", base), query.common_table("c", base) } },
+    { "insert attribute_names", function(a, b, c) return query.insert(users, { a, b, c }) end, { "id", "email", "active" } },
+    { "insert tuple", function(a, b, c) return query.insert(users, { "id", "email", "active" }):values({ a, b, c }) end, { 1, 2, 3 } },
+    { "conjunction", function(a, b, c) return query.conjunction(a, b, c) end,
+      { users.id:equals(1), users.id:equals(2), users.id:equals(3) } },
+    { "disjunction", function(a, b, c) return query.disjunction(a, b, c) end,
+      { users.id:equals(1), users.id:equals(2), users.id:equals(3) } },
+    { "projection", function(a, b, c) return users:projection(a, b, c) end, { users.id, users.email, users.active } },
+    { "ordering", function(a, b, c) return users:ordering(a, b, c) end, { orders, orders, orders } },
+    { "grouping", function(a, b, c) return users:grouping(a, b, c) end, { users.id, users.email, users.active } },
+    { "returning", function(a, b, c) return query.delete(users):all_rows():returning(a, b, c) end,
+      { users.id, users.email, users.active } },
+    { "insert values", function(a, b, c) return query.insert(users, { "id" }):values(a, b, c) end,
+      { { 1 }, { 2 }, { 3 } } },
+    { "alter_relation", function(a, b, c) return query.alter_relation("users", a, b, c) end,
+      { query.drop_attribute("a"), query.drop_attribute("b"), query.drop_attribute("c") } },
+    { "create_relation", function(a, b, c) return query.create_relation("t", a, b, c) end,
+      { query.attribute_definition("a", types.integer), query.attribute_definition("b", types.integer),
+        query.attribute_definition("c", types.integer) } },
+  }
+end
+
+local VARARGS = {
+  conjunction = true, disjunction = true, projection = true, ordering = true, grouping = true, returning = true,
+  ["insert values"] = true, alter_relation = true, create_relation = true,
+}
+
+function T:test_an_array_with_a_hole_is_refused_where_every_builder_reads_it()
+  for _, entry in ipairs(entry_points()) do
+    local label, build, valid = entry[1], entry[2], entry[3]
+    -- a hole at position 2 of 3: the value after it must not be dropped
+    local err = raises(self, EXPRESSION, "missing_operand", function() return build(valid[1], nil, valid[3]) end)
+    self:assert_true(err.message:find("NULL is query.null", 1, true) ~= nil, label .. ": " .. err.message)
+    local ok, trailing = pcall(build, valid[1], valid[2], nil)
+    if VARARGS[label] then
+      -- a vararg writes its nil: it is refused, even at the end
+      self:assert_false(ok, label)
+      self:assert_equal("missing_operand", trailing.context.reason, label)
+    elseif not ok then
+      -- an array cannot tell a trailing nil from its end: it is read as two items, never as a hole
+      self:assert_true(trailing.context == nil or trailing.context.reason ~= "missing_operand", label .. ": " .. tostring(trailing))
+    end
+  end
+end
+
+function T:test_an_array_without_a_hole_is_read_whole()
+  for _, entry in ipairs(entry_points()) do
+    local label, build, valid = entry[1], entry[2], entry[3]
+    local ok, err = pcall(build, valid[1], valid[2], valid[3])
+    -- the call may fail for another reason (the names are only shaped for the hole test), never for a hole
+    if not ok then
+      self:assert_true(err.context == nil or err.context.reason ~= "missing_operand", label .. ": " .. tostring(err))
+    end
+  end
+  self:assert_equal(3, #users.id:in_list({ 1, 2, 3 }).items)
+  self:assert_equal(3, #query.primary_key({ "a", "b", "c" }).attribute_names)
+end
+
+function T:test_a_trailing_nil_of_an_array_is_the_end_of_the_array_not_a_hole()
+  -- Lua cannot tell { "a", "b", nil } from { "a", "b" }: it is accepted, with two items
+  self:assert_equal(2, #users.id:in_list({ 1, 2, nil }).items)
+  self:assert_equal(2, #query.primary_key({ "a", "b", nil }).attribute_names)
+  self:assert_equal(2, #query.create_index("i", "users", { "a", "b", nil }).keys)
+end
+
+function T:test_an_array_refuses_a_key_that_is_not_a_position()
+  raises(self, EXPRESSION, "missing_operand", function() return query.primary_key({ "a", [1.5] = "b" }) end)
+  raises(self, EXPRESSION, "missing_operand", function() return query.primary_key({ "a", [0] = "b" }) end)
+  raises(self, EXPRESSION, "missing_operand", function() return query.primary_key({ "a", [-1] = "b" }) end)
+  raises(self, EXPRESSION, "missing_operand", function() return query.create_index("i", "users", { "a", [3] = "c" }) end)
+end
+
 -- Unknown options ----------------------------------------------------------------------------------------------------
 
 function T:test_relation_and_common_table_refuse_an_unknown_option()

@@ -58,6 +58,11 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   quote every identifier they write and double the quote character** (`"` or `` ` `` or `]`, as the dialect needs): the
   check keeps hostile bytes out of a tree, it does not make a name safe to paste. `sql` must have a hostile-name golden
   test for each dialect.
+- Arrays: an array argument (`in_list` items, name lists, `create_index` keys, `raw` parameters, tuples, `with` definitions) is
+  read whole or refused, never truncated: a hole (`{ 1, nil, 3 }`) or a key that is not a position is `missing_operand`
+  (`node.sequence_length`); so is a `nil` among the values of a vararg (`conjunction`, `projection`, `values`, `create_relation`,
+  `alter_relation`, ...; `node.argument_count`). A NULL is `query.null`. A trailing `nil` of an array (`{ "a", "b", nil }`) is its
+  end, not a hole: Lua cannot tell them apart.
 - Options: every builder that takes an `options` table (`relation`, `common_table`, the definitions) refuses a key it does not
   know (`unknown_option`, `context.option`).
 - `query.relation(name, attribute_names?, options?)`: a `Relation`. Declared attribute names are fields (`users.id`);

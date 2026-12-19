@@ -1,6 +1,6 @@
 -- The base of every node of an expression tree: an immutable value with a `kind`, an ordered list of documented fields,
 -- `children` (the walk order) and `accept` (the visitor, Gamma et al., 1994).
-global <const> require, type, ipairs, pairs, table, tostring, error, utf8
+global <const> require, type, ipairs, pairs, table, tostring, error, utf8, select
 
 local core = require("hecate.core")
 local errors = require("hecate.query.errors")
@@ -26,6 +26,48 @@ local function check_count(operation, count)
     exceeded(operation, "too_many_items", ("a list holds at most %d items, got more (%d)"):format(MAX_ITEMS, count),
       { limit = MAX_ITEMS, count = count })
   end
+end
+
+--- Returns the length of the array `array` (a table argument of a builder) and raises `missing_operand` when it is not a
+--- sequence: a hole (`{ 1, nil, 3 }`) or a key that is not a positive integer up to the length (`{ 1, x = 2 }`). Nothing is
+--- ever truncated at a hole. A trailing `nil` (`{ "a", "b", nil }`) is not a hole: Lua cannot tell it from the end of the
+--- array. A NULL is `query.null` and an absent value is an error. Raises `too_many_items` beyond the limit of a list.
+---@param operation string
+---@param array table
+---@param what string  what the array is, for the message
+---@return integer length
+local function sequence_length(operation, array, what)
+  local count = 0
+  while array[count + 1] ~= nil do
+    count = count + 1
+    check_count(operation, count)
+  end
+  for key in pairs(array) do
+    if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > count then
+      exceeded(operation, "missing_operand",
+        ("%s must be a sequence without holes (a NULL is query.null), found a value at %s after the end"):format(what, tostring(key)),
+        { limit = MAX_ITEMS, count = count })
+    end
+  end
+  return count
+end
+
+--- Returns the number of the values of a vararg (`select("#", ...)`) and raises `missing_operand` when one of them is
+--- `nil` (a trailing `nil` included: it is written, so it is an error). A NULL is `query.null`.
+---@param operation string
+---@param what string  what the values are, for the message
+---@param ... any
+---@return integer count
+local function argument_count(operation, what, ...)
+  local count = select("#", ...)
+  check_count(operation, count)
+  for index = 1, count do
+    if (select(index, ...)) == nil then
+      exceeded(operation, "missing_operand", ("%s %d is nil: a NULL is query.null, and an absent value is an error"):format(what, index),
+        { limit = MAX_ITEMS, count = count })
+    end
+  end
+  return count
 end
 
 --- An immutable list of nodes (or of names) held by a node: read by index, measured with `#`, iterated with `ipairs`;
@@ -297,5 +339,5 @@ end
 return {
   Node = Node, NodeList = NodeList, define = define, register = register, classes = classes, by_kind = by_kind,
   is_node = is_node, walk = walk, find_kind = find_kind, initialise = initialise, quote = quote,
-  check_count = check_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
+  check_count = check_count, sequence_length = sequence_length, argument_count = argument_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
 }

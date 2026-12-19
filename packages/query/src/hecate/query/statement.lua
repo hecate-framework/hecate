@@ -138,18 +138,6 @@ end
 
 -- Insert -----------------------------------------------------------------------------------------------------------
 
---- Counts the contiguous items of an array and refuses holes (a `nil` is written `query.null`) and non-sequence keys.
-local function sequence_length(operation, array, what)
-  local count = 0
-  while array[count + 1] ~= nil do count = count + 1 end
-  for key in pairs(array) do
-    if type(key) ~= "number" or key > count or key < 1 then
-      invalid(operation, "missing_operand", ("%s must be a sequence without holes (a NULL is query.null), found a value at %s"):format(what, tostring(key)))
-    end
-  end
-  return count
-end
-
 --- Returns this insert that takes `tuples` as its source (SQL `VALUES`). Each tuple is an array with one value per attribute
 --- name: a literal (bound as a parameter), an expression, `query.null` or `query.default`. A tuple reads no attribute and holds
 --- no aggregate. The source is set once.
@@ -165,7 +153,7 @@ function Insert:values(...)
     invalid(operation, "source_already_set", "the insert has its source already (values or from)")
   end
   if count == 0 then invalid(operation, "empty_list", "at least one tuple is required") end
-  node.check_count(operation, count)
+  node.argument_count(operation, "tuple", ...)
   local tuples = {}
   local expected = #self.attribute_names
   for index = 1, count do
@@ -174,7 +162,7 @@ function Insert:values(...)
       invalid(operation, "invalid_operand", ("tuple %d must be an array of values, got %s"):format(index,
         type(tuple) == "table" and "a node" or type(tuple)))
     end
-    local length = sequence_length(operation, tuple, "tuple " .. index)
+    local length = node.sequence_length(operation, tuple, "tuple " .. index)
     if length ~= expected then
       invalid(operation, "arity_mismatch", ("tuple %d has %d values but the insert names %d attributes"):format(index, length, expected),
         { tuple = index, arity = length, names = expected })
@@ -225,9 +213,11 @@ function public.insert(relation, attribute_names)
   if type(attribute_names) ~= "table" or core.is_instance_of(attribute_names, Node) then
     invalid(operation, "invalid_operand", "attribute_names must be an array of names, got " .. type(attribute_names))
   end
-  if #attribute_names == 0 then invalid(operation, "empty_list", "at least one attribute name is required") end
+  local count = node.sequence_length(operation, attribute_names, "attribute_names")
+  if count == 0 then invalid(operation, "empty_list", "at least one attribute name is required") end
   local names, seen = {}, {}
-  for index, name in ipairs(attribute_names) do
+  for index = 1, count do
+    local name = attribute_names[index]
     check_name(operation, "attribute name", name)
     if seen[name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is named twice"):format(name), { value = name })
