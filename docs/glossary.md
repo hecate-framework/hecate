@@ -111,9 +111,10 @@ for public APIs, documentation and internal code.
 |---|---|
 | `projection` | `SELECT a, b` |
 | `selection` (also `restriction`) | `WHERE ...` |
-| `join` | `JOIN ... ON ...` |
+| `join` (⋈) | `JOIN ... ON ...` |
 | `rename` (ρ) | `AS` |
 | `union`, `intersection`, `difference` | `UNION`, `INTERSECT`, `EXCEPT` |
+| `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
 
 This table appears at the top of the `query` and `orm` reference pages.
 

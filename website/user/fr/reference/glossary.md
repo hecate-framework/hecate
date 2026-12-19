@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_hash: ade56c50f8a7a2d9
+source_hash: b11c2236d5bfeb47
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never
@@ -231,9 +231,10 @@ termes de « À la place de » restent en anglais.
 |---|---|
 | `projection` | `SELECT a, b` |
 | `selection` (aussi `restriction`) | `WHERE ...` |
-| `join` | `JOIN ... ON ...` |
+| `join` (⋈) | `JOIN ... ON ...` |
 | `rename` (ρ) | `AS` |
 | `union`, `intersection`, `difference` | `UNION`, `INTERSECT`, `EXCEPT` |
+| `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
 
 Ce tableau figure en tête des pages de référence `query` et `orm`.
 

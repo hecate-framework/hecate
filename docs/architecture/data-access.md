@@ -34,8 +34,10 @@ Driver-agnostic interfaces (object-model interfaces, checked for conformance):
   identifier when the database supports it.
 
 Parameters are always bound (never interpolated). The placeholder syntax exposed to
-users is uniform (`$1` or `:name`; no decision is recorded yet, to settle with the `sql` item) and
-translated per driver.
+users is uniform (`$1` or `:name`, decided in implementation, see OQ list) and
+translated per driver. The one exception is the database-schema definition (DDL), which
+binds nothing: a literal of a default or of a check is a `constant` node that the translator
+writes inline, escaped (see "Translation to a dialect").
 
 ### Type mapping
 
@@ -76,7 +78,7 @@ Expressions follow relational algebra; see the correspondence table in
 
 ```lua
 -- illustrative
-local users = query.relation "users"
+local users = query.relation("users", { "id", "email", "active", "created_at" })
 local q = users
   :selection(users.active:equals(true))
   :projection(users.id, users.email)
@@ -84,11 +86,21 @@ local q = users
   :limit(20)
 ```
 
+- A relation declares its attribute names (`users.id`); `relation:attribute(name)` reads any
+  name, also one that collides with a member of the relation (`name`, `selection`, ...).
 - Builds an immutable expression tree that knows no dialect and no data source; `query`
   depends on `core` only. Rendering and execution belong to `sql` (below).
 - Supports joins, aggregates, grouping, sub-queries, common table expressions,
   `INSERT`/`UPDATE`/`DELETE` with `RETURNING` where supported.
 - Raw SQL fragments are allowed but must carry bound parameters.
+- Safe content: a tree never holds a literal as text. `tostring(node)` shows a bound value as its type only
+  (`parameter(<string>)`; `node:describe({ values = true })` is for tests), and a tree is at most 256
+  nodes deep and a list at most 10000 items.
+- Names are non-empty valid UTF-8 of at most 128 bytes without control character. **A translator
+  MUST quote every identifier it writes and double the quote character**; `sql` must have a
+  hostile-name golden test per dialect. A translator writes the `constant` nodes of a definition inline
+  and escaped (the quote doubled, the backslash as the dialect needs it, numbers in a locale-independent
+  form), with a hostile-string golden test too; it collapses `??` to `?` in a `raw` default or check.
 
 ## `hecate.orm` — object-relational mapping
 

@@ -1,0 +1,447 @@
+---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields, undefined-field, assign-type-mismatch, inject-field, missing-parameter  -- the tests pass invalid arguments on purpose
+-- What keeps hostile input out of a tree and out of its text: names, bound values, safe `tostring`, limits, constants of a
+-- definition, forged nodes, unknown options, copies of the arrays a caller gives.
+local test = require("hecate.test")
+local core = require("hecate.core")
+local query = require("hecate.query")
+local node_module = require("hecate.query.node")
+local T = test.Case("SafetyTest")
+
+local EXPRESSION, NAME = query.InvalidExpressionError, query.InvalidNameError
+local types = query.types
+
+local function raises(case, class, reason, fn)
+  local err = case:assert_error(fn)
+  case:assert_true(core.is_instance_of(err, class), tostring(err))
+  case:assert_equal(reason, err.context.reason)
+  return err
+end
+
+local users = query.relation("users", { "id", "email", "active" })
+local HOSTILE = "x'; DROP TABLE users; --"
+
+-- Unknown options ----------------------------------------------------------------------------------------------------
+
+function T:test_relation_and_common_table_refuse_an_unknown_option()
+  local err = raises(self, EXPRESSION, "unknown_option", function() query.relation("t", nil, { databse_schema = "x" }) end)
+  self:assert_equal("databse_schema", err.context.option)
+  err = raises(self, EXPRESSION, "unknown_option", function() query.common_table("c", users:distinct(), { recursiv = true }) end)
+  self:assert_equal("recursiv", err.context.option)
+  raises(self, EXPRESSION, "invalid_operand", function() query.relation("t", nil, "options") end)
+  raises(self, EXPRESSION, "invalid_operand", function() query.common_table("c", users:distinct(), 5) end)
+  raises(self, EXPRESSION, "invalid_operand", function() query.common_table("c", users:distinct(), { recursive = "yes" }) end)
+  self:assert_equal("s", query.relation("t", nil, { database_schema = "s" }).database_schema)
+end
+
+-- Names --------------------------------------------------------------------------------------------------------------
+
+local HOSTILE_NAMES = {
+  empty = "", nul = "a\0b", newline = "a\nb", carriage_return = "a\rb", escape = "a\27b", delete = "a\127b",
+  invalid_utf8 = "\xff\xfe", surrogate = "\xed\xa0\x80", overlong = string.rep("x", 129), number = 42, table = {},
+}
+
+local ENTRY_POINTS = {
+  relation = function(n) query.relation(n) end,
+  relation_attribute_names = function(n) query.relation("t", { n }) end,
+  relation_database_schema = function(n) query.relation("t", nil, { database_schema = n }) end,
+  relation_rename = function(n) users:rename(n) end,
+  relation_attribute = function(n) users:attribute(n) end,
+  query_rename = function(n) users:distinct():rename(n) end,
+  renamed_query_attribute = function(n) users:distinct():rename("d"):attribute(n) end,
+  renamed_query_rename = function(n) users:distinct():rename("d"):rename(n) end,
+  expression_rename = function(n) users.id:rename(n) end,
+  common_table = function(n) query.common_table(n, users:distinct()) end,
+  common_table_attribute_names = function(n) query.common_table("c", users:projection(users.id), { attribute_names = { n } }) end,
+  insert_attribute_names = function(n) query.insert(users, { n }) end,
+  update_attribute_names = function(n) query.update(users, { [n] = 1 }) end,
+  attribute_definition = function(n) query.attribute_definition(n, types.integer) end,
+  primary_key = function(n) query.primary_key({ n }) end,
+  unique = function(n) query.unique({ n }) end,
+  constraint_name = function(n) query.unique({ "a" }, { name = n }) end,
+  foreign_key_attribute_names = function(n) query.foreign_key({ n }, "t", { "id" }) end,
+  foreign_key_referenced_attribute_names = function(n) query.foreign_key({ "a" }, "t", { n }) end,
+  foreign_key_referenced = function(n) query.foreign_key({ "a" }, n, { "id" }) end,
+  create_relation = function(n) query.create_relation(n, query.attribute_definition("a", types.integer)) end,
+  drop_relation = function(n) query.drop_relation(n) end,
+  rename_relation_name = function(n) query.rename_relation(n, "other") end,
+  rename_relation_new_name = function(n) query.rename_relation("t", n) end,
+  drop_attribute = function(n) query.drop_attribute(n) end,
+  rename_attribute_name = function(n) query.rename_attribute(n, "other") end,
+  rename_attribute_new_name = function(n) query.rename_attribute("a", n) end,
+  alter_attribute = function(n) query.alter_attribute(n, { not_null = true }) end,
+  alter_relation = function(n) query.alter_relation(n, query.drop_attribute("a")) end,
+  create_index_name = function(n) query.create_index(n, "t", { "a" }) end,
+  create_index_relation = function(n) query.create_index("i", n, { "a" }) end,
+  create_index_key = function(n) query.create_index("i", "t", { n }) end,
+  drop_index_name = function(n) query.drop_index(n, "t") end,
+  drop_index_relation = function(n) query.drop_index("i", n) end,
+}
+
+local TARGETS = {
+  foreign_key_referenced = true, create_relation = true, drop_relation = true, rename_relation_name = true,
+  alter_relation = true, create_index_relation = true, drop_index_relation = true,
+}
+
+function T:test_every_name_entry_point_refuses_a_hostile_name()
+  local checked = 0
+  for entry, build in pairs(ENTRY_POINTS) do
+    for label, hostile in pairs(HOSTILE_NAMES) do
+      local err = self:assert_error(function() build(hostile) end)
+      if (entry == "create_index_key" or entry == "update_attribute_names") and type(hostile) ~= "string" then
+        -- a key is a name or an ordered attribute: anything else is not a key
+        self:assert_true(core.is_instance_of(err, EXPRESSION), entry .. " / " .. label .. ": " .. tostring(err))
+        self:assert_equal("invalid_operand", err.context.reason, entry .. " / " .. label)
+      elseif TARGETS[entry] and type(hostile) ~= "string" then
+        -- a relation is given as a name or as a node: anything else is not a relation
+        self:assert_true(core.is_instance_of(err, EXPRESSION), entry .. " / " .. label .. ": " .. tostring(err))
+        self:assert_equal("not_a_relation", err.context.reason, entry .. " / " .. label)
+      else
+        self:assert_true(core.is_instance_of(err, NAME), entry .. " / " .. label .. ": " .. tostring(err))
+        self:assert_equal("invalid_name", err.context.reason, entry .. " / " .. label)
+      end
+      checked = checked + 1
+    end
+  end
+  self:assert_true(checked > 300)
+end
+
+function T:test_every_name_entry_point_accepts_a_name_of_128_bytes_and_a_name_with_unusual_printable_characters()
+  for _, valid in ipairs({ string.rep("x", 128), "naïve π", 'with "quote" and \'apostrophe\'', "with space; DROP" }) do
+    for entry, build in pairs(ENTRY_POINTS) do
+      -- an entry point that is refused for another reason than the name (two names the same, ...) is not a name failure
+      local ok, err = pcall(build, valid)
+      if not ok then self:assert_false(core.is_instance_of(err, NAME) and err.context.reason == "invalid_name", entry) end
+    end
+  end
+end
+
+function T:test_a_refused_name_is_never_echoed_in_full()
+  local long = string.rep("Z", 200)
+  for entry, build in pairs(ENTRY_POINTS) do
+    local err = self:assert_error(function() build(long) end)
+    self:assert_equal(nil, tostring(err):find(string.rep("Z", 10), 1, true), entry)
+  end
+  local err = self:assert_error(function() query.relation(string.rep("a", 40) .. "\0" .. string.rep("b", 400)) end)
+  self:assert_equal(nil, tostring(err):find(string.rep("b", 60), 1, true))
+  self:assert_equal(nil, tostring(err):find("\0", 1, true))
+end
+
+-- Raw, like ----------------------------------------------------------------------------------------------------------
+
+function T:test_raw_refuses_a_nul_and_like_takes_one_printable_ascii_escape()
+  raises(self, EXPRESSION, "invalid_text", function() query.raw("a\0b") end)
+  raises(self, EXPRESSION, "invalid_text", function() query.raw("a = ?\0", { 1 }) end)
+  for _, escape in ipairs({ "\n", "\0", "\127", "é", "ab", "" }) do
+    raises(self, EXPRESSION, "invalid_operand", function() users.email:like("a%", escape) end)
+  end
+  raises(self, EXPRESSION, "invalid_operand", function() users.email:like("a%", 5) end)
+  for _, escape in ipairs({ "!", "\\", "'", " ", "~" }) do
+    self:assert_equal(escape, users.email:like("a%", escape).escape)
+  end
+end
+
+-- Bound values -------------------------------------------------------------------------------------------------------
+
+local function parameter_values(root)
+  local values = {}
+  node_module.walk(root, function(visited) if visited.kind == "parameter" then values[#values + 1] = visited.value end end)
+  return values
+end
+
+function T:test_a_hostile_string_is_always_a_bound_parameter_never_text()
+  local builds = {
+    like = users.email:like(HOSTILE),
+    between = users.email:between(HOSTILE, HOSTILE .. "2"),
+    in_list = users.email:in_list({ HOSTILE, "b" }),
+    equals = users.email:equals(HOSTILE),
+    raw = query.raw("a = ?", { HOSTILE }),
+    insert = query.insert(users, { "email" }):values({ HOSTILE }),
+    update = query.update(users, { email = HOSTILE }):where(users.id:equals(1)),
+  }
+  local expected = { like = 1, between = 2, in_list = 2, equals = 1, raw = 1, insert = 1, update = 1 }
+  for label, built in pairs(builds) do
+    local values = parameter_values(built)
+    self:assert_equal(expected[label] + (label == "update" and 1 or 0), #values, label)
+    self:assert_equal(HOSTILE, values[1], label)
+    self:assert_equal(nil, built:describe():find("DROP", 1, true), label)
+    self:assert_equal(nil, tostring(built):find("DROP", 1, true), label)
+    self:assert_true(built:describe({ values = true }):find("DROP", 1, true) ~= nil, label)
+  end
+end
+
+function T:test_limit_and_offset_take_integers_only_never_text()
+  for _, hostile in ipairs({ HOSTILE, "1", 1.5, -1, 1 / 0 }) do
+    raises(self, EXPRESSION, "invalid_count", function() users:limit(hostile) end)
+    raises(self, EXPRESSION, "invalid_count", function() users:offset(hostile) end)
+  end
+  self:assert_equal(5, users:limit(5).count)
+end
+
+-- Safe text ----------------------------------------------------------------------------------------------------------
+
+function T:test_tostring_never_prints_a_bound_value()
+  local comparison = users.email:equals("SECRET")
+  self:assert_equal(nil, tostring(comparison):find("SECRET", 1, true))
+  self:assert_true(tostring(comparison):find("parameter(<string>)", 1, true) ~= nil)
+  self:assert_equal(nil, tostring(query.raw("x=?", { "SECRET" })):find("SECRET", 1, true))
+  self:assert_true(tostring(users.id:equals(42)):find("parameter(<number>)", 1, true) ~= nil)
+  self:assert_true(tostring(users.id:equals(true)):find("parameter(<boolean>)", 1, true) ~= nil)
+  local create = query.create_relation("t", query.attribute_definition("a", types.text, { default = "SECRET" }),
+    query.check(query.relation("t"):attribute("a"):not_equals("SECRET")))
+  self:assert_equal(nil, tostring(create):find("SECRET", 1, true))
+  self:assert_true(tostring(create):find("constant(<string>)", 1, true) ~= nil)
+  self:assert_equal(nil, tostring(query.update(users, { email = "SECRET" }):all_rows()):find("SECRET", 1, true))
+  self:assert_equal(nil, tostring(query.insert(users, { "email" }):values({ "SECRET" })):find("SECRET", 1, true))
+end
+
+function T:test_describe_with_values_shows_them_for_tests()
+  local comparison = users.email:equals("SECRET")
+  self:assert_true(comparison:describe({ values = true }):find('parameter(value="SECRET")', 1, true) ~= nil)
+  self:assert_equal(tostring(comparison), comparison:describe())
+  self:assert_equal(tostring(comparison), comparison:describe({}))
+end
+
+function T:test_the_text_of_a_tree_has_no_raw_line_break()
+  local text = tostring(query.raw("first\nsecond\r\27[31m \"quoted\" \\"))
+  self:assert_equal(nil, text:find("[\0-\31\127]"))
+  self:assert_true(text:find("first\\x0Asecond\\x0D\\x1B[31m \\x22quoted\\x22 \\x5C", 1, true) ~= nil, text)
+  self:assert_equal(nil, tostring(query.raw("\xff\xfe bytes")):find("[\128-\255]"))
+  local long = tostring(query.raw(string.rep("a", 5000)))
+  self:assert_true(#long < 400 and long:find("5000 bytes", 1, true) ~= nil, long)
+end
+
+function T:test_tostring_of_a_deep_tree_does_not_overflow_the_c_stack()
+  ---@type hecate.query.QueryExpression
+  local q = users
+  for _ = 1, 250 do q = q:distinct() end
+  local text = tostring(q)
+  self:assert_equal(250, select(2, text:gsub("distinct%(", "")))
+  local p = users.id:equals(1)
+  for _ = 1, 250 do p = p:negation() end
+  self:assert_true(#tostring(p) > 0)
+end
+
+function T:test_the_text_of_a_tree_that_shares_nodes_is_bounded()
+  local p = users.id:equals(1)
+  for _ = 1, 40 do p = p:conjunction(p) end -- 2^40 leaves as text, 40 levels in memory
+  self:assert_true(#tostring(p) < 3 * 1024 * 1024)
+end
+
+-- Limits -------------------------------------------------------------------------------------------------------------
+
+function T:test_a_tree_is_at_most_256_nodes_deep()
+  ---@type hecate.query.QueryExpression
+  local q = users
+  self:assert_equal(1, users.depth)
+  for _ = 1, 255 do q = q:distinct() end
+  self:assert_equal(256, q.depth)
+  local err = raises(self, EXPRESSION, "too_deep", function() q:distinct() end)
+  self:assert_equal(256, err.context.limit)
+  local p = users.id:equals(1) -- depth 2
+  for _ = 1, 254 do p = p:negation() end
+  self:assert_equal(256, p.depth)
+  raises(self, EXPRESSION, "too_deep", function() p:negation() end)
+  raises(self, EXPRESSION, "too_deep", function() users:selection(p) end)
+end
+
+function T:test_the_depth_of_a_node_is_computed_from_its_children()
+  self:assert_equal(1, users.id.depth)
+  self:assert_equal(2, users.id:equals(1).depth)
+  self:assert_equal(3, users.id:equals(1):negation().depth)
+  self:assert_equal(3, users:selection(users.id:equals(1)).depth)
+  local orders = query.relation("o", { "uid" })
+  self:assert_equal(3, users:join(orders, orders.uid:equals(users.id)).depth)
+  self:assert_equal(4, users:join(orders, orders.uid:equals(users.id)):distinct().depth)
+end
+
+function T:test_a_list_holds_at_most_10000_items()
+  local items = {}
+  for index = 1, 10000 do items[index] = index end
+  self:assert_equal(10000, #users.id:in_list(items).items)
+  self:assert_equal(10000, #query.NodeList(items))
+  items[10001] = 10001
+  local err = raises(self, EXPRESSION, "too_many_items", function() users.id:in_list(items) end)
+  self:assert_equal(10000, err.context.limit)
+  raises(self, EXPRESSION, "too_many_items", function() query.NodeList(items) end)
+  raises(self, EXPRESSION, "too_many_items", function() query.conjunction(table.unpack(items)) end)
+  raises(self, EXPRESSION, "too_many_items", function() query.raw("a", items) end)
+  raises(self, EXPRESSION, "too_many_items", function() users:projection(table.unpack(items)) end)
+  local names = {}
+  for index = 1, 10001 do names[index] = "n" .. index end
+  raises(self, EXPRESSION, "too_many_items", function() query.primary_key(names) end)
+  raises(self, EXPRESSION, "too_many_items", function() query.relation("t", names) end)
+  raises(self, EXPRESSION, "too_many_items", function() query.create_index("i", "t", names) end)
+  local tuples = {}
+  for index = 1, 10001 do tuples[index] = { index } end
+  raises(self, EXPRESSION, "too_many_items", function() query.insert(users, { "id" }):values(table.unpack(tuples)) end)
+end
+
+function T:test_walk_and_find_kind_are_iterative_and_keep_the_walk_order()
+  local predicate = users.age_or_id and nil or users.id:between(1, 5):conjunction(users.email:in_list({ "a", "b" }), query.raw("x"))
+  local kinds = {}
+  node_module.walk(predicate, function(visited) kinds[#kinds + 1] = visited.kind end)
+  self:assert_equal("conjunction,between,attribute,parameter,parameter,in_list,attribute,parameter,parameter,raw",
+    table.concat(kinds, ","))
+  self:assert_equal("parameter", node_module.find_kind(predicate, "parameter").kind)
+  self:assert_equal(1, node_module.find_kind(predicate, "parameter").value)
+  self:assert_equal("raw", node_module.find_kind(predicate, "raw").kind)
+  self:assert_equal(nil, node_module.find_kind(predicate, "aggregate"))
+  -- a sub-query belongs to its own query: the walk does not enter it
+  local inside = users:selection(users.id:equals(1)):exists()
+  self:assert_equal(nil, node_module.find_kind(inside, "comparison"))
+  -- the deepest trees the limit allows
+  local deep = users.id:equals(1)
+  for _ = 1, 250 do deep = deep:negation() end
+  local count = 0
+  node_module.walk(deep, function() count = count + 1 end)
+  self:assert_equal(253, count)
+  self:assert_equal("attribute", node_module.find_kind(deep, "attribute").kind)
+end
+
+-- Forged nodes and exported classes ----------------------------------------------------------------------------------
+
+function T:test_a_node_cannot_be_given_a_kind_or_the_fields_of_the_class()
+  for _, key in ipairs({ "kind", "field_names", "depth", "is_query", "is_statement", "is_definition", "is_constraint",
+    "is_alteration", "is_data_type" }) do
+    raises(self, EXPRESSION, "reserved_field", function() query.Node({ [key] = true }) end)
+    raises(self, EXPRESSION, "reserved_field", function() query.nodes.Parameter({ value = 1, [key] = "x" }) end)
+    raises(self, EXPRESSION, "reserved_field", function() query.Expression({ [key] = "x" }) end)
+  end
+  raises(self, EXPRESSION, "reserved_field", function() query.nodes.Selection({ input = users, kind = "join" }) end)
+  raises(self, EXPRESSION, "reserved_field", function() query.nodes.Relation({ name = "t", kind = "x", attribute_names = query.NodeList({}) }) end)
+  self:assert_equal("parameter", query.nodes.Parameter({ value = 1 }).kind)
+end
+
+function T:test_every_node_class_is_exported_read_only_and_recognises_its_nodes()
+  self:assert_true(core.is_instance_of(users:selection(true), query.nodes.Selection))
+  self:assert_false(core.is_instance_of(users:selection(true), query.nodes.Projection))
+  self:assert_true(core.is_instance_of(users, query.nodes.Relation))
+  self:assert_true(core.is_instance_of(query.insert(users, { "id" }), query.nodes.Insert))
+  self:assert_true(core.is_instance_of(query.drop_relation("t"), query.nodes.DropRelation))
+  self:assert_true(core.is_instance_of(query.null, query.nodes.Null))
+  self:assert_true(core.is_instance_of(query.default, query.nodes.Default))
+  self:assert_true(core.is_instance_of(types.integer, query.nodes.IntegerType))
+  local count = 0
+  for name, class in pairs(query.nodes) do
+    self:assert_equal("string", type(class.kind), name)
+    self:assert_equal("table", type(class.field_names), name)
+    count = count + 1
+  end
+  self:assert_true(count > 60)
+  self:assert_true(core.is_instance_of(self:assert_error(function() query.nodes.Selection = false end), core.ConformanceError))
+end
+
+-- Constants of a definition ------------------------------------------------------------------------------------------
+
+local define = query.attribute_definition
+
+function T:test_a_literal_of_a_definition_is_a_constant_never_a_parameter()
+  local text = define("note", types.text, { default = "x" })
+  self:assert_equal("constant", text.default.kind)
+  self:assert_equal("x", text.default.value)
+  self:assert_equal("constant", define("n", types.integer, { default = 5 }).default.kind)
+  self:assert_equal("constant", define("b", types.boolean, { default = false }).default.kind)
+  self:assert_equal("constant", define("p", types.text, { default = query.parameter("x") }).default.kind)
+  self:assert_equal("constant", query.alter_attribute("a", { default = "x" }).default.kind)
+  local check = query.check(query.relation("t"):attribute("a"):between(1, 9):conjunction(query.relation("t"):attribute("b"):like("a%", "!")))
+  local kinds = {}
+  node_module.walk(check, function(visited) kinds[#kinds + 1] = visited.kind end)
+  self:assert_equal(nil, node_module.find_kind(check, "parameter"))
+  self:assert_equal("check,conjunction,between,attribute,constant,constant,like,attribute,constant", table.concat(kinds, ","))
+  self:assert_equal(1, node_module.find_kind(check, "constant").value)
+  self:assert_equal(true, query.check(true).predicate.value)
+  self:assert_equal("constant", query.check(true).predicate.kind)
+end
+
+function T:test_a_constant_string_is_valid_utf8_without_nul_and_at_most_4096_bytes()
+  local ok = string.rep("a", 4096)
+  self:assert_equal(ok, define("a", types.text, { default = ok }).default.value)
+  self:assert_equal("é", define("a", types.text, { default = "é" }).default.value)
+  for _, bad in ipairs({ ok .. "a", "a\0b", "\xff", "\xed\xa0\x80" }) do
+    local err = raises(self, EXPRESSION, "invalid_constant", function() define("a", types.text, { default = bad }) end)
+    self:assert_equal(nil, tostring(err):find("\xff", 1, true))
+    raises(self, EXPRESSION, "invalid_constant", function() query.alter_attribute("a", { default = bad }) end)
+    raises(self, EXPRESSION, "invalid_constant", function()
+      query.check(query.relation("t"):attribute("a"):equals(bad))
+    end)
+    raises(self, EXPRESSION, "invalid_constant", function() define("a", types.text, { default = query.parameter(bad) }) end)
+  end
+end
+
+function T:test_checking_a_definition_never_changes_the_predicate_it_was_given()
+  local predicate = query.relation("t"):attribute("a"):equals("x")
+  local before = predicate:describe({ values = true })
+  local check = query.check(predicate)
+  self:assert_equal(before, predicate:describe({ values = true }))
+  self:assert_equal("parameter", predicate.right.kind)
+  self:assert_equal("constant", check.predicate.right.kind)
+end
+
+function T:test_a_raw_default_or_check_is_written_as_it_is_and_has_no_placeholder()
+  self:assert_equal("raw", define("at", types.timestamp, { default = query.raw("CURRENT_TIMESTAMP") }).default.kind)
+  raises(self, EXPRESSION, "placeholder_in_definition", function() define("at", types.text, { default = query.raw("?", { 1 }) }) end)
+  -- `??` stays in the text: the translator collapses it to `?`
+  self:assert_equal("data ?? 'k'", define("d", types.text, { default = query.raw("data ?? 'k'") }).default.text)
+end
+
+-- Copies and determinism ---------------------------------------------------------------------------------------------
+
+function T:test_update_assignments_given_in_any_order_give_the_same_tree()
+  local names = {}
+  for index = 1, 30 do names[index] = ("attribute_%02d"):format(index) end
+  local wide = query.relation("wide", names)
+  local forward, backward = {}, {}
+  for index = 1, 30 do forward[names[index]] = index end
+  for index = 30, 1, -1 do backward[names[index]] = index end
+  local first = query.update(wide, forward):all_rows()
+  local second = query.update(wide, backward):all_rows()
+  self:assert_equal(first:describe({ values = true }), second:describe({ values = true }))
+  self:assert_equal("attribute_01", first.assignments[1].name)
+  self:assert_equal("attribute_30", first.assignments[30].name)
+end
+
+function T:test_the_arrays_a_caller_gives_are_copied_not_adopted()
+  local items = { 1, 2 }
+  local list = users.id:in_list(items)
+  items[1], items[3] = 99, 3
+  self:assert_equal(2, #list.items)
+  self:assert_equal(1, list.items[1].value)
+
+  local names = { "a", "b" }
+  local key = query.primary_key(names)
+  names[1], names[3] = "z", "c"
+  self:assert_equal(2, #key.attribute_names)
+  self:assert_equal("a", key.attribute_names[1])
+
+  local referenced = { "id" }
+  local foreign = query.foreign_key({ "a" }, "t", referenced)
+  referenced[1] = "z"
+  self:assert_equal("id", foreign.referenced_attribute_names[1])
+
+  local parameters = { "A" }
+  local raw = query.raw("a = ?", parameters)
+  parameters[1] = "B"
+  self:assert_equal("A", raw.parameters[1].value)
+
+  local declared = { "id", "email" }
+  local relation = query.relation("t", declared)
+  declared[1] = "z"
+  self:assert_equal("id", relation.attribute_names[1])
+
+  local row = { "a@x" }
+  local insert = query.insert(users, { "email" }):values(row)
+  row[1] = "b@x"
+  self:assert_equal("a@x", insert.tuples[1].items[1].value)
+
+  local columns = { "id" }
+  local insert_names = query.insert(users, columns)
+  columns[1] = "email"
+  self:assert_equal("id", insert_names.attribute_names[1])
+
+  local keys = { "a" }
+  local index = query.create_index("i", "t", keys)
+  keys[1] = "b"
+  self:assert_equal("a", index.keys[1].name)
+end
+
+return core.finalise(T)
