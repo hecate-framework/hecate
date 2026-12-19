@@ -742,7 +742,7 @@ in under five minutes; tutorial reproducible verbatim.
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
 - [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
-- [ ] `redis`: RESP3, pipelining, publish/subscribe, transactions.
+- [x] `redis`: RESP3, pipelining, publish/subscribe, transactions. Delivered; deferred (README "Not yet"): Lua scripts helper, connection pool, cluster and sentinel, client-side caching. CI runs it against a `HECATE_REDIS_URL` service container once the `Example: crud` item adds the service containers.
 - [ ] `migration`: versioned, reversible migrations, CLI integration.
 - [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors, read with `orm.of(Class)`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
 - [ ] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI

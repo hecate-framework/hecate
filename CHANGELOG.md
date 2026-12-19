@@ -9,6 +9,14 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(redis): the Redis client `hecate.redis` (Redis, Valkey, KeyDB): RESP3 with a RESP2 fallback, commands, pipelining, `MULTI`/`EXEC` transactions, publish/subscribe (a cancelled wait loses nothing), TLS and ACL login, bounded replies; an exchange that is cancelled or fails closes the connection so replies never mismatch. Guide page `Use Redis` (English and French). Lua scripts, a connection pool, cluster and sentinel are not included.
+
+### Fixed
+
+- fix(ci): the `json` native modules are built on every run of `ci.yml`, because the workers of `hecate test` need them and `tools/tests` always runs; a run that affected only packages without a dependency on `json` (`redis`) failed to load every test file.
+
 ### Security
 
 - chore(security): the OpenSSF Scorecard findings: `serde_json` 1.0.157 in the lockfiles of the OQ-52 spikes (it was 1.0.154: RUSTSEC-2026-0649, -0650 and -0659); an `osv-scanner.toml` for the `bincode` advisory that `deny.toml` already accepts (OQ-59); the base images of the shipped bookshelf example pinned by the digest of their manifest list (Hecate 0.1.0); the test of the Dockerfile rules renamed so that the Scorecard no longer reads its fixtures as a Dockerfile.
