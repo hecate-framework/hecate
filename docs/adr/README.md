@@ -46,5 +46,5 @@ Use [`template.md`](template.md) or the `/new-adr` command.
 | [0032](0032-unicode-normalisation-packages.md) | Unicode normalisation: the `unicode` package and the `unicode-data` rock versioned by Unicode version | Accepted |
 | [0033](0033-vendored-browser-libraries.md) | Vendored browser libraries: Mermaid diagrams in the documentation theme | Accepted |
 | [0034](0034-clusterfuzzlite-for-continuous-fuzzing.md) | ClusterFuzzLite runs the fuzz targets in CI and in a nightly batch | Accepted |
-| [0035](0035-complexity-annotation.md) | Complexity annotation of public functions | Proposed |
+| [0035](0035-complexity-annotation.md) | Complexity annotation of public functions | Accepted |
 | [0036](0036-query-evaluators.md) | Evaluators: the interface between the query expression tree and what runs it | Proposed |

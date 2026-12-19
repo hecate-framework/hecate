@@ -42,6 +42,8 @@ loop, so the interface must not impose a cost that only pays on large inputs wit
 
 - `query` declares the interface `hecate.query.Evaluator` (an object-model interface of `hecate.core`, checked for conformance):
   - `evaluator:name() -> string`: a stable name (`"postgresql"`, `"lists"`).
+  - `evaluator:capabilities() -> table`: what the evaluator chose where the reference semantics below leave the choice open
+    (`collation`, `like_case_sensitive`, `integer_overflow`, ...); every key is mandatory and its values are documented.
   - `evaluator:supports(kind) -> boolean`: whether it handles a node kind (the node-kind table of the `query` README), for a caller that wants to
     choose or to refuse early.
   - `evaluator:compile(root, options) -> Plan`: walks the tree once, from any query, statement or definition node, and returns a
@@ -49,14 +51,23 @@ loop, so the interface must not impose a cost that only pays on large inputs wit
 - A `Plan` is an immutable value with `plan.parameters` (the bound values, in the order of the depth-first walk of the tree) and
   whatever the implementation needs to run it. For SQL it is the text and the parameters, sent by a connection of `sql`; for lists
   it is a closure pipeline, run over the sources it is given. Compiling is separate from running so that a plan is reused.
-- Semantics every implementation states and tests: the meaning of `NULL` (the node `query.null`) and of the three-valued logic,
-  the ordering and the collation of strings, the `LIKE` escape, integer division and overflow. A difference from the SQL standard is
-  documented as a capability of the evaluator, never hidden.
+- **Reference semantics, written once** (in `data-access.md`, owner question of 2026-12-19: "what is your take on stating them in every
+  implementation"): stating them per implementation is necessary but not enough, because a caller cannot compare five
+  descriptions, so the tree has one meaning and implementations are tested against it.
+  - `NULL` is the node `query.null`; a comparison with it is *unknown*; `selection` keeps a tuple only when the predicate is *true*;
+    `negation` of unknown is unknown; `conjunction` and `disjunction` follow ISO/IEC 9075 three-valued logic; `is_null` is the only
+    test of it. Over Lua lists, an absent or `nil` attribute is `NULL`; `false` and `0` are not.
+  - `like` is the standard pattern language (`%`, `_`, one escape character).
+  - Where the standard leaves the choice to the implementation, the tree says nothing and the evaluator reports its choice in
+    `capabilities()`: string collation (`"binary"`, or `"database"` when the database decides), case sensitivity of `like`, integer
+    overflow. A list evaluator uses binary (byte) order, never the locale (Lua's `<` on strings calls `strcoll`).
+  - The conformance suite carries golden cases for the reference semantics and fails an implementation whose `capabilities()` omits
+    a key. An SQL translator that leaves a point to the database says `"database"`; it does not copy the database's rules.
 - Cost is part of the contract ([ADR 0035](0035-complexity-annotation.md)): `compile` states its complexity in the size of the
   tree, a plan over lists states its complexity per run in the size of its sources. An evaluator over lists is accepted only after a
   benchmark against hand-written loops that states the overhead (OQ-185); it is not built by this ADR.
 - This ADR defines the interface and nothing else. `query` gains `hecate.query.Evaluator` and a conformance suite
-  (`hecate.query.evaluator_conformance`, to run against any implementation) when the ADR is accepted. The place of the evaluator
+  (`hecate.query.evaluator_conformance`, to run against any implementation, with the golden cases of the reference semantics) when the ADR is accepted. The place of the evaluator
   over lists (a submodule of `query`, a package of its own, or `sql`-like layering) is OQ-185.
 
 ## Consequences

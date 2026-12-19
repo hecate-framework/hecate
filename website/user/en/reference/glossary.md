@@ -287,6 +287,7 @@ Errors are *problem details* (RFC 9457; `hecate.problem.*` is the namespace). Pa
   *Instead of:* auto-generated doc, stub.
 - **licences page**: The generated page `third-party-licences.md` that lists the rocks of an installed tree with their licences and what the site bundles (`licences_page`)
   *Instead of:* credits page, NOTICE page, attributions.
+- **time complexity, space complexity**: The asymptotic number of steps, and of memory, that a function needs as a function of quantities the caller can see (arguments, results). Each public function states them in a complexity block at the end of its documentation, worst case unless qualified `amortised` or `expected`; the work of an external system and the body of a callback are not counted.
 - **code reference**: The reference of Lua modules, classes and functions generated from LuaLS annotations (`reference/<package_name>/`); it documents Lua code and no HTTP route.
   *Source:* ADR 0012. *Instead of:* API docs, API reference.
 - **API reference**: Reserved for the reference of the HTTP API, which is the OpenAPI contract: `hecate.doc` does not produce one (the contract is served by `openapi` and a viewer is the user's own wiring)
