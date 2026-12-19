@@ -327,4 +327,37 @@ function T:test_a_cached_statement_is_not_prepared_again_by_a_pipeline()
   self:assert_equal(after + 1, #stream.writes)
 end
 
+
+function T:test_copy_both_response_is_a_protocol_violation_and_closes()
+  local c, stream = open()
+  stream:push(backend.message("W", "\0\0\0\0\0"))
+  local ok, err = pcall(c.copy_from, c, "COPY t FROM STDIN", { "x\n" })
+  self:assert_false(ok)
+  self:assert_equal("hecate.postgresql.ProtocolViolationError", err.code)
+  self:assert_true(c:is_closed())
+  self:assert_true(stream.closed)
+end
+
+function T:test_a_cancellation_in_the_source_of_copy_from_is_rethrown_and_closes()
+  local c, stream = open()
+  stream:push(backend.copy_in_response(0, 1))
+  local boom = core.CancellationError("cancelled")
+  local ok, err = pcall(c.copy_from, c, "COPY t FROM STDIN", function() error(boom, 0) end)
+  self:assert_false(ok)
+  self:assert_true(err == boom)
+  self:assert_true(c:is_closed())
+end
+
+function T:test_cancel_closes_the_opened_stream_when_the_tls_negotiation_raises()
+  local raw = ScriptedStream({ replies = { "S" } })
+  local main = ScriptedStream({ replies = { "S" } })
+  local session = ScriptedStream({ replies = { backend.auth_ok(), backend.parameter_status("client_encoding", "UTF8"),
+    backend.backend_key_data(77, "\9\8\7\6"), backend.ready("I") } })
+  local c = Connection.establish(main, { user = "bob", host = "h", port = 5432, tls = true, opener = function() return raw end,
+    tls_upgrade = function() return session end })
+  c._options.tls_upgrade = function() error(core.NetworkError("handshake"), 0) end
+  self:assert_false(c:cancel())
+  self:assert_true(raw.closed)
+end
+
 return core.finalise(T)

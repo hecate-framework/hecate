@@ -298,4 +298,30 @@ function T:test_tls_disabled_sends_no_ssl_request()
   connection:close()
 end
 
+
+function T:test_the_startup_reads_only_small_messages_until_the_first_ready_for_query()
+  local stream = ScriptedStream({ replies = { backend.auth_ok(), backend.parameter_status("big", string.rep("x", 70000)), ready_tail() } })
+  local ok, err = pcall(Connection.establish, stream, options({ max_message_size = 1024 * 1024 }))
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.ProtocolError))
+  self:assert_true(stream.closed)
+  -- the configured limit applies once the session is open
+  local fine = ScriptedStream({ replies = { backend.auth_ok(), ready_tail() } })
+  local connection = Connection.establish(fine, options({ max_message_size = 1024 * 1024 }))
+  self:assert_equal(1024 * 1024, connection._max_message)
+  connection:close()
+end
+
+function T:test_an_authentication_request_after_authentication_ok_is_a_protocol_violation()
+  local stream = ScriptedStream({ replies = { backend.auth_ok(), backend.auth_cleartext(), ready_tail() } })
+  local ok, err = pcall(Connection.establish, stream, options({ allow_cleartext_auth = true }))
+  self:assert_false(ok)
+  self:assert_equal("hecate.postgresql.ProtocolViolationError", err.code)
+  self:assert_true(stream.closed)
+end
+
+function T:test_the_default_iteration_limit_is_100000()
+  self:assert_equal(100000, scram.MAX_ITERATIONS)
+end
+
 return core.finalise(T)

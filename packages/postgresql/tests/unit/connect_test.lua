@@ -95,4 +95,12 @@ function T:test_the_pool_works_over_the_driver()
   pool:close()
 end
 
+
+function T:test_a_url_connect_timeout_must_be_a_finite_decimal()
+  self:assert_equal(2.5, postgresql.parse_url("postgres://u@h/d?connect_timeout=2.5").connect_timeout)
+  for _, value in ipairs({ "nan", "inf", "-inf", "0x10", "1e999", "abc" }) do
+    self:assert_error(function() postgresql.parse_url("postgres://u@h/d?connect_timeout=" .. value) end, { class = core.ArgumentError })
+  end
+end
+
 return core.finalise(T)

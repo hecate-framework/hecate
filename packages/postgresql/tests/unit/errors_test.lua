@@ -75,4 +75,17 @@ function T:test_a_failed_login_is_an_authentication_error()
   self:assert_true(core.is_instance_of(err, sql.ConnectionError))
 end
 
+
+function T:test_server_text_is_stripped_of_control_characters_and_capped()
+  local err = response({ sqlstate = "42601", message = "bad\27[31m\0 text\n" .. string.rep("m", 1000), hint = "h\1int\r\n" .. string.rep("h", 1000) })
+  self:assert_nil(err.message:find("[%c]"))
+  self:assert_nil(err.context.hint:find("[%c]"))
+  self:assert_true(#err.message <= 512 + 64)
+  self:assert_true(#err.context.hint <= 512)
+  local notice = errors.notice_of({ message = "a\27b" .. string.rep("n", 1000), hint = "c\0d" })
+  self:assert_nil(notice.message:find("[%c]"))
+  self:assert_true(#notice.message <= 512)
+  self:assert_equal("cd", notice.hint)
+end
+
 return core.finalise(T)

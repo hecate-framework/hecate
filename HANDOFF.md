@@ -16,10 +16,13 @@
 - Step 5: CI feedback on 72dbdf5 (ubuntu: `check-examples` wanted comments of at most 80 characters): examples reflowed; also ran `check-annotations`, `gen-catalogue`, `gen-third-party-page` (regenerated), all green locally.
 - CI of 7729533 green on the three platforms (checked 2026-12-19).
 
+- Step 6: review pass (pkg-postgresql, security-reviewer, api-reviewer); fixed: startup size limit, late `R`, SCRAM cap 100000, CopyBoth, text sanitising, annotations, `cancel` stream leak, `copy_from` cancellation, URL `connect_timeout`.
+
 ## Next steps
 
 1. CI on three platforms: check the runs of the head commit (`gh api repos/hecate-framework/hecate/commits/<sha>/check-runs`); fix failures. `ci.yml` has no `luasodium` (SCRAM tests skip) and `integration.yml` has no PostgreSQL service (two major versions, ADR 0014 "Verification"): both are outside this package, to be added by the owner or `ci-engineer`.
-2. Not done and needed before ticking the roadmap: the integration matrix in CI, a run on macOS and Windows, a review pass (`/review-package`), the owner's answers to OQ-181.
+2. Review findings NOT yet handled (decide or record as OQ-181 points): TLS `prefer` default allows downgrade (security 1; consider `tls=true` for non-loopback); unbounded rows/`_parameters` accumulation (`max_rows`); password kept in `_options` (drop after startup); `cancel` ignores TLS outcome; default startup deadline; SASLprep absent (record as known limitation OQ); notification queue overflow silently drops; typed `Notification`/`Notice` classes; `tls` option mix (`"disable"`/`false`); AuthenticationError message lacks SQLSTATE; missing tests (FATAL mid-exchange, duplicate SASLContinue, stale 26000 retry, pipeline eviction, NUL in startup parameter). SCRAM unit tests may SKIP without luasodium: check.
+3. Not done and needed before ticking the roadmap: the integration matrix in CI, a run on macOS and Windows, a review pass (`/review-package`), the owner's answers to OQ-181.
 
 ## Decisions taken (and where they are recorded)
 

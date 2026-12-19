@@ -33,6 +33,8 @@ local STATUS = { I = "idle", T = "transaction", E = "failed" }
 ---@field private _closed boolean
 ---@field private _parameters table<string, string>
 ---@field private _status string  the last `ReadyForQuery` status byte
+---@field Statement hecate.postgresql.Statement
+---@field Pipeline hecate.postgresql.Pipeline
 ---@overload fun(stream: hecate.net.Stream, options: table): hecate.postgresql.Connection
 local Connection = core.class("Connection", nil, { implements = { sql.Connection } })
 
@@ -166,6 +168,9 @@ function Connection:_authenticate(first)
   end
 end
 
+-- The largest backend message accepted before the first `ReadyForQuery`.
+local STARTUP_MAX_MESSAGE = 64 * 1024
+
 --- Sends the startup message, authenticates and reads the session parameters up to the first `ReadyForQuery`.
 ---@async
 ---@package
@@ -176,14 +181,24 @@ function Connection:_startup()
     database = options.database, DateStyle = "ISO, MDY", standard_conforming_strings = "on" }
   for name, value in pairs(options.parameters or {}) do parameters[name] = value end
   self:_send(messages.startup(parameters))
+  -- Until the first `ReadyForQuery` the server is not yet trusted with a large allocation: only small messages are accepted.
+  local configured = self._max_message
+  self._max_message = math.min(configured or STARTUP_MAX_MESSAGE, STARTUP_MAX_MESSAGE)
+  local authenticated = false
   while true do
     local tag, message = self:_read()
     if tag == "R" then
+      if authenticated then
+        error(ProtocolViolationError({ message = "postgresql: an authentication message after AuthenticationOk",
+          context = { tag = tag } }), 0)
+      end
       self:_authenticate(message)
+      authenticated = true
     elseif tag == "K" then
       self._pid, self._secret = message.pid, message.secret
     elseif tag == "Z" then
       self._status = message.status
+      self._max_message = configured
       if self._parameters.client_encoding ~= "UTF8" then
         error(sql.ConnectionError({ message = "postgresql: the server did not accept the client encoding UTF8",
           context = { reason = "client_encoding" } }), 0)
@@ -307,7 +322,7 @@ function Connection:_abandon()
   self._stream:close()
 end
 
---- Closes the connection (idempotent, never suspends), without a goodbye: the server ends a session whose client vanished
+--- Closes the connection (idempotent, never suspends), without a goodbye (`<close>` does the same: it sends no `Terminate`): the server ends a session whose client vanished
 --- when it is idle, and rolls back one in a transaction. Use `terminate` to say goodbye.
 function Connection:close()
   if self._closed then return end
@@ -326,6 +341,7 @@ function Connection:terminate()
   stream:close()
 end
 
+--- Closes the connection when a `<close>` variable goes out of scope; as `close`, it sends no `Terminate`.
 function Connection:__close() self:close() end
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -761,8 +777,12 @@ function Connection:_await_copy(expected, state)
     self:_drain(state)
     self:_raise_pending(state)
   end
-  if tag == "G" or tag == "H" or tag == "W" then
-    -- the other direction, or a replication COPY: refuse it and leave the session in step
+  if tag == "W" then
+    -- CopyBothResponse belongs to the replication protocol, which this driver does not speak: the stream cannot be resynchronised
+    violation("unexpected CopyBothResponse message after a COPY statement", { tag = tag })
+  end
+  if tag == "G" or tag == "H" then
+    -- the other direction: refuse it and leave the session in step
     if tag == "G" then self:_send(messages.copy_fail("COPY needs copy_to")) end
     self:_drain(state)
     error(ArgumentError(expected == "G" and "postgresql: copy_from needs a COPY ... FROM STDIN statement"
@@ -820,7 +840,14 @@ function Connection:copy_from(statement, source)
     local failure
     while true do
       local ok, chunk = pcall(next_chunk --[[@as function]])
-      if not ok then failure = chunk break end
+      if not ok then
+        -- a cancellation or an expired deadline is not a failure of the source: the exchange is abandoned by the guard
+        if core.is_instance_of(chunk, core.CancellationError) or core.is_instance_of(chunk, core.DeadlineExceededError) then
+          error(chunk, 0)
+        end
+        failure = chunk
+        break
+      end
       if chunk == nil then break end
       if type(chunk) ~= "string" then failure = ArgumentError("postgresql: a chunk of copy_from must be a string") break end
       if #chunk > 0 then
@@ -979,7 +1006,11 @@ function Connection:cancel()
   if self._closed or not self._pid or not options.opener then return false end
   local ok = pcall(function()
     local stream = options.opener()
-    local secured = negotiate_tls(stream, options)
+    local negotiated, secured = pcall(negotiate_tls, stream, options)
+    if not negotiated then
+      stream:close()
+      error(secured, 0)
+    end
     local sent, failure = pcall(function()
       secured:write(messages.cancel_request(self._pid, self._secret))
       -- the server closes the connection when it has read the request
@@ -1150,5 +1181,8 @@ function Connection:pipeline(fn)
   end)
   return results
 end
+
+Connection.Statement = Statement --[[@as hecate.postgresql.Statement]]
+Connection.Pipeline = Pipeline --[[@as hecate.postgresql.Pipeline]]
 
 return core.finalise(Connection)

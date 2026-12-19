@@ -60,7 +60,7 @@ Guide: [Use PostgreSQL](../../website/user/en/guide/handle-real-traffic/use-post
 
 ## Behaviour worth knowing
 
-- **Login.** `trust`, `scram-sha-256` (PBKDF2 in Lua over the HMAC-SHA-256 of `luasodium`, 7.7 ms per 4096 iterations, at most 1,000,000
+- **Login.** `trust`, `scram-sha-256` (PBKDF2 in Lua over the HMAC-SHA-256 of `luasodium`, 7.7 ms per 4096 iterations, at most 100,000
   iterations accepted, no SASLprep, no channel binding) and `password` (only over TLS or with `allow_cleartext_auth`). `md5`, Kerberos,
   GSSAPI and SSPI are refused with `AuthenticationError` (`unsupported_method`): OQ-45.
 - **TLS** is negotiated with `SSLRequest` and `hecate.net.tls`; the certificate is always verified (ADR 0024). The answer byte is read

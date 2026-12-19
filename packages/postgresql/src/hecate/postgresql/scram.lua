@@ -18,7 +18,7 @@ M.MECHANISM = "SCRAM-SHA-256"
 
 --- The largest iteration count a server may ask for (`i=` of the server-first message). The derivation runs in Lua on
 --- the thread of the reactor (about 2 ms per 1000 iterations), so a server cannot make the client compute for ever.
-M.MAX_ITERATIONS = 1000000
+M.MAX_ITERATIONS = 100000
 
 local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local DECODE = {}
@@ -117,7 +117,7 @@ function Session:final(server_first)
   if password == nil then fail("scram_failed", "the exchange is already finished") end
   local nonce, salt_text, count_text = server_first:match("^r=([^,]+),s=([^,]+),i=(%d+)")
   if not nonce then
-    if server_first:sub(1, 2) == "e=" then fail("scram_failed", "the server refused the exchange (" .. server_first:sub(3, 80) .. ")") end
+    if server_first:sub(1, 2) == "e=" then fail("scram_failed", "the server refused the exchange (" .. errors.clean(server_first:sub(3)) .. ")") end
     fail("scram_failed", "the server-first message is malformed")
   end
   local rest = server_first:match("^r=[^,]+,s=[^,]+,i=%d+(.*)$")
@@ -156,7 +156,7 @@ end
 ---@param server_final string
 function Session:verify(server_final)
   if self._server_signature == nil then fail("scram_failed", "the server-final message came before the client proof") end
-  if server_final:sub(1, 2) == "e=" then fail("scram_failed", "the server refused the proof (" .. server_final:sub(3, 80) .. ")") end
+  if server_final:sub(1, 2) == "e=" then fail("scram_failed", "the server refused the proof (" .. errors.clean(server_final:sub(3)) .. ")") end
   local text = server_final:match("^v=([^,]*)")
   local signature = text and M.base64_decode(text)
   if not signature or not crypto.equal32(signature, self._server_signature) then

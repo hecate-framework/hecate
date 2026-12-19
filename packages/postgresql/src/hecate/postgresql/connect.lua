@@ -26,7 +26,7 @@ local ArgumentError = core.ArgumentError
 ---@field max_message_size? integer  largest backend message body accepted (default 1 GiB - 1)
 ---@field statement_cache_size? integer  prepared statements kept per session (default 64)
 ---@field allow_cleartext_auth? boolean  allow a password sent in clear text on an unencrypted connection (default false: refused)
----@field max_scram_iterations? integer  most iterations a SCRAM server may ask for (default 1000000)
+---@field max_scram_iterations? integer  most iterations a SCRAM server may ask for (default 100000)
 ---@field nodelay? boolean
 ---@field keepalive? boolean
 ---@field stream? hecate.net.Stream  a connected stream to use instead of opening one (tests, tunnels)
@@ -44,7 +44,8 @@ local SSLMODES = { disable = false, allow = "prefer", prefer = "prefer", require
 local URL_OPTIONS = { sslmode = true, application_name = true, connect_timeout = true }
 
 --- Reads `postgresql://user:password@host:port/database?sslmode=...&application_name=...&connect_timeout=...` into options.
---- The `sslmode` values `require`, `verify-ca` and `verify-full` all mean TLS with the certificate verified.
+--- The `sslmode` values `require`, `verify-ca` and `verify-full` all mean TLS with the certificate verified; `allow` maps to
+--- `prefer` (TLS when the server offers it, plain otherwise: this driver never starts in plain text and then upgrades).
 ---
 --- Raises `hecate.sql.InvalidUrlError` for a malformed URL and `hecate.core.ArgumentError` for an unknown query option.
 ---@param url string
@@ -62,8 +63,10 @@ local function parse_url(url)
       if mode == nil then bad(("unknown sslmode %q"):format(value)) end
       options.tls = mode
     elseif key == "connect_timeout" then
-      options.connect_timeout = tonumber(value)
-      if not options.connect_timeout then bad("connect_timeout must be a number") end
+      -- a finite decimal only: `tonumber` would also accept hexadecimal, `nan` and `inf`
+      local seconds = value:match("^%d+%.?%d*$") and tonumber(value)
+      if not seconds or seconds ~= seconds or seconds == math.huge then bad("connect_timeout must be a finite decimal number") end
+      options.connect_timeout = seconds
     else
       options[key] = value
     end

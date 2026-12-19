@@ -134,4 +134,16 @@ function T:test_the_password_must_be_a_string()
   end)
 end
 
+
+function T:test_the_server_excerpt_in_a_scram_failure_is_cleaned_and_capped()
+  with_library(function()
+    local s = session()
+    s:first()
+    local ok, err = pcall(s.final, s, "e=bad\27[31m" .. string.rep("x", 1000))
+    self:assert_false(ok)
+    self:assert_nil(err.message:find("%c"))
+    self:assert_true(#err.message < 700)
+  end)
+end
+
 return core.finalise(T)
