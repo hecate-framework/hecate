@@ -3,8 +3,8 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: in-progress
-- lock_until: 2026-12-19T08:15:00Z
-- last_update: 2026-12-19T06:45:00Z
+- lock_until: 2026-12-19T14:11:08Z
+- last_update: 2026-12-19T12:41:08Z
 
 ## Done
 
