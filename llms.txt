@@ -71,6 +71,7 @@
 - [The concurrency model](website/user/en/guide/concurrency-and-processes/concurrency-model.md): the reactor, suspension points, structured concurrency, cooperative cancellation
 - [Glossary (public copy)](website/user/en/reference/glossary.md): the vocabulary, kept in step with `docs/glossary.md`
 - [Schema keywords and formats](website/user/en/reference/schema-keywords-and-formats.md): every `hecate.schema` option, its JSON Schema keyword, the `format` values and the violation codes
+- [The query builder](website/user/en/reference/query-builder.md): relational algebra and SQL correspondence, operators, statements, definitions, NULL and errors of `hecate.query`
 
 ## Packages
 

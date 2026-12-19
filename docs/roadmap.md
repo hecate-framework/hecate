@@ -21,7 +21,8 @@ produces a report, `docs/reviews/phase-<N>.md`, and checks the five points below
 
 1. **Completeness.** Every ticked item of the phase is delivered as the item says: the code exists, the public
    API is annotated, the tests and documentation required by the definition of done in `CLAUDE.md` exist
-   (package README status, website reference, `CHANGELOG.md`, benchmarks of hot paths), and nothing is a stub, a
+   (package README status, website reference, `CHANGELOG.md`, benchmarks of hot paths), every public function of the phase
+   carries its complexity block ([ADR 0035](adr/0035-complexity-annotation.md)), and nothing is a stub, a
    `TODO`, dead code or a silent deviation from the specification.
 2. **It works.** From a clean checkout, the full check catalogue (`lua tools/run.lua --list`), the native
    builds, the tests of every package and the examples and benchmark scenarios of the phase pass, and the CI
@@ -737,7 +738,7 @@ in under five minutes; tutorial reproducible verbatim.
       `hecate.test`: a fixture that opens a transaction before each test and rolls it back after it (testing.md,
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
       share a database (one schema per worker process, see `test.run_parallel`).
-- [ ] `query`: relational-algebra query builder, dialects.
+- [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements and the database-schema definition API are delivered (OQ-173 to OQ-177 to confirm).
 - [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
@@ -757,6 +758,9 @@ in under five minutes; tutorial reproducible verbatim.
       resolved: if no formatter supports Lua 5.5 by then, ship without it and say so in the README). Same rules as the
       other images (`check-docker`, `docker.yml`, built when a release is published); the compose development file may
       then use it. Depends on the Docker images item and on OQ-3.
+
+- [ ] `tools`, `doc`, `query`, `core`: the complexity annotation ([ADR 0035](adr/0035-complexity-annotation.md), Accepted 2026-12-19, owner): the rule of `check-annotations` (grammar of the block, presence on every public function of the packages of its pilot table, first `query` and `core`), the "Complexity" row of the code reference extracted by `hecate.doc` from the description, the glossary rows, and the blocks of `query` and `core`. From the acceptance of the ADR every public function that is added or changed carries the block, in every package; the other packages are swept at the latest at their phase gate.
+- [ ] `query`: the `hecate.query.Evaluator` interface, `Plan` and the conformance suite of [ADR 0036](adr/0036-query-evaluators.md) (ADR 0036, Accepted 2026-12-19, owner), with `capabilities()` and the golden cases of the reference semantics; the `sql` translators implement it.
 
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates).
 

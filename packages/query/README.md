@@ -8,7 +8,7 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | specified — no code yet |
+| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API: portable types, `create_relation` with constraints, `alter_relation`, indexes and raw definitions (step 4) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
@@ -36,13 +36,205 @@
 
 ## Public API
 
-*To be filled during implementation: list every exported class and function with a one-line
-description, linking to the generated reference.*
+`local query = require("hecate.query")`. The reference is generated from the annotations. Everything is an immutable value
+that knows no dialect and no data source; a builder never changes its receiver, it returns a new node. A literal is never
+written into a statement: it becomes a `parameter` node, and a translator (`hecate.sql`) binds it. The one exception is the
+database-schema definition, which binds nothing: its literals are `constant` nodes (see "Constants of a definition").
 
-## Layout (once implemented)
+| Relational algebra (Hecate API) | SQL |
+|---|---|
+| `projection` | `SELECT a, b` |
+| `selection` (also `restriction`) | `WHERE ...` |
+| `join` (⋈) | `JOIN ... ON ...` |
+| `rename` (ρ) | `AS` |
+| `union`, `intersection`, `difference` | `UNION`, `INTERSECT`, `EXCEPT` |
+| `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
+
+`selection` is the SQL `WHERE`, `projection` is the SQL `SELECT` list.
+
+- Names: a name (relation, attribute, alias, database schema, constraint, index) is a non-empty string of valid UTF-8, of at
+  most 128 bytes, without control character (below 0x20, 0x7F, so no NUL and no line break): anything else is
+  `InvalidNameError` `invalid_name`, at every entry point, and the message never echoes an over-long name. **Translators MUST
+  quote every identifier they write and double the quote character** (`"` or `` ` `` or `]`, as the dialect needs): the
+  check keeps hostile bytes out of a tree, it does not make a name safe to paste. `sql` must have a hostile-name golden
+  test for each dialect.
+- Arrays: an array argument (`in_list` items, name lists, `create_index` keys, `raw` parameters, tuples, `with` definitions) is
+  read whole or refused, never truncated: a hole (`{ 1, nil, 3 }`) or a key that is not a position is `missing_operand`
+  (`node.sequence_length`); so is a `nil` among the values of a vararg (`conjunction`, `projection`, `values`, `create_relation`,
+  `alter_relation`, ...; `node.argument_count`). A NULL is `query.null`. A trailing `nil` of an array (`{ "a", "b", nil }`) is its
+  end, not a hole: Lua cannot tell them apart.
+- Options: every builder that takes an `options` table (`relation`, `common_table`, the definitions) refuses a key it does not
+  know (`unknown_option`, `context.option`).
+- `query.relation(name, attribute_names?, options?)`: a `Relation`. Declared attribute names are fields (`users.id`);
+  `relation:attribute(name)` reads any name (also the ones that collide with a member such as `name`). `options.database_schema` qualifies the
+  relation. `relation:rename(alias)` is ρ: the alias qualifies its attributes.
+- Operators of a `QueryExpression` (a relation or the result of an operator): `selection(predicate)`, `projection(...)`,
+  `ordering(...)`, `limit(count)`, `offset(count)`, `distinct()`.
+- Join, `left:join(right, on)` (inner), `left_join`, `right_join`, `full_join`, `cross_join(right)` (no predicate). An input is
+  a relation, a join or a renamed query; its qualifier is its alias, else its name; two inputs with the same qualifier are
+  refused (`ambiguous_qualifier`, rename one: a self-join), a join condition that reads another qualifier is refused
+  (`unknown_qualifier`), and so is a join input that is a selection, a projection, ... (`unnamed_input`: `rename` it first).
+- Set operators between queries of the same arity (when both are known, `arity_mismatch`; `query:arity()` gives it, or `nil`):
+  `union`, `intersection`, `difference` and the variants that keep duplicates `union_all`, `intersection_all`, `difference_all`.
+- `query:rename(alias)` of any query gives a derived table (`renamed_query`), read with `renamed:attribute(name)`.
+- Aggregates, expressions: `query.count(operand?)` (`COUNT(*)` without operand), `query.count_distinct`, `query.sum`,
+  `query.average`, `query.minimum`, `query.maximum`; an aggregate of an aggregate is refused, and an aggregate is refused in a
+  `selection`, a join condition and a grouping key (`aggregate_misplaced`: use `having` or a projection).
+  `query:grouping(...keys)` (SQL `GROUP BY`), then `:having(predicate)` (only on a grouping or a having: `not_grouped`).
+- Sub-queries: `query:scalar()` or `query.scalar(q)` (a query as a value; one attribute), `query:exists()` or `query.exists(q)`,
+  `expression:in_query(q)` (`negation()` gives `NOT EXISTS`, `NOT IN`).
+- Common table expressions: `query.common_table(name, definition, { attribute_names?, recursive? })` and `query.with(definitions, body)`;
+  the body uses the table through `common_table:relation()`. A recursive table declares its attribute names, takes a
+  function that receives its own relation and returns a `union` or `union_all`; nothing is evaluated.
+- Safe text and limits. `tostring(node)` is one line (control characters are written `\xNN`) and never prints a bound value:
+  a `parameter` or a `constant` is shown as its type, `parameter(<string>)`, because the text ends in logs and messages.
+  `node:describe({ values = true })` shows the values and is for tests only. The text is written by plain recursion bounded
+  by the depth of the tree and by a size cap (`...`). A tree is at most 256 nodes deep (`node.depth`, computed when the node is
+  built; `InvalidExpressionError` `too_deep`) and a list holds at most 10000 items (`too_many_items`). A tree is never
+  walked by recursion in the package (`walk` and `find_kind` use a stack).
+- Node classes: `query.nodes.Selection`, `query.nodes.Join`, `query.nodes.Insert`, ... (read-only table) recognise a node with
+  `hecate.core.is_instance_of(value, query.nodes.Selection)`; `node.kind` says the same. A node class given `kind`,
+  `field_names`, `depth`, `is_query`, ... in its input raises `reserved_field`, so a table cannot pass for a node of another
+  kind. A class called directly does not validate its fields: build nodes with the builders.
+- Data manipulation (OQ-175): statements are nodes of kind `insert`, `update`, `delete`; they are not queries (`is_statement`,
+  class `query.Statement`) and every place that expects a query (join, set operator, sub-query, `from`, `common_table`, `with`)
+  refuses them (`not_a_query`). The target is a relation (`not_a_relation` for a selection, ...); an insert refuses an alias.
+  - `query.insert(relation, attribute_names)`, then `:values(tuple...)` (one array per tuple, one value per name; literals are
+    parameters, `query.null` and `query.default` (SQL `DEFAULT`) allowed; `arity_mismatch`) or `:from(query)` (`INSERT ... SELECT`,
+    arity checked when known). The source is set once (`source_already_set`); an insert without source is incomplete, a translator refuses it.
+  - `query.update(relation, { attribute = value })` (assignments sorted by name; a value is a literal, an expression over the
+    target, `query.null` or `query.default`) and `query.delete(relation)`, then `:where(predicate)` or `:all_rows()`. Neither is
+    silent: with neither call, `predicate` is absent and `unrestricted` is false, which a translator must refuse; `where` after
+    `all_rows` and the converse are `conflicting_scope`, a second `where` is `where_already_set`.
+  - `:returning(...)` on the three (attributes or expressions; `returning_items` field; once; `returning_already_set`). The
+    capability (`RETURNING`, `OUTPUT`) is checked by the translator. `where`, `all_rows` and `returning` are methods of
+    each class (`Update:where`, `Delete:where`, `Insert:returning`, ...) with their own return type.
+  - Every attribute read outside a sub-query is qualified by the target (`unknown_qualifier`); no aggregate (`aggregate_misplaced`);
+    a tuple of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
+  - Not in this step: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES`, `WITH` before a statement.
+- Database-schema definition (OQ-176; the API is owned by `query`, rendered by `hecate.sql`, sequenced by `migration`). The
+  nodes are statements (`is_definition`, class `query.Definition`, also `is_statement`), not queries: every place that expects a
+  query refuses them (`not_a_query`). A relation is given as a name or as an unaliased `query.relation(...)` (for its database
+  schema, and to write checks as `users.age`).
+  - Types, `query.types`: `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`,
+    `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)` (precision 1 to 38) and `varchar(length)` (1 to 4000).
+    No type of a dialect; the translator maps them (`invalid_data_type`).
+  - `query.attribute_definition(name, type, { not_null?, default?, identity? })`: `default` is a literal, `query.null` or
+    `query.raw(text)` without placeholder; `identity` (generated value, auto-increment) needs an integer type and no default
+    (`identity_misuse`, `invalid_default`, `placeholder_in_definition`).
+  - Constraints: `query.primary_key(names, { name? })`, `query.unique(names, { name? })`,
+    `query.foreign_key(names, referenced, referenced_names, { name?, on_delete?, on_update? })` (actions `no_action` by default,
+    `restrict`, `cascade`, `set_null`, `set_default`; `arity_mismatch`, `invalid_action`), `query.check(predicate, { name? })` (no
+    aggregate, no sub-query: `aggregate_misplaced`, `subquery_in_definition`).
+  - `query.create_relation(relation, attribute_definition..., constraint...)`: at least one attribute (`empty_list`), distinct names
+    (`duplicate_name`), every attribute a constraint names or a check reads is defined (`unknown_attribute`, `unknown_qualifier`),
+    one primary key (`multiple_primary_keys`), `set_null` needs a nullable attribute. `query.drop_relation(relation, { if_exists? })`,
+    `query.rename_relation(relation, new_name)` (`same_name`).
+  - `query.alter_relation(relation, alteration...)` with `query.add_attribute(attribute_definition)`, `query.drop_attribute(name)`,
+    `query.rename_attribute(name, new_name)` and `query.alter_attribute(name, { type?, not_null?, default?, drop_default? })`
+    (what is not said is unchanged; at least one change; identity is not alterable).
+  - `query.create_index(name, relation, keys, { unique?, if_not_exists? })` (a key is an attribute name, ascending, or
+    `relation.attribute:descending()`) and `query.drop_index(name, relation, { if_exists? })`.
+  - `query.raw_definition(text)`: a fragment written as it is, no parameter (`invalid_text`).
+  - Constants of a definition: DDL binds nothing, so a literal of a default or of a check is a `constant` node (field `value`),
+    never a `parameter`; the builders replace the `parameter` nodes of a check by `constant` nodes. A string constant is valid
+    UTF-8, without NUL, of at most 4096 bytes (`invalid_constant`). A translator writes a constant inline and escaped: the quote
+    doubled, the backslash as the dialect needs it, a number in a form that does not depend on the locale (`%.17g`); it
+    needs a golden test with a hostile string for each dialect. A `raw` default or check has no placeholder and a `??` in its text is
+    a literal `?`: the translator collapses `??` to `?` there too (`raw_definition` text is written as it is). Whether a migration
+    runs in one transaction (transactional DDL), what a dialect cannot alter, and one statement per change are the translators'.
+- Builders of an `Expression`: `equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`,
+  `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
+  `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
+  `ascending(nulls?)`, `descending(nulls?)` (`nulls` is `"first"`, `"last"` or `nil`) and `rename(name)`.
+- `query.parameter(value)`, `query.null`, `query.conjunction(...)`, `query.disjunction(...)`, `query.negation(operand)`,
+  `query.raw(text, parameters?)`: a raw fragment, every `?` of the text is a bound placeholder (`??` is a literal `?`, which a
+  translator writes as `?`; the text is non-empty and has no NUL, `invalid_text`). `like(pattern, escape?)`: the escape is one
+  ASCII character that is not a control character.
+- Errors (all `hecate.core.ArgumentError`, `context.reason` is stable): `query.InvalidExpressionError`,
+  `query.InvalidNameError`, `query.UnsupportedNodeError`. Limits and safety add: `too_deep`, `too_many_items`,
+  `reserved_field`, `invalid_constant`, `unknown_option` (also for `relation` and `common_table`). Other `context.reason` values: `not_a_query`, `arity_mismatch`,
+  `unnamed_input`, `unknown_qualifier`, `aggregate_misplaced`, `nested_aggregate`, `not_grouped`, `missing_attribute_names`,
+  `invalid_recursion`; `InvalidNameError`: `ambiguous_qualifier`, `duplicate_name` (also for two common tables of a name). Definitions add (`InvalidExpressionError`): `invalid_data_type`, `invalid_default`, `identity_misuse`, `placeholder_in_definition`, `subquery_in_definition`, `invalid_action`, `unknown_attribute`, `multiple_primary_keys`, `conflicting_options`, `unknown_option`; `InvalidNameError`: `same_name`.
+- For translators: `node.kind`, `node.field_names`, `node.depth`, `node:children()`, `node:accept(visitor)` and `tostring(node)` (the
+  canonical text of a tree, without bound values).
+
+### NULL
+
+Lua `nil` is never an operand (it is an error: `missing_operand`). The NULL of the database is `query.null`, an
+expression that can be projected; it is never compared with an operator (`x = NULL` is never true), test it with `is_null()` and `is_not_null()`.
+
+### Node kinds
+
+The fields of a kind, in walk order (`children` returns the nodes among them in this order; a translator numbers parameters in a
+depth-first, left-to-right walk). A `NodeList` is read by index, measured with `#`, and immutable.
+
+| Node kind | Fields |
+|---|---|
+| `relation` | `name`, `database_schema?`, `alias?`, `attribute_names` (`NodeList` of strings) |
+| `selection` | `input`, `predicate` |
+| `projection` | `input`, `items` (`NodeList`, non-empty) |
+| `ordering` | `input`, `keys` (`NodeList` of `order_key`, non-empty; an outer ordering wins) |
+| `limit`, `offset` | `input`, `count` (non-negative integer) |
+| `distinct` | `input` |
+| `attribute` | `qualifier` (alias, else relation name), `name` |
+| `parameter` | `value` (boolean, finite number or string; bound) |
+| `constant` | `value` (boolean, finite number or string; written inline, escaped; definitions only) |
+| `null` | none |
+| `comparison` | `operator` (`equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`), `left`, `right` |
+| `arithmetic` | `operator` (`plus`, `minus`, `times`, `divided_by`, `modulo`), `left`, `right` |
+| `is_null` | `operand`, `negated` |
+| `between` | `operand`, `low`, `high` |
+| `in_list` | `operand`, `items` (`NodeList`, non-empty) |
+| `like` | `operand`, `pattern`, `escape?` |
+| `conjunction`, `disjunction` | `operands` (`NodeList`, non-empty) |
+| `negation` | `operand` |
+| `raw` | `text`, `parameters` (`NodeList` of `parameter`, one per placeholder) |
+| `order_key` | `operand`, `direction` (`ascending`, `descending`), `nulls?` (`first`, `last`; `nil`: the dialect's own) |
+| `rename` | `operand`, `name` |
+| `join` | `join_type` (`inner`, `left`, `right`, `full`, `cross`), `left`, `right`, `on?` (absent for `cross`) |
+| `union`, `intersection`, `difference` | `left`, `right`, `all` (boolean: keeps duplicates) |
+| `aggregate` | `operator` (`count`, `count_distinct`, `sum`, `average`, `minimum`, `maximum`), `operand?` (absent only for `count()`) |
+| `grouping` | `input`, `keys` (`NodeList`, non-empty) |
+| `having` | `input` (a `grouping` or a `having`), `predicate` |
+| `renamed_query` | `input`, `alias` |
+| `scalar_query`, `exists` | `query` |
+| `in_query` | `operand`, `query` |
+| `common_table` | `name`, `definition`, `recursive`, `attribute_names` (`NodeList` of strings) |
+| `with` | `definitions` (`NodeList` of `common_table`, non-empty), `body` |
+| `insert` | `relation`, `attribute_names` (`NodeList` of strings, non-empty), `tuples?` (`NodeList` of `tuple`) xor `query?`, `returning_items?` (`NodeList`) |
+| `tuple` | `items` (`NodeList` of value expressions, `null` or `default`) |
+| `default` | none (not an expression) |
+| `update` | `relation`, `assignments` (`NodeList` of `assignment`, sorted by name), `predicate?`, `unrestricted` (boolean), `returning_items?` |
+| `assignment` | `name`, `value` |
+| `delete` | `relation`, `predicate?`, `unrestricted` (boolean), `returning_items?` |
+| `attribute_definition` | `name`, `type` (a data type node), `not_null`, `default?` (`constant`, `null` or `raw`), `identity` |
+| `integer_type` | `size` (`small`, `normal`, `big`) |
+| `decimal_type` | `precision`, `scale` |
+| `varchar_type` | `length` |
+| `timestamp_type` | `with_time_zone` |
+| `text_type`, `boolean_type`, `binary_type`, `date_type`, `time_type`, `uuid_type`, `json_type` | none |
+| `primary_key`, `unique` | `constraint_name?`, `attribute_names` (`NodeList` of strings, non-empty) |
+| `foreign_key` | `constraint_name?`, `attribute_names`, `referenced_name`, `referenced_database_schema?`, `referenced_attribute_names`, `on_delete`, `on_update` |
+| `check` | `constraint_name?`, `predicate` |
+| `create_relation` | `name`, `database_schema?`, `attributes` (`NodeList` of `attribute_definition`, non-empty), `constraints` (`NodeList`, in the order given) |
+| `drop_relation` | `name`, `database_schema?`, `if_exists` |
+| `rename_relation` | `name`, `database_schema?`, `new_name` |
+| `alter_relation` | `name`, `database_schema?`, `alterations` (`NodeList`, non-empty, in order) |
+| `add_attribute` | `attribute` (an `attribute_definition`) |
+| `drop_attribute` | `name` |
+| `rename_attribute` | `name`, `new_name` |
+| `alter_attribute` | `name`, `type?`, `not_null?`, `default?`, `drop_default` |
+| `index_key` | `name`, `direction` (`ascending`, `descending`) |
+| `create_index` | `name`, `relation_name`, `database_schema?`, `keys` (`NodeList` of `index_key`, non-empty), `unique`, `if_not_exists` |
+| `drop_index` | `name`, `relation_name`, `database_schema?`, `if_exists` |
+| `raw_definition` | `text` |
+
+## Layout
 
 ```text
 src/hecate/query/init.lua   public entry point
+src/hecate/query/{errors,node,expression,aggregate,query_expression,statement,data_type,definition}.lua
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```

@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_hash: ade56c50f8a7a2d9
+source_hash: ae170ed7257aecfc
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never
@@ -231,9 +231,10 @@ termes de « À la place de » restent en anglais.
 |---|---|
 | `projection` | `SELECT a, b` |
 | `selection` (aussi `restriction`) | `WHERE ...` |
-| `join` | `JOIN ... ON ...` |
+| `join` (⋈) | `JOIN ... ON ...` |
 | `rename` (ρ) | `AS` |
 | `union`, `intersection`, `difference` | `UNION`, `INTERSECT`, `EXCEPT` |
+| `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
 
 Ce tableau figure en tête des pages de référence `query` et `orm`.
 
@@ -393,6 +394,7 @@ paramètres de chemin suivent la syntaxe des gabarits d’URI (RFC 6570, sous-en
 - **page des licences** (*licences page*) : la page générée `third-party-licences.md` qui liste les rocks d’un arbre
   installé avec leurs licences et ce que le site embarque (`licences_page`).
   *À la place de :* credits page, NOTICE page, attributions.
+- **complexité en temps, complexité en espace** (*time complexity, space complexity*) : le nombre asymptotique d’étapes, et de mémoire, dont une fonction a besoin en fonction de grandeurs que l’appelant voit (arguments, résultats). Chaque fonction publique les indique dans un bloc de complexité à la fin de sa documentation, au pire cas sauf qualificatif `amortised` ou `expected` ; le travail d’un système externe et le corps d’un rappel ne sont pas comptés.
 - **référence de code** (*code reference*) : la référence des modules, classes et fonctions Lua générée à partir des
   annotations LuaLS (`reference/<package_name>/`) ; elle documente du code Lua et aucune route HTTP.
   *Source :* ADR 0012. *À la place de :* API docs, API reference.
