@@ -1,8 +1,8 @@
 # 0036 — Evaluators: the interface between the query expression tree and what runs it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
-- **Deciders:** project owner (proposal of 2026-12-19); to be accepted by the owner
+- **Deciders:** project owner (proposal and acceptance of 2026-12-19, with `capabilities()` and the reference semantics)
 - **Packages:** query, sql, later a package that evaluates over Lua lists
 - **Related:** [ADR 0026](0026-query-sql-layering.md), [ADR 0011](0011-orm-data-mapper.md), [ADR 0035](0035-complexity-annotation.md), [data-access.md](../architecture/data-access.md), OQ-183, OQ-185
 
