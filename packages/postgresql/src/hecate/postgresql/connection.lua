@@ -199,6 +199,8 @@ function Connection:_startup()
     elseif tag == "Z" then
       self._status = message.status
       self._max_message = configured
+      -- The password is not needed once logged in: do not keep it in memory for the life of the session.
+      self._options.password = nil
       if self._parameters.client_encoding ~= "UTF8" then
         error(sql.ConnectionError({ message = "postgresql: the server did not accept the client encoding UTF8",
           context = { reason = "client_encoding" } }), 0)

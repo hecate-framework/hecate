@@ -109,6 +109,13 @@ function T:test_cleartext_password_is_refused_on_a_plain_connection_unless_allow
   connection:close()
 end
 
+function T:test_the_password_is_not_kept_after_login()
+  local stream = ScriptedStream({ replies = { backend.auth_cleartext(), backend.auth_ok(), ready_tail() } })
+  local connection = Connection.establish(stream, options({ allow_cleartext_auth = true }))
+  self:assert_nil(connection._options.password)
+  connection:close()
+end
+
 function T:test_a_password_is_required_when_the_server_asks_for_one()
   local ok, err = pcall(Connection.establish, ScriptedStream({ replies = { backend.auth_sasl({ "SCRAM-SHA-256" }) } }),
     options({ password = false }))
