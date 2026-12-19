@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Added
+
+- feat(docker): the image `hecateframework/dev` (debian only): the build image plus LuaLS (pinned, sha256 checked on amd64 and arm64) and debugging tools (gdb, strace, lsof, jq), for dev containers; no formatter until one supports Lua 5.5 (OQ-3). `docker.yml` builds, smoke-tests, scans and pushes it with the others.
+
 ### Security
 
 - chore(security): the OpenSSF Scorecard findings: `serde_json` 1.0.157 in the lockfiles of the OQ-52 spikes (it was 1.0.154: RUSTSEC-2026-0649, -0650 and -0659); an `osv-scanner.toml` for the `bincode` advisory that `deny.toml` already accepts (OQ-59); the base images of the shipped bookshelf example pinned by the digest of their manifest list (Hecate 0.1.0); the test of the Dockerfile rules renamed so that the Scorecard no longer reads its fixtures as a Dockerfile.

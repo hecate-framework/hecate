@@ -90,7 +90,7 @@ end
 function T:test_the_images_of_the_repository_comply()
   local report = task.run({ root = ROOT })
   self:assert_equal("", table.concat(report.problems, "\n"))
-  self:assert_equal(4, #report.data)
+  self:assert_equal(5, #report.data)
 end
 
 return require("hecate.core").finalise(T)
