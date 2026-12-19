@@ -4,8 +4,8 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-19T18:10:00Z
-- last_update: 2026-12-19T16:40:00Z
+- lock_until: 2026-12-19T23:22:49Z
+- last_update: 2026-12-19T21:52:49Z
 
 ## Done
 
@@ -15,10 +15,12 @@
 - Step 2: synchronous driver `packages/sqlite/src/hecate/sqlite/init.lua`, conformance suite and 21 driver tests, rockspec modules, README, CHANGELOG, OQ-182 point 5 (setup: `eval "$(luarocks path)"`, `build-native json sqlite`).
 - Step 3: CI of d314ffb failed on the three platforms at `check-versions` (no `version` field in `hecate.sqlite`); added `version = "0.1.0"`; local gates (versions, boundaries, rockspecs, structure, changelog, glossary, links, licenses, lint, typecheck) ok.
 
+- Step 4: guide page `use-sqlite.md` (en, fr stamped), two tested examples (`hecate.sqlite.connect`, `Connection.transaction`), SQLite row of the third-party page (en regenerated, fr stamped). Gates ok locally: typecheck, lint, check-examples, check-docs-examples, check-translations, check-links.
+
 ## Next steps
 
 1. Settle the offload design (OQ-182 point 3, issue #350) with the owner: it needs a change in `hecate.reactor`. Until then, no async layer.
-2. Meanwhile: docs page `use-sqlite.md`, examples, benchmark, `/review-package`, CI on three platforms (check the head commit's runs).
+2. Meanwhile: benchmark, `/review-package`, CI on three platforms (the head commit shows only pr-hygiene and CodeQL runs: check why `ci.yml` does not run on this stacked PR).
 
 ## Decisions taken (and where they are recorded)
 
