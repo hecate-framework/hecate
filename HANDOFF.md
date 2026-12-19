@@ -3,8 +3,8 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: in-progress
-- lock_until: 2026-12-19T14:11:08Z
-- last_update: 2026-12-19T12:41:08Z
+- lock_until: 2026-12-19T14:15:33Z
+- last_update: 2026-12-19T12:45:33Z
 
 ## Done
 
@@ -21,6 +21,8 @@
 - Step 7: the password is dropped from the session options after login (test added); remaining review points recorded as OQ-181 points 11 to 17.
 
 - Step 8: `max_rows` option (total rows per call, protocol error beyond; test; OQ-181 point 12 updated); resumed by a later run 2026-12-19, CI of 54436bd green on three platforms.
+
+- Step 9: tests for FATAL mid-exchange and a duplicate SASLContinue (178 tests pass locally, typecheck ok).
 
 ## Next steps
 

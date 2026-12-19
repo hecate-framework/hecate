@@ -327,6 +327,25 @@ function T:test_an_authentication_request_after_authentication_ok_is_a_protocol_
   self:assert_true(stream.closed)
 end
 
+function T:test_a_fatal_error_in_the_middle_of_the_exchange_closes_the_stream()
+  local stream = ScriptedStream({ replies = { backend.auth_cleartext(), backend.error_response({ severity = "FATAL",
+    sqlstate = "57P03", message = "the database system is starting up" }) } })
+  local ok, err = pcall(Connection.establish, stream, options({ allow_cleartext_auth = true }))
+  self:assert_false(ok)
+  self:assert_equal("57P03", err.context.sqlstate)
+  self:assert_true(stream.closed)
+end
+
+function T:test_an_unexpected_second_sasl_continue_is_refused()
+  with_library(function()
+    local stream = ScriptedStream({ replies = { backend.auth_sasl({ "SCRAM-SHA-256" }), backend.auth_sasl_continue("r=x,s=AAAA,i=4096"),
+      backend.auth_sasl_continue("r=x,s=AAAA,i=4096") } })
+    local ok = pcall(Connection.establish, stream, options())
+    self:assert_false(ok)
+    self:assert_true(stream.closed)
+  end)
+end
+
 function T:test_the_default_iteration_limit_is_100000()
   self:assert_equal(100000, scram.MAX_ITERATIONS)
 end
