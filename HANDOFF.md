@@ -4,8 +4,8 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-19T23:22:49Z
-- last_update: 2026-12-19T21:52:49Z
+- lock_until: 2026-12-20T05:15:00Z
+- last_update: 2026-12-20T03:45:00Z
 
 ## Done
 
@@ -17,10 +17,12 @@
 
 - Step 4: guide page `use-sqlite.md` (en, fr stamped), two tested examples (`hecate.sqlite.connect`, `Connection.transaction`), SQLite row of the third-party page (en regenerated, fr stamped). Gates ok locally: typecheck, lint, check-examples, check-docs-examples, check-translations, check-links.
 
+- Step 5 (2026-12-20): the PR was `dirty` against `main` (that is why `ci.yml` did not run); merged `origin/main`, resolved `docs/open-questions.md` (kept both OQ-173 rows: `query` #325 and `orm` #351 collide on the number, to renumber when #324 merges) and `docs/roadmap.md`. typecheck, adr-index, changelog, links, versions ok.
+
 ## Next steps
 
 1. Settle the offload design (OQ-182 point 3, issue #350) with the owner: it needs a change in `hecate.reactor`. Until then, no async layer.
-2. Meanwhile: benchmark, `/review-package`, CI on three platforms (the head commit shows only pr-hygiene and CodeQL runs: check why `ci.yml` does not run on this stacked PR).
+2. Meanwhile: benchmark, `/review-package`, CI on three platforms (cause of the missing CI found: merge conflict, fixed in step 5; check the runs of the new head).
 
 ## Decisions taken (and where they are recorded)
 
