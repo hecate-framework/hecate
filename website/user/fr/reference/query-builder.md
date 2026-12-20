@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 0cd1a3492fd6850a
+source_hash: 427c4f555ae5ef03
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -222,7 +222,7 @@ instruction.
 ## Définitions de schéma de base de données
 
 L’API de définition construit des nœuds qui décrivent un [schéma de base de données](glossary.md#data) : les relations,
-contraintes et index d’une base. Ce sont aussi des instructions (`is_definition`, classe `query.Definition`) et non des
+contraintes et index d’une base. Ce sont aussi des instructions (`is_definition`, classe `query.DefinitionStatement`) et non des
 requêtes. Le paquet `migration` les ordonne et `hecate.sql` les rend.
 
 Tous les constructeurs sont regroupés sous `query.definition`. Le premier argument est l’objet créé, supprimé ou modifié.

@@ -37,11 +37,11 @@ local M = { public = public }
 --- A definition: a statement of the database-schema definition API (`create_relation`, `drop_relation`, `rename_relation`,
 --- `alter_relation`, `create_index`, `drop_index`, `raw_definition`). It is a `Statement` that is not a query. `is_definition`
 --- is `true` on it.
----@class hecate.query.Definition : hecate.query.Statement
+---@class hecate.query.DefinitionStatement : hecate.query.Statement
 ---@field is_definition boolean
----@overload fun(fields: table): hecate.query.Definition
+---@overload fun(fields: table): hecate.query.DefinitionStatement
 ---@diagnostic disable-next-line: param-type-mismatch  -- the base is a class declared with `---@class`, an overloaded callable
-local Definition = core.value_class("Definition", statement.Statement)
+local Definition = core.value_class("DefinitionStatement", statement.Statement)
 Definition.is_definition = true
 core.finalise(Definition)
 
@@ -143,7 +143,7 @@ local AddConstraint = define("AddConstraint", Alteration, "add_constraint", { "c
 ---@overload fun(fields: table): hecate.query.DropConstraint
 local DropConstraint = define("DropConstraint", Alteration, "drop_constraint", { "name" })
 
----@class hecate.query.CreateRelation : hecate.query.Definition
+---@class hecate.query.CreateRelation : hecate.query.DefinitionStatement
 ---@field name string
 ---@field database_schema? string
 ---@field attributes hecate.query.NodeList  non-empty `attribute_definition` nodes, distinct names
@@ -152,28 +152,28 @@ local DropConstraint = define("DropConstraint", Alteration, "drop_constraint", {
 local CreateRelation = define("CreateRelation", Definition, "create_relation",
   { "name", "database_schema", "attributes", "constraints" })
 
----@class hecate.query.DropRelation : hecate.query.Definition
+---@class hecate.query.DropRelation : hecate.query.DefinitionStatement
 ---@field name string
 ---@field database_schema? string
 ---@field if_exists boolean
 ---@overload fun(fields: table): hecate.query.DropRelation
 local DropRelation = define("DropRelation", Definition, "drop_relation", { "name", "database_schema", "if_exists" })
 
----@class hecate.query.RenameRelation : hecate.query.Definition
+---@class hecate.query.RenameRelation : hecate.query.DefinitionStatement
 ---@field name string
 ---@field database_schema? string
 ---@field new_name string  in the same database schema
 ---@overload fun(fields: table): hecate.query.RenameRelation
 local RenameRelation = define("RenameRelation", Definition, "rename_relation", { "name", "database_schema", "new_name" })
 
----@class hecate.query.AlterRelation : hecate.query.Definition
+---@class hecate.query.AlterRelation : hecate.query.DefinitionStatement
 ---@field name string
 ---@field database_schema? string
 ---@field alterations hecate.query.NodeList  non-empty, applied in order
 ---@overload fun(fields: table): hecate.query.AlterRelation
 local AlterRelation = define("AlterRelation", Definition, "alter_relation", { "name", "database_schema", "alterations" })
 
----@class hecate.query.CreateIndex : hecate.query.Definition
+---@class hecate.query.CreateIndex : hecate.query.DefinitionStatement
 ---@field name string  the index
 ---@field relation_name string
 ---@field database_schema? string
@@ -183,7 +183,7 @@ local AlterRelation = define("AlterRelation", Definition, "alter_relation", { "n
 local CreateIndex = define("CreateIndex", Definition, "create_index",
   { "name", "relation_name", "database_schema", "keys", "unique" })
 
----@class hecate.query.DropIndex : hecate.query.Definition
+---@class hecate.query.DropIndex : hecate.query.DefinitionStatement
 ---@field name string  the index
 ---@field relation_name string  the relation it belongs to (MySQL and SQL Server need it)
 ---@field database_schema? string
@@ -191,7 +191,7 @@ local CreateIndex = define("CreateIndex", Definition, "create_index",
 ---@overload fun(fields: table): hecate.query.DropIndex
 local DropIndex = define("DropIndex", Definition, "drop_index", { "name", "relation_name", "database_schema", "if_exists" })
 
----@class hecate.query.RawDefinition : hecate.query.Definition
+---@class hecate.query.RawDefinition : hecate.query.DefinitionStatement
 ---@field text string  written as it is by the translator; no parameter
 ---@overload fun(fields: table): hecate.query.RawDefinition
 local RawDefinition = define("RawDefinition", Definition, "raw_definition", { "text" })
@@ -847,7 +847,7 @@ end
 
 public.types = data_type.public.types
 
-M.Definition = Definition
+M.DefinitionStatement = Definition
 M.Constraint = Constraint
 M.Alteration = Alteration
 return M

@@ -137,7 +137,7 @@ database-schema definition, which binds nothing: its literals are `constant` nod
 - Database-schema definition (the API is owned by `query`, rendered by `hecate.sql`, sequenced by `migration`). **All the builders
   are grouped under `query.definition`** (`query.definition.create_relation`, ...); none is at the top level. The first argument of
   a builder is the object that is created, dropped or altered. The nodes are statements (`is_definition`, class
-  `query.Definition`, also `is_statement`), not queries: every place that expects a query refuses them (`not_a_query`). A relation
+  `query.DefinitionStatement`, also `is_statement`), not queries: every place that expects a query refuses them (`not_a_query`). A relation
   is given as a name or as the namespace of an unaliased `query.relation(...)` (for its database schema, and to write checks as
   `users.age`).
   - Types, `query.definition.types`: `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`,

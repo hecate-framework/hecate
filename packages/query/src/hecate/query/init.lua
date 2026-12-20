@@ -112,7 +112,7 @@ local nodes = NodeClasses(node.classes)
 ---@field QueryExpression hecate.query.QueryExpression  a node that denotes a relation
 ---@field CommonTable hecate.query.CommonTable  the definition of a common table expression
 ---@field Statement hecate.query.Statement  base class of `insert`, `update` and `delete` (nodes that are not queries)
----@field Definition hecate.query.Definition  base class of the database-schema definitions (`create_relation`, ...): statements that are not queries
+---@field DefinitionStatement hecate.query.DefinitionStatement  base class of the database-schema definitions (`create_relation`, ...): statements that are not queries
 ---@field DataType hecate.query.DataType  base class of the portable data types
 ---@field definition hecate.query.definition  the database-schema definition builders: `definition.create_relation`, `definition.types`, ...
 ---@field default hecate.query.Default  the marker of SQL `DEFAULT`, accepted by `values` and the assignments of an update only
@@ -130,7 +130,7 @@ query.Expression = expression.Expression
 query.QueryExpression = query_expression.QueryExpression
 query.CommonTable = query_expression.CommonTable
 query.Statement = statement.Statement
-query.Definition = definition.Definition
+query.DefinitionStatement = definition.DefinitionStatement
 query.DataType = data_type.DataType
 query.definition = definition.public
 query.InvalidExpressionError = errors.InvalidExpressionError

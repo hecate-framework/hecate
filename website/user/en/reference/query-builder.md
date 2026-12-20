@@ -218,7 +218,7 @@ statement.
 ## Database-schema definitions
 
 The definition API builds nodes that describe a [database schema](glossary.md#data): the relations, constraints
-and indexes of a database. They are statements too (`is_definition`, class `query.Definition`) and not queries. The
+and indexes of a database. They are statements too (`is_definition`, class `query.DefinitionStatement`) and not queries. The
 package `migration` sequences them and `hecate.sql` renders them.
 
 | Group | Functions |

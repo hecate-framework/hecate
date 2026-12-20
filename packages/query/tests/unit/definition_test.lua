@@ -415,7 +415,7 @@ function T:test_a_definition_is_a_statement_that_is_not_a_query()
   self:assert_equal(true, create.is_statement)
   self:assert_equal(nil, create.is_query)
   self:assert_true(core.is_instance_of(create, query.Statement))
-  self:assert_true(core.is_instance_of(create, query.Definition))
+  self:assert_true(core.is_instance_of(create, query.DefinitionStatement))
   self:assert_true(core.is_instance_of(types.text, query.DataType))
   local users = query.relation("users", { attribute_names = { "id" } })
   for _, definition in ipairs({ create, query.definition.drop_relation("users"), query.definition.rename_relation("users", "p"),
