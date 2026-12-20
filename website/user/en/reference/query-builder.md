@@ -245,6 +245,60 @@ and has at most 4096 bytes (`invalid_constant`). A `raw` default or check has no
 a literal `?` that the translator collapses. Whether a migration runs in one transaction, and what a dialect cannot
 alter, are the business of the translators.
 
+## Evaluators
+
+An evaluator turns a tree into something that runs: an SQL translator of `hecate.sql`, later one that works over lists held in
+memory. `query.Evaluator` is the interface they all implement ([ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md)),
+declared like any interface of the object model:
+
+```lua
+local core = require("hecate.core")
+local query = require("hecate.query")
+
+local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
+```
+
+| Method | Meaning |
+|---|---|
+| `evaluator:name()` | a stable name, `"postgresql"` or `"lists"` |
+| `evaluator:capabilities()` | what the evaluator chose where the reference semantics leave the choice open |
+| `evaluator:supports(kind)` | whether it handles a node kind; `false` for a kind it does not know |
+| `evaluator:compile(root, options)` | walks the tree once and returns a plan |
+
+`compile` accepts any query, statement or definition node. It calls `statement:check()` on a statement first, so an incomplete
+`insert`, `update` or `delete` raises `incomplete_statement`. A node it cannot handle raises `query.UnsupportedNodeError`
+with `context.kind`: it never ignores a node.
+
+A `query.Plan` is an immutable value: `plan.parameters` holds the values of the `parameter` nodes in the order of the
+depth-first, left-to-right walk of the tree (sub-queries included, each parameter once), and `plan.evaluator` the name of the
+evaluator. An implementation subclasses it to keep what it needs to run the plan, the text for SQL. A plan is compiled once and
+run many times.
+
+Every evaluator reports each key of `query.required_capabilities` in `capabilities()`:
+
+| Key | Values |
+|---|---|
+| `collation` | `"binary"` (byte order, never the locale) or `"database"` (the database decides) |
+| `like_case_sensitive` | `true`, `false` or `"database"` |
+| `integer_overflow` | `"error"`, `"wrap"` or `"database"` |
+
+The reference semantics are the same for every evaluator: a comparison with `NULL` is unknown, a selection keeps a tuple only when
+the predicate is true, `conjunction`, `disjunction` and `negation` follow the three-valued logic of SQL, `is_null` is the
+only test of `NULL`, and `like` has the standard pattern language (`%`, `_` and one escape character). The conformance suite
+`hecate.query.evaluator_conformance` checks an implementation against them and against the contract above (refusal of an
+unsupported kind, parameter order, determinism, no change of the tree). It is called from the tests of the package that
+implements the interface:
+
+```lua
+local conformance = require("hecate.query.evaluator_conformance")
+
+function T:test_conforms()
+  conformance.run(self, MyEvaluator(), { execute = run_a_plan })  -- `execute` only for an evaluator that can run a plan
+end
+```
+
+The golden cases are data, `conformance.golden`: a tree, the tuples it reads and the `id` of the tuples it must keep.
+
 ## Errors
 
 Every error has a stable `context.reason`. The errors of an argument are `hecate.core.ArgumentError`; the error of a

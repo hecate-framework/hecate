@@ -9,6 +9,8 @@ local statement = require("hecate.query.statement")
 local data_type = require("hecate.query.data_type")
 local definition = require("hecate.query.definition")
 local node = require("hecate.query.node")
+local evaluator_interface = require("hecate.query.evaluator_interface")
+local plan_value = require("hecate.query.plan_value")
 local errors = require("hecate.query.errors")
 local core = require("hecate.core")
 
@@ -119,7 +121,11 @@ local nodes = NodeClasses(node.classes)
 ---@field InvalidExpressionError hecate.query.InvalidExpressionError  an operand or an argument that cannot take part in an expression
 ---@field InvalidNameError hecate.query.InvalidNameError  a relation, attribute or alias name that is refused, or an unknown attribute of a closed namespace
 ---@field QueryStateError hecate.query.QueryStateError  a builder called on a statement in a state that does not allow it (a `core.StateError`)
----@field UnsupportedNodeError hecate.query.UnsupportedNodeError  a visitor without a handler for a node kind
+---@field UnsupportedNodeError hecate.query.UnsupportedNodeError  a visitor or an evaluator without a handler for a node kind
+---@field Evaluator hecate.query.Evaluator  the interface of what turns a tree into a plan (`name`, `capabilities`, `supports`, `compile`; ADR 0036)
+---@field Plan hecate.query.Plan  the immutable result of `compile`: the bound `parameters` and the `evaluator` name; implementations subclass it
+---@field required_capabilities hecate.query.NodeList  the keys that every `capabilities()` must have: `collation`, `like_case_sensitive`, `integer_overflow`
+---@field capability_values hecate.query.CapabilityValues  the valid values of each required capability key
 local query = {}
 query.version = "0.1.0"
 
@@ -137,6 +143,10 @@ query.InvalidExpressionError = errors.InvalidExpressionError
 query.InvalidNameError = errors.InvalidNameError
 query.QueryStateError = errors.QueryStateError
 query.UnsupportedNodeError = errors.UnsupportedNodeError
+query.Evaluator = evaluator_interface.Evaluator
+query.Plan = plan_value.Plan
+query.required_capabilities = evaluator_interface.required_capabilities
+query.capability_values = evaluator_interface.capability_values
 
 query.null = expression.public.null
 query.parameter = expression.public.parameter

@@ -29,5 +29,9 @@ build = {
     ["hecate.query.statement"] = "src/hecate/query/statement.lua",
     ["hecate.query.data_type"] = "src/hecate/query/data_type.lua",
     ["hecate.query.definition"] = "src/hecate/query/definition.lua",
+    ["hecate.query.evaluator_interface"] = "src/hecate/query/evaluator_interface.lua",
+    ["hecate.query.plan_value"] = "src/hecate/query/plan_value.lua",
+    ["hecate.query.evaluator_golden"] = "src/hecate/query/evaluator_golden.lua",
+    ["hecate.query.evaluator_conformance"] = "src/hecate/query/evaluator_conformance.lua",
   },
 }

@@ -8,13 +8,13 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API, grouped under `query.definition`: portable types, `create_relation` with constraints, `alter_relation` (attributes and constraints), indexes and raw definitions (step 4); attribute namespaces separate from the tree node, `statement:check()` and `QueryStateError` (owner decisions of 2026-12-20) |
+| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API, grouped under `query.definition`: portable types, `create_relation` with constraints, `alter_relation` (attributes and constraints), indexes and raw definitions (step 4); attribute namespaces separate from the tree node, `statement:check()` and `QueryStateError` (owner decisions of 2026-12-20); the `Evaluator` interface, `Plan` and the conformance suite of evaluators (ADR 0036) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
 | Native code | none |
 | Specification | [data-access.md](../../docs/architecture/data-access.md) |
-| Decisions | [ADR 0004](../../docs/adr/0004-academic-vocabulary.md), [ADR 0011](../../docs/adr/0011-orm-data-mapper.md) |
+| Decisions | [ADR 0004](../../docs/adr/0004-academic-vocabulary.md), [ADR 0011](../../docs/adr/0011-orm-data-mapper.md), [ADR 0026](../../docs/adr/0026-query-sql-layering.md), [ADR 0036](../../docs/adr/0036-query-evaluators.md) |
 | Agent | [`pkg-query`](../../.claude/agents/pkg-query.md) |
 | Repository | read-only mirror `hecate-framework/hecate-query`, generated from this directory (ADR 0017) |
 
@@ -181,6 +181,31 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   `query.raw(text, parameters?)`: a raw fragment, every `?` of the text is a bound placeholder (`??` is a literal `?`, which a
   translator writes as `?`; the text is non-empty and has no NUL, `invalid_text`). `like(pattern, escape?)`: the escape is one
   ASCII character that is not a control character.
+- Evaluators ([ADR 0036](../../docs/adr/0036-query-evaluators.md)): `query.Evaluator` is an object-model interface of `hecate.core` for what
+  turns a tree into something runnable (an SQL translator of `hecate.sql`, later an evaluator over lists); a class declares it with
+  `core.class(name, nil, { implements = { query.Evaluator } })`.
+  - `evaluator:name()` (a stable name, `"postgresql"`), `evaluator:capabilities()`, `evaluator:supports(kind)` (a node kind of the table
+    below; `false` for an unknown one) and `evaluator:compile(root, options)`, which walks the tree once, from any query, statement or
+    definition node, and returns a `query.Plan`. A node it cannot handle raises `UnsupportedNodeError` with `context.kind`; it never
+    ignores a node. It calls `statement:check()` on a statement before anything else (`incomplete_statement`).
+  - `query.Plan` is an immutable value compared by value: `plan.parameters` (an immutable list of the values of the `parameter` nodes, in
+    the order of the depth-first, left-to-right walk, sub-queries included, each exactly once) and `plan.evaluator` (the name). An
+    implementation subclasses it (`core.value_class("SqlPlan", query.Plan)`) and gives the further fields to the constructor.
+  - Capabilities: every evaluator reports each key of `query.required_capabilities` with a value of `query.capability_values`:
+    `collation` (`"binary"`, byte order and never the locale, or `"database"`), `like_case_sensitive` (`true`, `false` or `"database"`)
+    and `integer_overflow` (`"error"`, `"wrap"` or `"database"`). An evaluator that leaves a point to the database says `"database"`.
+  - Helpers for implementations (`require("hecate.query.evaluator_interface")`): `prepare(root)` (root is a node, then `check`),
+    `walk_all(root, visit)` (the walk that numbers the parameters, unlike `node.walk` it enters sub-queries) and `check_capabilities(table)`.
+  - The conformance suite (`require("hecate.query.evaluator_conformance")`, run from the tests of the package that implements it):
+    `run(case, evaluator, options?)` takes a `hecate.test` case and checks the declaration of the interface, the capabilities, that
+    `supports` agrees with `compile` over a corpus with a tree for every node kind (`corpus()`), the refusal of an unsupported kind with
+    `context.kind`, the parameters in walk order, the determinism of `compile` (equal plans, or `options.plans_equal`), that the tree is
+    not changed, and the refusal of an incomplete statement. With `options.execute(plan, sources)`, an evaluator that can run a plan over
+    tuples (a table by attribute name, an absent attribute is NULL) also runs the golden cases of the reference semantics, `golden`
+    (comparison with NULL is unknown, a selection keeps only true, three-valued `conjunction`, `disjunction` and `negation`, `is_null`,
+    the pattern language of `like`, and the cases that depend on a capability), whose truth tables are `truth_tables`. An SQL
+    translator does not pass `execute`. `run` returns a report (`trees`, `compiled`, `refused`, `golden_run`, `golden_skipped`).
+    Complexity: `compile` states its own in the size of the tree (ADR 0035).
 - Errors (`context.reason` is stable). Argument errors (`hecate.core.ArgumentError`): `query.InvalidExpressionError`,
   `query.InvalidNameError`, `query.UnsupportedNodeError`. State error (`hecate.core.StateError`): `query.QueryStateError`, for
   `source_already_set`, `where_already_set`, `returning_already_set` and `conflicting_scope`. Limits and safety add: `too_deep`, `too_many_items`,
@@ -268,6 +293,7 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 ```text
 src/hecate/query/init.lua   public entry point
 src/hecate/query/{errors,node,expression,aggregate,query_expression,statement,data_type,definition}.lua
-tests/unit/  tests/integration/  tests/fixtures/
+src/hecate/query/{evaluator_interface,plan_value,evaluator_golden,evaluator_conformance}.lua
+tests/unit/  tests/support/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```

@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 427c4f555ae5ef03
+source_hash: cf5b874f7679bd54
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -246,6 +246,60 @@ locale). Une constante chaîne est de l’UTF-8 valide, sans NUL, d’au plus 40
 défaut ou un `check` en `raw` n’a pas de marqueur, et un `??` de son texte est un `?` littéral que le traducteur réduit.
 Savoir si une migration s’exécute dans une seule transaction, et ce qu’un dialecte ne peut pas modifier, relève des
 traducteurs.
+
+## Évaluateurs
+
+Un évaluateur transforme un arbre en quelque chose qui s’exécute : un traducteur SQL de `hecate.sql`, plus tard un évaluateur qui
+travaille sur des listes en mémoire. `query.Evaluator` est l’interface qu’ils implémentent tous
+([ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md)), déclarée comme toute interface du modèle objet :
+
+```lua
+local core = require("hecate.core")
+local query = require("hecate.query")
+
+local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
+```
+
+| Méthode | Sens |
+|---|---|
+| `evaluator:name()` | un nom stable, `"postgresql"` ou `"lists"` |
+| `evaluator:capabilities()` | ce que l’évaluateur a choisi là où la sémantique de référence laisse le choix |
+| `evaluator:supports(kind)` | s’il traite un genre de nœud ; `false` pour un genre qu’il ne connaît pas |
+| `evaluator:compile(root, options)` | parcourt l’arbre une fois et renvoie un plan |
+
+`compile` accepte tout nœud de requête, d’instruction ou de définition. Il appelle d’abord `statement:check()` sur une instruction :
+un `insert`, un `update` ou un `delete` incomplet lève `incomplete_statement`. Un nœud qu’il ne sait pas traiter lève
+`query.UnsupportedNodeError` avec `context.kind` : il n’ignore jamais un nœud.
+
+Un `query.Plan` est une valeur immuable : `plan.parameters` contient les valeurs des nœuds `parameter` dans l’ordre du parcours en
+profondeur, de gauche à droite (sous-requêtes comprises, chaque paramètre une fois), et `plan.evaluator` le nom de l’évaluateur.
+Une implémentation en dérive pour garder ce qu’il faut pour exécuter le plan, le texte pour SQL. Un plan est compilé une fois et
+exécuté plusieurs fois.
+
+Chaque évaluateur renseigne dans `capabilities()` chaque clé de `query.required_capabilities` :
+
+| Clé | Valeurs |
+|---|---|
+| `collation` | `"binary"` (ordre des octets, jamais la locale) ou `"database"` (la base décide) |
+| `like_case_sensitive` | `true`, `false` ou `"database"` |
+| `integer_overflow` | `"error"`, `"wrap"` ou `"database"` |
+
+La sémantique de référence est la même pour tous les évaluateurs : une comparaison avec `NULL` est inconnue, une sélection ne
+garde un tuple que si le prédicat est vrai, `conjunction`, `disjunction` et `negation` suivent la logique à trois valeurs de SQL,
+`is_null` est le seul test de `NULL`, et `like` a le langage de motifs standard (`%`, `_` et un caractère d’échappement). La suite de
+conformité `hecate.query.evaluator_conformance` vérifie une implémentation contre elle et contre le contrat ci-dessus (refus d’un
+genre non géré, ordre des paramètres, déterminisme, arbre inchangé). Elle est appelée depuis les tests du paquet qui implémente
+l’interface :
+
+```lua
+local conformance = require("hecate.query.evaluator_conformance")
+
+function T:test_conforms()
+  conformance.run(self, MyEvaluator(), { execute = run_a_plan })  -- `execute` seulement pour un évaluateur qui peut exécuter un plan
+end
+```
+
+Les cas de référence sont des données, `conformance.golden` : un arbre, les tuples qu’il lit et l’`id` des tuples qu’il doit garder.
 
 ## Erreurs
 

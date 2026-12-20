@@ -1,0 +1,260 @@
+-- The conformance suite of evaluators (ADR 0036). Another package calls it from its own tests:
+--
+--   local conformance = require("hecate.query.evaluator_conformance")
+--   function T:test_conforms() conformance.run(self, MyEvaluator(), { execute = run_a_plan }) end
+--
+-- It takes the test case (`hecate.test.Case`) as its first argument and uses only `case:assert_true`, `case:assert_equal` and
+-- `case:fail`, so that `query` does not depend on `hecate.test`.
+global <const> require, type, ipairs, pairs, pcall, next, tostring, table
+
+local core = require("hecate.core")
+local query = require("hecate.query")
+local node = require("hecate.query.node")
+local interface = require("hecate.query.evaluator_interface")
+local golden_data = require("hecate.query.evaluator_golden")
+
+--- A golden case of the reference semantics (ADR 0036): a tree over the relation `t`, the tuples of the sources it reads and
+--- the identifiers (`id`) of the tuples that it keeps, in order. An attribute that a tuple does not hold is NULL.
+---@class hecate.query.GoldenCase
+---@field name string  what the case shows
+---@field rule string  the rule of the reference semantics it tests
+---@field root hecate.query.Node  the tree to compile
+---@field sources table<string, table[]>  the tuples of each relation, by relation name; a tuple is a table by attribute name
+---@field expected integer[]  the `id` of each tuple of the result, in order
+---@field requires? table<string, any>  capabilities the evaluator must report for the case to apply
+
+--- The options of `run`.
+---@class hecate.query.ConformanceOptions
+---@field execute? fun(plan: hecate.query.Plan, sources: table<string, table[]>): table[]  runs a plan over the tuples of the
+---  sources and returns the tuples of the result (each with its `id`); without it the golden cases are not run (an SQL
+---  translator cannot execute a plan)
+---@field plans_equal? fun(first: hecate.query.Plan, second: hecate.query.Plan): boolean  compares two plans of one tree; `==` by
+---  default (a plan that holds closures needs its own comparison)
+---@field trees? { name: string, root: hecate.query.Node }[]  more trees to check, after the corpus of the suite
+---@field compile_options? table  given to `compile` as its second argument
+
+--- What `run` checked.
+---@class hecate.query.ConformanceReport
+---@field trees integer  how many trees were checked
+---@field compiled integer  how many of them the evaluator compiled
+---@field refused integer  how many of them it refused with `UnsupportedNodeError`
+---@field golden_run integer  how many golden cases ran
+---@field golden_skipped string[]  the names of the golden cases that did not run, with the reason
+
+--- The conformance suite of evaluators: `run`, and the data it uses (`golden`, `truth_tables`, `corpus`).
+---@class hecate.query.evaluator_conformance
+local M = {}
+
+--- The golden cases of the reference semantics, as data: comparison with NULL is unknown, a selection keeps only true,
+--- conjunction, disjunction and negation follow three-valued logic, `is_null`, the pattern language of `like`, and the cases
+--- that depend on a capability (`requires`). Read it to implement or to document an evaluator.
+---@type hecate.query.GoldenCase[]
+M.golden = golden_data.cases
+
+--- The truth tables of the three-valued logic used by the golden cases, as data: `conjunction[p][q]`, `disjunction[p][q]` and
+--- `negation[p]`, with the values `"true"`, `"false"` and `"unknown"`.
+---@type table
+M.truth_tables = golden_data.truth_tables
+
+--- The corpus of trees that `run` compiles: at least one tree per node kind.
+---@type fun(): { name: string, root: hecate.query.Node }[]
+M.corpus = golden_data.corpus
+
+--- Walks `root` in the order of `children()` (depth first, left to right), sub-queries included, and returns the kinds found
+--- (once each, in first-seen order) and the values of the `parameter` nodes, in order. This is the oracle: it does not use the
+--- walk of `evaluator_interface`, so that a defect there is caught.
+---@param root hecate.query.Node
+---@return string[] kinds
+---@return any[] parameters
+---@return hecate.query.Node[] nodes
+local function survey(root)
+  local kinds, seen, parameters, nodes = {}, {}, {}, {}
+  local stack, top = { root }, 1
+  while top > 0 do
+    local current = stack[top] --[[@as any]]
+    stack[top] = nil
+    top = top - 1
+    nodes[#nodes + 1] = current
+    if not seen[current.kind] then
+      seen[current.kind] = true
+      kinds[#kinds + 1] = current.kind
+    end
+    if current.kind == "parameter" then parameters[#parameters + 1] = current.value end
+    local children = current:children()
+    for index = #children, 1, -1 do
+      top = top + 1
+      stack[top] = children[index]
+    end
+  end
+  return kinds, parameters, nodes
+end
+
+--- A fingerprint of a tree that shows a change: its text with the values, and whether any node or list was written to
+--- behind the back of its frozen proxy (`next` is raw: an immutable value is an empty proxy).
+---@param nodes hecate.query.Node[]
+---@return string
+local function fingerprint(nodes)
+  local parts = {}
+  for _, current in ipairs(nodes) do
+    parts[#parts + 1] = next(current) == nil and "." or "!"
+    for _, name in ipairs(current.field_names) do
+      local value = current[name]
+      if type(value) == "table" and core.is_instance_of(value, node.NodeList) and next(value) ~= nil then parts[#parts + 1] = "!" end
+    end
+  end
+  return nodes[1]:describe({ values = true }) .. table.concat(parts)
+end
+
+local function copy_rows(rows)
+  local copy = {}
+  for index, row in ipairs(rows) do
+    local tuple = {}
+    for key, value in pairs(row) do tuple[key] = value end
+    copy[index] = tuple
+  end
+  return copy
+end
+
+local function describe_error(err)
+  if type(err) == "table" and err.message then return tostring(err.message) end
+  return tostring(err)
+end
+
+--- Runs the checks on one tree.
+local function check_tree(case, evaluator, entry, options, report)
+  local label = ("[%s]"):format(entry.name)
+  local root = entry.root
+  local kinds, expected_parameters, nodes = survey(root)
+  local unsupported, is_unsupported = {}, {}
+  for _, kind in ipairs(kinds) do
+    if not evaluator:supports(kind) then
+      unsupported[#unsupported + 1] = kind
+      is_unsupported[kind] = true
+    end
+  end
+  local before = fingerprint(nodes)
+  local ok, result = pcall(evaluator.compile, evaluator, root, options.compile_options)
+  ---@cast result any
+  case:assert_equal(before, fingerprint(nodes), label .. " mutation: compile changed the tree")
+  report.trees = report.trees + 1
+
+  if #unsupported > 0 then
+    case:assert_true(not ok, ("%s unsupported kind: supports(%q) is false but compile accepted the tree: it ignored the node")
+      :format(label, unsupported[1]))
+    local refusal = core.is_instance_of(result, query.UnsupportedNodeError)
+    case:assert_true(refusal, ("%s unsupported kind: compile must raise UnsupportedNodeError, got %s"):format(label,
+      describe_error(result)))
+    local kind = result.context and result.context.kind
+    case:assert_true(type(kind) == "string" and is_unsupported[kind],
+      ("%s unsupported kind: context.kind must be a kind of the tree that supports() refuses, got %s"):format(label, tostring(kind)))
+    report.refused = report.refused + 1
+    return
+  end
+
+  case:assert_true(ok, ("%s supports() agrees with compile: every kind is supported but compile raised %s"):format(label,
+    describe_error(result)))
+  report.compiled = report.compiled + 1
+  case:assert_true(core.is_instance_of(result, query.Plan), label .. " compile must return a hecate.query.Plan")
+  case:assert_equal(evaluator:name(), result.evaluator, label .. " plan.evaluator must be the name of the evaluator")
+  case:assert_equal(#expected_parameters, #result.parameters,
+    label .. " parameter order: one bound value per parameter node, each exactly once")
+  for index, value in ipairs(expected_parameters) do
+    case:assert_equal(value, result.parameters[index],
+      ("%s parameter order: parameter %d must be the value of the %d-th parameter node of the walk"):format(label, index, index))
+  end
+  local ok_again, again = pcall(evaluator.compile, evaluator, root, options.compile_options)
+  case:assert_true(ok_again, ("%s determinism: the second compile raised %s"):format(label, describe_error(again)))
+  local equal = options.plans_equal and options.plans_equal(result, again) or (not options.plans_equal and result == again)
+  case:assert_true(equal, label .. " determinism: compiling the same tree twice must give equal plans")
+  case:assert_equal(before, fingerprint(nodes), label .. " mutation: compile changed the tree")
+end
+
+--- Runs the golden cases that the evaluator can run.
+local function run_golden(case, evaluator, options, report)
+  local capabilities = evaluator:capabilities()
+  for _, golden in ipairs(M.golden) do
+    local label = ("[golden: %s]"):format(golden.name)
+    local skipped
+    for key, wanted in pairs(golden.requires or {}) do
+      if capabilities[key] ~= wanted then skipped = ("%s (needs %s = %s)"):format(golden.name, key, tostring(wanted)) end
+    end
+    if not skipped then
+      for _, kind in ipairs((survey(golden.root))) do
+        if not evaluator:supports(kind) then skipped = ("%s (kind %s is not supported)"):format(golden.name, kind) end
+      end
+    end
+    if skipped then
+      report.golden_skipped[#report.golden_skipped + 1] = skipped
+    else
+      local sources = {}
+      for name, rows in pairs(golden.sources) do sources[name] = copy_rows(rows) end
+      local plan = evaluator:compile(golden.root, options.compile_options)
+      local ran, tuples = pcall(options.execute, plan, sources)
+      case:assert_true(ran, ("%s execute raised %s"):format(label, describe_error(tuples)))
+      local identifiers = {}
+      for index, tuple in ipairs(tuples) do identifiers[index] = tuple.id end
+      case:assert_equal(golden.expected, identifiers, ("%s rule: %s"):format(label, golden.rule))
+      report.golden_run = report.golden_run + 1
+    end
+  end
+end
+
+--- Runs the conformance suite against `evaluator` (ADR 0036) and returns what it checked. It checks that the evaluator
+--- declares `hecate.query.Evaluator`, has a name and reports every required capability with a valid value; that `supports`
+--- agrees with `compile` on a corpus with at least one tree per node kind (an unsupported kind raises `UnsupportedNodeError`
+--- with `context.kind` and is never ignored); that the bound values of a plan are those of the `parameter` nodes in the
+--- order of the walk, each exactly once; that compiling twice gives equal plans; that the tree is not changed; that an
+--- incomplete statement is refused with `incomplete_statement` (an evaluator that does not support its kind may refuse it with
+--- `UnsupportedNodeError` instead, but one that supports it must call `check`); and, when `options.execute` is given, the golden cases of the reference semantics.
+---
+--- Failures are assertions of `case`, whose message starts with the part of the contract it breaks.
+---@param case table  the test case (`hecate.test.Case`) that receives the assertions
+---@param evaluator hecate.query.Evaluator
+---@param options? hecate.query.ConformanceOptions
+---@return hecate.query.ConformanceReport report
+function M.run(case, evaluator, options)
+  options = options or {}
+  local report = { trees = 0, compiled = 0, refused = 0, golden_run = 0, golden_skipped = {} }
+
+  case:assert_true(core.implements(evaluator, interface.Evaluator),
+    "[interface] the evaluator must declare hecate.query.Evaluator in the `implements` option of its class")
+  local name = evaluator:name()
+  case:assert_true(type(name) == "string" and name ~= "", "[interface] name() must return a non-empty string")
+
+  local capabilities = evaluator:capabilities()
+  local valid, problem = interface.check_capabilities(capabilities)
+  case:assert_true(valid, "[capabilities] " .. tostring(problem))
+
+  case:assert_true(evaluator:supports("no_such_kind") == false, "[supports] an unknown kind is not supported: answer false")
+  for kind in pairs(node.by_kind) do
+    case:assert_true(type(evaluator:supports(kind)) == "boolean", ("[supports] supports(%q) must return a boolean"):format(kind))
+  end
+
+  local ok_root = pcall(evaluator.compile, evaluator, nil, options.compile_options)
+  case:assert_true(not ok_root, "[compile] a root that is not a node must be refused")
+
+  for _, entry in ipairs(M.corpus()) do check_tree(case, evaluator, entry, options, report) end
+  for _, entry in ipairs(options.trees or {}) do check_tree(case, evaluator, entry, options, report) end
+
+  for _, entry in ipairs(golden_data.incomplete()) do
+    local label = ("[incomplete statement: %s]"):format(entry.name)
+    local ok, err = pcall(evaluator.compile, evaluator, entry.root, options.compile_options)
+    ---@cast err any
+    case:assert_true(not ok, label .. " compile must refuse it after statement:check()")
+    local incomplete = core.is_instance_of(err, query.InvalidExpressionError) and err.context.reason == "incomplete_statement"
+    if incomplete then
+      case:assert_equal(entry.missing, err.context.missing, label .. " context.missing")
+    elseif evaluator:supports(entry.kind) then
+      case:fail(("%s compile must call statement:check() first and raise incomplete_statement, got %s"):format(label,
+        describe_error(err)))
+    else
+      case:assert_true(core.is_instance_of(err, query.UnsupportedNodeError),
+        label .. " an unsupported kind raises UnsupportedNodeError (or incomplete_statement, when check runs first)")
+    end
+  end
+
+  if options.execute then run_golden(case, evaluator, options, report) end
+  return report
+end
+
+return M
