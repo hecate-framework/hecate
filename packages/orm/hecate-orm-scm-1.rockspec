@@ -25,6 +25,7 @@ build = {
   type = "builtin",
   modules = {
     ["hecate.orm"] = "src/hecate/orm/init.lua",
+    ["hecate.orm.unit_of_work"] = "src/hecate/orm/unit_of_work.lua",
     ["hecate.orm.metadata"] = "src/hecate/orm/metadata.lua",
   },
 }

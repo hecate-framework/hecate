@@ -2,18 +2,21 @@
 global <const> require
 
 local metadata = require("hecate.orm.metadata")
+local unit_of_work = require("hecate.orm.unit_of_work")
 
 --- Object-relational mapping.
 ---@class hecate.orm
 ---@field version string  the version of this package, the version of Hecate (`VERSION`, ADR 0005)
 ---@field Entity hecate.orm.Entity  interface of a class that declares its mapping with a class-level `entity()`
 ---@field Metadata hecate.orm.Metadata
+---@field UnitOfWork hecate.orm.UnitOfWork
 ---@field entity fun(declaration: hecate.orm.EntityDeclaration): hecate.orm.EntityDeclaration
 ---@field of fun(class: table): hecate.orm.Metadata
 local M = {
   version = "0.1.0",
   Entity = metadata.Entity,
   Metadata = metadata.Metadata,
+  UnitOfWork = unit_of_work.UnitOfWork,
   entity = metadata.entity,
   of = metadata.of,
 }

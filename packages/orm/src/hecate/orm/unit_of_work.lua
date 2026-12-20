@@ -1,0 +1,293 @@
+-- The unit of work (Fowler, PoEAA): it tracks the entities loaded, added and removed during one business transaction,
+-- keeps one instance per identity (the identity map), and writes the change set in one database transaction.
+-- It owns one pooled connection for its life, and it is bound to the reactor task that created it (ADR 0011).
+global <const> require, type, error, pairs, ipairs, pcall, table, tostring
+
+local core = require("hecate.core")
+local query = require("hecate.query")
+local sql = require("hecate.sql")
+local metadata = require("hecate.orm.metadata")
+
+local of = metadata.of
+
+--- One tracked entity.
+---@class hecate.orm.Record
+---@field state "new"|"managed"|"removed"
+---@field metadata hecate.orm.Metadata
+---@field snapshot? table<string, any>  the values read from the database or written by the last commit
+---@field identity? string
+
+--- The unit of work.
+---@class hecate.orm.UnitOfWork
+---@overload fun(pool: hecate.sql.Pool): hecate.orm.UnitOfWork
+local UnitOfWork = core.class("UnitOfWork")
+
+local function state_error(message) return core.StateError("orm.UnitOfWork: " .. message) end
+
+--- Creates a unit of work lending connections from `pool`. No connection is acquired before the first statement.
+---@param pool hecate.sql.Pool
+function UnitOfWork:init(pool)
+  if type(pool) ~= "table" or type(pool.acquire) ~= "function" or type(pool.release) ~= "function" then
+    error(core.ArgumentError("orm.UnitOfWork: expects a hecate.sql.Pool"), 2)
+  end
+  self._pool, self._connection, self._closed = pool, nil, false
+  self._records = core.weak_table("k") -- entity -> Record
+  self._order = {}  -- records in the order they were registered
+  self._identities = {} -- identity string -> entity
+end
+
+local function identity_of(meta, key)
+  local parts = { core.name(meta.class) }
+  for index, value in ipairs(key) do parts[index + 1] = type(value) .. ":" .. tostring(value) end
+  return table.concat(parts, "\0")
+end
+
+local function copy_attributes(meta, entity)
+  local values = {}
+  for _, name in ipairs(meta.attribute_names) do values[name] = entity[name] end
+  return values
+end
+
+local function metadata_of(entity)
+  local class = core.class_of(entity)
+  if class == nil then error(core.ArgumentError("orm.UnitOfWork: expects an instance of an entity class"), 3) end
+  return of(class)
+end
+
+local function from_database(value)
+  if value == sql.NULL then return nil end
+  return value
+end
+
+function UnitOfWork:_check_open()
+  if self._closed then error(state_error("the unit of work is closed"), 3) end
+end
+
+--- The connection of the unit of work, acquired at first use and kept until `close`.
+---@async
+---@return hecate.sql.Connection
+function UnitOfWork:connection()
+  self:_check_open()
+  if not self._connection then self._connection = self._pool:acquire() end
+  return self._connection
+end
+
+--- Registers a new entity: it is inserted by the next `commit`. Raises `hecate.core.StateError` if it is already tracked.
+---@param entity table  an instance of a class that declares `orm.Entity`
+---@return table entity
+function UnitOfWork:add(entity)
+  self:_check_open()
+  local meta = metadata_of(entity)
+  local existing = self._records[entity]
+  if existing and existing.state ~= "removed" then error(state_error("the entity is already tracked"), 2) end
+  local record = { state = "new", metadata = meta }
+  self._records[entity] = record
+  self._order[#self._order + 1] = entity
+  return entity
+end
+
+--- Registers an entity read from the database as managed, or returns the instance already in the identity map.
+---@param class table
+---@param tuple table  a result tuple read by attribute name
+---@return table entity
+function UnitOfWork:attach(class, tuple)
+  self:_check_open()
+  local meta = of(class)
+  local values = {}
+  for _, name in ipairs(meta.attribute_names) do values[name] = from_database(tuple[name]) end
+  local identity = identity_of(meta, meta:key_of(values))
+  local known = self._identities[identity]
+  if known then return known end
+  local entity = core.allocate(class)
+  for name, value in pairs(values) do entity[name] = value end
+  self._records[entity] = { state = "managed", metadata = meta, snapshot = values, identity = identity }
+  self._identities[identity] = entity
+  self._order[#self._order + 1] = entity
+  return entity
+end
+
+--- The entity of `class` with this key if the unit of work holds it, without a query.
+---@param class table
+---@param ... any  the key values, in the order of `key_names`
+---@return table|nil
+function UnitOfWork:get(class, ...)
+  return self._identities[identity_of(of(class), { ... })]
+end
+
+--- Marks an entity for deletion at the next `commit`; an entity that was never written is just forgotten.
+---@param entity table
+function UnitOfWork:remove(entity)
+  self:_check_open()
+  local record = self._records[entity]
+  if not record then error(state_error("the entity is not tracked"), 2) end
+  if record.state == "new" then
+    self._records[entity] = nil
+    for index, tracked in ipairs(self._order) do
+      if tracked == entity then table.remove(self._order, index) break end
+    end
+  else
+    record.state = "removed"
+  end
+end
+
+--- The state of an entity: `"new"`, `"managed"`, `"removed"`, or `nil` when it is not tracked.
+---@param entity table
+---@return string|nil
+function UnitOfWork:state(entity)
+  local record = self._records[entity]
+  return record and record.state or nil
+end
+
+local function changed_names(record, entity)
+  local names = {}
+  for _, name in ipairs(record.metadata.attribute_names) do
+    if entity[name] ~= record.snapshot[name] then names[#names + 1] = name end
+  end
+  return names
+end
+
+local function value_of(value)
+  if value == nil then return query.null end
+  return value
+end
+
+local function key_predicate(meta, key)
+  local predicate
+  for index, name in ipairs(meta.key_names) do
+    local part = meta:attribute(name):equals(key[index])
+    predicate = predicate and query.conjunction(predicate, part) or part
+  end
+  return predicate
+end
+
+--- The change set: the entities `commit` would insert, update and delete, in that order.
+---@return { inserts: table[], updates: table[], deletes: table[] }
+function UnitOfWork:changes()
+  local set = { inserts = {}, updates = {}, deletes = {} }
+  for _, entity in ipairs(self._order) do
+    local record = self._records[entity]
+    if record.state == "new" then
+      set.inserts[#set.inserts + 1] = entity
+    elseif record.state == "removed" then
+      table.insert(set.deletes, 1, entity)
+    elseif #changed_names(record, entity) > 0 then
+      set.updates[#set.updates + 1] = entity
+    end
+  end
+  return set
+end
+
+local function insert(self, connection, entity, record)
+  local meta = record.metadata
+  local names, tuple, generated = {}, {}, {}
+  for _, name in ipairs(meta.attribute_names) do
+    local value = entity[name]
+    if meta:is_generated(name) and value == nil then
+      generated[#generated + 1] = name
+    else
+      names[#names + 1], tuple[#tuple + 1] = name, value_of(value)
+    end
+  end
+  local statement = query.insert(meta.relation, names):values(tuple)
+  local capabilities = connection:descriptor().capabilities or {}
+  if #generated > 0 and capabilities.returning then
+    local items = {}
+    for index, name in ipairs(generated) do items[index] = meta:attribute(name) end
+    statement = statement:returning(table.unpack(items))
+  end
+  local result = connection:execute(statement)
+  if #generated > 0 then
+    if capabilities.returning then
+      local row = result:first()
+      for _, name in ipairs(generated) do entity[name] = from_database(row and row[name]) end
+    elseif #generated == 1 then
+      entity[generated[1]] = result:last_insert_id()
+    end
+  end
+  for _, name in ipairs(meta.key_names) do
+    if entity[name] == nil then error(state_error("the key attribute " .. name .. " is still unset after the insert"), 0) end
+  end
+  record.snapshot, record.state = copy_attributes(meta, entity), "managed"
+  record.identity = identity_of(meta, meta:key_of(entity))
+  self._identities[record.identity] = entity
+end
+
+local function update(connection, entity, record)
+  local meta = record.metadata
+  local names = changed_names(record, entity)
+  local assignments = {}
+  for _, name in ipairs(names) do
+    for _, key_name in ipairs(meta.key_names) do
+      if name == key_name then
+        error(state_error(("the key attribute %q of a %s was changed"):format(name, core.name(meta.class))), 0)
+      end
+    end
+    assignments[name] = value_of(entity[name])
+  end
+  local old_key = {}
+  for index, name in ipairs(meta.key_names) do old_key[index] = record.snapshot[name] end
+  connection:execute(query.update(meta.relation, assignments):where(key_predicate(meta, old_key)))
+  record.snapshot = copy_attributes(meta, entity)
+end
+
+local function delete(self, connection, entity, record)
+  local meta = record.metadata
+  local key = {}
+  for index, name in ipairs(meta.key_names) do key[index] = record.snapshot[name] end
+  connection:execute(query.delete(meta.relation):where(key_predicate(meta, key)))
+  self._identities[record.identity] = nil
+  self._records[entity] = nil
+  for index, tracked in ipairs(self._order) do
+    if tracked == entity then table.remove(self._order, index) break end
+  end
+end
+
+--- Writes the change set: inserts in registration order, then updates, then deletes in reverse registration order,
+--- all in one transaction. An empty change set opens no transaction and acquires no connection. When a statement
+--- fails the transaction is rolled back, the error is raised again, and the tracked entities keep the state they had
+--- before the commit.
+---@async
+function UnitOfWork:commit()
+  self:_check_open()
+  local set = self:changes()
+  if #set.inserts + #set.updates + #set.deletes == 0 then return end
+  local connection = self:connection()
+  local saved = {}
+  for _, entity in ipairs(self._order) do
+    local record = self._records[entity]
+    saved[entity] = { state = record.state, snapshot = record.snapshot, identity = record.identity }
+  end
+  local ok, failure = pcall(sql.transaction, connection, function()
+    for _, entity in ipairs(set.inserts) do insert(self, connection, entity, self._records[entity]) end
+    for _, entity in ipairs(set.updates) do update(connection, entity, self._records[entity]) end
+    for _, entity in ipairs(set.deletes) do delete(self, connection, entity, self._records[entity]) end
+  end)
+  if not ok then
+    for entity, before in pairs(saved) do
+      local record = self._records[entity]
+      if record == nil then
+        record = { metadata = metadata_of(entity) }
+        self._records[entity] = record
+        self._order[#self._order + 1] = entity
+      end
+      if record.identity and record.identity ~= before.identity then self._identities[record.identity] = nil end
+      record.state, record.snapshot, record.identity = before.state, before.snapshot, before.identity
+      if before.identity then self._identities[before.identity] = entity end
+    end
+    error(failure, 0)
+  end
+end
+
+--- Gives the connection back to the pool and forgets every tracked entity. Closing twice is allowed.
+---@async
+function UnitOfWork:close()
+  if self._closed then return end
+  self._closed = true
+  local connection = self._connection
+  self._connection, self._order, self._identities = nil, {}, {}
+  if connection then self._pool:release(connection) end
+end
+
+function UnitOfWork:__close() self:close() end
+
+return { UnitOfWork = core.finalise(UnitOfWork) }
