@@ -33,7 +33,7 @@ agent in `.claude/agents/pkg-<name>.md`.
 | [`query`](query) | `hecate-query` | Data | 4 | in progress | Query builder using relational-algebra vocabulary (projection, selection, join, rename, union) and the database-schema definition API, independent of any dialect. |
 | [`redis`](redis) | `hecate-redis` | Data | 4 | specified | Redis client (RESP3 with RESP2 fallback), compatible with Valkey and KeyDB. |
 | [`sql`](sql) | `hecate-sql` | Data | 4 | in progress | Driver-agnostic SQL interfaces (drivers, connections, prepared statements, transactions and savepoints, connection pool, type mapping, instrumentation) and the translators from the query expression tree to each SQL dialect. |
-| [`sqlite`](sqlite) | `hecate-sqlite` | Data | 4 | specified | SQLite driver: C binding to the vendored amalgamation, executed on the libuv thread pool. |
+| [`sqlite`](sqlite) | `hecate-sqlite` | Data | 4 | in progress | SQLite driver: C binding to the vendored amalgamation, executed on the libuv thread pool. |
 | [`websocket`](websocket) | `hecate-websocket` | 2 — Protocol | 5 | planned | WebSocket protocol (RFC 6455) server and client integrated with the kernel. |
 | [`security`](security) | `hecate-security` | 3 — Framework | 5 | planned | Authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. |
 | [`template`](template) | `hecate-template` | 3 — Framework | 5 | planned | Compiled templates with contextual auto-escaping, for HTML and text responses. |

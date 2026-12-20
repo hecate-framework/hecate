@@ -4,8 +4,8 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-20T05:15:00Z
-- last_update: 2026-12-20T03:45:00Z
+- lock_until: 2026-12-20T08:11:00Z
+- last_update: 2026-12-20T06:41:00Z
 
 ## Done
 
@@ -18,6 +18,8 @@
 - Step 4: guide page `use-sqlite.md` (en, fr stamped), two tested examples (`hecate.sqlite.connect`, `Connection.transaction`), SQLite row of the third-party page (en regenerated, fr stamped). Gates ok locally: typecheck, lint, check-examples, check-docs-examples, check-translations, check-links.
 
 - Step 5 (2026-12-20): the PR was `dirty` against `main` (that is why `ci.yml` did not run); merged `origin/main`, resolved `docs/open-questions.md` (kept both OQ-173 rows: `query` #325 and `orm` #351 collide on the number, to renumber when #324 merges) and `docs/roadmap.md`. typecheck, adr-index, changelog, links, versions ok.
+
+- Step 6 (2026-12-20, resumed): CI of b9914e8 failed: markdownlint MD056 (OQ-182 row lacked its Blocks cell, added) and `gen-catalogue --check` (`packages/README.md` regenerated).
 
 ## Next steps
 
