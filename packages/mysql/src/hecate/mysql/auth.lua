@@ -2,7 +2,7 @@
 -- Supported: `caching_sha2_password`, the default plugin of MySQL 8. Refused with a clear error: `mysql_native_password`
 -- (it needs SHA-1; OQ-45, resolved), `sha256_password`, `mysql_clear_password` and the others. The RSA public-key exchange of
 -- `caching_sha2_password` (the full authentication on a connection without TLS) is refused too: no RSA primitive is
--- available without a new dependency (OQ-181, ADR 0030); use TLS, or a user whose password is in the server's cache.
+-- available without a new dependency (OQ-186, ADR 0030); use TLS, or a user whose password is in the server's cache.
 global <const> require, error, string, table
 
 local crypto = require("hecate.mysql.crypto")

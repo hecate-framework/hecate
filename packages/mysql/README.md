@@ -20,7 +20,7 @@
 
 ## Responsibilities
 
-- handshake, `caching_sha2_password`, TLS (`mysql_native_password` is unsupported: it needs SHA-1, OQ-45; the RSA public-key exchange is unsupported too, OQ-181: use TLS)
+- handshake, `caching_sha2_password`, TLS (`mysql_native_password` is unsupported: it needs SHA-1, OQ-45; the RSA public-key exchange is unsupported too, OQ-186: use TLS)
 - text and binary protocols, prepared statements
 - MariaDB detection and differences, reported through the descriptor (dialect, server version, capabilities) that `sql` uses to choose a translator (ADR 0026)
 
