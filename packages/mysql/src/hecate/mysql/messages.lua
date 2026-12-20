@@ -139,6 +139,80 @@ function M.auth_data(data) return data end
 ---@return string
 function M.quit() return "\1" end
 
+--- Encodes `COM_QUERY` (MySQL Internals, "COM_QUERY"): the text protocol. The statement is sent as it is: parameters are never
+--- interpolated into it.
+---@param text string
+---@return string
+function M.query(text) return "\3" .. text end
+
+--- Encodes `COM_PING`.
+---@return string
+function M.ping() return "\14" end
+
+--- Encodes `COM_RESET_CONNECTION` (MySQL 5.7.3, MariaDB 10.2.4): drops the session state and any open transaction.
+---@return string
+function M.reset_connection() return "\31" end
+
+--- Column types (MySQL Internals, "Column Type"), by code, as the names reported in `hecate.sql.Column.type`.
+---@type table<integer, string>
+M.TYPE_NAMES = {
+  [0] = "decimal", [1] = "tinyint", [2] = "smallint", [3] = "int", [4] = "float", [5] = "double", [6] = "null",
+  [7] = "timestamp", [8] = "bigint", [9] = "mediumint", [10] = "date", [11] = "time", [12] = "datetime", [13] = "year",
+  [15] = "varchar", [16] = "bit", [245] = "json", [246] = "decimal", [247] = "enum", [248] = "set", [249] = "tinyblob",
+  [250] = "mediumblob", [251] = "longblob", [252] = "blob", [253] = "varchar", [254] = "char", [255] = "geometry",
+}
+
+--- One column of a text result set (`Protocol::ColumnDefinition41`).
+---@class hecate.mysql.ColumnDefinition
+---@field name string  the alias in the statement
+---@field table string
+---@field charset integer  63 is `binary`
+---@field length integer
+---@field type integer  the code of the column type
+---@field flags integer
+---@field decimals integer
+
+--- Decodes `Protocol::ColumnDefinition41` (MySQL Internals, "Protocol::ColumnDefinition41").
+---@param payload string
+---@return hecate.mysql.ColumnDefinition
+function M.parse_column_definition(payload)
+  local pos, catalog, schema, tbl, org_table, name, org_name = 1, nil, nil, nil, nil, nil, nil
+  catalog, pos = packet.read_lenenc_string(payload, pos)
+  schema, pos = packet.read_lenenc_string(payload, pos)
+  tbl, pos = packet.read_lenenc_string(payload, pos)
+  org_table, pos = packet.read_lenenc_string(payload, pos)
+  name, pos = packet.read_lenenc_string(payload, pos)
+  org_name, pos = packet.read_lenenc_string(payload, pos)
+  if catalog == nil or name == nil or tbl == nil then error(violation("unexpected_packet", "a column definition holds a NULL"), 0) end
+  local fixed
+  fixed, pos = packet.read_lenenc_int(payload, pos)
+  if fixed == nil or fixed < 12 then error(violation("unexpected_packet", "a column definition has a short fixed part"), 0) end
+  local charset, length, kind, flags, decimals
+  charset, pos = packet.read_uint(payload, pos, 2)
+  length, pos = packet.read_uint(payload, pos, 4)
+  kind, pos = packet.read_uint(payload, pos, 1)
+  flags, pos = packet.read_uint(payload, pos, 2)
+  decimals = packet.read_uint(payload, pos, 1)
+  return { name = name, table = tbl, charset = charset, length = length, type = kind, flags = flags, decimals = decimals }
+end
+
+--- Decodes a row of the text protocol (MySQL Internals, "Protocol::ProtocolText::ResultsetRow"): one length-encoded string per
+--- column; the NULL marker `0xfb` gives `false`. Bytes after the last value are a protocol violation.
+---@param payload string
+---@param count integer
+---@return (string|false)[] values  `false` stands for NULL
+function M.parse_text_row(payload, count)
+  local values, pos = {}, 1
+  for i = 1, count do
+    local value
+    value, pos = packet.read_lenenc_string(payload, pos)
+    if value == nil then value = false end
+    values[i] = value
+  end
+  if pos <= #payload then error(violation("unexpected_packet", "a row has bytes after its last value"), 0) end
+  return values
+end
+
 --- The kinds of packet of the response phase.
 ---@alias hecate.mysql.PacketKind "ok"|"err"|"eof"|"auth_switch"|"auth_more_data"|"other"
 

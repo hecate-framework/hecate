@@ -1,6 +1,7 @@
--- A session with a MySQL or MariaDB server: transport security and login (connection phase). One exchange at a time. The
--- commands (text and binary protocols) come with the next steps of the roadmap item.
-global <const> require, type, error, pcall, tostring
+-- A session with a MySQL or MariaDB server: transport security and login (connection phase), then the commands of the text
+-- protocol (`COM_QUERY`, `COM_PING`, `COM_RESET_CONNECTION`, `COM_QUIT`). One exchange at a time. The binary protocol (prepared
+-- statements) comes with the next step of the roadmap item.
+global <const> require, type, error, pcall, tostring, tonumber, table
 
 local core = require("hecate.core")
 local net = require("hecate.net")
@@ -9,9 +10,16 @@ local packet = require("hecate.mysql.packet")
 local messages = require("hecate.mysql.messages")
 local errors = require("hecate.mysql.errors")
 local auth = require("hecate.mysql.auth")
+local text = require("hecate.mysql.text")
 
 local ProtocolViolationError = errors.ProtocolViolationError
 local C = messages.CAPABILITY
+local transactions = require("hecate.sql.transaction")
+
+local ISOLATION = {
+  ["read uncommitted"] = "READ UNCOMMITTED", ["read committed"] = "READ COMMITTED",
+  ["repeatable read"] = "REPEATABLE READ", serializable = "SERIALIZABLE",
+}
 
 --- Options of `Connection.establish`.
 ---@class hecate.mysql.EstablishOptions
@@ -32,8 +40,9 @@ local C = messages.CAPABILITY
 ---@field private _stream hecate.net.Stream
 ---@field private _capabilities integer
 ---@field private _status integer
+---@field private _busy boolean
 ---@overload fun(channel: hecate.mysql.Channel, handshake: hecate.mysql.Handshake, state: { secure: boolean, stream: hecate.net.Stream, capabilities: integer, status: integer }): hecate.mysql.Connection
-local Connection = core.class("Connection")
+local Connection = core.class("Connection", nil, { implements = { sql.Connection } })
 
 ---@param channel hecate.mysql.Channel
 ---@param handshake hecate.mysql.Handshake
@@ -42,6 +51,7 @@ local Connection = core.class("Connection")
 function Connection:init(channel, handshake, state)
   self._channel, self._handshake, self._closed = channel, handshake, false
   self._secure, self._stream, self._capabilities, self._status = state.secure, state.stream, state.capabilities, state.status
+  self._busy = false
 end
 
 --- The server version, as the server announces it (without the MariaDB `5.5.5-` prefix).
@@ -88,6 +98,131 @@ function Connection:quit()
   end)
   self:close()
 end
+
+--- Runs one exchange: raises `StateError` on a closed connection or while another exchange is in progress. When the exchange
+--- fails with anything but an `ERR_Packet` of the server (a lost stream, a protocol violation, a cancellation), the stream is
+--- out of step with the server and the connection is closed; an `ERR_Packet` leaves it usable.
+---@async
+---@private
+---@param fn fun(channel: hecate.mysql.Channel): any, any?
+---@return any, any?
+function Connection:_exchange(fn)
+  if self._closed then error(core.StateError("mysql.Connection: the connection is closed"), 3) end
+  if self._busy then error(core.StateError("mysql.Connection: another exchange is in progress on this connection"), 3) end
+  self._busy = true
+  self._channel:reset_sequence()
+  local packed = table.pack(pcall(fn, self._channel))
+  self._busy = false
+  if not packed[1] then
+    local failure = packed[2]
+    local server = type(failure) == "table" and type(failure.context) == "table" and failure.context.native_code ~= nil
+    if not server then self:close() end
+    error(failure, 0)
+  end
+  return packed[2], packed[3]
+end
+
+--- Sends a statement with the text protocol (`COM_QUERY`) and returns its result (*suspends*). The statement is sent as it is:
+--- bound parameters need the binary protocol (prepared statements, a later step), and a statement is never built by
+--- interpolating values, so a non-empty `parameters` raises `StateError`.
+---
+--- Raises the `hecate.sql` error that stands for the server's error (`hecate.mysql.errors.from_err`).
+---@async
+---@param statement string|hecate.query.Node  a statement, or an expression tree translated for the dialect of the server
+---@param parameters? any[]
+---@return hecate.sql.ResultSet
+function Connection:execute(statement, parameters)
+  if sql.dialect.is_expression(statement) then return sql.dialect.run(self, statement --[[@as hecate.query.Node]], "execute") end
+  if type(statement) ~= "string" then error(core.ArgumentError("mysql.Connection: a statement is a string or an expression"), 2) end
+  if parameters ~= nil and #parameters > 0 then
+    error(core.StateError("mysql.Connection: bound parameters need prepared statements, which are not implemented yet"), 2)
+  end
+  local result, status = self:_exchange(function(channel)
+    channel:write_packet(messages.query(statement))
+    return text.read_results(channel)
+  end)
+  self._status = status
+  return result
+end
+
+--- The same as `execute`: a statement that returns rows. Both return a `hecate.sql.ResultSet`.
+---@async
+---@param statement string|hecate.query.Node
+---@param parameters? any[]
+---@return hecate.sql.ResultSet
+function Connection:query(statement, parameters) return self:execute(statement, parameters) end
+
+--- Prepared statements (binary protocol) are the next step of the roadmap item: raises `StateError`.
+---@param statement string
+---@return hecate.sql.Statement
+function Connection:prepare(statement)
+  error(core.StateError("mysql.Connection: prepared statements are not implemented yet"), 2)
+end
+
+--- Runs `fn(tx)` in a transaction (`hecate.sql.transaction`): a savepoint inside one. MySQL has no `BEGIN ISOLATION LEVEL`: the
+--- isolation level and the access mode of an outermost transaction are set with `SET TRANSACTION` just before it.
+---@async
+---@param fn fun(tx: hecate.sql.TransactionHandle): any
+---@param options? hecate.sql.TransactionOptions
+---@return any
+function Connection:transaction(fn, options)
+  if options and transactions.depth(self) == 0 and (options.isolation or options.read_only) then
+    local modes = {}
+    if options.isolation then
+      local level = ISOLATION[options.isolation]
+      if not level then error(core.ArgumentError(("mysql.Connection: unknown isolation level %q"):format(tostring(options.isolation))), 2) end
+      modes[1] = "ISOLATION LEVEL " .. level
+    end
+    if options.read_only then modes[#modes + 1] = "READ ONLY" end
+    self:execute("SET TRANSACTION " .. table.concat(modes, ", "))
+    options = {}
+  end
+  return transactions.transaction(self, fn, options)
+end
+
+--- What the driver reports about this server: `{ dialect, version, capabilities }`. The dialect is `mariadb` or `mysql` (the
+--- translator of `hecate.sql` follows it); `RETURNING` is a capability of MariaDB 10.5 and later.
+---@return { dialect: string, version: string, capabilities: { returning: boolean, savepoints: boolean } }
+function Connection:descriptor()
+  local version = self._handshake.server_version
+  local major, minor = version:match("^(%d+)%.(%d+)")
+  local returning = false
+  if self._handshake.is_mariadb and major then
+    returning = tonumber(major) > 10 or (tonumber(major) == 10 and tonumber(minor) >= 5)
+  end
+  return { dialect = self._handshake.is_mariadb and "mariadb" or "mysql", version = version,
+    capabilities = { returning = returning, savepoints = true } }
+end
+
+--- Checks that the server answers (`COM_PING`, *suspends*). Gives `false`, and closes the connection when the exchange failed or
+--- the connection is closed.
+---@async
+---@return boolean
+function Connection:ping()
+  if self._closed then return false end
+  local ok = pcall(self._exchange, self, function(channel)
+    channel:write_packet(messages.ping())
+    local payload = channel:read_packet()
+    if payload:byte(1) == 0xff then error(errors.from_err(messages.parse_err(payload)), 0) end
+    self._status = messages.parse_ok(payload).status
+  end)
+  return ok
+end
+
+--- Restores the session as a new connection (`COM_RESET_CONNECTION`: the transaction in progress, user variables, temporary
+--- tables), which the pool calls when it takes the connection back (*suspends*). A transaction left open is rolled back first.
+---@async
+function Connection:reset()
+  if transactions.depth(self) > 0 then self:execute("ROLLBACK") end
+  self:_exchange(function(channel)
+    channel:write_packet(messages.reset_connection())
+    local payload = channel:read_packet()
+    if payload:byte(1) == 0xff then error(errors.from_err(messages.parse_err(payload)), 0) end
+    self._status = messages.parse_ok(payload).status
+  end)
+end
+
+function Connection:__close() self:close() end
 
 --- Negotiates TLS (MySQL Internals, "SSL Request"): sends the `SSLRequest` packet, runs the TLS handshake, and continues on
 --- the encrypted stream (the sequence ids go on). Returns the stream and whether it is encrypted.

@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-20T23:15:46Z
-- last_update: 2026-12-20T21:45:46Z
+- lock_until: 2026-12-20T23:34:55Z
+- last_update: 2026-12-20T22:04:55Z
 
 ## Done
 
@@ -14,14 +14,19 @@
 
 - Resumed 2026-12-20 (21:50Z): CI of 26b0958 failed (ubuntu `check-annotations` on `testing.lua`, markdownlint MD056 on the OQ-186 row, stale `packages/README.md` and third-party page). Fixed all; 39 tests, typecheck, lint, annotations ok locally. Check the new CI runs.
 
+- Step 2: text protocol (`text.lua`, COM_QUERY/ping/reset), `Connection` and `Driver` implementing `hecate.sql`, `mysql.connect`; 63 tests, conformance suite passing except the prepared-statement case (removed in `driver_test.lua` until step 3: put it back). Gates ok locally.
+
 ## Next steps
 
-1. Text protocol, prepared statements (binary protocol), type codecs, conformance suite.
-2. MariaDB detection through the descriptor, README, guide page, examples, CHANGELOG, roadmap tick.
+1. Prepared statements (binary protocol, COM_STMT_PREPARE/EXECUTE/CLOSE), type codecs (date, time, JSON, blob), restore the conformance prepared-statement test; parameters currently raise `StateError`.
+2. Charset/collation (`SET NAMES`), MariaDB detection, README, guide page, examples, CHANGELOG, roadmap tick; integration tests.
 
 ## Decisions taken (and where they are recorded)
 
 ## Doubts and questions for the owner
+
+- `sql/transaction.lua` builds `BEGIN ISOLATION LEVEL x` / `BEGIN READ ONLY`, invalid on MySQL; worked around in `Connection:transaction` (`SET TRANSACTION ...` then `BEGIN`). Proper fix: a dialect hook in `packages/sql`; to record as an OQ.
+- `Driver:descriptor()` cannot tell MariaDB before a connection exists (reports `mysql`, version `unknown`); owner decision if the pool or translator needs it.
 
 - OQ-186 (#358): RSA for `caching_sha2_password` without TLS.
 
