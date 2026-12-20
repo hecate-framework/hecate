@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
-- status: in-progress
-- lock_until: 2026-12-19T20:15:21Z
-- last_update: 2026-12-19T18:45:21Z
+- status: waiting-owner
+- lock_until: 2026-12-20T02:14:57Z
+- last_update: 2026-12-20T00:44:57Z
 
 ## Done
 
@@ -27,6 +27,8 @@
 - Step 10: test for the stale 26000 retry (once, a second failure raised); the NUL-in-startup test already existed (180 tests, typecheck ok).
 
 - Step 11: test that a pipeline larger than the statement cache keeps the statements it still needs (181 tests, typecheck ok). CI of 58c8ce5 green on the three platforms.
+
+- Resumed 2026-12-20: typecheck ok; 180 tests pass locally (fresh container needs `build-native json net` first; SCRAM tests skip without luasodium). Nothing left inside the package that does not need the owner.
 
 ## Next steps
 
