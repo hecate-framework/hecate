@@ -2,6 +2,7 @@
 global <const> require
 
 local metadata = require("hecate.orm.metadata")
+local repository = require("hecate.orm.repository")
 local unit_of_work = require("hecate.orm.unit_of_work")
 
 --- Object-relational mapping.
@@ -10,6 +11,7 @@ local unit_of_work = require("hecate.orm.unit_of_work")
 ---@field Entity hecate.orm.Entity  interface of a class that declares its mapping with a class-level `entity()`
 ---@field Metadata hecate.orm.Metadata
 ---@field UnitOfWork hecate.orm.UnitOfWork
+---@field Repository hecate.orm.Repository
 ---@field entity fun(declaration: hecate.orm.EntityDeclaration): hecate.orm.EntityDeclaration
 ---@field of fun(class: table): hecate.orm.Metadata
 local M = {
@@ -17,6 +19,7 @@ local M = {
   Entity = metadata.Entity,
   Metadata = metadata.Metadata,
   UnitOfWork = unit_of_work.UnitOfWork,
+  Repository = repository.Repository,
   entity = metadata.entity,
   of = metadata.of,
 }

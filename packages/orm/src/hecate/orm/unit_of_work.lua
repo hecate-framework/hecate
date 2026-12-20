@@ -17,6 +17,10 @@ local of = metadata.of
 ---@field snapshot? table<string, any>  the values read from the database or written by the last commit
 ---@field identity? string
 
+--- The connection a unit of work lends: the methods of `hecate.sql.Connection` the mapper calls.
+---@class hecate.orm.Connection : hecate.sql.Connection
+---@field query fun(self: hecate.orm.Connection, statement: string|hecate.query.Node, parameters?: any[]): hecate.sql.ResultSet
+
 --- The unit of work.
 ---@class hecate.orm.UnitOfWork
 ---@overload fun(pool: hecate.sql.Pool): hecate.orm.UnitOfWork
@@ -30,10 +34,13 @@ function UnitOfWork:init(pool)
   if type(pool) ~= "table" or type(pool.acquire) ~= "function" or type(pool.release) ~= "function" then
     error(core.ArgumentError("orm.UnitOfWork: expects a hecate.sql.Pool"), 2)
   end
-  self._pool, self._connection, self._closed = pool, nil, false
+  self._pool, self._closed = pool, false
+  ---@type hecate.orm.Connection|nil
+  self._connection = nil
   self._records = core.weak_table("k") -- entity -> Record
   self._order = {}  -- records in the order they were registered
   self._identities = {} -- identity string -> entity
+  self._repositories = core.weak_table("k") -- class -> Repository
 end
 
 local function identity_of(meta, key)
@@ -65,11 +72,24 @@ end
 
 --- The connection of the unit of work, acquired at first use and kept until `close`.
 ---@async
----@return hecate.sql.Connection
+---@return hecate.orm.Connection
 function UnitOfWork:connection()
   self:_check_open()
-  if not self._connection then self._connection = self._pool:acquire() end
+  if not self._connection then self._connection = self._pool:acquire() --[[@as hecate.orm.Connection]] end
   return self._connection
+end
+
+--- The repository of an entity class for this unit of work, created at first use.
+---@param class table
+---@return hecate.orm.Repository
+function UnitOfWork:repository(class)
+  self:_check_open()
+  local repository = self._repositories[class]
+  if not repository then
+    repository = require("hecate.orm.repository").Repository(self, class)
+    self._repositories[class] = repository
+  end
+  return repository
 end
 
 --- Registers a new entity: it is inserted by the next `commit`. Raises `hecate.core.StateError` if it is already tracked.
