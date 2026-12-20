@@ -1,8 +1,10 @@
--- The database-schema definition API (DDL), owned by `query` and not by `migration` or `sql` (OQ-58, OQ-176): immutable
+-- The database-schema definition API (DDL), owned by `query` and not by `migration` or `sql` (OQ-58, OQ-176), grouped under
+-- `query.definition` (`query.definition.create_relation`, `query.definition.types`, ...): immutable
 -- nodes that describe the relations, the constraints and the indexes of a database schema, without any dialect. A definition
 -- is statement-like: it is not a relational expression, so every place that expects a query refuses it (`not_a_query`).
 -- Only the structure is built and checked here; the text, the capabilities of a dialect and whether the definitions of a
--- migration run in one transaction (transactional DDL) are the translators' (`hecate.sql`).
+-- migration run in one transaction (transactional DDL) are the translators' (`hecate.sql`). A definition binds nothing, and
+-- `query` knows no limit of a database (the length of a `varchar`, the precision of a `decimal`): the translators enforce them.
 --
 -- DDL accepts no bound parameter (ISO/IEC 9075-2, section 11.5 `<default clause>` and 11.9 `<check constraint definition>` take
 -- literals): a literal of a default or of a check is a `constant` node (never a `parameter`), validated here, which a translator
@@ -21,8 +23,13 @@ local invalid, invalid_name, check_name = expression.invalid, expression.invalid
 local read_options = expression.read_options
 local Relation, DataType = query_expression.Relation, data_type.DataType
 
---- The public constructors of this file, completed into `hecate.query` by `init.lua`.
----@class hecate.query
+--- The definition builders, `query.definition`: the relations (`create_relation`, `drop_relation`, `rename_relation`,
+--- `alter_relation` and its changes `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`,
+--- `drop_constraint`), the indexes (`create_index`, `drop_index`), `raw_definition`, and the parts of a definition
+--- (`attribute_definition`, `primary_key`, `unique`, `foreign_key`, `check`, the portable `types`). The first argument of a
+--- builder is the object that is created, dropped or altered.
+---@class hecate.query.definition
+---@field types hecate.query.types  the portable data types: `types.integer`, `types.varchar(n)`, ...
 local public = {}
 
 local M = { public = public }
@@ -48,7 +55,8 @@ local Constraint = core.value_class("Constraint", Node)
 Constraint.is_constraint = true
 core.finalise(Constraint)
 
---- A change of `alter_relation` (`add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`).
+--- A change of `alter_relation` (`add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`,
+--- `drop_constraint`).
 ---@class hecate.query.Alteration : hecate.query.Node
 ---@field is_alteration boolean
 ---@overload fun(fields: table): hecate.query.Alteration
@@ -125,6 +133,16 @@ local RenameAttribute = define("RenameAttribute", Alteration, "rename_attribute"
 local AlterAttribute = define("AlterAttribute", Alteration, "alter_attribute",
   { "name", "type", "not_null", "default", "drop_default" })
 
+---@class hecate.query.AddConstraint : hecate.query.Alteration
+---@field constraint hecate.query.Constraint
+---@overload fun(fields: table): hecate.query.AddConstraint
+local AddConstraint = define("AddConstraint", Alteration, "add_constraint", { "constraint" })
+
+---@class hecate.query.DropConstraint : hecate.query.Alteration
+---@field name string  the constraint
+---@overload fun(fields: table): hecate.query.DropConstraint
+local DropConstraint = define("DropConstraint", Alteration, "drop_constraint", { "name" })
+
 ---@class hecate.query.CreateRelation : hecate.query.Definition
 ---@field name string
 ---@field database_schema? string
@@ -161,10 +179,9 @@ local AlterRelation = define("AlterRelation", Definition, "alter_relation", { "n
 ---@field database_schema? string
 ---@field keys hecate.query.NodeList  non-empty `index_key` nodes
 ---@field unique boolean
----@field if_not_exists boolean
 ---@overload fun(fields: table): hecate.query.CreateIndex
 local CreateIndex = define("CreateIndex", Definition, "create_index",
-  { "name", "relation_name", "database_schema", "keys", "unique", "if_not_exists" })
+  { "name", "relation_name", "database_schema", "keys", "unique" })
 
 ---@class hecate.query.DropIndex : hecate.query.Definition
 ---@field name string  the index
@@ -180,7 +197,7 @@ local DropIndex = define("DropIndex", Definition, "drop_index", { "name", "relat
 local RawDefinition = define("RawDefinition", Definition, "raw_definition", { "text" })
 
 for _, class in ipairs({ AttributeDefinition, PrimaryKey, Unique, ForeignKey, Check, IndexKey, AddAttribute, DropAttribute,
-  RenameAttribute, AlterAttribute, CreateRelation, DropRelation, RenameRelation, AlterRelation, CreateIndex, DropIndex,
+  RenameAttribute, AlterAttribute, AddConstraint, DropConstraint, CreateRelation, DropRelation, RenameRelation, AlterRelation, CreateIndex, DropIndex,
   RawDefinition }) do
   core.finalise(class)
 end
@@ -197,21 +214,27 @@ local function flag(operation, options, key)
   return value
 end
 
---- Reads the name and the database schema of a relation given as a name or as an unaliased `relation` node.
+--- Reads the name and the database schema of a relation given as a name or as the namespace of an unaliased relation.
 ---@return string name
 ---@return string? database_schema
 local function target(operation, relation)
   if type(relation) == "string" then return check_name(operation, "relation name", relation), nil end
-  if core.is_instance_of(relation, Relation) then
-    local found = relation --[[@as hecate.query.Relation]]
+  local tree = node.namespace_node(relation)
+  if tree ~= nil and core.is_instance_of(tree, Relation) then
+    local found = tree --[[@as hecate.query.Relation]]
     if found.alias ~= nil then
       invalid(operation, "aliased_target", ("the relation is not renamed here (it is %q as %q)"):format(found.name, found.alias))
     end
     return found.name, found.database_schema
   end
+  ---@type string
   local got = type(relation)
-  if core.is_instance_of(relation, Node) then got = "a " .. (relation --[[@as hecate.query.Node]]).kind .. " node" end
-  invalid(operation, "not_a_relation", "the relation must be a name or a relation node, got " .. got)
+  if tree ~= nil then
+    got = "a derived table"
+  elseif core.is_instance_of(relation, Node) then
+    got = "a " .. (relation --[[@as hecate.query.Node]]).kind .. " node"
+  end
+  invalid(operation, "not_a_relation", "the relation must be a name or a relation made by query.relation(...), got " .. got)
   return "", nil
 end
 
@@ -324,7 +347,7 @@ end
 
 local function check_type(operation, value)
   if not core.is_instance_of(value, DataType) then
-    invalid(operation, "invalid_data_type", "the type must be a data type (query.types.*), got " .. (core.is_instance_of(value, Node)
+    invalid(operation, "invalid_data_type", "the type must be a data type (query.definition.types.*), got " .. (core.is_instance_of(value, Node)
       and ("a " .. (value --[[@as hecate.query.Node]]).kind .. " node") or type(value)))
   end
   return value --[[@as hecate.query.DataType]]
@@ -344,13 +367,13 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`, `invalid_default`, `placeholder_in_definition`,
 --- `invalid_constant`, `identity_misuse`, `unknown_option`, `invalid_operand`) or `hecate.query.InvalidNameError` (`invalid_name`).
 ---@param name string
----@param attribute_type hecate.query.DataType  one of `query.types`
+---@param attribute_type hecate.query.DataType  one of `query.definition.types`
 ---@param options? { not_null?: boolean, default?: hecate.query.Expression|boolean|number|string, identity?: boolean }
 ---   `default` is a literal (it becomes a `constant`, written inline), `query.null` or `query.raw(text)` without placeholder; `identity` asks
 ---   the database to generate the value (an integer attribute, without default)
 ---@return hecate.query.AttributeDefinition definition
 function public.attribute_definition(name, attribute_type, options)
-  local operation = "query.attribute_definition"
+  local operation = "query.definition.attribute_definition"
   check_name(operation, "attribute name", name)
   check_type(operation, attribute_type)
   options = read_options(operation, options, { not_null = true, default = true, identity = true })
@@ -379,7 +402,7 @@ end
 ---@param options? { name?: string }  the name of the constraint
 ---@return hecate.query.PrimaryKey
 function public.primary_key(attribute_names, options)
-  local operation = "query.primary_key"
+  local operation = "query.definition.primary_key"
   options = read_options(operation, options, { name = true })
   return PrimaryKey({ constraint_name = constraint_name(operation, options),
     attribute_names = name_list(operation, "the primary key", attribute_names) })
@@ -392,25 +415,26 @@ end
 ---@param options? { name?: string }
 ---@return hecate.query.Unique
 function public.unique(attribute_names, options)
-  local operation = "query.unique"
+  local operation = "query.definition.unique"
   options = read_options(operation, options, { name = true })
   return Unique({ constraint_name = constraint_name(operation, options),
     attribute_names = name_list(operation, "the unique constraint", attribute_names) })
 end
 
---- Returns the foreign key from `attribute_names` to `referenced_attribute_names` of `referenced`. The actions default to
+--- Returns the foreign key from `attribute_names` to `referenced_attribute_names` of `referenced` (a name, or a relation made
+--- by `query.relation`, for its database schema). The actions default to
 --- `no_action`. The referenced attributes are not checked here (the referenced relation may be created later in the migration).
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`arity_mismatch`, `invalid_action`, `not_a_relation`, `aliased_target`,
 --- `empty_list`, `invalid_operand`, `unknown_option`) or `hecate.query.InvalidNameError`.
 ---@param attribute_names string[]
----@param referenced string|hecate.query.Relation  the referenced relation: a name or a relation (for its database schema)
+---@param referenced string|hecate.query.RelationNamespace  the referenced relation: a name or a relation (for its database schema)
 ---@param referenced_attribute_names string[]  as many as `attribute_names`
 ---@param options? { name?: string, on_delete?: string, on_update?: string }  an action is `no_action`, `restrict`, `cascade`,
 ---   `set_null` or `set_default`
 ---@return hecate.query.ForeignKey
 function public.foreign_key(attribute_names, referenced, referenced_attribute_names, options)
-  local operation = "query.foreign_key"
+  local operation = "query.definition.foreign_key"
   options = read_options(operation, options, { name = true, on_delete = true, on_update = true })
   local own = name_list(operation, "the foreign key", attribute_names)
   local theirs = name_list(operation, "the referenced attributes", referenced_attribute_names)
@@ -451,7 +475,7 @@ local function check_definition_expression(operation, root, what)
 end
 
 --- Returns the check constraint of `predicate`: a predicate over the attributes of the relation (qualified by its name, for
---- instance `query.relation("users"):attribute("age")`), without aggregate and without sub-query. A literal in it becomes a
+--- instance `query.relation("users").age`), without aggregate and without sub-query. A literal in it becomes a
 --- `constant` node (the `parameter` nodes of the predicate are replaced), which the translator writes inline, escaped. A `raw`
 --- fragment in it has no placeholder, and a `??` of its text is a `?` for the translator.
 ---
@@ -461,7 +485,7 @@ end
 ---@param options? { name?: string }
 ---@return hecate.query.Check
 function public.check(predicate, options)
-  local operation = "query.check"
+  local operation = "query.definition.check"
   options = read_options(operation, options, { name = true })
   if core.is_instance_of(predicate, Node) and not expression.is_expression(predicate) then
     invalid(operation, "not_a_predicate", "predicate must be a predicate, got a " .. predicate.kind .. " node")
@@ -484,6 +508,56 @@ local function check_known(operation, known, names, what)
   end
 end
 
+--- Checks the constraints given to `create_relation` or added by `alter_relation`: distinct constraint names, at most one primary
+--- key, a check that reads only the relation. With `known` (the attribute definitions by name, `create_relation`) it also checks
+--- that every attribute a constraint names or a check reads is defined, and that a `set_null` action has a nullable attribute;
+--- `alter_relation` does not know the attributes of the relation, so it passes `nil` and the database checks those.
+---@param operation string
+---@param name string  the relation
+---@param constraints hecate.query.Constraint[]
+---@param known table<string, hecate.query.AttributeDefinition>?
+local function check_constraints(operation, name, constraints, known)
+  local constraint_names, primary_keys = {}, 0
+  for _, constraint in ipairs(constraints) do
+    local given = constraint.constraint_name
+    if given ~= nil then
+      if constraint_names[given] then
+        invalid_name(operation, "duplicate_name", ("constraint %q is named twice"):format(given), { value = given })
+      end
+      constraint_names[given] = true
+    end
+    local kind = constraint.kind
+    if kind == "check" then
+      node.walk((constraint --[[@as hecate.query.Check]]).predicate, function(visited)
+        if visited.kind == "attribute" then
+          local read = visited --[[@as hecate.query.Attribute]]
+          if read.qualifier ~= name then
+            invalid(operation, "unknown_qualifier", ("the check reads %s.%s but the relation is %s"):format(read.qualifier, read.name, name),
+              { value = read.qualifier })
+          end
+          if known then check_known(operation, known, { read.name }, "the check") end
+        end
+      end)
+    else
+      if known then check_known(operation, known, (constraint --[[@as hecate.query.PrimaryKey]]).attribute_names, "the " .. kind) end
+      if kind == "primary_key" then
+        primary_keys = primary_keys + 1
+        if primary_keys > 1 then invalid(operation, "multiple_primary_keys", "a relation has one primary key") end
+      elseif kind == "foreign_key" and known then
+        for _, key in ipairs({ "on_delete", "on_update" }) do
+          if constraint[key] == "set_null" then
+            for _, attribute in ipairs((constraint --[[@as hecate.query.ForeignKey]]).attribute_names) do
+              if known[attribute].not_null then
+                invalid(operation, "invalid_action", ("%s is set_null but %q is not null"):format(key, attribute), { value = attribute })
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 --- Returns the definition that creates the relation `relation` with its attributes and constraints, given in any order after
 --- the name: `attribute_definition` nodes (at least one, distinct names), then `primary_key`, `unique`, `foreign_key` and `check`
 --- nodes. Every attribute a constraint names or a check reads must be defined here; at most one primary key; constraint names
@@ -492,14 +566,13 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
 --- `unknown_attribute`, `unknown_qualifier`, `multiple_primary_keys`, `invalid_action`) or `hecate.query.InvalidNameError`
 --- (`invalid_name`, `duplicate_name`).
----@param relation string|hecate.query.Relation  the name, or a relation node (for its database schema, and to write checks as `users.age`)
+---@param relation string|hecate.query.RelationNamespace  the name, or a relation node (for its database schema, and to write checks as `users.age`)
 ---@param ... hecate.query.AttributeDefinition|hecate.query.Constraint
 ---@return hecate.query.CreateRelation
 function public.create_relation(relation, ...)
-  local operation = "query.create_relation"
+  local operation = "query.definition.create_relation"
   local name, database_schema = target(operation, relation)
-  local attributes, constraints, known, constraint_names = {}, {}, {}, {}
-  local primary_keys = 0
+  local attributes, constraints, known = {}, {}, {}
   node.argument_count(operation, "item", ...)
   for index = 1, select("#", ...) do
     local part = select(index, ...)
@@ -517,44 +590,7 @@ function public.create_relation(relation, ...)
     end
   end
   if #attributes == 0 then invalid(operation, "empty_list", "at least one attribute definition is required") end
-  for _, constraint in ipairs(constraints) do
-    local given = constraint.constraint_name
-    if given ~= nil then
-      if constraint_names[given] then
-        invalid_name(operation, "duplicate_name", ("constraint %q is named twice"):format(given), { value = given })
-      end
-      constraint_names[given] = true
-    end
-    local kind = constraint.kind
-    if kind == "check" then
-      node.walk(constraint.predicate, function(visited)
-        if visited.kind == "attribute" then
-          local read = visited --[[@as hecate.query.Attribute]]
-          if read.qualifier ~= name then
-            invalid(operation, "unknown_qualifier", ("the check reads %s.%s but the relation is %s"):format(read.qualifier, read.name, name),
-              { value = read.qualifier })
-          end
-          check_known(operation, known, { read.name }, "the check")
-        end
-      end)
-    else
-      check_known(operation, known, constraint.attribute_names, "the " .. kind)
-      if kind == "primary_key" then
-        primary_keys = primary_keys + 1
-        if primary_keys > 1 then invalid(operation, "multiple_primary_keys", "a relation has one primary key") end
-      elseif kind == "foreign_key" then
-        for _, key in ipairs({ "on_delete", "on_update" }) do
-          if constraint[key] == "set_null" then
-            for _, attribute in ipairs(constraint.attribute_names) do
-              if known[attribute].not_null then
-                invalid(operation, "invalid_action", ("%s is set_null but %q is not null"):format(key, attribute), { value = attribute })
-              end
-            end
-          end
-        end
-      end
-    end
-  end
+  check_constraints(operation, name, constraints, known)
   return CreateRelation({
     name = name, database_schema = database_schema, attributes = NodeList(attributes), constraints = NodeList(constraints),
   })
@@ -564,11 +600,11 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`, `unknown_option`, `invalid_operand`) or
 --- `hecate.query.InvalidNameError`.
----@param relation string|hecate.query.Relation
+---@param relation string|hecate.query.RelationNamespace
 ---@param options? { if_exists?: boolean }
 ---@return hecate.query.DropRelation
 function public.drop_relation(relation, options)
-  local operation = "query.drop_relation"
+  local operation = "query.definition.drop_relation"
   local name, database_schema = target(operation, relation)
   options = read_options(operation, options, { if_exists = true })
   return DropRelation({ name = name, database_schema = database_schema, if_exists = flag(operation, options, "if_exists") })
@@ -578,11 +614,11 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`) or `hecate.query.InvalidNameError`
 --- (`invalid_name`, `same_name`).
----@param relation string|hecate.query.Relation
+---@param relation string|hecate.query.RelationNamespace
 ---@param new_name string  a name different from the current one
 ---@return hecate.query.RenameRelation
 function public.rename_relation(relation, new_name)
-  local operation = "query.rename_relation"
+  local operation = "query.definition.rename_relation"
   local name, database_schema = target(operation, relation)
   check_name(operation, "new name", new_name)
   if new_name == name then invalid_name(operation, "same_name", ("the new name is the current one, %q"):format(name), { value = name }) end
@@ -594,11 +630,11 @@ end
 --- Returns the change that adds an attribute to a relation.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_operand`).
----@param definition hecate.query.AttributeDefinition  from `query.attribute_definition`
+---@param definition hecate.query.AttributeDefinition  from `query.definition.attribute_definition`
 ---@return hecate.query.AddAttribute
 function public.add_attribute(definition)
   if not core.is_instance_of(definition, AttributeDefinition) then
-    invalid("query.add_attribute", "invalid_operand", "the definition must come from query.attribute_definition, got " .. type(definition))
+    invalid("query.definition.add_attribute", "invalid_operand", "the definition must come from query.definition.attribute_definition, got " .. type(definition))
   end
   return AddAttribute({ attribute = definition })
 end
@@ -609,7 +645,7 @@ end
 ---@param name string
 ---@return hecate.query.DropAttribute
 function public.drop_attribute(name)
-  return DropAttribute({ name = check_name("query.drop_attribute", "attribute name", name) })
+  return DropAttribute({ name = check_name("query.definition.drop_attribute", "attribute name", name) })
 end
 
 --- Returns the change that renames an attribute.
@@ -619,11 +655,35 @@ end
 ---@param new_name string  a name different from the current one
 ---@return hecate.query.RenameAttribute
 function public.rename_attribute(name, new_name)
-  local operation = "query.rename_attribute"
+  local operation = "query.definition.rename_attribute"
   check_name(operation, "attribute name", name)
   check_name(operation, "new name", new_name)
   if name == new_name then invalid_name(operation, "same_name", ("the new name is the current one, %q"):format(name), { value = name }) end
   return RenameAttribute({ name = name, new_name = new_name })
+end
+
+--- Returns the change that adds a constraint (`primary_key`, `unique`, `foreign_key` or `check`) to a relation. `alter_relation`
+--- applies the checks of `create_relation` that do not need the attributes of the relation: distinct constraint names, one
+--- primary key, a check that reads only the relation; the attributes it names are the database's to check.
+---
+--- Raises `hecate.query.InvalidExpressionError` (`invalid_operand`).
+---@param constraint hecate.query.Constraint  from `primary_key`, `unique`, `foreign_key` or `check`
+---@return hecate.query.AddConstraint
+function public.add_constraint(constraint)
+  if not core.is_instance_of(constraint, Constraint) then
+    invalid("query.definition.add_constraint", "invalid_operand", "the constraint must come from primary_key, unique, foreign_key or check, got " ..
+      (core.is_instance_of(constraint, Node) and ("a " .. (constraint --[[@as hecate.query.Node]]).kind .. " node") or type(constraint)))
+  end
+  return AddConstraint({ constraint = constraint })
+end
+
+--- Returns the change that drops the constraint called `name`.
+---
+--- Raises `hecate.query.InvalidNameError` (`invalid_name`).
+---@param name string  the name of the constraint
+---@return hecate.query.DropConstraint
+function public.drop_constraint(name)
+  return DropConstraint({ name = check_name("query.definition.drop_constraint", "constraint name", name) })
 end
 
 --- Returns the change of the type, the nullability or the default of an attribute; what `changes` does not say stays as it is.
@@ -636,7 +696,7 @@ end
 ---   `not_null = false` allows NULL again; `default` and `drop_default` exclude each other
 ---@return hecate.query.AlterAttribute
 function public.alter_attribute(name, changes)
-  local operation = "query.alter_attribute"
+  local operation = "query.definition.alter_attribute"
   check_name(operation, "attribute name", name)
   changes = read_options(operation, changes, { type = true, not_null = true, default = true, drop_default = true })
   local new_type, default, not_null
@@ -661,12 +721,13 @@ end
 --- Returns the definition that alters a relation with `alterations`, applied in the order given. A dialect that allows one
 --- change per statement (SQLite) gets one statement per change from its translator.
 ---
---- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`).
----@param relation string|hecate.query.Relation
----@param ... hecate.query.Alteration  at least one: `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`
+--- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
+--- `unknown_qualifier`, `multiple_primary_keys`) or `hecate.query.InvalidNameError` (`duplicate_name` for a constraint added twice).
+---@param relation string|hecate.query.RelationNamespace
+---@param ... hecate.query.Alteration  at least one: `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`, `drop_constraint`
 ---@return hecate.query.AlterRelation
 function public.alter_relation(relation, ...)
-  local operation = "query.alter_relation"
+  local operation = "query.definition.alter_relation"
   local name, database_schema = target(operation, relation)
   local count = select("#", ...)
   if count == 0 then invalid(operation, "empty_list", "at least one alteration is required") end
@@ -675,11 +736,16 @@ function public.alter_relation(relation, ...)
   for index = 1, count do
     local item = select(index, ...)
     if not core.is_instance_of(item, Alteration) then
-      invalid(operation, "invalid_operand", ("alteration %d must come from add_attribute, drop_attribute, rename_attribute or alter_attribute, got %s")
+      invalid(operation, "invalid_operand", ("alteration %d must come from add_attribute, drop_attribute, rename_attribute, alter_attribute, add_constraint or drop_constraint, got %s")
         :format(index, core.is_instance_of(item, Node) and ("a " .. (item --[[@as hecate.query.Node]]).kind .. " node") or type(item)))
     end
     list[index] = item
   end
+  local added = {}
+  for _, item in ipairs(list) do
+    if item.kind == "add_constraint" then added[#added + 1] = item.constraint end
+  end
+  check_constraints(operation, name, added, nil)
   return AlterRelation({ name = name, database_schema = database_schema, alterations = NodeList(list) })
 end
 
@@ -716,15 +782,15 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `unknown_qualifier`, `not_a_relation`,
 --- `aliased_target`, `unknown_option`) or `hecate.query.InvalidNameError` (`invalid_name`, `duplicate_name`).
 ---@param name string  the index
----@param relation string|hecate.query.Relation
+---@param relation string|hecate.query.RelationNamespace
 ---@param keys (string|hecate.query.Expression)[]  at least one, distinct attributes: a name (ascending) or `relation.attribute:descending()`
----@param options? { unique?: boolean, if_not_exists?: boolean }
+---@param options? { unique?: boolean }
 ---@return hecate.query.CreateIndex
 function public.create_index(name, relation, keys, options)
-  local operation = "query.create_index"
+  local operation = "query.definition.create_index"
   check_name(operation, "index name", name)
   local relation_name, database_schema = target(operation, relation)
-  options = read_options(operation, options, { unique = true, if_not_exists = true })
+  options = read_options(operation, options, { unique = true })
   if type(keys) ~= "table" or core.is_instance_of(keys, Node) then
     invalid(operation, "invalid_operand", "keys must be an array, got " .. type(keys))
   end
@@ -742,7 +808,7 @@ function public.create_index(name, relation, keys, options)
   end
   return CreateIndex({
     name = name, relation_name = relation_name, database_schema = database_schema, keys = NodeList(list),
-    unique = flag(operation, options, "unique"), if_not_exists = flag(operation, options, "if_not_exists"),
+    unique = flag(operation, options, "unique"),
   })
 end
 
@@ -751,11 +817,11 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`, `unknown_option`) or
 --- `hecate.query.InvalidNameError`.
 ---@param name string
----@param relation string|hecate.query.Relation  the relation the index belongs to
+---@param relation string|hecate.query.RelationNamespace  the relation the index belongs to
 ---@param options? { if_exists?: boolean }
 ---@return hecate.query.DropIndex
 function public.drop_index(name, relation, options)
-  local operation = "query.drop_index"
+  local operation = "query.definition.drop_index"
   check_name(operation, "index name", name)
   local relation_name, database_schema = target(operation, relation)
   options = read_options(operation, options, { if_exists = true })
@@ -774,10 +840,12 @@ end
 ---@return hecate.query.RawDefinition
 function public.raw_definition(text)
   if type(text) ~= "string" or text == "" or text:find("\0", 1, true) then
-    invalid("query.raw_definition", "invalid_text", "the text must be a non-empty string without NUL, got " .. (type(text) == "string" and node.quote(text, 32) or type(text)))
+    invalid("query.definition.raw_definition", "invalid_text", "the text must be a non-empty string without NUL, got " .. (type(text) == "string" and node.quote(text, 32) or type(text)))
   end
   return RawDefinition({ text = text })
 end
+
+public.types = data_type.public.types
 
 M.Definition = Definition
 M.Constraint = Constraint

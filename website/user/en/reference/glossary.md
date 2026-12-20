@@ -160,6 +160,24 @@ for public APIs, documentation and internal code.
   *Source:* Codd (1970). *Instead of:* where / filter.
 - **join (⋈)**: Combination of relations on a predicate.
   *Source:* Codd (1970).
+- **derived table**: A query made a relation by giving it an alias, `relation(query, { alias })`; its attributes keep the names the query gives and are qualified by the alias.
+  *Source:* ISO/IEC 9075-2 (derived table); Codd (1970), rename. *Instead of:* inline view, subquery in `FROM`.
+- **common table**: A named query, defined apart from its use, that another query reads as a relation (`common_table`, `with`); a recursive one declares its attribute names and `query` never evaluates it.
+  *Source:* ISO/IEC 9075-2 (with clause). *Instead of:* CTE (as a name; "common table expression" is the SQL term).
+- **aggregate**: A value computed over the tuples of a group, or of the whole input without grouping (`count`, `sum`, `average`, `minimum`, `maximum`); it is refused in a selection, a join condition and a grouping key.
+  *Source:* ISO/IEC 9075-2 (set function). *Instead of:* aggregation function, aggregate function.
+- **sub-query**: A query used as a value or as a predicate inside another query (`scalar`, `exists`, `in_query`); it may read the attributes of the query around it.
+  *Source:* ISO/IEC 9075-2 (subquery). *Instead of:* nested select, inner query.
+- **bound parameter**: A literal that a statement carries apart from its text: a `parameter` node that a translator numbers in the depth-first, left-to-right walk and that the driver sends, never written into the text and never escaped.
+  *Source:* ISO/IEC 9075-2 (dynamic parameter). *Instead of:* interpolated value; placeholder (for the mark in the text).
+- **constant**: The literal of a database-schema definition (a default, a check): a definition binds nothing, so `query` validates the value and the translator writes it inline, escaped.
+  *Source:* ISO/IEC 9075-2 (default clause, check constraint). *Instead of:* literal, bound value (in a definition).
+- **statement**: A node that changes the data (`insert`, `update`, `delete`) or the database schema (a definition); it is not a query, so no operator, join, sub-query or common table accepts it, and `statement:check()` refuses it while it is incomplete.
+  *Source:* ISO/IEC 9075-2. *Instead of:* command; query (for a statement that changes data).
+- **evaluator**: What turns a tree into something runnable (`hecate.query.Evaluator`): an SQL translator, later one over lists; it names itself, reports its `capabilities()`, says what it `supports` and `compile`s a tree into a plan.
+  *Source:* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md). *Instead of:* engine, driver; "translator" stays correct for the SQL evaluators.
+- **plan**: The immutable result of `compile`: the bound values in walk order and what the evaluator needs to run them (for SQL, the text; over lists, a closure pipeline); compiled once, run many times.
+  *Source:* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md). *Instead of:* prepared statement (in general), query (for the result).
 - **data mapper**: Moves data between objects and a database, keeping them independent.
   *Source:* Fowler, *PoEAA* (2002).
 - **unit of work**: Tracks changes during a business transaction and commits them atomically.

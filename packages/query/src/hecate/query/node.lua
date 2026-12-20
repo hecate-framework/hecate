@@ -264,6 +264,23 @@ function Node:__tostring() return describe_node(self, {}, { size = 0 }, 1) end
 
 core.finalise(Node)
 
+--- The tree node behind each attribute namespace (`query.relation(...)`), found through a weak table: the namespace has no
+--- field or member that could reach it, so every attribute name stays free. Used inside the package only.
+local namespaces = core.weak_table("k")
+
+--- Records that `namespace` is the attribute namespace of the relation node `tree`.
+---@param namespace table
+---@param tree hecate.query.Node
+local function register_namespace(namespace, tree) namespaces[namespace] = tree end
+
+--- Returns the node behind `value` when it is an attribute namespace, else `nil`.
+---@param value any
+---@return hecate.query.Node?
+local function namespace_node(value)
+  if type(value) ~= "table" then return nil end
+  return namespaces[value]
+end
+
 --- Every node class by class name and by kind, filled by `define`.
 local classes, by_kind = {}, {}
 
@@ -338,6 +355,7 @@ end
 
 return {
   Node = Node, NodeList = NodeList, define = define, register = register, classes = classes, by_kind = by_kind,
+  register_namespace = register_namespace, namespace_node = namespace_node,
   is_node = is_node, walk = walk, find_kind = find_kind, initialise = initialise, quote = quote,
   check_count = check_count, sequence_length = sequence_length, argument_count = argument_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
 }

@@ -78,20 +78,31 @@ Expressions follow relational algebra; see the correspondence table in
 
 ```lua
 -- illustrative
-local users = query.relation("users", { "id", "email", "active", "created_at" })
-local q = users
+local users = query.relation("users", { attribute_names = { "id", "email", "active", "created_at" } })
+local q = query.from(users)
   :selection(users.active:equals(true))
   :projection(users.id, users.email)
   :ordering(users.created_at:descending())
   :limit(20)
 ```
 
-- A relation declares its attribute names (`users.id`); `relation:attribute(name)` reads any
-  name, also one that collides with a member of the relation (`name`, `selection`, ...).
+- `query.relation(name, options)` returns the **attribute namespace** of a relation: a table that holds only attributes
+  (`users.id`), with no member, method or reserved name, so `author.name` and `author.kind` are attributes like any other
+  (a Lua keyword is read with `users["end"]`). Writing to it raises. It is not a node of the tree: `query.from(users)` gives
+  the query over it, and every place that takes a relation (a join input, the target of `insert`, `update` and `delete`, a
+  sub-query) takes the namespace. Options: `alias` (rename, ρ), `database_schema`, and `attribute_names`, which closes the
+  namespace (an unknown attribute raises `unknown_attribute`; without it the namespace is open). `query.relation(query,
+  { alias = "x" })` makes a derived table. The ORM builds the same kind of namespace from its mapping.
 - Builds an immutable expression tree that knows no dialect and no data source; `query`
   depends on `core` only. Rendering and execution belong to `sql` (below).
 - Supports joins, aggregates, grouping, sub-queries, common table expressions,
   `INSERT`/`UPDATE`/`DELETE` with `RETURNING` where supported.
+- A statement is checked once, by `statement:check()`: an `insert` without source, an `update` or a `delete` without `where`
+  or `all_rows()` is refused. Every translator calls it first.
+- The database-schema definition API is grouped under `query.definition` (`create_relation`, `alter_relation`,
+  `create_index`, `types`, ...). **A definition binds nothing**: its literals are `constant` nodes written inline. `query`
+  checks only that a type is well formed; **each translator enforces the type limits of its database** and reports them in
+  its descriptor.
 - Raw SQL fragments are allowed but must carry bound parameters.
 - Safe content: a tree never holds a literal as text. `tostring(node)` shows a bound value as its type only
   (`parameter(<string>)`; `node:describe({ values = true })` is for tests), and a tree is at most 256

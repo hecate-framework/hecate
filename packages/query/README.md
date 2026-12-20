@@ -8,7 +8,7 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API: portable types, `create_relation` with constraints, `alter_relation`, indexes and raw definitions (step 4) |
+| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API, grouped under `query.definition`: portable types, `create_relation` with constraints, `alter_relation` (attributes and constraints), indexes and raw definitions (step 4); attribute namespaces separate from the tree node, `statement:check()` and `QueryStateError` (owner decisions of 2026-12-20) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
@@ -65,26 +65,41 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   end, not a hole: Lua cannot tell them apart.
 - Options: every builder that takes an `options` table (`relation`, `common_table`, the definitions) refuses a key it does not
   know (`unknown_option`, `context.option`).
-- `query.relation(name, attribute_names?, options?)`: a `Relation`. Declared attribute names are fields (`users.id`);
-  `relation:attribute(name)` reads any name (also the ones that collide with a member such as `name`). `options.database_schema` qualifies the
-  relation. `relation:rename(alias)` is ρ: the alias qualifies its attributes.
-- Operators of a `QueryExpression` (a relation or the result of an operator): `selection(predicate)`, `projection(...)`,
-  `ordering(...)`, `limit(count)`, `offset(count)`, `distinct()`.
+- `query.relation(name, options?)` returns the **attribute namespace** of a relation: a table that holds only attributes.
+  Reading any string key returns the attribute of that name (cached: the same value every time), writing raises
+  (`hecate.core.ConformanceError`), and it has no member, method or reserved name, so `author.name`, `author.kind`,
+  `author.alias`, `author.limit` and `author.selection` are all attributes; a Lua keyword is read with `author["end"]`. It is not
+  a node: the tree node behind it is found through a private weak table (`hecate.query.node.namespace_node`, for the package
+  only), and `query.from(namespace)` returns the query over it. Options: `alias` (rename, ρ: it qualifies the attributes),
+  `database_schema`, `attribute_names` (when given the namespace is **closed**: an attribute that is not declared raises
+  `InvalidNameError` `unknown_attribute`, which lists the declared names; without it the namespace is open). The qualifier of
+  an attribute is the alias, else the name. A name that is not a valid name is `invalid_name` also when it is read.
+  `query.relation(query, { alias = "x" })` makes a **derived table**: the alias is required (`InvalidExpressionError`
+  `unnamed_input`), its attributes keep the names the query gives, and `attribute_names` may close it. The node class of a relation
+  stays internal (`query.nodes.Relation`, kind `relation`); every place that took a relation node (join inputs, the target of
+  `insert`, `update` and `delete`, `common_table` and `with`, `in_query`, the source of `from`, set operators) takes the namespace; the
+  definition builders take a namespace or a plain name.
+- Operators of a `QueryExpression` (the query that `query.from` gives, or the result of an operator): `selection(predicate)`,
+  `projection(...)`, `ordering(...)`, `limit(count)`, `offset(count)`, `distinct()`. An `ordering` applied directly on an
+  `ordering` is refused (`ordering_of_ordering`: give all the keys to one `ordering(...)` call) and so is an `offset` directly on a
+  `limit` (`offset_of_limit`: write `offset(m):limit(n)`); there is no "outer ordering wins". A `selection` after a `limit` or a
+  `grouping` is allowed.
 - Join, `left:join(right, on)` (inner), `left_join`, `right_join`, `full_join`, `cross_join(right)` (no predicate). An input is
-  a relation, a join or a renamed query; its qualifier is its alias, else its name; two inputs with the same qualifier are
-  refused (`ambiguous_qualifier`, rename one: a self-join), a join condition that reads another qualifier is refused
-  (`unknown_qualifier`), and so is a join input that is a selection, a projection, ... (`unnamed_input`: `rename` it first).
+  a relation namespace (also a derived table) or a join; its qualifier is its alias, else its name; two inputs with the same
+  qualifier are refused (`ambiguous_qualifier`: give one an `alias`, which is a self-join), a join condition that reads another
+  qualifier is refused (`unknown_qualifier`), and so is a join input that is a selection, a projection, ... (`unnamed_input`: make
+  it a derived table with `query.relation(query, { alias })`).
 - Set operators between queries of the same arity (when both are known, `arity_mismatch`; `query:arity()` gives it, or `nil`):
   `union`, `intersection`, `difference` and the variants that keep duplicates `union_all`, `intersection_all`, `difference_all`.
-- `query:rename(alias)` of any query gives a derived table (`renamed_query`), read with `renamed:attribute(name)`.
 - Aggregates, expressions: `query.count(operand?)` (`COUNT(*)` without operand), `query.count_distinct`, `query.sum`,
   `query.average`, `query.minimum`, `query.maximum`; an aggregate of an aggregate is refused, and an aggregate is refused in a
   `selection`, a join condition and a grouping key (`aggregate_misplaced`: use `having` or a projection).
   `query:grouping(...keys)` (SQL `GROUP BY`), then `:having(predicate)` (only on a grouping or a having: `not_grouped`).
-- Sub-queries: `query:scalar()` or `query.scalar(q)` (a query as a value; one attribute), `query:exists()` or `query.exists(q)`,
-  `expression:in_query(q)` (`negation()` gives `NOT EXISTS`, `NOT IN`).
+- Sub-queries: `query:scalar()` (a query as a value; one attribute), `query:exists()`, `expression:in_query(q)` (`negation()` gives
+  `NOT EXISTS`, `NOT IN`). `scalar`, `exists` and `negation` are methods only; there is no `query.scalar`, `query.exists` or
+  `query.negation`.
 - Common table expressions: `query.common_table(name, definition, { attribute_names?, recursive? })` and `query.with(definitions, body)`;
-  the body uses the table through `common_table:relation()`. A recursive table declares its attribute names, takes a
+  the body uses the table through `common_table:relation()`, which returns a namespace. A recursive table declares its attribute names, takes a
   function that receives its own relation and returns a `union` or `union_all`; nothing is evaluated.
 - Safe text and limits. `tostring(node)` is one line (control characters are written `\xNN`) and never prints a bound value:
   a `parameter` or a `constant` is shown as its type, `parameter(<string>)`, because the text ends in logs and messages.
@@ -98,46 +113,60 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   kind. A class called directly does not validate its fields: build nodes with the builders.
 - Data manipulation (OQ-175): statements are nodes of kind `insert`, `update`, `delete`; they are not queries (`is_statement`,
   class `query.Statement`) and every place that expects a query (join, set operator, sub-query, `from`, `common_table`, `with`)
-  refuses them (`not_a_query`). The target is a relation (`not_a_relation` for a selection, ...); an insert refuses an alias.
+  refuses them (`not_a_query`). The target is the namespace of a relation (`not_a_relation` for anything else, a derived table
+  included); an insert refuses an alias.
   - `query.insert(relation, attribute_names)`, then `:values(tuple...)` (one array per tuple, one value per name; literals are
     parameters, `query.null` and `query.default` (SQL `DEFAULT`) allowed; `arity_mismatch`) or `:from(query)` (`INSERT ... SELECT`,
-    arity checked when known). The source is set once (`source_already_set`); an insert without source is incomplete, a translator refuses it.
+    arity checked when known). The source is set once (`source_already_set`).
   - `query.update(relation, { attribute = value })` (assignments sorted by name; a value is a literal, an expression over the
     target, `query.null` or `query.default`) and `query.delete(relation)`, then `:where(predicate)` or `:all_rows()`. Neither is
-    silent: with neither call, `predicate` is absent and `unrestricted` is false, which a translator must refuse; `where` after
+    silent: with neither call, `predicate` is absent and `unrestricted` is false; `where` after
     `all_rows` and the converse are `conflicting_scope`, a second `where` is `where_already_set`.
+  - **`statement:check()`**: raises `InvalidExpressionError` `incomplete_statement` (`context.missing` is `source` or `where`) when
+    an `insert` has no source or an `update` or `delete` has neither `where` nor `all_rows()`, and returns the statement
+    otherwise; it is a no-op that returns the statement for a definition. **Every translator calls it first**, and the conformance
+    suite of the translators verifies that.
   - `:returning(...)` on the three (attributes or expressions; `returning_items` field; once; `returning_already_set`). The
     capability (`RETURNING`, `OUTPUT`) is checked by the translator. `where`, `all_rows` and `returning` are methods of
     each class (`Update:where`, `Delete:where`, `Insert:returning`, ...) with their own return type.
   - Every attribute read outside a sub-query is qualified by the target (`unknown_qualifier`); no aggregate (`aggregate_misplaced`);
     a tuple of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
+  - The state errors (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) are
+    `hecate.query.QueryStateError`, a `hecate.core.StateError`: the arguments are valid, the statement is not in a state that allows the call.
   - Not in this step: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES`, `WITH` before a statement.
-- Database-schema definition (OQ-176; the API is owned by `query`, rendered by `hecate.sql`, sequenced by `migration`). The
-  nodes are statements (`is_definition`, class `query.Definition`, also `is_statement`), not queries: every place that expects a
-  query refuses them (`not_a_query`). A relation is given as a name or as an unaliased `query.relation(...)` (for its database
-  schema, and to write checks as `users.age`).
-  - Types, `query.types`: `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`,
-    `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)` (precision 1 to 38) and `varchar(length)` (1 to 4000).
-    No type of a dialect; the translator maps them (`invalid_data_type`).
-  - `query.attribute_definition(name, type, { not_null?, default?, identity? })`: `default` is a literal, `query.null` or
+- Database-schema definition (the API is owned by `query`, rendered by `hecate.sql`, sequenced by `migration`). **All the builders
+  are grouped under `query.definition`** (`query.definition.create_relation`, ...); none is at the top level. The first argument of
+  a builder is the object that is created, dropped or altered. The nodes are statements (`is_definition`, class
+  `query.Definition`, also `is_statement`), not queries: every place that expects a query refuses them (`not_a_query`). A relation
+  is given as a name or as the namespace of an unaliased `query.relation(...)` (for its database schema, and to write checks as
+  `users.age`).
+  - Types, `query.definition.types`: `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`,
+    `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)` and `varchar(length)`. No type of a
+    dialect. **`query` checks only that a type is well formed** (`invalid_data_type`: a positive integer precision and length, a
+    scale from 0 to the precision) and knows no maximum: **each translator enforces the limits of its database** (precision of a
+    `decimal`, length of a `varchar`, ...) **and reports them in its descriptor**; dialect-specific types belong to the translator.
+  - `query.definition.attribute_definition(name, type, { not_null?, default?, identity? })`: `default` is a literal, `query.null` or
     `query.raw(text)` without placeholder; `identity` (generated value, auto-increment) needs an integer type and no default
     (`identity_misuse`, `invalid_default`, `placeholder_in_definition`).
-  - Constraints: `query.primary_key(names, { name? })`, `query.unique(names, { name? })`,
-    `query.foreign_key(names, referenced, referenced_names, { name?, on_delete?, on_update? })` (actions `no_action` by default,
-    `restrict`, `cascade`, `set_null`, `set_default`; `arity_mismatch`, `invalid_action`), `query.check(predicate, { name? })` (no
+  - Constraints: `primary_key(names, { name? })`, `unique(names, { name? })`,
+    `foreign_key(names, referenced, referenced_names, { name?, on_delete?, on_update? })` (actions `no_action` by default,
+    `restrict`, `cascade`, `set_null`, `set_default`; `arity_mismatch`, `invalid_action`), `check(predicate, { name? })` (no
     aggregate, no sub-query: `aggregate_misplaced`, `subquery_in_definition`).
-  - `query.create_relation(relation, attribute_definition..., constraint...)`: at least one attribute (`empty_list`), distinct names
+  - `create_relation(relation, attribute_definition..., constraint...)`: at least one attribute (`empty_list`), distinct names
     (`duplicate_name`), every attribute a constraint names or a check reads is defined (`unknown_attribute`, `unknown_qualifier`),
-    one primary key (`multiple_primary_keys`), `set_null` needs a nullable attribute. `query.drop_relation(relation, { if_exists? })`,
-    `query.rename_relation(relation, new_name)` (`same_name`).
-  - `query.alter_relation(relation, alteration...)` with `query.add_attribute(attribute_definition)`, `query.drop_attribute(name)`,
-    `query.rename_attribute(name, new_name)` and `query.alter_attribute(name, { type?, not_null?, default?, drop_default? })`
-    (what is not said is unchanged; at least one change; identity is not alterable).
-  - `query.create_index(name, relation, keys, { unique?, if_not_exists? })` (a key is an attribute name, ascending, or
-    `relation.attribute:descending()`) and `query.drop_index(name, relation, { if_exists? })`.
-  - `query.raw_definition(text)`: a fragment written as it is, no parameter (`invalid_text`).
-  - Constants of a definition: DDL binds nothing, so a literal of a default or of a check is a `constant` node (field `value`),
-    never a `parameter`; the builders replace the `parameter` nodes of a check by `constant` nodes. A string constant is valid
+    one primary key (`multiple_primary_keys`), `set_null` needs a nullable attribute. No `if_not_exists`.
+    `drop_relation(relation, { if_exists? })`, `rename_relation(relation, new_name)` (`same_name`).
+  - `alter_relation(relation, alteration...)` with `add_attribute(attribute_definition)`, `drop_attribute(name)`,
+    `rename_attribute(name, new_name)`, `alter_attribute(name, { type?, not_null?, default?, drop_default? })` (what is not said is
+    unchanged; at least one change; identity is not alterable), **`add_constraint(constraint)`** and **`drop_constraint(name)`**.
+    `add_constraint` takes a constraint node and `alter_relation` applies the checks of `create_relation` that do not need the
+    attributes of the relation (distinct constraint names, one primary key, a check that reads only its relation); the attributes a
+    constraint names are the database's to check.
+  - `create_index(name, relation, keys, { unique? })` (a key is an attribute name, ascending, or `relation.attribute:descending()`;
+    no `if_not_exists`) and `drop_index(name, relation, { if_exists? })`.
+  - `raw_definition(text)`: a fragment written as it is, no parameter (`invalid_text`).
+  - **A definition binds nothing.** A literal of a default or of a check is a `constant` node (field `value`), never a `parameter`;
+    the builders replace the `parameter` nodes of a check by `constant` nodes. A string constant is valid
     UTF-8, without NUL, of at most 4096 bytes (`invalid_constant`). A translator writes a constant inline and escaped: the quote
     doubled, the backslash as the dialect needs it, a number in a form that does not depend on the locale (`%.17g`); it
     needs a golden test with a hostile string for each dialect. A `raw` default or check has no placeholder and a `??` in its text is
@@ -147,15 +176,17 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
   `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
   `ascending(nulls?)`, `descending(nulls?)` (`nulls` is `"first"`, `"last"` or `nil`) and `rename(name)`.
-- `query.parameter(value)`, `query.null`, `query.conjunction(...)`, `query.disjunction(...)`, `query.negation(operand)`,
+- `query.parameter(value)`, `query.null`, `query.conjunction(list)` and `query.disjunction(list)` (a list of predicates, given as an
+  array or as arguments; the methods `a:conjunction(b)` and `a:disjunction(b)` join the receiver and the predicates that follow),
   `query.raw(text, parameters?)`: a raw fragment, every `?` of the text is a bound placeholder (`??` is a literal `?`, which a
   translator writes as `?`; the text is non-empty and has no NUL, `invalid_text`). `like(pattern, escape?)`: the escape is one
   ASCII character that is not a control character.
-- Errors (all `hecate.core.ArgumentError`, `context.reason` is stable): `query.InvalidExpressionError`,
-  `query.InvalidNameError`, `query.UnsupportedNodeError`. Limits and safety add: `too_deep`, `too_many_items`,
+- Errors (`context.reason` is stable). Argument errors (`hecate.core.ArgumentError`): `query.InvalidExpressionError`,
+  `query.InvalidNameError`, `query.UnsupportedNodeError`. State error (`hecate.core.StateError`): `query.QueryStateError`, for
+  `source_already_set`, `where_already_set`, `returning_already_set` and `conflicting_scope`. Limits and safety add: `too_deep`, `too_many_items`,
   `reserved_field`, `invalid_constant`, `unknown_option` (also for `relation` and `common_table`). Other `context.reason` values: `not_a_query`, `arity_mismatch`,
   `unnamed_input`, `unknown_qualifier`, `aggregate_misplaced`, `nested_aggregate`, `not_grouped`, `missing_attribute_names`,
-  `invalid_recursion`; `InvalidNameError`: `ambiguous_qualifier`, `duplicate_name` (also for two common tables of a name). Definitions add (`InvalidExpressionError`): `invalid_data_type`, `invalid_default`, `identity_misuse`, `placeholder_in_definition`, `subquery_in_definition`, `invalid_action`, `unknown_attribute`, `multiple_primary_keys`, `conflicting_options`, `unknown_option`; `InvalidNameError`: `same_name`.
+  `invalid_recursion`, `ordering_of_ordering`, `offset_of_limit`, `incomplete_statement`, `not_a_relation`; `InvalidNameError`: `ambiguous_qualifier`, `unknown_attribute` (a closed namespace), `duplicate_name` (also for two common tables of a name). Definitions add (`InvalidExpressionError`): `invalid_data_type`, `invalid_default`, `identity_misuse`, `placeholder_in_definition`, `subquery_in_definition`, `invalid_action`, `unknown_attribute`, `multiple_primary_keys`, `conflicting_options`, `unknown_option`; `InvalidNameError`: `same_name`.
 - For translators: `node.kind`, `node.field_names`, `node.depth`, `node:children()`, `node:accept(visitor)` and `tostring(node)` (the
   canonical text of a tree, without bound values).
 
@@ -171,11 +202,11 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 
 | Node kind | Fields |
 |---|---|
-| `relation` | `name`, `database_schema?`, `alias?`, `attribute_names` (`NodeList` of strings) |
+| `relation` | `name`, `database_schema?`, `alias?`, `attribute_names` (`NodeList` of strings; empty for an open namespace) |
 | `selection` | `input`, `predicate` |
 | `projection` | `input`, `items` (`NodeList`, non-empty) |
-| `ordering` | `input`, `keys` (`NodeList` of `order_key`, non-empty; an outer ordering wins) |
-| `limit`, `offset` | `input`, `count` (non-negative integer) |
+| `ordering` | `input` (never an `ordering`), `keys` (`NodeList` of `order_key`, non-empty) |
+| `limit`, `offset` | `input` (of an `offset`: never a `limit`), `count` (non-negative integer) |
 | `distinct` | `input` |
 | `attribute` | `qualifier` (alias, else relation name), `name` |
 | `parameter` | `value` (boolean, finite number or string; bound) |
@@ -197,7 +228,7 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `aggregate` | `operator` (`count`, `count_distinct`, `sum`, `average`, `minimum`, `maximum`), `operand?` (absent only for `count()`) |
 | `grouping` | `input`, `keys` (`NodeList`, non-empty) |
 | `having` | `input` (a `grouping` or a `having`), `predicate` |
-| `renamed_query` | `input`, `alias` |
+| `renamed_query` | `input`, `alias` (the node behind a derived table) |
 | `scalar_query`, `exists` | `query` |
 | `in_query` | `operand`, `query` |
 | `common_table` | `name`, `definition`, `recursive`, `attribute_names` (`NodeList` of strings) |
@@ -225,8 +256,10 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `drop_attribute` | `name` |
 | `rename_attribute` | `name`, `new_name` |
 | `alter_attribute` | `name`, `type?`, `not_null?`, `default?`, `drop_default` |
+| `add_constraint` | `constraint` (a `primary_key`, `unique`, `foreign_key` or `check`) |
+| `drop_constraint` | `name` |
 | `index_key` | `name`, `direction` (`ascending`, `descending`) |
-| `create_index` | `name`, `relation_name`, `database_schema?`, `keys` (`NodeList` of `index_key`, non-empty), `unique`, `if_not_exists` |
+| `create_index` | `name`, `relation_name`, `database_schema?`, `keys` (`NodeList` of `index_key`, non-empty), `unique` |
 | `drop_index` | `name`, `relation_name`, `database_schema?`, `if_exists` |
 | `raw_definition` | `text` |
 

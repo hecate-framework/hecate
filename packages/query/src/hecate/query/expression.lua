@@ -26,6 +26,14 @@ local function invalid(operation, reason, message, context)
   error(InvalidExpressionError(operation .. ": " .. message, { context = context }))
 end
 
+--- Raises a `QueryStateError` (a `hecate.core.StateError`): the statement is not in a state that allows `operation`.
+local function state_error(operation, reason, message, context)
+  context = context or {}
+  context.reason = reason
+  context.operation = operation
+  error(errors.QueryStateError(operation .. ": " .. message, { context = context }))
+end
+
 --- Raises an `InvalidNameError`.
 local function invalid_name(operation, reason, message, context)
   context = context or {}
@@ -133,6 +141,10 @@ local function coerce(operation, value, what, allow_null)
       invalid(operation, "invalid_operand", what .. " is an order key: expected a value expression", { operand = what })
     end
     return expression
+  end
+  if node.namespace_node(value) ~= nil then
+    invalid(operation, "invalid_operand",
+      what .. " is a relation namespace, not a value: read one of its attributes (relation.name)", { operand = what })
   end
   invalid(operation, "invalid_operand",
     ("%s must be an expression, a boolean, a number or a string, got %s"):format(what, kind), { operand = what })
@@ -247,12 +259,14 @@ function Expression:in_list(items)
 end
 
 --- Returns `self IN (query)`: true when the value of `self` is one of the tuples of `query`, a query of one attribute
---- (SQL `IN (subquery)`; `negation()` gives `NOT IN`). Raises `hecate.query.InvalidExpressionError` when `query` is not a
---- query (`not_a_query`) or has a known arity other than 1 (`arity_mismatch`).
----@param query hecate.query.QueryExpression
+--- (SQL `IN (subquery)`; `negation()` gives `NOT IN`). `query` is a query, or a relation namespace (`query.relation(...)`)
+--- for the whole relation. Raises `hecate.query.InvalidExpressionError` when `query` is not a query (`not_a_query`) or has a
+--- known arity other than 1 (`arity_mismatch`).
+---@param query hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@return hecate.query.Expression in_query  an `in_query` node
 function Expression:in_query(query)
   local operation = "query.Expression.in_query"
+  query = node.namespace_node(query) or query --[[@as hecate.query.QueryExpression]]
   if not (core.is_instance_of(query, Node) and (query --[[@as hecate.query.Node]]).is_query == true) then
     invalid(operation, "not_a_query", "query must be a query, got " .. (is_expression(query) and "an expression" or type(query)))
   end
@@ -493,6 +507,7 @@ M.coerce = coerce
 M.coerce_all = coerce_all
 M.is_expression = is_expression
 M.invalid = invalid
+M.state_error = state_error
 M.invalid_name = invalid_name
 M.null = Null({})
 public.null = M.null
@@ -504,27 +519,32 @@ public.null = M.null
 ---@return hecate.query.Expression parameter
 function public.parameter(value) return coerce("query.parameter", value, "value", false) end
 
---- Returns the conjunction (AND) of the predicates; at least one.
----@param ... hecate.query.Expression|boolean
+--- Reads the predicates of `query.conjunction` and `query.disjunction`: a list (an array, read whole, a hole is refused) or
+--- the predicates as arguments.
+local function predicate_list(operation, ...)
+  local first = ...
+  if select("#", ...) == 1 and type(first) == "table" and not core.is_instance_of(first, Node)
+    and node.namespace_node(first) == nil then
+    local count = node.sequence_length(operation, first, "the predicates")
+    return coerce_all(operation, count, coerce_predicate, table.unpack(first, 1, count))
+  end
+  return coerce_all(operation, select("#", ...), coerce_predicate, ...)
+end
+
+--- Returns the conjunction (AND) of a list of predicates, given as an array or as arguments; at least one. The method
+--- `a:conjunction(b)` joins two.
+---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression conjunction
 function public.conjunction(...)
-  local list = coerce_all("query.conjunction", select("#", ...), coerce_predicate, ...)
-  return Conjunction({ operands = NodeList(list) })
+  return Conjunction({ operands = NodeList(predicate_list("query.conjunction", ...)) })
 end
 
---- Returns the disjunction (OR) of the predicates; at least one.
----@param ... hecate.query.Expression|boolean
+--- Returns the disjunction (OR) of a list of predicates, given as an array or as arguments; at least one. The method
+--- `a:disjunction(b)` joins two.
+---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression disjunction
 function public.disjunction(...)
-  local list = coerce_all("query.disjunction", select("#", ...), coerce_predicate, ...)
-  return Disjunction({ operands = NodeList(list) })
-end
-
---- Returns `NOT operand`.
----@param operand hecate.query.Expression|boolean
----@return hecate.query.Expression negation
-function public.negation(operand)
-  return Negation({ operand = coerce_predicate("query.negation", operand, "operand") })
+  return Disjunction({ operands = NodeList(predicate_list("query.disjunction", ...)) })
 end
 
 --- Returns a raw fragment. Every `?` of `text` is a placeholder bound to the next of `parameters` (`??` is a literal

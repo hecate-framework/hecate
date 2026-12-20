@@ -31,17 +31,19 @@ words come from Codd's relational algebra (1970), as the [glossary](glossary.md)
 
 ## A first query
 
-A relation is a table seen from the program: a name and the names of its attributes (the columns). An operator takes a
-query and returns a new one. This example builds a selection, a projection, an ordering and a limit.
+`query.relation(name, options)` gives the attributes of a relation (a table seen from the program), and
+`query.from(relation)` starts a query over it. An operator takes a query and returns a new one. This example builds a
+selection, a projection, an ordering and a limit.
 
 <!-- example: packages/query/examples/hecate.query.relation.lua -->
 ```lua
 -- A selection (SQL `WHERE`) and a projection (SQL `SELECT`) build an
--- immutable value; every literal is a bound parameter.
+-- immutable value; every literal is a bound parameter. `query.relation` gives
+-- the attributes of a relation, `query.from` starts the query over it.
 local query = require("hecate.query")
 
-local users = query.relation("users", { "id", "email", "active" })
-local q = users
+local users = query.relation("users", { attribute_names = { "id", "email", "active" } })
+local q = query.from(users)
   :selection(users.active:equals(true))
   :projection(users.id, users.email)
   :ordering(users.id:descending())
@@ -49,16 +51,27 @@ local q = users
 
 print(q.kind)
 -- Prints: limit
-local selected = users:selection(users.active:equals(true))
+local selected = query.from(users):selection(users.active:equals(true))
 local predicate = selected.predicate --[[@as hecate.query.Comparison]]
 print(predicate.right.kind)
 -- Prints: parameter
 print((predicate.right --[[@as hecate.query.Parameter]]).value)
 -- Prints: true
 
--- Building never changes the receiver: `users` is still the bare relation.
-print(users.kind)
+-- Building never changes the receiver: the relation is still the bare one.
+print(query.from(users).kind)
 -- Prints: relation
+
+-- A namespace holds only attributes, so no attribute name is refused: `name`,
+-- `kind` and `limit` are columns like any other.
+local author = query.relation("author")
+print(author.name.name, author.kind.name, author.limit.name)
+-- Prints: name	kind	limit
+
+-- With `attribute_names` the namespace is closed: an unknown attribute raises.
+local _, err = pcall(function() return users.emial end)
+print(err.context.reason)
+-- Prints: unknown_attribute
 ```
 
 Two rules follow from this example.
@@ -74,22 +87,32 @@ Two rules follow from this example.
   most 128 bytes, without control character. Anything else is refused (`invalid_name`). A tree is at most 256 nodes deep
   (`too_deep`) and a list holds at most 10000 items (`too_many_items`).
 
-`relation:attribute(name)` reads any attribute name, including the ones that collide with a member of the relation, such
-as `name`. `options.database_schema` of `query.relation` qualifies the relation with a
-[database schema](glossary.md#data).
+The value that `query.relation` returns is a namespace of attributes and nothing else: reading any string key returns the
+attribute of that name (the same value every time), writing raises, and it has no member, method or reserved name. So
+`author.name`, `author.kind` and `author.limit` are attributes like any other, and a name that is a Lua keyword is read
+with `author["end"]`. It is not a node of the tree: `query.from(namespace)` gives the query over it, and every place that
+takes a relation (a join input, the target of a statement, a sub-query) takes the namespace.
+
+The options of `query.relation` are `alias` (rename, ρ: it qualifies the attributes), `database_schema` (a
+[database schema](glossary.md#data) that qualifies the relation) and `attribute_names`. With `attribute_names` the
+namespace is closed: reading an attribute that is not declared raises `InvalidNameError` with the reason
+`unknown_attribute`, which lists the declared names. Without it the namespace is open. `query.relation(query, { alias = "x" })`
+makes a [derived table](glossary.md#data) of a query; the alias is required (`unnamed_input`).
 
 ## Operators of a query
 
-A `QueryExpression` is a relation or the result of an operator. These operators build one.
+A `QueryExpression` is the query over a relation (`query.from`) or the result of an operator. These operators build one.
 
 | Operator | Meaning |
 |---|---|
 | `selection(predicate)` | keep the tuples that satisfy the predicate |
 | `projection(...)` | choose the items of the result |
-| `ordering(...)` | sort; an outer ordering wins |
-| `limit(count)`, `offset(count)` | a non-negative integer |
+| `ordering(...)` | sort; give all the keys to one call, an `ordering` directly on an `ordering` is refused (`ordering_of_ordering`) |
+| `limit(count)`, `offset(count)` | a non-negative integer; an `offset` directly on a `limit` is refused (`offset_of_limit`): write `offset(m):limit(n)` |
 | `distinct()` | remove duplicates |
-| `rename(alias)` | name a relation or a derived table; the alias qualifies its attributes |
+
+A `selection` after a `limit` or a `grouping` is allowed: it filters the result of the query before it. The rename (ρ)
+of a relation or of a query is the `alias` option of `query.relation`.
 
 ## Joins, set operators and grouping
 
@@ -102,10 +125,10 @@ predicate. Nothing is rendered: `hecate.sql` does that.
 -- API of the query builder. Nothing is rendered here; `hecate.sql` does that.
 local query = require("hecate.query")
 
-local users = query.relation("users", { "id", "email" })
-local orders = query.relation("orders", { "id", "user_id", "total" })
+local users = query.relation("users", { attribute_names = { "id", "email" } })
+local orders = query.relation("orders", { attribute_names = { "id", "user_id", "total" } })
 
-local revenue = users
+local revenue = query.from(users)
   :join(orders, orders.user_id:equals(users.id))
   :grouping(users.id)
   :having(query.sum(orders.total):greater_than(100))
@@ -122,17 +145,23 @@ print(join.join_type)
 -- Prints: inner
 
 -- A sub-query is a value: the users that have an order.
-local with_orders = users:selection(orders:selection(orders.user_id:equals(users.id)):exists())
+local with_orders = query.from(users):selection(query.from(orders):selection(orders.user_id:equals(users.id)):exists())
 print(with_orders.predicate.kind)
 -- Prints: exists
+
+-- A self-join needs an alias: the same relation under another name.
+local managers = query.relation("users", { attribute_names = { "id", "email" }, alias = "managers" })
+local pairs_of = query.from(users):join(managers, managers.id:equals(users.id))
+print((pairs_of.right --[[@as hecate.query.Relation]]).alias)
+-- Prints: managers
 ```
 
 - **Joins.** `left:join(right, on)` is the inner join. `left_join`, `right_join` and `full_join` take a predicate too.
   `cross_join(right)` takes none.
 - **Qualifiers.** The qualifier of an input is its alias, else its name. Two inputs with the same qualifier are refused
-  (`ambiguous_qualifier`): rename one, which is how a self-join is written. A condition that reads another qualifier is
-  refused (`unknown_qualifier`). An input that is a selection or a projection is refused (`unnamed_input`): `rename`
-  it first.
+  (`ambiguous_qualifier`): give one an `alias`, which is how a self-join is written. A condition that reads another
+  qualifier is refused (`unknown_qualifier`). An input that is a selection or a projection is refused (`unnamed_input`):
+  make it a derived table first, with `query.relation(query, { alias })`.
 - **Set operators.** `union`, `intersection` and `difference` take two queries of the same arity, checked when both are
   known (`arity_mismatch`). `union_all`, `intersection_all` and `difference_all` keep the duplicates. `query:arity()`
   gives the arity, or `nil` when it is not known.
@@ -142,7 +171,8 @@ print(with_orders.predicate.kind)
 - **Grouping.** `query:grouping(...keys)` is SQL `GROUP BY`. `:having(predicate)` is allowed only on a grouping or a
   having (`not_grouped`).
 - **Sub-queries.** `query:scalar()` is a query used as a value with one attribute. `query:exists()` and
-  `expression:in_query(q)` are the tests; `negation()` gives `NOT EXISTS` and `NOT IN`.
+  `expression:in_query(q)` are the tests; `negation()` gives `NOT EXISTS` and `NOT IN`. `scalar`, `exists` and `negation` are
+  methods only.
 - **Common table expressions.** `query.common_table(name, definition, options)` and `query.with(definitions, body)`. A
   recursive table declares its attribute names and takes a function that receives its own relation and returns a
   `union` or a `union_all`. Nothing is evaluated.
@@ -153,6 +183,8 @@ The builders of an `Expression` are: `equals`, `not_equals`, `less_than`, `less_
 `greater_than_or_equal`, `is_null`, `is_not_null`, `between(low, high)`, `in_list(items)`, `like(pattern, escape?)`,
 `conjunction(...)`, `disjunction(...)`, `negation()`, `plus`, `minus`, `times`, `divided_by`, `modulo`,
 `ascending(nulls?)`, `descending(nulls?)` and `rename(name)`. The argument `nulls` is `"first"`, `"last"` or `nil`.
+`query.conjunction(list)` and `query.disjunction(list)` join a list of predicates (an array or the arguments); the methods
+join the receiver and the predicates that follow.
 
 `query.raw(text, parameters?)` is a raw fragment. Every `?` of the text is a bound placeholder, and `??` is a literal
 `?` (the translator writes `?`). The text has no NUL (`invalid_text`). The `escape` of `like` is one ASCII character
@@ -170,11 +202,12 @@ true. Test it with `is_null()` and `is_not_null()`.
 `query.Statement`): every place that expects a query refuses it (`not_a_query`).
 
 - `query.insert(relation, attribute_names)`, then `:values(tuple...)` (one array per tuple) or `:from(query)`
-  (`INSERT ... SELECT`). The source is set once (`source_already_set`). `query.default` is the SQL `DEFAULT`.
+  (`INSERT ... SELECT`). The source is set once (`source_already_set`). `query.default` is the SQL `DEFAULT`. The target
+  is the namespace of a relation, without alias.
 - `query.update(relation, { attribute = value })` and `query.delete(relation)`, then `:where(predicate)` or
-  `:all_rows()`. Neither is silent. With neither call, `predicate` is absent
-  and `unrestricted` is false, which a translator must refuse. `where` after `all_rows`, and the converse, is
-  `conflicting_scope`.
+  `:all_rows()`. Neither is silent. `where` after `all_rows`, and the converse, is `conflicting_scope`.
+- `statement:check()` refuses an incomplete statement: an `insert` without source, an `update` or a `delete` with neither
+  `where` nor `all_rows()` (`incomplete_statement`). **Every translator calls it first.**
 - `:returning(...)` on the three statements, once (`returning_already_set`). The translator checks that the dialect
   has the capability (`RETURNING`, `OUTPUT`). `where`, `all_rows` and `returning` are real methods of each class, with
   their own return type.
@@ -190,14 +223,22 @@ package `migration` sequences them and `hecate.sql` renders them.
 
 | Group | Functions |
 |---|---|
-| Portable types, `query.types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)` (precision 1 to 38), `varchar(length)` (1 to 4000) |
-| Attribute | `query.attribute_definition(name, type, { not_null?, default?, identity? })` |
+All the builders are grouped under `query.definition`. The first argument is the object that is created, dropped or
+altered.
+
+| Group | Functions of `query.definition` |
+|---|---|
+| Portable types, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)` |
+| Attribute | `attribute_definition(name, type, { not_null?, default?, identity? })` |
 | Constraints | `primary_key`, `unique`, `foreign_key` (actions `no_action`, `restrict`, `cascade`, `set_null`, `set_default`), `check` |
-| Relations | `create_relation`, `drop_relation`, `rename_relation`, `alter_relation` with `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute` |
-| Indexes | `create_index`, `drop_index` |
+| Relations | `create_relation`, `drop_relation` (`if_exists`), `rename_relation`, `alter_relation` with `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`, `drop_constraint` |
+| Indexes | `create_index` (`unique`), `drop_index` (`if_exists`) |
 | Raw | `raw_definition(text)`, a fragment written as it is, with no parameter |
 
-A type belongs to no dialect: the translator maps it. DDL binds nothing, so a literal of a default or of a check is a
+A relation is given as a name or as the namespace of an unaliased `query.relation`. A type belongs to no dialect: the
+translator maps it. `query` checks only that a type is well formed (a positive precision and length, a scale of at most
+the precision) and knows no maximum: each translator enforces the limits of its database and reports them in its
+descriptor. A definition binds nothing, so a literal of a default or of a check is a
 `constant` node, never a `parameter`: a translator writes it inline, escaped (the quote doubled, the backslash as the
 dialect needs it, a number in a form that does not depend on the locale). A string constant is valid UTF-8, has no NUL
 and has at most 4096 bytes (`invalid_constant`). A `raw` default or check has no placeholder, and a `??` in its text is
@@ -206,12 +247,14 @@ alter, are the business of the translators.
 
 ## Errors
 
-Every error is a `hecate.core.ArgumentError` whose `context.reason` is stable.
+Every error has a stable `context.reason`. The errors of an argument are `hecate.core.ArgumentError`; the error of a
+statement in the wrong state is a `hecate.core.StateError`.
 
 | Class | Raised for |
 |---|---|
 | `query.InvalidExpressionError` | an operand or an argument that cannot take part in an expression |
-| `query.InvalidNameError` | a relation, attribute or alias name that is refused |
+| `query.InvalidNameError` | a relation, attribute or alias name that is refused, or an unknown attribute of a closed namespace |
+| `query.QueryStateError` | a source, a `where` or a `returning` set twice, `where` with `all_rows()` (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) |
 | `query.UnsupportedNodeError` | a visitor without a handler for a node kind |
 
 The values of `context.reason` are listed with every error class in the generated [error codes](error-codes.md). The
