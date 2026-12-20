@@ -23,5 +23,8 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.orm"] = "src/hecate/orm/init.lua",
+    ["hecate.orm.metadata"] = "src/hecate/orm/metadata.lua",
+  },
 }
