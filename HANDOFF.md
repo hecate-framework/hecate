@@ -4,8 +4,8 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-20T08:11:00Z
-- last_update: 2026-12-20T06:41:00Z
+- lock_until: 2026-12-20T11:15:00Z
+- last_update: 2026-12-20T09:45:00Z
 
 ## Done
 
@@ -20,6 +20,8 @@
 - Step 5 (2026-12-20): the PR was `dirty` against `main` (that is why `ci.yml` did not run); merged `origin/main`, resolved `docs/open-questions.md` (kept both OQ-173 rows: `query` #325 and `orm` #351 collide on the number, to renumber when #324 merges) and `docs/roadmap.md`. typecheck, adr-index, changelog, links, versions ok.
 
 - Step 6 (2026-12-20, resumed): CI of b9914e8 failed: markdownlint MD056 (OQ-182 row lacked its Blocks cell, added) and `gen-catalogue --check` (`packages/README.md` regenerated).
+
+- Step 7 (2026-12-20, resumed): CI of 1ee052a failed on the three platforms in `Test`: `ci.yml` never built `hecate.sqlite.native` (all native tests failed with `module not found`). Added the `sqlite_native` plan output (`needs sqlite`), POSIX and Windows build steps and the check in "Verify the native modules" (no cache: the amalgamation builds in about a minute). `build-native sqlite` and typecheck ok locally; `test sqlite` not runnable in this container (no `luv`), CI is the check.
 
 ## Next steps
 
