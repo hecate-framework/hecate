@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
-- status: waiting-ci
-- lock_until: 2026-12-20T14:30:00Z
-- last_update: 2026-12-20T12:55:00Z
+- status: waiting-owner
+- lock_until: 2026-12-20T15:55:00Z
+- last_update: 2026-12-20T15:50:00Z
 
 ## Done
 
@@ -32,9 +32,11 @@
 
 - Resumed 2026-12-20 (12:55Z): PR was `dirty` against its base `claude/relay-sql` (no CI ran); merged it, kept both OQ rows (OQ-181, OQ-173). typecheck, adr-index, changelog, links, versions ok. Check the new CI runs.
 
+- Resumed 2026-12-20 (15:40Z): CI of 8b118f2 green on the three platforms (ubuntu, macos, windows, markdownlint, links); typecheck ok. Nothing left inside the package without the owner.
+
 ## Next steps
 
-1. CI on three platforms: check the runs of the head commit (`gh api repos/hecate-framework/hecate/commits/<sha>/check-runs`); fix failures. `ci.yml` has no `luasodium` (SCRAM tests skip) and `integration.yml` has no PostgreSQL service (two major versions, ADR 0014 "Verification"): both are outside this package, to be added by the owner or `ci-engineer`.
+1. Owner: OQ-181 (issue #348); merge #324 then #331 (base of this PR). `ci.yml` has no `luasodium` (SCRAM tests skip) and `integration.yml` has no PostgreSQL service (two major versions, ADR 0014 "Verification"): both are outside this package, to be added by the owner or `ci-engineer`.
 2. Review findings still open (points 11-17 of OQ-181 are only recorded; fix what is cheap: `max_rows`, SASLprep limitation OQ). Old list: TLS `prefer` default allows downgrade (security 1; consider `tls=true` for non-loopback); unbounded `_parameters` accumulation; password kept in `_options` (drop after startup); `cancel` ignores TLS outcome; default startup deadline; SASLprep absent (record as known limitation OQ); notification queue overflow silently drops; typed `Notification`/`Notice` classes; `tls` option mix (`"disable"`/`false`); AuthenticationError message lacks SQLSTATE; missing tests (all added). SCRAM unit tests may SKIP without luasodium: check.
 3. Not done and needed before ticking the roadmap: the integration matrix in CI, a run on macOS and Windows, a review pass (`/review-package`), the owner's answers to OQ-181.
 
