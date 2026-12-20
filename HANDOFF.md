@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
-- status: waiting-owner
-- lock_until: 2026-12-20T02:14:57Z
-- last_update: 2026-12-20T00:44:57Z
+- status: waiting-ci
+- lock_until: 2026-12-20T14:30:00Z
+- last_update: 2026-12-20T12:55:00Z
 
 ## Done
 
@@ -29,6 +29,8 @@
 - Step 11: test that a pipeline larger than the statement cache keeps the statements it still needs (181 tests, typecheck ok). CI of 58c8ce5 green on the three platforms.
 
 - Resumed 2026-12-20: typecheck ok; 180 tests pass locally (fresh container needs `build-native json net` first; SCRAM tests skip without luasodium). Nothing left inside the package that does not need the owner.
+
+- Resumed 2026-12-20 (12:55Z): PR was `dirty` against its base `claude/relay-sql` (no CI ran); merged it, kept both OQ rows (OQ-181, OQ-173). typecheck, adr-index, changelog, links, versions ok. Check the new CI runs.
 
 ## Next steps
 
