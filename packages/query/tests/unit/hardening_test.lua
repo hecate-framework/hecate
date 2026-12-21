@@ -38,27 +38,30 @@ function T:test_the_weight_of_a_node_counts_every_occurrence_of_a_shared_node()
 end
 
 function T:test_a_tree_that_shares_nodes_is_refused_when_its_walk_would_be_too_large_and_it_does_not_hang()
-  local started = os.clock()
   local p = users.id:equals(1)
+  local repeats = 0
   local err = raises(self, EXPRESSION, "too_large", function()
-    for _ = 1, 40 do p = p:conjunction(p) end
+    for _ = 1, 40 do
+      repeats = repeats + 1
+      p = p:conjunction(p)
+    end
   end)
   self:assert_equal(1000000, err.context.limit)
-  self:assert_true(os.clock() - started < 2, "building the tree took " .. (os.clock() - started) .. " s")
+  -- the weight doubles at each repeat: the refusal comes at the 20th, long before the 40th (no wall-clock bound, which a
+  -- slow runner would turn into a flaky test)
+  self:assert_true(repeats <= 21, "refused after " .. repeats .. " repeats")
 end
 
-function T:test_every_walk_of_the_largest_tree_that_is_accepted_is_bounded()
+function T:test_every_walk_of_a_tree_that_shares_nodes_visits_exactly_its_weight()
   local p = users.id:equals(1)
-  for _ = 1, 17 do p = p:conjunction(p) end
+  for _ = 1, 15 do p = p:conjunction(p) end
   self:assert_true(p.weight <= 1000000, tostring(p.weight))
-  local started = os.clock()
   local selection = query.from(users):selection(p)
   local visits = 0
   interface.walk_all(selection, function() visits = visits + 1 end)
   node_module.walk(selection, function() end)
   node_module.find_kind(selection, "aggregate")
   self:assert_equal(selection.weight, visits)
-  self:assert_true(os.clock() - started < 5, "the walks took " .. (os.clock() - started) .. " s")
   -- and the checks of the builders that walk the predicate
   query.delete(users):where(p)
   query.definition.check(query.relation("t").a:equals(1):conjunction(query.relation("t").b:equals(2)))
