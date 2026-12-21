@@ -13,9 +13,13 @@ local node = require("hecate.query.node")
 ---   evaluator chose where the reference semantics (`data-access.md`) leave the choice open.
 --- - `supports(kind)` says whether the evaluator handles a node kind (the node-kind table of the package README), so that a
 ---   caller can choose or refuse early; it never raises for an unknown kind, it answers `false`.
+--- - `supports(kind, feature)` says whether the evaluator handles a named optional feature of a kind (`query.features`: a `full`
+---   join, the `all` variant of a set operator, a `returning`, ...). It answers `false` for an unknown kind or feature and for a
+---   feature of a kind that `supports(kind)` refuses; `supports(kind)` alone says nothing about the features: an evaluator that
+---   refuses one feature of a kind answers `supports(kind)` true and `supports(kind, feature)` false for it.
 --- - `compile(root, options)` walks the tree once, from any query, statement or definition node, and returns a
----   `hecate.query.Plan`. A node it cannot handle raises `hecate.query.UnsupportedNodeError` with `context.kind`; it never
----   silently ignores a node. It calls `statement:check()` on a statement before compiling it (an incomplete statement
+---   `hecate.query.Plan`. A node it cannot handle raises `hecate.query.UnsupportedNodeError` with `context.kind`, and, when
+---   it handles the kind but refuses a feature of it, also `context.feature`; it never silently ignores a node or a feature. It calls `statement:check()` on a statement before compiling it (an incomplete statement
 ---   raises the check error). `prepare` does both preliminary steps. The complexity of `compile` is stated in the size of
 ---   the tree (ADR 0035).
 ---
@@ -28,7 +32,7 @@ local node = require("hecate.query.node")
 ---@class hecate.query.Evaluator
 ---@field name fun(self: hecate.query.Evaluator): string
 ---@field capabilities fun(self: hecate.query.Evaluator): table<string, any>
----@field supports fun(self: hecate.query.Evaluator, kind: string): boolean
+---@field supports fun(self: hecate.query.Evaluator, kind: string, feature?: string): boolean
 ---@field compile fun(self: hecate.query.Evaluator, root: hecate.query.Node, options?: table): hecate.query.Plan
 local Evaluator = core.interface("Evaluator", { "name", "capabilities", "supports", "compile" })
 
@@ -56,6 +60,51 @@ local capability_values = CapabilityValues({
   like_case_sensitive = { true, false, "database" },
   integer_overflow = { "error", "wrap", "database" },
 })
+
+--- The optional features of node kinds that an evaluator may refuse while it handles the kind: `features[kind]` is the list of
+--- the feature names of the kind (the node-kind table of the package README). `used_features` says which a node uses.
+---@type hecate.query.CapabilityValues
+local features = CapabilityValues({
+  join = { "inner", "left", "right", "full", "cross" },  -- the `join_type` of the node
+  union = { "all" },  -- `all = true`: UNION ALL
+  intersection = { "all" },  -- INTERSECT ALL
+  difference = { "all" },  -- EXCEPT ALL
+  insert = { "default", "returning" },  -- a `default` in a tuple of `values`; a `returning`
+  update = { "returning" },
+  delete = { "returning" },
+  drop_relation = { "if_exists" },
+  drop_index = { "if_exists" },
+})
+
+--- The features, listed in `features`, that `current` itself uses (its own fields, not those of its children), as a list of
+--- names in the order of `features[current.kind]`. `join` uses the feature named by its `join_type`; an `insert` uses `default`
+--- when a tuple of its `values` holds a `default` node. A kind without a feature gives an empty list. Public API, for the
+--- evaluators that refuse a feature (`hecate.query.evaluator_interface.used_features`).
+---@param current hecate.query.Node
+---@return string[] used
+local function used_features(current)
+  ---@cast current any
+  local kind, used = current.kind, {}
+  if kind == "join" then
+    used[1] = current.join_type
+  elseif kind == "union" or kind == "intersection" or kind == "difference" then
+    if current.all then used[1] = "all" end
+  elseif kind == "insert" then
+    local has_default = false
+    for _, tuple in ipairs(current.tuples or {}) do
+      for _, item in ipairs(tuple.items) do
+        if item.kind == "default" then has_default = true end
+      end
+    end
+    if has_default then used[#used + 1] = "default" end
+    if current.returning_items ~= nil then used[#used + 1] = "returning" end
+  elseif kind == "update" or kind == "delete" then
+    if current.returning_items ~= nil then used[1] = "returning" end
+  elseif kind == "drop_relation" or kind == "drop_index" then
+    if current.if_exists then used[1] = "if_exists" end
+  end
+  return used
+end
 
 --- Checks a table returned by `capabilities()`: every required key is present and has a valid value. Public API, for the
 --- evaluators and their tests (`hecate.query.evaluator_interface.check_capabilities`).
@@ -119,6 +168,8 @@ return {
   Evaluator = Evaluator,
   required_capabilities = required_capabilities,
   capability_values = capability_values,
+  features = features,
+  used_features = used_features,
   check_capabilities = check_capabilities,
   prepare = prepare,
   walk_all = walk_all,

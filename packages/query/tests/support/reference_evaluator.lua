@@ -32,6 +32,9 @@ core.finalise(ReferencePlan)
 --- `drop_parameter` (the last bound value is left out), `replace_parameter` (the last bound value is replaced by another, the
 --- count is right). `reorder` is not a defect for a suite that does not ask for the order of the walk: it binds in reverse,
 --- which an evaluator may do when it documents it.
+--- `refuse_features` (a set of `"kind.feature"`, such as `"join.full"`, the evaluator refuses them: a conforming way to refuse
+--- in part), and the defects `ignore_features` (compile accepts a feature it does not support), `feature_without_context` (the
+--- refusal of a feature has no `context.feature`), `supports_unknown_feature` and `supports_feature_of_refused_kind`.
 --- `semantics` adds the kinds `like`, `order_key` and `ordering` to the small evaluator, and runs them.
 ---@class hecate.query.tests.ReferenceOptions
 ---@field supported? table<string, boolean>
@@ -62,7 +65,22 @@ function Reference:capabilities()
   return capabilities
 end
 
-function Reference:supports(kind)
+--- Whether the feature belongs to the kind, per `query.features`.
+local function known_feature(kind, feature)
+  for _, name in ipairs(interface.features[kind] or {}) do
+    if name == feature then return true end
+  end
+  return false
+end
+
+function Reference:supports(kind, feature)
+  if feature ~= nil then
+    if self.options.supports_unknown_feature and feature == "no_such_feature" then return true end
+    if not known_feature(kind, feature) then return false end
+    if self.options.supports_feature_of_refused_kind then return true end
+    if not self:supports(kind) then return false end
+    return not (self.options.refuse_features or {})[kind .. "." .. feature]
+  end
   if self.options.supports_unknown and kind == "no_such_kind" then return true end
   local answer
   if self.supported == nil then
@@ -96,6 +114,16 @@ function Reference:compile(root)
       if self.options.plain_error then error("reference: unsupported kind") end
       error(query.UnsupportedNodeError("reference: the kind " .. current.kind .. " is not supported",
         { context = { kind = current.kind } }))
+    end
+    if not self.options.ignore_features then
+      for _, feature in ipairs(interface.used_features(current)) do
+        if not self:supports(current.kind, feature) then
+          local context = { kind = current.kind, feature = feature }
+          if self.options.feature_without_context then context = { kind = current.kind } end
+          error(query.UnsupportedNodeError("reference: the feature " .. feature .. " of " .. current.kind .. " is not supported",
+            { context = context }))
+        end
+      end
     end
     nodes[current] = true
     if current.kind == "parameter" then parameters[#parameters + 1] = current.value end

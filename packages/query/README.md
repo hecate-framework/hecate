@@ -199,10 +199,10 @@ database-schema definition, which binds nothing: its literals are `constant` nod
 - Evaluators ([ADR 0036](../../docs/adr/0036-query-evaluators.md)): `query.Evaluator` is an object-model interface of `hecate.core` for what
   turns a tree into something runnable (an SQL translator of `hecate.sql`, later an evaluator over lists); a class declares it with
   `core.class(name, nil, { implements = { query.Evaluator } })`.
-  - `evaluator:name()` (a stable name, `"postgresql"`), `evaluator:capabilities()`, `evaluator:supports(kind)` (a node kind of the table
-    below; `false` for an unknown one) and `evaluator:compile(root, options)`, which walks the tree once, from any query, statement or
-    definition node, and returns a `query.Plan`. A node it cannot handle raises `UnsupportedNodeError` with `context.kind`; it never
-    ignores a node. It calls `statement:check()` on a statement before anything else (`incomplete_statement`).
+  - `evaluator:name()` (a stable name, `"postgresql"`), `evaluator:capabilities()`, `evaluator:supports(kind, feature?)` (a node kind of the table
+    below, or a named feature of a kind, see "Features of a kind"; `false` for an unknown one) and `evaluator:compile(root, options)`, which walks the tree once, from any query, statement or
+    definition node, and returns a `query.Plan`. A node it cannot handle raises `UnsupportedNodeError` with `context.kind`, and `context.feature` when it handles the kind but refuses a feature of it (the single refusal type); it never
+    ignores a node or a feature. It calls `statement:check()` on a statement before anything else (`incomplete_statement`).
   - `query.Plan` is an immutable value compared by value: `plan.parameters` (an immutable list of the values of the `parameter` nodes, each exactly once,
     **in the order in which the evaluator binds them**, which each evaluator documents: numbered placeholders (`$1`) or a list evaluator may follow the
     depth-first, left-to-right walk, sub-queries included, positional placeholders (`?`) follow the order of the text) and `plan.evaluator` (the **name** of the
@@ -212,11 +212,29 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   - Capabilities: every evaluator reports each key of `query.required_capabilities` with a value of `query.capability_values`:
     `collation` (`"binary"`, byte order and never the locale, or `"database"`), `like_case_sensitive` (`true`, `false` or `"database"`)
     and `integer_overflow` (`"error"`, `"wrap"` or `"database"`). An evaluator that leaves a point to the database says `"database"`.
+  - Features of a kind (OQ-187): `supports(kind)` says that the evaluator handles the kind; `supports(kind, feature)` says that it also
+    handles one optional feature of it, so that a dialect that refuses one variant (a `FULL JOIN` on MySQL) answers `supports("join")`
+    true and `supports("join", "full")` false. `query.features[kind]` lists the names; `supports(kind, feature)` is false for an unknown
+    kind or feature and for a feature of a kind that `supports(kind)` refuses. A tree that uses a refused feature is refused with
+    `UnsupportedNodeError` with `context.kind` and `context.feature`; one that uses none compiles. The suite computes the features a
+    tree uses (`evaluator_interface.used_features(node)`, one node, its own fields) and has a tree for each feature and a tree of the
+    kind without it.
+
+    | Kind | Features (name: what the node uses) |
+    |---|---|
+    | `join` | `inner`, `left`, `right`, `full`, `cross`: its `join_type` |
+    | `union`, `intersection`, `difference` | `all`: `all = true` (`UNION ALL`, `INTERSECT ALL`, `EXCEPT ALL`) |
+    | `insert` | `default`: a `default` in a tuple of `values`; `returning`: `returning_items` |
+    | `update`, `delete` | `returning`: `returning_items` |
+    | `drop_relation`, `drop_index` | `if_exists`: `if_exists = true` |
+
+    A kind that is not in the table has no feature: it is supported or it is not. A new feature is added to `query.features`, to
+    `used_features` and to the corpus together.
   - Helpers for implementations: see "For translators and evaluators" below.
   - The conformance suite (`require("hecate.query.evaluator_conformance")`, run from the tests of the package that implements it):
     `run(case, evaluator, options?)` takes a `hecate.test` case and checks the declaration of the interface, the capabilities, that
-    `supports` agrees with `compile` over a corpus with a tree for every node kind (`corpus()`), the refusal of an unsupported kind with
-    `context.kind`, that every parameter of the tree is bound exactly once (the same values, none added, none dropped, compared by count: a failure never prints a value; with the optional
+    `supports` agrees with `compile` over a corpus with a tree for every node kind and every feature (`corpus()`), the refusal of an unsupported kind with
+    `context.kind` and of an unsupported feature with `context.kind` and `context.feature`, that every parameter of the tree is bound exactly once (the same values, none added, none dropped, compared by count: a failure never prints a value; with the optional
     `options.parameter_order = "walk"` also that they follow the walk, which the reference evaluator of the tests does), the determinism of `compile` (equal plans when compiling twice and when compiling the
     same tree built twice with no shared node, or `options.plans_equal`; an extra tree of `options.trees` gives `build` for that), that the tree is
     not changed, and the refusal of an incomplete statement. With `options.execute(plan, sources)`, an evaluator that can run a plan over
@@ -261,8 +279,9 @@ database-schema definition, which binds nothing: its literals are `constant` nod
     (a node with `is_query` other than the root), because their nodes belong to that query. Use `walk_all` to bind parameters and
     `node.walk` to inspect one level of expression. Neither deduplicates a shared node (it is visited once for each parent, at most
     `weight` times).
+  - `used_features(node)`: the features (`query.features`) that one node uses, in the order of the list of its kind.
   - `check_capabilities(capabilities)`: returns `true`, or `false` and what is wrong, for the table of `capabilities()`.
-  - `Evaluator`, `required_capabilities`, `capability_values`, and `query.Plan` (module `hecate.query.plan_value`) are the types.
+  - `Evaluator`, `required_capabilities`, `capability_values`, `features`, and `query.Plan` (module `hecate.query.plan_value`) are the types.
 - `require("hecate.query.evaluator_golden")` returns the data of the conformance suite (`corpus`, `incomplete`, `cases`, `truth_tables`);
   `hecate.query.evaluator_conformance` re-exports `corpus`, `golden` and `truth_tables`. A translator reads them to implement and to
   document its semantics.

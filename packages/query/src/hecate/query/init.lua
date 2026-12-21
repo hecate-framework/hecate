@@ -124,6 +124,7 @@ local nodes = NodeClasses(node.classes)
 ---@field UnsupportedNodeError hecate.query.UnsupportedNodeError  a visitor or an evaluator without a handler for a node kind
 ---@field Evaluator hecate.query.Evaluator  the interface of what turns a tree into a plan (`name`, `capabilities`, `supports`, `compile`; ADR 0036)
 ---@field Plan hecate.query.Plan  the immutable result of `compile`: the bound `parameters` and the `evaluator` name; implementations subclass it
+---@field features hecate.query.CapabilityValues  the optional features of node kinds an evaluator may refuse, by kind: `supports(kind, feature)`
 ---@field required_capabilities hecate.query.NodeList  the keys that every `capabilities()` must have: `collation`, `like_case_sensitive`, `integer_overflow`
 ---@field capability_values hecate.query.CapabilityValues  the valid values of each required capability key
 local query = {}
@@ -147,6 +148,7 @@ query.Evaluator = evaluator_interface.Evaluator
 query.Plan = plan_value.Plan
 query.required_capabilities = evaluator_interface.required_capabilities
 query.capability_values = evaluator_interface.capability_values
+query.features = evaluator_interface.features
 
 query.null = expression.public.null
 query.parameter = expression.public.parameter
