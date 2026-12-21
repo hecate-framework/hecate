@@ -14,6 +14,7 @@
 ## Next steps
 
 The roadmap item gained requirements on 2026-12-20 (`docs/roadmap.md`, "Also (from the `query` item ...)"). Verify each against the code, implement what is missing, test first:
+
 1. Each dialect enforces its type limits (decimal precision, `varchar` length) and reports them in its descriptor; dialect-specific types may be offered.
 2. Contract of inline `constant` nodes in definitions (quote doubled, backslash per dialect, locale-independent numbers, booleans per dialect, `??` of a raw default or check) with a golden test of hostile strings per dialect.
 3. The translators implement `hecate.query.Evaluator` (return `Plan`) and run `hecate.query.evaluator_conformance` in their tests (ADR 0036). Not done at all.
