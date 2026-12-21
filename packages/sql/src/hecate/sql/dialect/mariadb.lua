@@ -11,6 +11,8 @@ local mysql = require("hecate.sql.dialect.mysql")
 local MariaDb = core.class("MariaDbTranslator", mysql.MySqlTranslator)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 MariaDb.name = "mariadb"
+--- `DECIMAL(M, D)`: M up to 65 and D up to 38; `VARCHAR` as MySQL.
+MariaDb.limits = { decimal_precision = 65, decimal_scale = 38, varchar_length = 16383 }
 --- `DROP INDEX IF EXISTS` is available.
 MariaDb.index_if_exists = true
 

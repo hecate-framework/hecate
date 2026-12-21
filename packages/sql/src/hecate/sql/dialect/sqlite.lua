@@ -16,6 +16,7 @@ local refuse <const> = translator.refuse
 local Sqlite = core.class("SqliteTranslator", Base)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 Sqlite.name = "sqlite"
+--- SQLite enforces no limit on a declared type: the names carry an affinity only, and `limits` is empty.
 
 --- ISO/IEC 9075-2, 5.4 (delimited identifier): `"` delimits, `""` stands for one `"`.
 ---@param name string

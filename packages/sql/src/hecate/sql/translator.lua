@@ -17,6 +17,14 @@ local core = require("hecate.core")
 local query = require("hecate.query")
 local errors = require("hecate.sql.errors")
 
+--- The limits of the types of a database, `nil` for a limit that the dialect does not enforce (SQLite). The translator refuses a
+--- type beyond them (`TranslationError` `type_limit`) instead of sending a definition that the server would refuse or, worse,
+--- change silently.
+---@class hecate.sql.TypeLimits
+---@field decimal_precision? integer  the most significant digits of `decimal`
+---@field decimal_scale? integer  the most digits after the point (also at most the precision)
+---@field varchar_length? integer  the most characters of `varchar`
+
 --- One statement ready for a driver.
 ---@class hecate.sql.TranslatedStatement
 ---@field text string  SQL with the placeholders of the dialect
@@ -29,7 +37,11 @@ local errors = require("hecate.sql.errors")
 ---@field native_nulls_ordering boolean  the dialect writes `NULLS FIRST`/`NULLS LAST`; otherwise it is emulated
 ---@field index_if_exists boolean  the dialect writes `DROP INDEX IF EXISTS`
 ---@field descriptor table  what the driver reports: `{ dialect, version, capabilities }`
+---@field transactional_ddl boolean  a schema change can be rolled back with its transaction (PostgreSQL, SQLite and SQL Server); MySQL and MariaDB commit at each definition statement
+---@field limits hecate.sql.TypeLimits  the type limits that the database enforces
 local Translator = core.class("Translator")
+Translator.transactional_ddl = true
+Translator.limits = {}
 Translator.positional = false
 Translator.native_nulls_ordering = true
 Translator.index_if_exists = true
@@ -77,6 +89,42 @@ function Translator:boolean_literal(value) return value and "TRUE" or "FALSE" en
 ---@param node any
 ---@return string
 function Translator:type_name(node) refuse(self, "unsupported_dialect", "type_name is not implemented", { kind = node.kind }) return "" end
+
+--- `type_name` after the check of the limits of the database. Complexity O(1).
+---@param node any
+---@return string
+function Translator:written_type(node)
+  local limits = self.limits
+  local kind = node.kind
+  if kind == "decimal_type" then
+    local maximum = limits.decimal_precision
+    if maximum ~= nil and node.precision > maximum then
+      refuse(self, "type_limit", ("%s holds at most %d digits in a decimal, got %d"):format(self.name, maximum, node.precision),
+        { limit = "decimal_precision", maximum = maximum, value = node.precision })
+    end
+    maximum = limits.decimal_scale
+    if maximum ~= nil and node.scale ~= nil and node.scale > maximum then
+      refuse(self, "type_limit", ("%s holds at most %d digits after the point in a decimal, got %d"):format(self.name, maximum, node.scale),
+        { limit = "decimal_scale", maximum = maximum, value = node.scale })
+    end
+  elseif kind == "varchar_type" then
+    local maximum = limits.varchar_length
+    if maximum ~= nil and node.length > maximum then
+      refuse(self, "type_limit", ("%s holds at most %d characters in a varchar, got %d"):format(self.name, maximum, node.length),
+        { limit = "varchar_length", maximum = maximum, value = node.length })
+    end
+  end
+  return self:type_name(node)
+end
+
+--- What the dialect reports about itself (merged into the descriptor of a driver by `hecate.sql.dialect.describe`): whether a
+--- schema change is transactional and the type limits.
+---@return { transactional_ddl: boolean, type_limits: hecate.sql.TypeLimits }
+function Translator:capabilities()
+  local limits = {}
+  for key, value in pairs(self.limits) do limits[key] = value end
+  return { transactional_ddl = self.transactional_ddl, type_limits = limits }
+end
 
 --- The words after the type of an identity attribute. A dialect implements it.
 ---@return string
@@ -506,7 +554,7 @@ end
 ---@param node any  an `attribute_definition`
 ---@return string
 function Translator:attribute_definition(node)
-  local text = self:identifier(node.name) .. " " .. self:type_name(node.type)
+  local text = self:identifier(node.name) .. " " .. self:written_type(node.type)
   if node.identity then text = text .. " " .. self:identity_clause() end
   if node.not_null then text = text .. " NOT NULL" end
   if node.default ~= nil then text = text .. " DEFAULT " .. self:default_value(node.default, node.type) end
@@ -559,7 +607,7 @@ function Translator:alteration(node, alteration)
     return prefix .. "RENAME COLUMN " .. self:identifier(alteration.name) .. " TO " .. self:identifier(alteration.new_name)
   elseif kind == "alter_attribute" then
     local column, actions = "ALTER COLUMN " .. self:identifier(alteration.name) .. " ", {}
-    if alteration.type ~= nil then actions[#actions + 1] = column .. "TYPE " .. self:type_name(alteration.type) end
+    if alteration.type ~= nil then actions[#actions + 1] = column .. "TYPE " .. self:written_type(alteration.type) end
     if alteration.not_null ~= nil then
       actions[#actions + 1] = column .. (alteration.not_null and "SET NOT NULL" or "DROP NOT NULL")
     end
@@ -814,4 +862,9 @@ function Translator:translate(expression)
   return statements
 end
 
-return { Translator = core.finalise(Translator), refuse = refuse }
+--- Whether the translators have a handler for the node kind.
+---@param kind string
+---@return boolean
+local function handles(kind) return HANDLERS[kind] ~= nil end
+
+return { Translator = core.finalise(Translator), refuse = refuse, handles = handles }

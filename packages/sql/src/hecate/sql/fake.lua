@@ -151,7 +151,9 @@ end
 
 ---@return { dialect: string, version: string, capabilities: table }
 function FakeDriver:descriptor()
-  return { dialect = self._dialect, version = "0", capabilities = { returning = false } }
+  local ok, descriptor = pcall(require("hecate.sql.dialect").describe, self._dialect, "0", { returning = false })
+  if ok then return descriptor end
+  return { dialect = self._dialect, version = "0", capabilities = { returning = false } } -- a name without translator
 end
 
 return { FakeDriver = core.finalise(FakeDriver), FakeConnection = core.finalise(FakeConnection),

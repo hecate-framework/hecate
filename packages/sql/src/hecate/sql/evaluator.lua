@@ -1,0 +1,75 @@
+-- The SQL translators as evaluators of the query expression tree (ADR 0036): `sql.evaluator(descriptor)` wraps the translator
+-- of a dialect in the `hecate.query.Evaluator` interface, so that a tree is compiled to a `hecate.sql.SqlPlan` (the
+-- statements to send and the bound parameters) and the suite `hecate.query.evaluator_conformance` runs against it.
+global <const> require, type, ipairs, error
+
+local core = require("hecate.core")
+local query = require("hecate.query")
+local evaluator_interface = require("hecate.query.evaluator_interface")
+local dialect = require("hecate.sql.dialect")
+local translator = require("hecate.sql.translator")
+
+--- What `SqlEvaluator:compile` returns: the statements to send, in order (one, except for an `alter_relation`, which gives one
+--- per alteration), as texts with the placeholders of the dialect, and the parameters of the first statement.
+--- `plan.parameters` are in the order of the placeholders of the dialect: by number for numbered placeholders (`$1`, `@p1`: the
+--- depth-first, left-to-right walk of the tree), in the order of the text for positional ones (`?`).
+---@class hecate.sql.SqlPlan : hecate.query.Plan
+---@field statements hecate.query.NodeList  the texts to send, in order
+---@field dialect string
+---@overload fun(fields: { parameters: any[], evaluator: string, statements: string[], dialect: string }): hecate.sql.SqlPlan
+local SqlPlan = core.value_class("SqlPlan", query.Plan)
+core.finalise(SqlPlan)
+
+--- The evaluator of one dialect, built from the descriptor that a driver reports (`{ dialect, version, capabilities }`).
+---@class hecate.sql.SqlEvaluator : hecate.query.Evaluator
+---@field descriptor table
+---@overload fun(descriptor: table): hecate.sql.SqlEvaluator
+local SqlEvaluator = core.class("SqlEvaluator", nil, { implements = { query.Evaluator } })
+
+---@param descriptor { dialect: string, [string]: any }
+function SqlEvaluator:init(descriptor)
+  self.descriptor = descriptor
+  -- Raises `TranslationError` (`unsupported_dialect`) at once for a dialect without translator.
+  self._name = dialect.translator_for(descriptor).name
+end
+
+--- The dialect name (`"postgresql"`).
+---@return string
+function SqlEvaluator:name() return self._name end
+
+--- What the dialect leaves to the database: the collation and the case sensitivity of `like` depend on the server and the
+--- column, and an integer overflow is the database's.
+---@return table<string, any>
+function SqlEvaluator:capabilities()
+  return { collation = "database", like_case_sensitive = "database", integer_overflow = "database" }
+end
+
+--- Whether the translators write the node kind (a dialect may still refuse a feature of it with a `TranslationError`).
+---@param kind string
+---@return boolean
+function SqlEvaluator:supports(kind) return type(kind) == "string" and translator.handles(kind) end
+
+--- Translates `root` (`statement:check()` first). A node kind without handler raises `UnsupportedNodeError`.
+--- Complexity: O(n) in the size of the tree.
+---@param root hecate.query.Node
+---@param options? table  none yet; accepted for the interface
+---@return hecate.sql.SqlPlan
+function SqlEvaluator:compile(root, options)
+  evaluator_interface.prepare(root)
+  evaluator_interface.walk_all(root, function(current)
+    if not translator.handles(current.kind) then
+      error(query.UnsupportedNodeError(("sql.Evaluator: no translation of the node kind %s"):format(current.kind),
+        { context = { kind = current.kind, evaluator = self._name } }), 0)
+    end
+  end)
+  local statements = dialect.translator_for(self.descriptor):translate(root)
+  local texts = {}
+  for index, statement in ipairs(statements) do texts[index] = statement.text end
+  return SqlPlan({
+    parameters = statements[1].parameters, evaluator = self._name, statements = texts, dialect = self._name,
+  })
+end
+
+core.finalise(SqlEvaluator)
+
+return { SqlEvaluator = SqlEvaluator, SqlPlan = SqlPlan }
