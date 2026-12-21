@@ -31,8 +31,9 @@ print(sql.redact_url(url))
 
 ## Pass parameters, never build text
 
-Write `$1`, `$2` (by position) or `:title` (by name) in a statement, and give the values separately. You use one style in
-a statement, never both. The driver translates the placeholders to its own style and sends the values apart from the text,
+Write `?` (by position, as in `query.raw`) or `:title` (by name) in a statement, and give the values separately. You use
+one style in a statement, never both. To repeat a value with `?`, pass it once per `?`; `??` is a literal `?` (write
+`??|` for the PostgreSQL JSONB operator `?|`). The driver translates the placeholders to its own style and sends the values apart from the text,
 so a value can never become SQL. SQL `NULL` is `sql.NULL`, because Lua's `nil` cannot sit in a list.
 
 ## Share connections with a pool
@@ -60,9 +61,9 @@ local sql = require("hecate.sql")
 local connection = sql.FakeDriver():connect("fake://")
 
 sql.transaction(connection, function(tx)
-  connection:execute("INSERT INTO books (title) VALUES ($1)", { "Dune" })
+  connection:execute("INSERT INTO books (title) VALUES (?)", { "Dune" })
   local ok = pcall(sql.transaction, connection, function()
-    connection:execute("INSERT INTO books (title) VALUES ($1)", { "Dune" })
+    connection:execute("INSERT INTO books (title) VALUES (?)", { "Dune" })
     error("duplicate title", 0)
   end)
   print(ok)
@@ -73,9 +74,9 @@ local sent = {}
 for _, statement in ipairs(connection.statements) do sent[#sent + 1] = statement.text end
 print(table.concat(sent, "\n"))
 -- Prints: BEGIN
--- INSERT INTO books (title) VALUES ($1)
+-- INSERT INTO books (title) VALUES (?)
 -- SAVEPOINT hecate_sp_2
--- INSERT INTO books (title) VALUES ($1)
+-- INSERT INTO books (title) VALUES (?)
 -- ROLLBACK TO SAVEPOINT hecate_sp_2
 -- RELEASE SAVEPOINT hecate_sp_2
 -- COMMIT

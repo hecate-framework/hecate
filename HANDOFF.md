@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-21T12:55:00Z
-- last_update: 2026-12-21T11:25:00Z
+- lock_until: 2026-12-21T14:45:00Z
+- last_update: 2026-12-21T13:15:00Z
 
 ## Done
+
+- Step 10 (2026-12-21, owner decisions OQ-178 and OQ-187, OQ-179 and OQ-180 confirmed; all four moved to Resolved): hand-written SQL placeholders are `?` and `:name`, `$1` dropped as input; `supports(kind, feature)` in `query` (`query.features`, `used_features`, `UnsupportedNodeError` with `context.feature`, conformance suite tests every feature both ways); the `sql` evaluators answer per dialect and descriptor through `Translator:supports_feature`, the `GIVEN_UP` adapter is gone. 472 tests (sql and query) green; typecheck, lint and the check-* gates ok.
 
 - Step 9 (2026-12-21): contract of inline constants: golden hostile strings for the five dialects, booleans, locale-independent numbers, `??` of raw default and check (`constants_contract_test.lua`, 15 tests, all passed against the existing code); README, guide (en, fr stamped), rockspec module `hecate.sql.evaluator`.
 
@@ -17,11 +19,15 @@
 
 ## Next steps
 
-1. Optional: api-reviewer and security-reviewer passes (pkg-sql review of steps 8-9 done, low findings fixed).
-2. Check CI on the three platforms; then tick the roadmap item, delete this file, mark the PR ready.
+1. Wait for CI on the three platforms.
+2. Issues #333, #342, #344 and #360 (OQ-178 to OQ-180, OQ-187) are to be closed with a link to this pull request once it is pushed.
+3. Amendment of ADR 0036 (`supports(kind, feature)`) is for the owner: the ADR is Accepted.
+4. Then tick the `sql` roadmap item, delete this file, mark the PR ready.
 
 ## Decisions taken
 
+- Placeholders `?` and `:name` only; `$1` is plain text (OQ-178). A lone `?` is always a placeholder, `??` is a literal.
+- `supports(kind, feature)` with one refusal type, `UnsupportedNodeError` (OQ-187); `Translator:translate` keeps `TranslationError` for direct callers.
 - `create_index` has no `IF NOT EXISTS` any more (OQ-176); OQ-180 text amended.
 
 ## Commands

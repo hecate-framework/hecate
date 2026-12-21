@@ -34,7 +34,7 @@ Driver-agnostic interfaces (object-model interfaces, checked for conformance):
   identifier when the database supports it.
 
 Parameters are always bound (never interpolated). The placeholder syntax exposed to
-users is uniform (`$1` or `:name`, decided in implementation, OQ-178) and
+users is uniform (`?` or `:name`, OQ-178) and
 translated per driver. The one exception is the database-schema definition (DDL), which
 binds nothing: a literal of a default or of a check is a `constant` node that the translator
 writes inline, escaped (see "Translation to a dialect").

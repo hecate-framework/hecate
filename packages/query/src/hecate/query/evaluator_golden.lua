@@ -42,15 +42,18 @@ local function corpus()
   add("arithmetic and null", query.from(users):projection(users.score:plus(3):minus(2):times(5):divided_by(4):modulo(9), query.null))
   add("raw fragment", query.from(users):selection(query.raw("score > ? AND email <> ?", { 9, "w" })))
   add("join", query.from(users):join(query.from(orders), users.id:equals(orders.user_id)):selection(orders.total:greater_than(99)))
-  add("left, right, full and cross joins", query.from(users):left_join(query.from(orders), users.id:equals(orders.user_id))
-    :right_join(query.from(people), users.id:equals(people.id)))
+  add("left join", query.from(users):left_join(query.from(orders), users.id:equals(orders.user_id)))
+  add("right join", query.from(users):right_join(query.from(people), users.id:equals(people.id)))
   add("full join", query.from(users):full_join(query.from(orders), users.id:equals(orders.user_id)))
   add("cross join", query.from(users):cross_join(query.from(orders)))
   local first = query.from(users):selection(users.id:equals(3)):projection(users.id)
   local second = query.from(orders):selection(orders.total:equals(2)):projection(orders.id)
   add("union", first:union(second))
-  add("intersection", first:intersection_all(second))
+  add("union all", first:union_all(second))
+  add("intersection", first:intersection(second))
+  add("intersection all", first:intersection_all(second))
   add("difference", first:difference(second))
+  add("difference all", first:difference_all(second))
   add("grouping and having", query.from(orders):selection(orders.total:greater_than(4)):grouping(orders.user_id)
     :having(query.count():greater_than(2)):projection(orders.user_id, query.count(), query.sum(orders.total),
       query.average(orders.total), query.minimum(orders.total), query.maximum(orders.total), query.count_distinct(orders.id)))
@@ -62,13 +65,17 @@ local function corpus()
   local recent = query.common_table("recent", query.from(orders):selection(orders.total:greater_than(7)):projection(orders.user_id),
     { attribute_names = { "user_id" } })
   add("common table expression", query.with({ recent }, query.from(recent:relation()):projection(recent:relation().user_id)))
-  add("insert values", query.insert(users, { "email", "active", "score" }):values({ "b@x", true, 3 }, { "a@x", query.null, query.default })
-    :returning(users.id))
+  add("insert values", query.insert(users, { "email", "active", "score" }):values({ "b@x", true, 3 }, { "a@x", query.null, 4 }))
+  add("insert with default in values", query.insert(users, { "email", "active", "score" }):values({ "b@x", true, 3 },
+    { "a@x", query.null, query.default }))
+  add("insert with returning", query.insert(users, { "email", "score" }):values({ "c@x", 5 }):returning(users.id))
   add("insert from query", query.insert(people, { "id", "email" }):from(query.from(users):selection(users.score:equals(1))
     :projection(users.id, users.email)))
   add("update", query.update(users, { email = "n@x", score = users.score:plus(1) }):where(users.id:equals(4)))
+  add("update with returning", query.update(users, { score = 0 }):where(users.id:equals(9)):returning(users.id, users.score))
   add("update all rows", query.update(users, { active = false }):unrestricted())
   add("delete", query.delete(users):where(users.email:like("%@old")))
+  add("delete with returning", query.delete(users):where(users.id:equals(11)):returning(users.id))
   add("delete all rows", query.delete(orders):unrestricted())
 
   add("create relation", definition.create_relation("accounts",
@@ -90,7 +97,8 @@ local function corpus()
     definition.primary_key({ "id" }), definition.unique({ "name" }, { name = "uq_name" }),
     definition.foreign_key({ "owner" }, "users", { "id" }, { on_delete = "cascade" }),
     definition.check(query.relation("accounts").ratio:greater_than_or_equal(0), { name = "ck_ratio" })))
-  add("drop relation", definition.drop_relation("accounts", { if_exists = true }))
+  add("drop relation", definition.drop_relation("accounts"))
+  add("drop relation if exists", definition.drop_relation("accounts", { if_exists = true }))
   add("rename relation", definition.rename_relation("accounts", "clients"))
   add("alter relation", definition.alter_relation("accounts",
     definition.add_attribute(definition.attribute_definition("extra", types.integer)),
@@ -100,7 +108,8 @@ local function corpus()
     definition.add_constraint(definition.unique({ "memo" })), definition.drop_constraint("uq_name")))
   add("create index", definition.create_index("ix_owner", "accounts", { "owner", query.relation("accounts").name:descending() },
     { unique = true }))
-  add("drop index", definition.drop_index("ix_owner", "accounts", { if_exists = true }))
+  add("drop index", definition.drop_index("ix_owner", "accounts"))
+  add("drop index if exists", definition.drop_index("ix_owner", "accounts", { if_exists = true }))
   add("raw definition", definition.raw_definition("COMMENT ON TABLE accounts IS 'x'"))
   return trees
 end

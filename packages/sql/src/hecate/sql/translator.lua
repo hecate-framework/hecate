@@ -133,12 +133,22 @@ function Translator:identity_clause() refuse(self, "unsupported_dialect", "ident
 --- The keyword of a join. A dialect refuses a join it lacks (`unsupported_feature`).
 ---@param join_type string
 ---@return string
-function Translator:join_keyword(join_type) return JOINS[join_type] end
+function Translator:join_keyword(join_type)
+  if not self:supports_feature("join", join_type) then
+    refuse(self, "unsupported_feature", ("%s has no %s JOIN"):format(self.name, join_type:upper()), { feature = join_type .. "_join" })
+  end
+  return JOINS[join_type]
+end
 
 --- The text of a set operator (`UNION ALL`); a dialect refuses a combination it lacks (`unsupported_feature`).
 ---@param node any  a `union`, `intersection` or `difference`
 ---@return string
-function Translator:set_operator(node) return SET_OPERATORS[node.kind] .. (node.all and " ALL" or "") end
+function Translator:set_operator(node)
+  if node.all and not self:supports_feature(node.kind, "all") then
+    refuse(self, "unsupported_feature", ("%s has no ALL on %s"):format(self.name, SET_OPERATORS[node.kind]), { feature = "set_all" })
+  end
+  return SET_OPERATORS[node.kind] .. (node.all and " ALL" or "")
+end
 
 --- The `LIMIT`/`OFFSET` text (with a leading space), or `""`. `limit` and `offset` are counts or nil.
 ---@param limit any
@@ -155,7 +165,12 @@ end
 
 --- The text of the `DEFAULT` keyword of a `VALUES` tuple.
 ---@return string
-function Translator:default_keyword() return "DEFAULT" end
+function Translator:default_keyword()
+  if not self:supports_feature("insert", "default") then
+    refuse(self, "unsupported_feature", self.name .. " has no DEFAULT in VALUES", { feature = "default_values" })
+  end
+  return "DEFAULT"
+end
 
 --- `RECURSIVE` or not after `WITH`.
 ---@param recursive boolean
@@ -173,6 +188,20 @@ function Translator:referential_action(action) return ACTIONS[action] end
 ---@param kind string
 ---@return boolean
 function Translator:allows_returning(kind) return true end
+
+--- Whether the dialect, on the server that the driver reported, writes the optional feature of a node kind (the names of
+--- `query.features`: a `full` join, the `all` of an `intersection`, a `returning` of an `insert`, ...). It is the one rule
+--- that both `SqlEvaluator:supports(kind, feature)` and the translation consult, so that they cannot disagree: the
+--- refusals of `translate` (`unsupported_feature`, `unsupported_capability`) are made exactly where it answers `false`.
+--- A dialect overrides it, calling this one for the rest. Complexity O(1).
+---@param kind string
+---@param feature string
+---@return boolean
+function Translator:supports_feature(kind, feature)
+  if feature == "returning" then return self:allows_returning(kind) end
+  if kind == "drop_index" and feature == "if_exists" then return self.index_if_exists end
+  return true
+end
 
 --- The `OUTPUT` clause of a statement (without spaces around), or `""`; only the dialects that have `OUTPUT` instead of
 --- `RETURNING` write one.
@@ -525,7 +554,7 @@ end
 ---@return string
 function Translator:returning(node)
   if node.returning_items == nil then return "" end
-  if not self:allows_returning(node.kind) then
+  if not self:supports_feature(node.kind, "returning") then
     refuse(self, "unsupported_capability",
       ("%s: RETURNING on %s is not available on this server (version %s); read the generated values with a query"):format(
         self.name, node.kind, tostring(self.descriptor.version)), { kind = node.kind, capability = "returning" })
@@ -716,7 +745,7 @@ end
 ---@param node any  a `drop_index`
 ---@return string
 function Translator:drop_index(node)
-  if node.if_exists and not self.index_if_exists then
+  if node.if_exists and not self:supports_feature("drop_index", "if_exists") then
     refuse(self, "unsupported_feature", self.name .. " has no DROP INDEX IF EXISTS", { feature = "index_if_exists" })
   end
   return "DROP INDEX " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)

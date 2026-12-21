@@ -4,16 +4,34 @@ local core = require("hecate.core")
 local sql = require("hecate.sql")
 local T = test.Case("SqlPlaceholdersTest")
 
-function T:test_positional_to_dollar_style_is_unchanged()
-  local text, order = sql.translate_placeholders("select * from t where a = $1 and b = $2", "dollar")
+function T:test_positional_to_dollar_style_numbers_in_order()
+  local text, order = sql.translate_placeholders("select * from t where a = ? and b = ?", "dollar")
   self:assert_equal("select * from t where a = $1 and b = $2", text)
-  self:assert_equal(2, #order)
+  self:assert_equal({ 1, 2 }, order)
 end
 
-function T:test_positional_to_question_style_repeats_a_reused_parameter()
-  local text, order = sql.translate_placeholders("select $2, $1, $2", "question")
+function T:test_positional_to_question_style_is_unchanged()
+  local text, order = sql.translate_placeholders("select ?, ?, ?", "question")
   self:assert_equal("select ?, ?, ?", text)
-  self:assert_equal({ 2, 1, 2 }, order)
+  self:assert_equal({ 1, 2, 3 }, order)
+end
+
+function T:test_a_doubled_question_mark_is_a_literal_question_mark()
+  local text, order = sql.translate_placeholders("select * from t where data ?? 'k' and a = ?", "dollar")
+  self:assert_equal("select * from t where data ? 'k' and a = $1", text)
+  self:assert_equal({ 1 }, order)
+  -- a lone `?` before `|` is still a placeholder; the JSONB operator is written `??|`
+  local jsonb = sql.translate_placeholders("data ??| ? and ??? ", "dollar")
+  self:assert_equal("data ?| $1 and ?$2 ", jsonb)
+end
+
+function T:test_a_dollar_number_in_the_input_is_plain_text()
+  local text, order = sql.translate_placeholders("select $1, ?", "dollar")
+  self:assert_equal("select $1, $1", text)
+  self:assert_equal({ 1 }, order)
+  local kept, none = sql.translate_placeholders("select $1, $2", "question")
+  self:assert_equal("select $1, $2", kept)
+  self:assert_equal({}, none)
 end
 
 function T:test_named_to_dollar_style_numbers_in_first_use_order()
@@ -29,16 +47,16 @@ function T:test_named_to_question_style()
 end
 
 function T:test_literals_comments_identifiers_and_casts_are_left_alone()
-  local sql_text = [[select ':a', "col:b", '$1', 'it''s :c', x::int, $$ :d $1 $$, y -- :e
-/* :f */ from t where z = :g]]
+  local sql_text = [[select ':a', "col:b", '$1', '?', 'it''s :c', x::int, $$ :d ? $$, y -- :e ?
+/* :f ? */ from t where z = :g]]
   local text, order = sql.translate_placeholders(sql_text, "question")
-  self:assert_equal([[select ':a', "col:b", '$1', 'it''s :c', x::int, $$ :d $1 $$, y -- :e
-/* :f */ from t where z = ?]], text)
+  self:assert_equal([[select ':a', "col:b", '$1', '?', 'it''s :c', x::int, $$ :d ? $$, y -- :e ?
+/* :f ? */ from t where z = ?]], text)
   self:assert_equal({ "g" }, order)
 end
 
 function T:test_mixing_positional_and_named_is_an_error()
-  local err = self:assert_error(function() sql.translate_placeholders("a = $1 and b = :x", "dollar") end)
+  local err = self:assert_error(function() sql.translate_placeholders("a = ? and b = :x", "dollar") end)
   self:assert_true(core.is_instance_of(err, core.ArgumentError))
 end
 
@@ -50,8 +68,8 @@ end
 function T:test_bind_builds_the_parameter_list_in_order()
   local _, order = sql.translate_placeholders("a = :x and b = :y and c = :x", "question")
   self:assert_equal({ 1, 2, 1 }, sql.bind(order, { x = 1, y = 2 }))
-  local _, positional = sql.translate_placeholders("select $2, $1", "question")
-  self:assert_equal({ "b", "a" }, sql.bind(positional, { "a", "b" }))
+  local _, positional = sql.translate_placeholders("select ?, ?", "question")
+  self:assert_equal({ "a", "b" }, sql.bind(positional, { "a", "b" }))
 end
 
 function T:test_bind_rejects_a_missing_parameter_and_keeps_null()
