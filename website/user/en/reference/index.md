@@ -1,6 +1,6 @@
 ---
 title: Reference
-description: Where to look something up in hecate - the generated code reference of each package, the error codes, the configuration keys, the command line, the schema keywords, the documentation tooling, the theme tokens and the glossary.
+description: Where to look something up in hecate - the generated code reference of each package, the error codes, the configuration keys, the command line, the schema keywords, the query builder, the documentation tooling, the theme tokens and the glossary.
 order: 0
 ---
 
@@ -58,6 +58,7 @@ documents Lua modules, classes and functions, and no HTTP route.
 - [`hecate.http`](http/index.md): the HTTP/1.1 server and client, messages, content streams, forms and problem details.
 - [`hecate.router`](router/index.md): the radix-tree router, path templates, matching, reverse routing and route table errors.
 - [`hecate.schema`](schema/index.md): refinement types, validation, coercion and JSON Schema emission.
+- [`hecate.query`](query/index.md): the dialect-free query builder: relational-algebra operators, statements, database-schema definitions and the node contract of translators.
 - [`hecate.openapi`](openapi/index.md): the OpenAPI 3.1 document assembled from the route table, its canonical encoding, lint and breaking-change diff.
 - [`hecate.container`](container/index.md): the inversion-of-control container, lifetimes, constructor injection, boot validation and disposal.
 - [`hecate.config`](config/index.md): layered configuration validated by schemas, environment variables, secrets and the immutable `Configuration`.
@@ -83,6 +84,7 @@ Hand-written pages:
   manifest.
 - [Schema keywords and formats](schema-keywords-and-formats.md): every constructor and option of `hecate.schema`, the
   JSON Schema keyword it emits, the supported `format` values and the violation codes.
+- [The query builder](query-builder.md): the vocabulary of `hecate.query`, the relational algebra and SQL correspondence, NULL, statements, definitions and errors.
 - [Project documentation](project-documentation.md): the pages generated for a user project, the LuaLS meta files, the
   theme extension points and `llms.txt`.
 - [Theme tokens](theme-tokens.md): every custom property a project can override (colours in light and dark,
