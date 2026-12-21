@@ -738,14 +738,23 @@ in under five minutes; tutorial reproducible verbatim.
       `hecate.test`: a fixture that opens a transaction before each test and rolls it back after it (testing.md,
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
       share a database (one schema per worker process, see `test.run_parallel`).
-- [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements and the database-schema definition API are delivered (OQ-173 to OQ-177 to confirm).
+      **Also (from the `query` item, owner decisions of 2026-12-20, OQ-176 and OQ-177):** every translator calls
+      `statement:check()` first (an incomplete statement is refused); each dialect enforces the type limits of its
+      database (decimal precision, `varchar` length) and reports them in its descriptor, and may offer dialect-specific
+      types; the contract of inline `constant` nodes in definitions (quote doubled, backslash per dialect, numbers
+      written locale-independently, booleans per dialect, `??` of a raw default or check) with a golden test of hostile
+      strings per dialect; the translators implement `hecate.query.Evaluator` and run
+      `hecate.query.evaluator_conformance` in their tests ([ADR 0036](adr/0036-query-evaluators.md)); the descriptor
+      reports transactional DDL. The branches of this phase built on the first version of `query` (`sql`,
+      `postgresql`, `sqlite`) are updated by their runs to `query.relation`/`query.from` and `query.definition`.
+- [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements, the database-schema definition API and the evaluator interface are delivered (OQ-183 and OQ-174 to OQ-177 resolved by the owner on 2026-12-20).
 - [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
 - [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [ ] `redis`: RESP3, pipelining, publish/subscribe, transactions.
-- [ ] `migration`: versioned, reversible migrations, CLI integration.
-- [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors, read with `orm.of(Class)`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
+- [ ] `migration`: versioned, reversible migrations, CLI integration. **Also (from the `query` item, OQ-176):** the migrations are written with `query.definition` (including `add_constraint` and `drop_constraint`); the order of the changes and their inverse (`down`) are this package's, and whether a migration runs in one transaction follows the transactional-DDL capability of the dialect descriptor (PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB commit at each statement: report which statements were applied and do not record the migration).
+- [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors, the mapping is read with `orm.of(Class)`, and `orm.relation(Class)` returns the closed, typed attribute references for queries, built with `query.relation`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
 - [ ] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
       (service containers).
 - [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
