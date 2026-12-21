@@ -11,8 +11,6 @@ local mysql = require("hecate.sql.dialect.mysql")
 local MariaDb = core.class("MariaDbTranslator", mysql.MySqlTranslator)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 MariaDb.name = "mariadb"
---- `CREATE INDEX IF NOT EXISTS` is available.
-MariaDb.index_if_not_exists = true
 --- `DROP INDEX IF EXISTS` is available.
 MariaDb.index_if_exists = true
 

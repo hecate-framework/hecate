@@ -18,8 +18,6 @@ MySql.name = "mysql"
 MySql.positional = true
 --- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 MySql.native_nulls_ordering = false
---- There is no `CREATE INDEX IF NOT EXISTS`.
-MySql.index_if_not_exists = false
 --- There is no `DROP INDEX IF EXISTS`.
 MySql.index_if_exists = false
 

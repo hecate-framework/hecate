@@ -121,7 +121,7 @@ function Sqlite:compound_member(operand, left)
   local layers, base = self:layers(operand)
   for _, layer in ipairs(layers) do
     if layer.kind == "ordering" or layer.kind == "offset" or layer.kind == "limit" then
-      refuse(self, "unsupported_shape", "sqlite takes no ORDER BY, LIMIT or OFFSET inside a member of a set operation: rename the member",
+      refuse(self, "unsupported_shape", "sqlite takes no ORDER BY, LIMIT or OFFSET inside a member of a set operation: make the member a derived table",
         { kind = layer.kind })
     end
   end
@@ -224,7 +224,7 @@ function Sqlite:create_index(node)
   for index, key in ipairs(node.keys) do
     keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
   end
-  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
+  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX "
     .. self:qualified(node.name, node.database_schema) .. " ON " .. self:identifier(node.relation_name) .. " ("
     .. table.concat(keys, ", ") .. ")"
 end

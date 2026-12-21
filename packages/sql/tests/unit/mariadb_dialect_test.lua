@@ -20,10 +20,10 @@ local function raises(case, reason, fn)
   case:assert_equal("mariadb", err.context.dialect)
 end
 
-local users = query.relation("users", { "id", "email", "age", "active" })
+local users = query.relation("users", { attribute_names = { "id", "email", "age", "active" } })
 
 function T:test_it_writes_what_mysql_writes()
-  local q = users:selection(users.age:greater_than(18)):projection(users.age:plus(5):rename("later"))
+  local q = query.from(users):selection(users.age:greater_than(18)):projection(users.age:plus(5):rename("later"))
     :ordering(users.id:ascending("last")):offset(2):limit(3)
   local text, parameters = translate(q)
   self:assert_equal("SELECT `users`.`age` + ? AS `later` FROM `users` WHERE `users`.`age` > ? "
@@ -60,34 +60,33 @@ function T:test_the_reported_capability_decides_when_it_is_a_boolean()
 end
 
 function T:test_an_update_never_returns()
-  local update = query.update(users, { active = false }):all_rows():returning(users.id)
+  local update = query.update(users, { active = false }):unrestricted():returning(users.id)
   raises(self, "unsupported_capability", function() return translate(update) end)
   raises(self, "unsupported_capability", function()
     return translate(update, { dialect = "mariadb", version = "11.4.0", capabilities = { returning = true } })
   end)
 end
 
-function T:test_indexes_may_be_conditional()
-  self:assert_equal("CREATE INDEX IF NOT EXISTS `ix` ON `users` (`email`)",
-    (translate(query.create_index("ix", users, { "email" }, { if_not_exists = true }))))
-  self:assert_equal("DROP INDEX IF EXISTS `ix` ON `users`", (translate(query.drop_index("ix", "users", { if_exists = true }))))
+function T:test_drop_index_may_be_conditional()
+  self:assert_equal("CREATE INDEX `ix` ON `users` (`email`)", (translate(query.definition.create_index("ix", users, { "email" }))))
+  self:assert_equal("DROP INDEX IF EXISTS `ix` ON `users`", (translate(query.definition.drop_index("ix", "users", { if_exists = true }))))
 end
 
 function T:test_hostile_names_are_quoted_with_the_backtick_doubled()
   local hostile = "x`; DROP TABLE users; --"
   local doubled = "`x``; DROP TABLE users; --`"
-  local relation = query.relation(hostile, { hostile }, { database_schema = hostile }):rename(hostile)
-  local select = relation:selection(relation:attribute(hostile):equals(1)):projection(relation:attribute(hostile):rename(hostile))
+  local relation = query.relation(hostile, { database_schema = hostile, alias = hostile, attribute_names = { hostile } })
+  local select = query.from(relation):selection(relation[hostile]:equals(1)):projection(relation[hostile]:rename(hostile))
   self:assert_equal(("SELECT %s.%s AS %s FROM %s.%s AS %s WHERE %s.%s = ?"):format(doubled, doubled, doubled, doubled, doubled,
     doubled, doubled, doubled), (translate(select)))
-  local target = query.relation(hostile, { hostile }, { database_schema = hostile })
+  local target = query.relation(hostile, { database_schema = hostile, attribute_names = { hostile } })
   self:assert_equal(("INSERT INTO %s.%s (%s) VALUES (?) RETURNING %s.%s"):format(doubled, doubled, doubled, doubled, doubled),
-    (translate(query.insert(target, { hostile }):values({ 1 }):returning(target:attribute(hostile)))))
+    (translate(query.insert(target, { hostile }):values({ 1 }):returning(target[hostile]))))
 end
 
 function T:test_hostile_string_constants_escape_the_quote_and_the_backslash()
   local function default(value)
-    local text = translate(query.create_relation("t", query.attribute_definition("a", query.types.text, { default = value })))
+    local text = translate(query.definition.create_relation("t", query.definition.attribute_definition("a", query.definition.types.text, { default = value })))
     return text
   end
   self:assert_equal("CREATE TABLE `t` (`a` LONGTEXT DEFAULT ('it''s'))", default("it's"))

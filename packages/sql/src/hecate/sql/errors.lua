@@ -48,10 +48,9 @@ local TransactionError = core.error_class("TransactionError", "hecate.sql.Transa
 ---@field context { url?: string, reason?: string }
 local InvalidUrlError = core.error_class("InvalidUrlError", "hecate.sql.InvalidUrlError", DatabaseError)
 
---- An expression tree that a translator cannot write as SQL for its dialect: a statement that is incomplete or unrestricted,
---- a clause out of the order SQL allows (rename the inner query to make a derived table), a node the dialect lacks.
+--- An expression tree that a translator cannot write as SQL for its dialect: a clause out of the order SQL allows (make the inner query a derived table), a node the dialect lacks.
 --- It is a programmer error (an `ArgumentError`), raised before anything is sent. `context.reason` is the stable
---- identifier (`unrestricted_statement`, `incomplete_insert`, `unsupported_shape`, `unsupported_dialect`,
+--- identifier (`unsupported_shape`, `unsupported_dialect`,
 --- `invalid_text`, `placeholder_mismatch`, `misplaced_rename`; `unsupported_feature` for a construct the dialect lacks,
 --- `unsupported_capability` for one that the server version or capabilities reported by the driver do not allow (`RETURNING`),
 --- `ordering_required` for SQL Server paging without `ORDER BY`), `context.dialect` the dialect.
