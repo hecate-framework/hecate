@@ -41,6 +41,7 @@ function UnitOfWork:init(pool)
   self._order = {}  -- records in the order they were registered
   self._identities = {} -- identity string -> entity
   self._repositories = core.weak_table("k") -- class -> Repository
+  self._loaded = core.weak_table("k") -- entity -> set of the association names loaded
 end
 
 local function identity_of(meta, key)
@@ -90,6 +91,41 @@ function UnitOfWork:repository(class)
     self._repositories[class] = repository
   end
   return repository
+end
+
+function UnitOfWork:_mark_loaded(entity, name)
+  local set = self._loaded[entity]
+  if not set then set = {}; self._loaded[entity] = set end
+  set[name] = true
+end
+
+--- Whether the association of an entity was loaded (by `with` or `load`).
+---@param entity table
+---@param name string
+---@return boolean
+function UnitOfWork:is_loaded(entity, name)
+  local set = self._loaded[entity]
+  return set ~= nil and set[name] == true
+end
+
+--- Loads associations of tracked entities with one query per association: the result is written in the entity under
+--- the name of the association (an entity or `nil` for `belongs_to` and `has_one`, a list for the others). `paths`
+--- are association names, or dotted paths such as `"orders.items"` for nested ones. A loaded association is read
+--- again from the database.
+---
+--- Raises `hecate.core.ArgumentError` for a name that is not an association of the entity, and
+--- `hecate.core.StateError` when an entity is not managed by this unit of work.
+---@async
+---@param entities table|table[]  one entity, or a list of entities of one class
+---@param paths string|string[]
+function UnitOfWork:load(entities, paths)
+  self:_check_open()
+  if type(paths) == "string" then paths = { paths } end
+  if core.class_of(entities) ~= nil then entities = { entities } end
+  for _, entity in ipairs(entities) do
+    if self._records[entity] == nil then error(state_error("the entity is not tracked"), 2) end
+  end
+  require("hecate.orm.loading").load(self, entities, paths)
 end
 
 --- Registers a new entity: it is inserted by the next `commit`. Raises `hecate.core.StateError` if it is already tracked.
@@ -304,7 +340,7 @@ function UnitOfWork:close()
   if self._closed then return end
   self._closed = true
   local connection = self._connection
-  self._connection, self._order, self._identities = nil, {}, {}
+  self._connection, self._order, self._identities, self._loaded = nil, {}, {}, core.weak_table("k")
   if connection then self._pool:release(connection) end
 end
 

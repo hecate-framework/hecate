@@ -11,6 +11,7 @@ local metadata = require("hecate.orm.metadata")
 ---@field order? hecate.query.Expression[]  ordering expressions, e.g. `meta:attribute("id"):descending()`
 ---@field limit? integer
 ---@field offset? integer
+---@field with? string[]  associations to load with the entities, one query per association and level (`"orders.items"`)
 
 --- The repository of one entity class.
 ---@class hecate.orm.Repository
@@ -59,6 +60,7 @@ function Repository:where(predicate, options)
   for tuple in result:rows() do
     entities[#entities + 1] = self.unit_of_work:attach(self.metadata.class, tuple)
   end
+  if options.with and #options.with > 0 then self.unit_of_work:load(entities, options.with) end
   return entities
 end
 

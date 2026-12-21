@@ -5,6 +5,9 @@ local core = require("hecate.core")
 local query = require("hecate.query")
 local schema = require("hecate.schema")
 
+---@type fun(class: table): hecate.orm.Metadata
+local M_of -- `of`, defined below, used to resolve the targets of the associations
+
 --- The interface of a class that declares its mapping: a class-level `entity()` returning `orm.entity { ... }`.
 ---@class hecate.orm.Entity
 local Entity = core.interface("Entity", { "entity" })
@@ -16,6 +19,35 @@ local Entity = core.interface("Entity", { "entity" })
 ---@field attributes table<string, hecate.schema.Schema>  one entry per mapped field, named as the relation attribute
 ---@field key string[]  the attribute names of the primary key, at least one
 ---@field generated? string[]  attributes the database generates on insert (identity, default); never written by an insert
+---@field associations? table<string, hecate.orm.AssociationDeclaration>  the associations to other entities, by name
+
+--- The declaration of one association. `target` is an entity class, or a function returning it (to declare two
+--- entities that refer to each other).
+---
+--- `belongs_to`: `foreign_key` names attributes of this entity that hold the key of the target.
+--- `has_one` and `has_many`: `foreign_key` names attributes of the target that hold the key of this entity.
+--- `many_to_many`: `through` names a relation of its own that holds both foreign keys.
+---@class hecate.orm.AssociationDeclaration
+---@field kind "belongs_to"|"has_one"|"has_many"|"many_to_many"
+---@field target table|fun(): table
+---@field foreign_key? string[]  required for every kind but `many_to_many`
+---@field through? hecate.orm.ThroughDeclaration  required for `many_to_many`
+
+--- The relation that links two entities of a `many_to_many` association.
+---@class hecate.orm.ThroughDeclaration
+---@field relation string
+---@field database_schema? string
+---@field source_key string[]  attributes of the relation that hold the key of this entity
+---@field target_key string[]  attributes of the relation that hold the key of the target
+
+--- An association once checked against its target.
+---@class hecate.orm.Association
+---@field name string
+---@field kind "belongs_to"|"has_one"|"has_many"|"many_to_many"
+---@field target hecate.orm.Metadata
+---@field source string[]  `belongs_to`: foreign key attributes of this entity; the others: key attributes of this entity
+---@field target_names string[]  the attributes of the target compared to `source` (not used by `many_to_many`)
+---@field through? { relation: hecate.query.Relation, source_key: string[], target_key: string[] }
 
 --- The validated mapping of a class to its relation.
 ---@class hecate.orm.Metadata
@@ -25,6 +57,7 @@ local Entity = core.interface("Entity", { "entity" })
 ---@field attribute_names string[]  sorted by name (a Lua table has no order)
 ---@field key_names string[]
 ---@field schemas table<string, hecate.schema.Schema>
+---@field association_names string[]  sorted by name
 local Metadata = core.class("Metadata")
 
 local function refuse(message, context) error(core.ArgumentError("orm: " .. message, { context = context }), 0) end
@@ -40,6 +73,40 @@ local function names_list(value, what)
     if type(key) ~= "number" or key < 1 or key > #list then refuse(what .. " must be a sequence of attribute names") end
   end
   return list
+end
+
+local KINDS <const> = { belongs_to = true, has_one = true, has_many = true, many_to_many = true }
+
+local function validate_association(declaration, name, association)
+  local where = ("entity: association %q"):format(name)
+  if type(association) ~= "table" or not KINDS[association.kind] then
+    refuse(where .. ": `kind` must be belongs_to, has_one, has_many or many_to_many", { association = name })
+  end
+  local target = association.target
+  if not (core.is_class(target) or type(target) == "function") then
+    refuse(where .. ": `target` must be an entity class or a function returning one", { association = name })
+  end
+  if association.kind == "many_to_many" then
+    local through = association.through
+    if type(through) ~= "table" or type(through.relation) ~= "string" or through.relation == "" then
+      refuse(where .. ": `through.relation` must be a non-empty string", { association = name })
+    end
+    if #names_list(through.source_key, where .. ": `through.source_key`") == 0
+      or #names_list(through.target_key, where .. ": `through.target_key`") == 0 then
+      refuse(where .. ": `through.source_key` and `through.target_key` must name at least one attribute",
+        { association = name })
+    end
+    return
+  end
+  local foreign = names_list(association.foreign_key, where .. ": `foreign_key`")
+  if #foreign == 0 then refuse(where .. ": `foreign_key` must name at least one attribute", { association = name }) end
+  if association.kind == "belongs_to" then
+    for _, attribute in ipairs(foreign) do
+      if declaration.attributes[attribute] == nil then
+        refuse(("%s: foreign key attribute %q is not declared"):format(where, attribute), { association = name })
+      end
+    end
+  end
 end
 
 --- Validates a declaration of an entity and returns it as written, for `orm.of` to read.
@@ -77,6 +144,17 @@ local function entity(declaration)
       refuse(("entity: generated attribute %q is not declared"):format(name), { attribute = name })
     end
   end
+  local associations = declaration.associations
+  if associations ~= nil then
+    if type(associations) ~= "table" then refuse("entity: `associations` must be a table") end
+    for name, association in pairs(associations) do
+      if type(name) ~= "string" then refuse("entity: association names must be strings") end
+      if declaration.attributes[name] ~= nil then
+        refuse(("entity: association %q has the name of an attribute"):format(name), { association = name })
+      end
+      validate_association(declaration, name, association)
+    end
+  end
   return declaration
 end
 
@@ -89,6 +167,10 @@ function Metadata:init(class, declaration)
   for name in pairs(declaration.attributes) do names[#names + 1] = name end
   table.sort(names)
   self.attribute_names = names
+  self.association_names = {}
+  for name in pairs(declaration.associations or {}) do self.association_names[#self.association_names + 1] = name end
+  table.sort(self.association_names)
+  self._associations, self._resolved = declaration.associations or {}, {}
   self._generated = {}
   for _, name in ipairs(declaration.generated or {}) do self._generated[name] = true end
   self.relation = query.relation(declaration.relation, nil,
@@ -105,6 +187,60 @@ function Metadata:attribute(name)
     refuse(("%s has no attribute %q"):format(core.name(self.class), tostring(name)), { attribute = name })
   end
   return self.relation:attribute(name)
+end
+
+--- The association of this name, checked against its target at first use: the foreign key attributes of a `has_one` or
+--- `has_many` must exist in the target, and the two keys of a `many_to_many` must have the length of the keys they hold.
+---
+--- Raises `hecate.core.ArgumentError` for an unknown name or a declaration that does not match its target.
+---@param name string
+---@return hecate.orm.Association
+function Metadata:association(name)
+  local resolved = self._resolved[name]
+  if resolved then return resolved end
+  local declared = self._associations[name]
+  if declared == nil then
+    error(core.ArgumentError(("orm: %s has no association %q"):format(core.name(self.class), tostring(name)),
+      { context = { association = name } }), 0)
+  end
+  local target = declared.target
+  if type(target) == "function" then target = target() end
+  local target_meta = M_of(target)
+  local where = ("%s.%s"):format(core.name(self.class), name)
+  local association = { name = name, kind = declared.kind, target = target_meta }
+  local function check_names(meta, list, what)
+    for _, attribute in ipairs(list) do
+      if meta.schemas[attribute] == nil then
+        refuse(("%s: %s %q is not an attribute of %s"):format(where, what, attribute, core.name(meta.class)),
+          { association = name })
+      end
+    end
+  end
+  local function check_length(list, keys, what)
+    if #list ~= #keys then
+      refuse(("%s: %s has %d attribute(s) for a key of %d"):format(where, what, #list, #keys), { association = name })
+    end
+  end
+  if declared.kind == "belongs_to" then
+    association.source, association.target_names = declared.foreign_key, target_meta.key_names
+    check_length(declared.foreign_key, target_meta.key_names, "`foreign_key`")
+  elseif declared.kind == "many_to_many" then
+    local through = declared.through --[[@as hecate.orm.ThroughDeclaration]]
+    association.source, association.target_names = self.key_names, target_meta.key_names
+    check_length(through.source_key, self.key_names, "`through.source_key`")
+    check_length(through.target_key, target_meta.key_names, "`through.target_key`")
+    association.through = {
+      relation = query.relation(through.relation, nil,
+        through.database_schema and { database_schema = through.database_schema } or nil),
+      source_key = through.source_key, target_key = through.target_key,
+    }
+  else
+    association.source, association.target_names = self.key_names, declared.foreign_key
+    check_names(target_meta, declared.foreign_key, "foreign key attribute")
+    check_length(declared.foreign_key, self.key_names, "`foreign_key`")
+  end
+  self._resolved[name] = association
+  return association
 end
 
 --- Whether the database generates the attribute on insert.
@@ -142,5 +278,6 @@ local function of(class)
   cache[class] = metadata
   return metadata
 end
+M_of = of
 
 return { Entity = Entity, entity = entity, of = of, Metadata = Metadata }
