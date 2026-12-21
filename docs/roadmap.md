@@ -733,7 +733,7 @@ in under five minutes; tutorial reproducible verbatim.
 - [x] `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74, resolved by the owner on 2026-12-10; wanted before `0.1.0` final, so do it first if that release comes before the rest of this phase). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address (an address it refuses is dropped; none left is a `TransportError` that names the refusal); `hecate.http.Client` takes the option and passes it on, so redirects are checked too; the pool reuses a checked connection without a new call. Tests first: a name resolving to a loopback address, a redirect to a private address, a literal IP host, a name resolving to a safe and an unsafe address; document it in the README and the client guide (SSRF, English and French).
 - [x] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
       owner before any `orm` work. Done (2026-12-15): [report](spikes/OQ-18-orm-pattern.md), the owner decided Data Mapper on 2026-12-19 (OQ-18 resolved, ADR 0011 Accepted).
-- [x] `sql`: driver interfaces, connection pool, transactions and savepoints, type
+- [ ] `sql`: driver interfaces, connection pool, transactions and savepoints, type
       mapping, instrumentation. **Also (from the `test` item, owner decision of 2026-11-16):** the database fixtures of
       `hecate.test`: a fixture that opens a transaction before each test and rolls it back after it (testing.md,
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
