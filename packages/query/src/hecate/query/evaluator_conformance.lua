@@ -43,7 +43,7 @@ local golden_data = require("hecate.query.evaluator_golden")
 ---@class hecate.query.ConformanceReport
 ---@field trees integer  how many trees were checked
 ---@field compiled integer  how many of them the evaluator compiled
----@field refused integer  how many of them it refused with `UnsupportedNodeError`
+---@field refused integer  how many of them it refused with `UnsupportedNodeError` (a kind or a feature)
 ---@field golden_run integer  how many golden cases ran
 ---@field golden_skipped string[]  the names of the golden cases that did not run, with the reason
 
@@ -62,7 +62,8 @@ M.golden = golden_data.cases
 ---@type table
 M.truth_tables = golden_data.truth_tables
 
---- The corpus of trees that `run` compiles: at least one tree per node kind.
+--- The corpus of trees that `run` compiles: at least one tree per node kind and one per feature
+--- of `query.features`, each without the other features where the builders allow it.
 ---@type fun(): { name: string, root: hecate.query.Node }[]
 M.corpus = golden_data.corpus
 
@@ -73,8 +74,9 @@ M.corpus = golden_data.corpus
 ---@return string[] kinds
 ---@return any[] parameters
 ---@return hecate.query.Node[] nodes
+---@return { kind: string, feature: string }[] used  the features (`query.features`) that the nodes use, once each
 local function survey(root)
-  local kinds, seen, parameters, nodes = {}, {}, {}, {}
+  local kinds, seen, parameters, nodes, used, seen_feature = {}, {}, {}, {}, {}, {}
   local stack, top = { root }, 1
   while top > 0 do
     local current = stack[top] --[[@as any]]
@@ -86,13 +88,20 @@ local function survey(root)
       kinds[#kinds + 1] = current.kind
     end
     if current.kind == "parameter" then parameters[#parameters + 1] = current.value end
+    for _, feature in ipairs(interface.used_features(current)) do
+      local key = current.kind .. "." .. feature
+      if not seen_feature[key] then
+        seen_feature[key] = true
+        used[#used + 1] = { kind = current.kind, feature = feature }
+      end
+    end
     local children = current:children()
     for index = #children, 1, -1 do
       top = top + 1
       stack[top] = children[index]
     end
   end
-  return kinds, parameters, nodes
+  return kinds, parameters, nodes, used
 end
 
 --- A fingerprint of a tree that shows a change: its text with the values, and whether any node or list was written to
@@ -153,12 +162,20 @@ end
 local function check_tree(case, evaluator, entry, options, report, apart)
   local label = ("[%s]"):format(entry.name)
   local root = entry.root
-  local kinds, expected_parameters, nodes = survey(root)
+  local kinds, expected_parameters, nodes, used = survey(root)
   local unsupported, is_unsupported = {}, {}
   for _, kind in ipairs(kinds) do
     if not evaluator:supports(kind) then
       unsupported[#unsupported + 1] = kind
       is_unsupported[kind] = true
+    end
+  end
+  -- a feature of a kind that the evaluator handles but refuses in part (the features of an unsupported kind are moot)
+  local refused_features, is_refused_feature = {}, {}
+  for _, entry in ipairs(used) do
+    if not is_unsupported[entry.kind] and not evaluator:supports(entry.kind, entry.feature) then
+      refused_features[#refused_features + 1] = entry
+      is_refused_feature[entry.kind .. "." .. entry.feature] = true
     end
   end
   local before = fingerprint(nodes)
@@ -174,13 +191,32 @@ local function check_tree(case, evaluator, entry, options, report, apart)
     case:assert_true(refusal, ("%s unsupported kind: compile must raise UnsupportedNodeError, got %s"):format(label,
       describe_error(result)))
     local kind = result.context and result.context.kind
-    case:assert_true(type(kind) == "string" and is_unsupported[kind],
+    local feature = result.context and result.context.feature
+    -- the refusal names a kind the evaluator refuses, or a feature that it refuses in a kind that it handles
+    local named = type(kind) == "string" and (is_unsupported[kind] or
+      (type(feature) == "string" and is_refused_feature[kind .. "." .. feature] == true))
+    case:assert_true(named,
       ("%s unsupported kind: context.kind must be a kind of the tree that supports() refuses, got %s"):format(label, tostring(kind)))
     report.refused = report.refused + 1
     return
   end
 
-  case:assert_true(ok, ("%s supports() agrees with compile: every kind is supported but compile raised %s"):format(label,
+  if #refused_features > 0 then
+    local first = refused_features[1]
+    case:assert_true(not ok, ("%s unsupported feature: supports(%q, %q) is false but compile accepted the tree: it ignored the feature")
+      :format(label, first.kind, first.feature))
+    case:assert_true(core.is_instance_of(result, query.UnsupportedNodeError),
+      ("%s unsupported feature: compile must raise UnsupportedNodeError, got %s"):format(label, describe_error(result)))
+    local kind = result.context and result.context.kind
+    local feature = result.context and result.context.feature
+    case:assert_true(type(kind) == "string" and type(feature) == "string" and is_refused_feature[kind .. "." .. feature] == true,
+      ("%s unsupported feature: context.kind and context.feature must name a feature of the tree that supports() refuses, got %s and %s")
+        :format(label, tostring(kind), tostring(feature)))
+    report.refused = report.refused + 1
+    return
+  end
+
+  case:assert_true(ok, ("%s supports() agrees with compile: every kind and feature is supported but compile raised %s"):format(label,
     describe_error(result)))
   report.compiled = report.compiled + 1
   case:assert_true(core.is_instance_of(result, query.Plan), label .. " compile must return a hecate.query.Plan")
@@ -217,8 +253,14 @@ local function run_golden(case, evaluator, options, report)
       if capabilities[key] ~= wanted then skipped = ("%s (needs %s = %s)"):format(golden.name, key, tostring(wanted)) end
     end
     if not skipped then
-      for _, kind in ipairs((survey(golden.root))) do
+      local kinds, _, _, used = survey(golden.root)
+      for _, kind in ipairs(kinds) do
         if not evaluator:supports(kind) then skipped = ("%s (kind %s is not supported)"):format(golden.name, kind) end
+      end
+      for _, entry in ipairs(used) do
+        if not skipped and evaluator:supports(entry.kind) and not evaluator:supports(entry.kind, entry.feature) then
+          skipped = ("%s (feature %s of %s is not supported)"):format(golden.name, entry.feature, entry.kind)
+        end
       end
     end
     if skipped then
@@ -239,8 +281,9 @@ end
 
 --- Runs the conformance suite against `evaluator` (ADR 0036) and returns what it checked. It checks that the evaluator
 --- declares `hecate.query.Evaluator`, has a name and reports every required capability with a valid value; that `supports`
---- agrees with `compile` on a corpus with at least one tree per node kind (an unsupported kind raises `UnsupportedNodeError`
---- with `context.kind` and is never ignored); that the bound values of a plan are those of the `parameter` nodes in the
+--- agrees with `compile` on a corpus with at least one tree per node kind and per feature of `query.features` (an unsupported
+--- kind raises `UnsupportedNodeError` with `context.kind`, an unsupported feature of a supported kind the same with also
+--- `context.feature`, and neither is ever ignored; a tree whose kinds and features are all supported must compile); that the bound values of a plan are those of the `parameter` nodes in the
 --- order that it documents, each exactly once (same values, none added, none dropped; `options.parameter_order = "walk"` also demands the order of the walk); that compiling twice, and compiling the same tree built twice, give equal plans; that the tree is not changed; that an
 --- incomplete statement is refused with `incomplete_statement` (an evaluator that does not support its kind may refuse it with
 --- `UnsupportedNodeError` instead, but one that supports it must call `check`); and, when `options.execute` is given, the golden cases of the reference semantics.
@@ -268,6 +311,17 @@ function M.run(case, evaluator, options)
   case:assert_true(evaluator:supports("no_such_kind") == false, "[supports] an unknown kind is not supported: answer false")
   for kind in pairs(node.by_kind) do
     case:assert_true(type(evaluator:supports(kind)) == "boolean", ("[supports] supports(%q) must return a boolean"):format(kind))
+  end
+  case:assert_true(evaluator:supports("no_such_kind", "all") == false, "[supports] an unknown kind has no feature: answer false")
+  for kind, names in pairs(interface.features) do
+    case:assert_true(evaluator:supports(kind, "no_such_feature") == false,
+      ("[supports] an unknown feature of %q is not supported: answer false"):format(kind))
+    for _, feature in ipairs(names --[[@as string[] ]]) do
+      local answer = evaluator:supports(kind, feature)
+      case:assert_true(type(answer) == "boolean", ("[supports] supports(%q, %q) must return a boolean"):format(kind, feature))
+      case:assert_true(answer == false or evaluator:supports(kind) == true,
+        ("[supports] supports(%q, %q) is true but supports(%q) is false: a feature of a refused kind is refused"):format(kind, feature, kind))
+    end
   end
 
   local ok_root = pcall(evaluator.compile, evaluator, nil, options.compile_options)
