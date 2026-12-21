@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-21T02:30:00Z
-- last_update: 2026-12-21T01:05:00Z
+- lock_until: 2026-12-21T08:30:00Z
+- last_update: 2026-12-21T06:45:00Z
 
 ## Done
 
@@ -17,6 +17,8 @@
 - Step 2: text protocol (`text.lua`, COM_QUERY/ping/reset), `Connection` and `Driver` implementing `hecate.sql`, `mysql.connect`; 63 tests, conformance suite passing except the prepared-statement case (removed in `driver_test.lua` until step 3: put it back). Gates ok locally.
 
 - Step 3 (2026-12-21): prepared statements: `binary.lua`, `statement.lua`, `Connection:prepare`, `execute` with parameters (prepare, run, close), conformance prepared-statement test restored; 65 tests, lint, typecheck, boundaries, rockspecs ok. Timestamps with a non-zero offset are refused (DATETIME has no zone): to confirm. Text-protocol dates stay text, binary rows give `Date`/`Timestamp`: align in the codecs step.
+
+- Resumed 2026-12-21 (06:40Z): CI of b41916d failed only on markdownlint (MD031/MD032, `packages/mysql/README.md`: the two prepared-statement bullets sat under the layout fence); moved them into the API list. typecheck ok. Check the new CI run.
 
 ## Next steps
 

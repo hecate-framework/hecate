@@ -40,6 +40,8 @@
 - `hecate.mysql.auth`: the `caching_sha2_password` scramble and the refusals of unsupported plugins.
 - `hecate.mysql.Connection.establish(stream, options)` (*async*): TLS negotiation and login; `server_version`, `is_mariadb`, `connection_id`, `is_secure`, `capabilities`, `quit`, `close`.
 - `hecate.mysql.errors`: `from_err` maps a server error onto `hecate.sql` (class by SQLSTATE and code, `context.kind` of integrity violations); `AuthenticationError` and `ProtocolViolationError`. A message that would quote a value names the condition only (OQ-111).
+- `hecate.mysql.binary`: `COM_STMT_PREPARE`/`EXECUTE`/`CLOSE`, the encoding of parameters (integers, floats, booleans, strings, `Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`) and the decoding of binary rows (`Date`, `Timestamp`, `Decimal`; `TIME` stays text; a zero date stays text).
+- `Connection:prepare(statement)` gives a `hecate.mysql.Statement` (`execute`, `query`, `close`); `Connection:execute(statement, parameters)` with parameters prepares, runs and closes. Parameters are never interpolated into the text.
 - `hecate.mysql.scripted` and `hecate.mysql.testing`: a scripted in-memory server stream and packet builders for tests.
 
 Cryptography: SHA-256 from `luasodium` (ADR 0030), loaded on first use.
@@ -51,5 +53,3 @@ src/hecate/mysql/init.lua   public entry point
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```
-- `hecate.mysql.binary`: `COM_STMT_PREPARE`/`EXECUTE`/`CLOSE`, the encoding of parameters (integers, floats, booleans, strings, `Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`) and the decoding of binary rows (`Date`, `Timestamp`, `Decimal`; `TIME` stays text; a zero date stays text).
-- `Connection:prepare(statement)` gives a `hecate.mysql.Statement` (`execute`, `query`, `close`); `Connection:execute(statement, parameters)` with parameters prepares, runs and closes. Parameters are never interpolated into the text.
