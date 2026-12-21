@@ -24,10 +24,12 @@
 
 - Resumed 2026-12-21 (12:45Z): merged `origin/claude/relay-sql` (sql ported to the merged `query`; open-questions conflict resolved, OQ-180 and OQ-186 kept). 66 tests, typecheck, lint, boundaries ok. Check the new CI runs.
 
+- Resumed 2026-12-21 (15:40Z): merged `origin/claude/relay-sql` (ready for review; open-questions conflict resolved, OQ-186 kept, OQ-178/179/180 left to sql). Step 4b: guide page `use-mysql.md` (en; fr by translator), examples `connect` and `Connection.transaction` (need `HECATE_MYSQL_URL`; not run here, no MySQL in the container: CI or owner), `examples_test.lua`, README status, CHANGELOG. lint, typecheck, check-examples, check-docs-examples, check-links ok.
+
 ## Next steps
 
-1. (JSON and BLOB stay strings: decided conservatively, pinned by a test; no `sql` mapping exists for JSON yet.) Then:
-2. Charset/collation (`SET NAMES`), MariaDB detection, README, guide page, examples, CHANGELOG, roadmap tick; integration tests.
+1. Integration tests against a real MySQL and MariaDB server (`integration.yml` has no service yet: ci-engineer), then `/review-package`, benchmark, roadmap tick.
+2. Check the new CI runs (macOS run of 7d08ebe was cancelled).
 
 ## Decisions taken (and where they are recorded)
 

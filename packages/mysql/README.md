@@ -8,7 +8,7 @@
 | Rock | `hecate-mysql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; text protocol, `Connection`, `Driver`, prepared statements (binary protocol) implemented; type codecs, charset and MariaDB details, guide page and integration tests are next |
+| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; text protocol, `Connection`, `Driver`, prepared statements (binary protocol) implemented; `utf8mb4` negotiated in the handshake, MariaDB detection, guide page and examples written; integration tests against a server are next |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
@@ -42,6 +42,7 @@
 - `hecate.mysql.errors`: `from_err` maps a server error onto `hecate.sql` (class by SQLSTATE and code, `context.kind` of integrity violations); `AuthenticationError` and `ProtocolViolationError`. A message that would quote a value names the condition only (OQ-111).
 - `hecate.mysql.binary`: `COM_STMT_PREPARE`/`EXECUTE`/`CLOSE`, the encoding of parameters (integers, floats, booleans, strings, `Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`) and the decoding of binary rows (`Date`, `Timestamp`, `Decimal`; `TIME` stays text; a zero date stays text).
 - `Connection:prepare(statement)` gives a `hecate.mysql.Statement` (`execute`, `query`, `close`); `Connection:execute(statement, parameters)` with parameters prepares, runs and closes. Parameters are never interpolated into the text.
+- Examples: `packages/mysql/examples/` (run with `HECATE_MYSQL_URL`); guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/use-mysql.md).
 - `hecate.mysql.scripted` and `hecate.mysql.testing`: a scripted in-memory server stream and packet builders for tests.
 
 Cryptography: SHA-256 from `luasodium` (ADR 0030), loaded on first use.
