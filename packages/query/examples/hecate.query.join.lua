@@ -2,10 +2,10 @@
 -- API of the query builder. Nothing is rendered here; `hecate.sql` does that.
 local query = require("hecate.query")
 
-local users = query.relation("users", { "id", "email" })
-local orders = query.relation("orders", { "id", "user_id", "total" })
+local users = query.relation("users", { attribute_names = { "id", "email" } })
+local orders = query.relation("orders", { attribute_names = { "id", "user_id", "total" } })
 
-local revenue = users
+local revenue = query.from(users)
   :join(orders, orders.user_id:equals(users.id))
   :grouping(users.id)
   :having(query.sum(orders.total):greater_than(100))
@@ -22,6 +22,12 @@ print(join.join_type)
 -- Prints: inner
 
 -- A sub-query is a value: the users that have an order.
-local with_orders = users:selection(orders:selection(orders.user_id:equals(users.id)):exists())
+local with_orders = query.from(users):selection(query.from(orders):selection(orders.user_id:equals(users.id)):exists())
 print(with_orders.predicate.kind)
 -- Prints: exists
+
+-- A self-join needs an alias: the same relation under another name.
+local managers = query.relation("users", { attribute_names = { "id", "email" }, alias = "managers" })
+local pairs_of = query.from(users):join(managers, managers.id:equals(users.id))
+print((pairs_of.right --[[@as hecate.query.Relation]]).alias)
+-- Prints: managers

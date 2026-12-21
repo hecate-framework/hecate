@@ -1,7 +1,9 @@
 -- The portable data types of the database-schema definition API (OQ-176). A type is an immutable node that names no dialect:
 -- the translators of `hecate.sql` map each kind to the type of their dialect (PostgreSQL, MySQL/MariaDB, SQLite, SQL Server).
--- The vocabulary is small on purpose; what it does not name is written with `query.raw_definition` in a migration.
-global <const> require, type, math, ipairs, tostring
+-- The vocabulary is small on purpose; what it does not name is written with `query.definition.raw_definition` in a migration.
+-- `query` checks only that a type is well formed (positive integers, a scale of at most the precision): it knows no maximum.
+-- Each translator enforces the limits of its database and reports them in its descriptor.
+global <const> require, type, math, ipairs
 
 local core = require("hecate.core")
 local node = require("hecate.query.node")
@@ -10,8 +12,8 @@ local expression = require("hecate.query.expression")
 local Node, define = node.Node, node.define
 local invalid = expression.invalid
 
---- The public constructors of this file, completed into `hecate.query` by `init.lua`.
----@class hecate.query
+--- The public constructors of this file, completed into `hecate.query.definition` by `definition.lua`.
+---@class hecate.query.definition
 local public = {}
 
 local M = { public = public }
@@ -26,22 +28,17 @@ local DataType = core.value_class("DataType", Node)
 DataType.is_data_type = true
 core.finalise(DataType)
 
---- Maximum precision of a `decimal`: the smallest of the four dialects (SQL Server and MySQL stop at 38 and 65).
-local MAX_PRECISION <const> = 38
---- Maximum length of a `varchar`: the smallest bound of the four dialects (the `nvarchar` of SQL Server); use `text` beyond.
-local MAX_LENGTH <const> = 4000
-
 ---@class hecate.query.IntegerType : hecate.query.DataType
 ---@field size string  `small` (16 bits), `normal` (32 bits) or `big` (64 bits)
 local IntegerType = define("IntegerType", DataType, "integer_type", { "size" })
 
 ---@class hecate.query.DecimalType : hecate.query.DataType
----@field precision integer  the number of significant digits, 1 to 38
+---@field precision integer  the number of significant digits, at least 1
 ---@field scale integer  the digits after the decimal point, 0 to `precision`
 local DecimalType = define("DecimalType", DataType, "decimal_type", { "precision", "scale" })
 
 ---@class hecate.query.VarcharType : hecate.query.DataType
----@field length integer  the maximum number of characters, 1 to 4000
+---@field length integer  the maximum number of characters, at least 1
 local VarcharType = define("VarcharType", DataType, "varchar_type", { "length" })
 
 ---@class hecate.query.TimestampType : hecate.query.DataType
@@ -92,32 +89,34 @@ local types = {
   json = JsonType({}),
 }
 
---- Returns the exact decimal type of `precision` significant digits, `scale` of them after the decimal point.
+--- Returns the exact decimal type of `precision` significant digits, `scale` of them after the decimal point. Only the form is
+--- checked here; the translator of a database refuses a precision that the database cannot hold.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`).
----@param precision integer  1 to 38
+---@param precision integer  a positive integer
 ---@param scale? integer  0 to `precision`; 0 when omitted
 ---@return hecate.query.DecimalType
 function types.decimal(precision, scale)
-  local operation = "query.types.decimal"
+  local operation = "query.definition.types.decimal"
   if scale == nil then scale = 0 end
-  if not is_integer(precision) or precision < 1 or precision > MAX_PRECISION then
-    invalid(operation, "invalid_data_type", ("precision must be an integer from 1 to %d, got %s"):format(MAX_PRECISION, tostring(precision)))
+  if not is_integer(precision) or precision < 1 then
+    invalid(operation, "invalid_data_type", ("precision must be a positive integer, got %s"):format(node.show(precision)))
   end
   if not is_integer(scale) or scale < 0 or scale > precision then
-    invalid(operation, "invalid_data_type", ("scale must be an integer from 0 to the precision (%d), got %s"):format(precision, tostring(scale)))
+    invalid(operation, "invalid_data_type", ("scale must be an integer from 0 to the precision (%d), got %s"):format(precision, node.show(scale)))
   end
   return DecimalType({ precision = precision, scale = scale })
 end
 
---- Returns the character string type of at most `length` characters.
+--- Returns the character string type of at most `length` characters. Only the form is checked here; the translator of a
+--- database refuses a length that the database cannot hold.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`).
----@param length integer  1 to 4000 (use `types.text` for more)
+---@param length integer  a positive integer
 ---@return hecate.query.VarcharType
 function types.varchar(length)
-  if not is_integer(length) or length < 1 or length > MAX_LENGTH then
-    invalid("query.types.varchar", "invalid_data_type", ("length must be an integer from 1 to %d, got %s"):format(MAX_LENGTH, tostring(length)))
+  if not is_integer(length) or length < 1 then
+    invalid("query.definition.types.varchar", "invalid_data_type", ("length must be a positive integer, got %s"):format(node.show(length)))
   end
   return VarcharType({ length = length })
 end

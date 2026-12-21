@@ -17,8 +17,6 @@ local SqlServer = core.class("SqlServerTranslator", Base)
 SqlServer.name = "sqlserver"
 --- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 SqlServer.native_nulls_ordering = false
---- There is no `CREATE INDEX IF NOT EXISTS`.
-SqlServer.index_if_not_exists = false
 
 --- Transact-SQL, "Database Identifiers": a delimited identifier is written between `[` and `]`, and `]` is doubled.
 ---@param name string

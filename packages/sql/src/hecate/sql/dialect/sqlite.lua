@@ -224,7 +224,7 @@ function Sqlite:create_index(node)
   for index, key in ipairs(node.keys) do
     keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
   end
-  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
+  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX "
     .. self:qualified(node.name, node.database_schema) .. " ON " .. self:identifier(node.relation_name) .. " ("
     .. table.concat(keys, ", ") .. ")"
 end

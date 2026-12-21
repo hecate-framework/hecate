@@ -117,8 +117,8 @@ character doubled; the values are never written into the text; the constants of 
 local query = require("hecate.query")
 local sql = require("hecate.sql")
 
-local books = query.relation("books", { "id", "title" })
-local find = books:selection(books.title:equals("Dune")):projection(books.id)
+local books = query.relation("books", { attribute_names = { "id", "title" } })
+local find = query.from(books):selection(books.title:equals("Dune")):projection(books.id)
 
 local function translate(dialect, tree)
   return sql.dialect.translate({ dialect = dialect }, tree)[1]

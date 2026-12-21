@@ -1,7 +1,7 @@
 ---
 description: Parler à une base SQL avec hecate.sql - se connecter depuis une URL, partager un pool entre les requêtes, exécuter une transaction avec points de sauvegarde, passer les paramètres sans risque, savoir quelle erreur est survenue, et tester sans laisser de lignes derrière soi.
 order: 11
-source_hash: e8d4e374c1a4e6a4
+source_hash: 4e225c5d05234537
 ---
 
 # Utiliser SQL
@@ -125,8 +125,8 @@ d’une définition de table sont échappées.
 local query = require("hecate.query")
 local sql = require("hecate.sql")
 
-local books = query.relation("books", { "id", "title" })
-local find = books:selection(books.title:equals("Dune")):projection(books.id)
+local books = query.relation("books", { attribute_names = { "id", "title" } })
+local find = query.from(books):selection(books.title:equals("Dune")):projection(books.id)
 
 local function translate(dialect, tree)
   return sql.dialect.translate({ dialect = dialect }, tree)[1]

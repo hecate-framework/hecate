@@ -15,6 +15,7 @@ global <const> require, type, ipairs, pairs, error, table, tostring, tonumber, m
 
 local core = require("hecate.core")
 local query = require("hecate.query")
+local evaluator_interface = require("hecate.query.evaluator_interface")
 local errors = require("hecate.sql.errors")
 
 --- One statement ready for a driver.
@@ -27,13 +28,11 @@ local errors = require("hecate.sql.errors")
 ---@field name string  the dialect name (`postgresql`)
 ---@field positional boolean  the placeholders carry no number (`?`): the parameters are bound in the order of the text
 ---@field native_nulls_ordering boolean  the dialect writes `NULLS FIRST`/`NULLS LAST`; otherwise it is emulated
----@field index_if_not_exists boolean  the dialect writes `CREATE INDEX IF NOT EXISTS`
 ---@field index_if_exists boolean  the dialect writes `DROP INDEX IF EXISTS`
 ---@field descriptor table  what the driver reports: `{ dialect, version, capabilities }`
 local Translator = core.class("Translator")
 Translator.positional = false
 Translator.native_nulls_ordering = true
-Translator.index_if_not_exists = true
 Translator.index_if_exists = true
 
 local JOINS <const> = { inner = "INNER JOIN", left = "LEFT JOIN", right = "RIGHT JOIN", full = "FULL JOIN", cross = "CROSS JOIN" }
@@ -397,9 +396,9 @@ end
 
 --- The text of a query. The layers of the chain (`selection`, `grouping`, `having`, `projection`, `distinct`, `ordering`,
 --- `offset`, `limit`) become the clauses of one `SELECT` while they come in the order of the clauses of SQL
---- (WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, OFFSET, LIMIT); two selections (or two havings) are joined with AND,
---- an outer ordering replaces an inner one. A layer out of that order would need a derived table with an alias the tree does
---- not give, so it is refused (`unsupported_shape`): `rename` the inner query.
+--- (WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, OFFSET, LIMIT); two selections (or two havings) are joined with AND
+--- (`query` refuses an ordering of an ordering). A layer out of that order would need a derived table with an alias the tree does
+--- not give, so it is refused (`unsupported_shape`): make a derived table of the inner query.
 ---@param node any  a query
 ---@return string
 function Translator:select(node)
@@ -416,8 +415,6 @@ function Translator:select(node)
       wheres[#wheres + 1] = layer.predicate
     elseif kind == "having" and stage == 3 then
       havings[#havings + 1] = layer.predicate
-    elseif kind == "ordering" and stage == 6 then
-      ordering = layer
     elseif kind == "distinct" and stage == 5 then
       distinct = true
     elseif rank > stage then
@@ -491,11 +488,7 @@ end
 ---@return string
 function Translator:where_clause(node)
   if node.predicate ~= nil then return " WHERE " .. self:expression(node.predicate) end
-  if node.unrestricted ~= true then
-    refuse(self, "unrestricted_statement",
-      ("an %s without where() or all_rows() is refused: say which tuples it concerns"):format(node.kind), { kind = node.kind })
-  end
-  return ""
+  return ""  -- `unrestricted()`: `statement:check()` has verified that the statement is one or the other
 end
 
 -- Definitions ----------------------------------------------------------------------------------------------------------
@@ -609,10 +602,8 @@ function Translator:insert(node)
   if output ~= "" then text = text .. output .. " " end
   if node.tuples ~= nil then
     text = text .. "VALUES " .. self:join_list(node.tuples, plain, ", ")
-  elseif node.query ~= nil then
-    text = text .. self:select(node.query)
   else
-    refuse(self, "incomplete_insert", "an insert without values() or from() is refused")
+    text = text .. self:select(node.query) -- `statement:check()` has verified that there is a source
   end
   return text .. self:returning(node)
 end
@@ -663,14 +654,11 @@ end
 ---@param node any  a `create_index`
 ---@return string
 function Translator:create_index(node)
-  if node.if_not_exists and not self.index_if_not_exists then
-    refuse(self, "unsupported_feature", self.name .. " has no CREATE INDEX IF NOT EXISTS", { feature = "index_if_not_exists" })
-  end
   local keys = {}
   for index, key in ipairs(node.keys) do
     keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
   end
-  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
+  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX "
     .. self:identifier(node.name) .. " ON " .. self:qualified(node.relation_name, node.database_schema) .. " ("
     .. table.concat(keys, ", ") .. ")"
 end
@@ -799,14 +787,14 @@ end
 
 --- Translates a query, a data manipulation statement or a definition into the statements to send, in order: one for
 --- everything but an `alter_relation`, which gives one per alteration. Raises `hecate.sql.TranslationError` for a tree
---- that the dialect cannot write (an update or a delete without `where` or `all_rows`, an insert without source, a
---- clause out of order, ...) and `hecate.core.ArgumentError` when `expression` is not a node.
+--- that the dialect cannot write (a clause out of order, ...) and `hecate.core.ArgumentError` when `expression` is not a node.
 ---@param expression hecate.query.Node
 ---@return hecate.sql.TranslatedStatement[] statements
 function Translator:translate(expression)
   if not query.Node or not core.is_instance_of(expression, query.Node) then
     error(core.ArgumentError("sql.Translator.translate: expected a node of a query expression tree"), 2)
   end
+  evaluator_interface.prepare(expression) -- a statement is complete (`statement:check()`) before anything is written
   self:number_parameters(expression)
   local result = expression:accept(self._visitor)
   local texts = type(result) == "string" and { result } or result

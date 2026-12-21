@@ -35,6 +35,7 @@ website/user/en/reference/log/
 website/user/en/reference/http/
 website/user/en/reference/router/
 website/user/en/reference/schema/
+website/user/en/reference/query/
 website/user/en/reference/container/
 website/user/en/reference/config/
 website/user/en/reference/kernel/
@@ -53,6 +54,7 @@ website/maintainer/en/reference/log/
 website/maintainer/en/reference/http/
 website/maintainer/en/reference/router/
 website/maintainer/en/reference/schema/
+website/maintainer/en/reference/query/
 website/maintainer/en/reference/container/
 website/maintainer/en/reference/config/
 website/maintainer/en/reference/kernel/
