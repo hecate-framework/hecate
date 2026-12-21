@@ -99,7 +99,7 @@ local q = query.from(users)
 - Supports joins, aggregates, grouping, sub-queries, common table expressions,
   `INSERT`/`UPDATE`/`DELETE` with `RETURNING` where supported.
 - A statement is checked once, by `statement:check()`: an `insert` without source, an `update` or a `delete` without `where`
-  or `all_rows()` is refused. Every translator calls it first.
+  or `unrestricted()` is refused. Every translator calls it first.
 - The database-schema definition API is grouped under `query.definition` (`create_relation`, `alter_relation`,
   `create_index`, `types`, ...). **A definition binds nothing**: its literals are `constant` nodes written inline. `query`
   checks only that a type is well formed; **each translator enforces the type limits of its database** and reports them in

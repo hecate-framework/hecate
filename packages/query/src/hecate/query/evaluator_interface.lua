@@ -19,6 +19,10 @@ local node = require("hecate.query.node")
 ---   raises the check error). `prepare` does both preliminary steps. The complexity of `compile` is stated in the size of
 ---   the tree (ADR 0035).
 ---
+--- - `plan.parameters` are the bound values in the order in which the evaluator binds them, which it documents: every
+---   `parameter` node of the tree is bound exactly once. A positional (`?`) dialect builds them in the order of its text and
+---   maps each `parameter` node to its position; `walk_all` gives the order of the tree.
+---
 --- A class declares it with `core.class(name, nil, { implements = { query.Evaluator } })`, and the conformance suite
 --- `hecate.query.evaluator_conformance` runs against any implementation.
 ---@class hecate.query.Evaluator

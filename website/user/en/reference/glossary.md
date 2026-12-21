@@ -168,7 +168,7 @@ for public APIs, documentation and internal code.
   *Source:* ISO/IEC 9075-2 (set function). *Instead of:* aggregation function, aggregate function.
 - **sub-query**: A query used as a value or as a predicate inside another query (`scalar`, `exists`, `in_query`); it may read the attributes of the query around it.
   *Source:* ISO/IEC 9075-2 (subquery). *Instead of:* nested select, inner query.
-- **bound parameter**: A literal that a statement carries apart from its text: a `parameter` node that a translator numbers in the depth-first, left-to-right walk and that the driver sends, never written into the text and never escaped.
+- **bound parameter**: A literal that a statement carries apart from its text: a `parameter` node that a translator binds, in the order it documents, and that the driver sends, never written into the text and never escaped.
   *Source:* ISO/IEC 9075-2 (dynamic parameter). *Instead of:* interpolated value; placeholder (for the mark in the text).
 - **constant**: The literal of a database-schema definition (a default, a check): a definition binds nothing, so `query` validates the value and the translator writes it inline, escaped.
   *Source:* ISO/IEC 9075-2 (default clause, check constraint). *Instead of:* literal, bound value (in a definition).
@@ -176,7 +176,7 @@ for public APIs, documentation and internal code.
   *Source:* ISO/IEC 9075-2. *Instead of:* command; query (for a statement that changes data).
 - **evaluator**: What turns a tree into something runnable (`hecate.query.Evaluator`): an SQL translator, later one over lists; it names itself, reports its `capabilities()`, says what it `supports` and `compile`s a tree into a plan.
   *Source:* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md). *Instead of:* engine, driver; "translator" stays correct for the SQL evaluators.
-- **plan**: The immutable result of `compile`: the bound values in walk order and what the evaluator needs to run them (for SQL, the text; over lists, a closure pipeline); compiled once, run many times.
+- **plan**: The immutable result of `compile`: the bound values in the order in which the evaluator binds them and what the evaluator needs to run them (for SQL, the text; over lists, a closure pipeline); compiled once, run many times.
   *Source:* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md). *Instead of:* prepared statement (in general), query (for the result).
 - **data mapper**: Moves data between objects and a database, keeping them independent.
   *Source:* Fowler, *PoEAA* (2002).

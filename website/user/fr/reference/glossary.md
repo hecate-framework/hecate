@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_hash: f3cd4f475fdccf05
+source_hash: 3eda267f08338762
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never
@@ -222,7 +222,7 @@ termes de « À la place de » restent en anglais.
   `exists`, `in_query`) ; elle peut lire les attributs de la requête qui l’entoure.
   *Source :* ISO/IEC 9075-2 (subquery). *À la place de :* nested select, inner query.
 - **paramètre lié** (*bound parameter*) : littéral qu’une instruction porte à part de son texte : un nœud `parameter` qu’un
-  traducteur numérote dans le parcours en profondeur, de gauche à droite, et que le pilote envoie, jamais écrit dans le texte
+  traducteur lie, dans l’ordre qu’il documente, et que le pilote envoie, jamais écrit dans le texte
   ni échappé.
   *Source :* ISO/IEC 9075-2 (dynamic parameter). *À la place de :* valeur interpolée ; placeholder (pour la marque dans le texte).
 - **constante** (*constant*) : le littéral d’une définition de schéma de base de données (une valeur par défaut, une
@@ -237,7 +237,7 @@ termes de « À la place de » restent en anglais.
   charge (`supports`) et compile (`compile`) un arbre en plan.
   *Source :* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md).
   *À la place de :* engine, driver ; « traducteur » reste correct pour les évaluateurs SQL.
-- **plan** (*plan*) : résultat immuable de `compile` : les valeurs liées dans l’ordre du parcours et ce dont l’évaluateur a
+- **plan** (*plan*) : résultat immuable de `compile` : les valeurs liées dans l’ordre où l’évaluateur les lie et ce dont l’évaluateur a
   besoin pour les exécuter (pour SQL, le texte ; sur des listes, une chaîne de fermetures) ; compilé une fois, exécuté
   plusieurs fois.
   *Source :* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md).

@@ -131,17 +131,17 @@ database-schema definition, which binds nothing: its literals are `constant` nod
     parameters, `query.null` and `query.default` (SQL `DEFAULT`) allowed; `arity_mismatch`) or `:from(query)` (`INSERT ... SELECT`,
     arity checked when known). The source is set once (`source_already_set`).
   - `query.update(relation, { attribute = value })` (assignments sorted by name; a value is a literal, an expression over the
-    target, `query.null` or `query.default`) and `query.delete(relation)`, then `:where(predicate)` or `:all_rows()`. Neither is
-    silent: with neither call, `predicate` is absent and `unrestricted` is false; `where` after
-    `all_rows` and the converse are `conflicting_scope`, a second `where` is `where_already_set`. A `where` whose predicate is a boolean
+    target, `query.null` or `query.default`) and `query.delete(relation)`, then `:where(predicate)` or `:unrestricted()`. Neither is
+    silent: with neither call, `predicate` is absent and `covers_all` is false; `where` after
+    `unrestricted` and the converse are `conflicting_scope`, a second `where` is `where_already_set`. A `where` whose predicate is a boolean
     literal (`where(true)`, or a `conjunction` or `disjunction` of boolean literals only) reads no tuple and restricts nothing: it is
-    refused (`constant_predicate`, "use all_rows() to cover every tuple"). The rule is shallow: it does not look deeper.
+    refused (`constant_predicate`, "use unrestricted() to cover every tuple"). The rule is shallow: it does not look deeper.
   - **`statement:check()`**: raises `InvalidExpressionError` `incomplete_statement` (`context.missing` is `source` or `where`) when
-    an `insert` has no source or an `update` or `delete` has neither `where` nor `all_rows()`, and returns the statement
+    an `insert` has no source or an `update` or `delete` has neither `where` nor `unrestricted()`, and returns the statement
     otherwise; it is a no-op that returns the statement for a definition. **Every translator calls it first**, and the conformance
     suite of the translators verifies that.
   - `:returning(...)` on the three (attributes or expressions; `returning_items` field; once; `returning_already_set`). The
-    capability (`RETURNING`, `OUTPUT`) is checked by the translator. `where`, `all_rows` and `returning` are methods of
+    capability (`RETURNING`, `OUTPUT`) is checked by the translator. `where`, `unrestricted` and `returning` are methods of
     each class (`Update:where`, `Delete:where`, `Insert:returning`, ...) with their own return type.
   - Every attribute read outside a sub-query is qualified by the target (`unknown_qualifier`); no aggregate (`aggregate_misplaced`);
     a tuple of values reads no attribute (`attribute_in_values`). New reasons: `not_a_relation`, `aliased_target`.
@@ -203,8 +203,9 @@ database-schema definition, which binds nothing: its literals are `constant` nod
     below; `false` for an unknown one) and `evaluator:compile(root, options)`, which walks the tree once, from any query, statement or
     definition node, and returns a `query.Plan`. A node it cannot handle raises `UnsupportedNodeError` with `context.kind`; it never
     ignores a node. It calls `statement:check()` on a statement before anything else (`incomplete_statement`).
-  - `query.Plan` is an immutable value compared by value: `plan.parameters` (an immutable list of the values of the `parameter` nodes, in
-    the order of the depth-first, left-to-right walk, sub-queries included, each exactly once) and `plan.evaluator` (the **name** of the
+  - `query.Plan` is an immutable value compared by value: `plan.parameters` (an immutable list of the values of the `parameter` nodes, each exactly once,
+    **in the order in which the evaluator binds them**, which each evaluator documents: numbered placeholders (`$1`) or a list evaluator may follow the
+    depth-first, left-to-right walk, sub-queries included, positional placeholders (`?`) follow the order of the text) and `plan.evaluator` (the **name** of the
     evaluator, `evaluator:name()`, a string, not the evaluator). An implementation subclasses it
     (`core.value_class("SqlPlan", query.Plan)`) and gives the further fields to the constructor, which stores them as given: the
     immutability of a plan is shallow.
@@ -215,7 +216,8 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   - The conformance suite (`require("hecate.query.evaluator_conformance")`, run from the tests of the package that implements it):
     `run(case, evaluator, options?)` takes a `hecate.test` case and checks the declaration of the interface, the capabilities, that
     `supports` agrees with `compile` over a corpus with a tree for every node kind (`corpus()`), the refusal of an unsupported kind with
-    `context.kind`, the parameters in walk order, the determinism of `compile` (equal plans when compiling twice and when compiling the
+    `context.kind`, that every parameter of the tree is bound exactly once (the same values, none added, none dropped, compared by count: a failure never prints a value; with the optional
+    `options.parameter_order = "walk"` also that they follow the walk, which the reference evaluator of the tests does), the determinism of `compile` (equal plans when compiling twice and when compiling the
     same tree built twice with no shared node, or `options.plans_equal`; an extra tree of `options.trees` gives `build` for that), that the tree is
     not changed, and the refusal of an incomplete statement. With `options.execute(plan, sources)`, an evaluator that can run a plan over
     tuples (a table by attribute name, an absent attribute is NULL) also runs the golden cases of the reference semantics, `golden`
@@ -229,8 +231,11 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   fragment) and the marker `query.default` (SQL `DEFAULT`, accepted by `values` and the assignments of an update).
 - Errors (`context.reason` is stable). Argument errors (`hecate.core.ArgumentError`): `query.InvalidExpressionError`,
   `query.InvalidNameError`, `query.UnsupportedNodeError` (a visitor or an evaluator without a handler for a kind, `context.kind`).
-  State error (`hecate.core.StateError`): `query.QueryStateError`, for `source_already_set`, `where_already_set`,
-  `returning_already_set` and `conflicting_scope`.
+  State error (`hecate.core.StateError`): `query.QueryStateError`, for the four reasons `source_already_set`, `where_already_set`,
+  `returning_already_set` and `conflicting_scope`: a builder called on a statement in a state that does not allow it. The fifth
+  problem of a statement, `incomplete_statement`, is an argument error (`InvalidExpressionError`), not a state error: it is raised
+  by `statement:check()`, which a translator calls on the statement it is handed, so the problem is met when `compile` receives
+  the statement, as an invalid argument of `compile`.
   - `InvalidNameError`: `invalid_name`, `duplicate_name` (also for two common tables of a name), `same_name`, `ambiguous_qualifier`
     and `unknown_attribute` (a closed namespace read, `insert` or `update` on a closed relation, a definition that names an attribute it
     does not define).
@@ -252,7 +257,7 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   - `prepare(root)`: the first step of `compile`. The root must be a node (`InvalidExpressionError` `invalid_operand`, operation
     `query.Evaluator.compile`), and a statement is checked (`statement:check()`, `incomplete_statement`). Returns `root`.
   - `walk_all(root, visit)`: calls `visit(node)` depth first, left to right, in the order of `children()`, **sub-queries included**:
-    this is the walk that numbers the bound parameters. `hecate.query.node.walk` is the other walk: it **stops at sub-queries**
+    this is the walk of the tree order of the parameters (a numbered dialect binds in it; a positional one maps each node to its place in the text). `hecate.query.node.walk` is the other walk: it **stops at sub-queries**
     (a node with `is_query` other than the root), because their nodes belong to that query. Use `walk_all` to bind parameters and
     `node.walk` to inspect one level of expression. Neither deduplicates a shared node (it is visited once for each parent, at most
     `weight` times).
@@ -279,7 +284,10 @@ database-schema definition, which binds nothing: its literals are `constant` nod
 - **Raw text** (`query.raw`, `raw_definition`) is the author's responsibility; `query` bounds it (valid UTF-8, no NUL, at most
   65536 bytes) and binds the values of a `raw` fragment. **The total size of the inline text of a definition is not bounded
   by `query`**: a translator that needs a bound applies its own.
-- Call `statement:check()` first (`prepare` does it), then bind every `parameter` in the order of `walk_all`.
+- Call `statement:check()` first (`prepare` does it), then bind every `parameter` exactly once and document the order of `plan.parameters`.
+  A dialect with numbered placeholders may bind in the order of `walk_all`. **A positional (`?`) dialect builds `plan.parameters` in
+  the order of the text**: the walk gives the tree order, and the translator maps each `parameter` node to its position in the text
+  (a `SELECT` item comes before the `WHERE` in the text, while the tree visits its input first).
 
 ### NULL
 
@@ -327,9 +335,9 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `insert` | `relation`, `attribute_names` (`NodeList` of strings, non-empty), `tuples?` (`NodeList` of `tuple`) xor `query?`, `returning_items?` (`NodeList`) |
 | `tuple` | `items` (`NodeList` of value expressions, `null` or `default`) |
 | `default` | none (not an expression) |
-| `update` | `relation`, `assignments` (`NodeList` of `assignment`, sorted by name), `predicate?`, `unrestricted` (boolean), `returning_items?` |
+| `update` | `relation`, `assignments` (`NodeList` of `assignment`, sorted by name), `predicate?`, `covers_all` (boolean), `returning_items?` |
 | `assignment` | `name`, `value` |
-| `delete` | `relation`, `predicate?`, `unrestricted` (boolean), `returning_items?` |
+| `delete` | `relation`, `predicate?`, `covers_all` (boolean), `returning_items?` |
 | `attribute_definition` | `name`, `type` (a data type node), `not_null`, `default?` (`constant`, `null` or `raw`), `identity` |
 | `integer_type` | `size` (`small`, `normal`, `big`) |
 | `decimal_type` | `precision`, `scale` |

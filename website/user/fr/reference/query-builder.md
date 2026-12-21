@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 5f11fc8e057ec1cc
+source_hash: 2a9b7c6283eb970b
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -217,20 +217,20 @@ résultat de `query.relation`, il donne donc `not_a_relation`).
   (`INSERT ... SELECT`). La source se fixe une seule fois (`source_already_set`). `query.default` est le `DEFAULT` de SQL. La
   cible est l’espace de noms d’une relation, sans alias.
 - `query.update(relation, { attribute = value })` et `query.delete(relation)`, puis `:where(predicate)` ou
-  `:all_rows()`. Aucun des deux n’est silencieux. `where` après `all_rows`, et l’inverse, est `conflicting_scope`.
+  `:unrestricted()`. Aucun des deux n’est silencieux. `where` après `unrestricted`, et l’inverse, est `conflicting_scope`.
 - `statement:check()` refuse une instruction incomplète : un `insert` sans source, un `update` ou un `delete` sans
-  `where` ni `all_rows()` (`incomplete_statement`). **Chaque traducteur l’appelle en premier.** `where(true)`, ou un `where` de littéraux booléens seulement,
-  ne restreint rien et est refusé (`constant_predicate`) : utilisez `all_rows()`. Quand la cible est fermée
+  `where` ni `unrestricted()` (`incomplete_statement`). **Chaque traducteur l’appelle en premier.** `where(true)`, ou un `where` de littéraux booléens seulement,
+  ne restreint rien et est refusé (`constant_predicate`) : utilisez `unrestricted()`. Quand la cible est fermée
   (`attribute_names`), `insert` et `update` refusent un nom qu’elle ne déclare pas (`unknown_attribute`).
 - `:returning(...)` sur les trois instructions, une seule fois (`returning_already_set`). Le traducteur vérifie que le
-  dialecte a la capacité (`RETURNING`, `OUTPUT`). `where`, `all_rows` et `returning` sont de vraies méthodes de
+  dialecte a la capacité (`RETURNING`, `OUTPUT`). `where`, `unrestricted` et `returning` sont de vraies méthodes de
   chaque classe, avec leur propre type de retour.
 
 <!-- example: packages/query/examples/hecate.query.statement.lua -->
 ```lua
 -- Statements change data: insert, update, delete. They are nodes, not
 -- queries, and none is silent: an update or a delete says `where` or
--- `all_rows()`, and `check()` refuses a statement that says neither.
+-- `unrestricted()`, and `check()` refuses a statement that says neither.
 local query = require("hecate.query")
 
 local users = query.relation("users", { attribute_names = { "id", "email", "active" } })
@@ -251,8 +251,8 @@ local _, incomplete = pcall(function() return query.delete(users):check() end)
 print(incomplete.context.reason, incomplete.context.missing)
 -- Prints: incomplete_statement	where
 
--- `all_rows()` says that every tuple is meant.
-print(query.delete(users):all_rows():check().unrestricted)
+-- `unrestricted()` says that every tuple is meant.
+print(query.delete(users):unrestricted():check().covers_all)
 -- Prints: true
 
 -- A boolean literal restricts nothing, so `where(true)` is refused.
@@ -365,8 +365,9 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 un `insert`, un `update` ou un `delete` incomplet lève `incomplete_statement`. Un nœud qu’il ne sait pas traiter lève
 `query.UnsupportedNodeError` avec `context.kind` : il n’ignore jamais un nœud.
 
-Un `query.Plan` est une valeur immuable : `plan.parameters` contient les valeurs des nœuds `parameter` dans l’ordre du parcours en
-profondeur, de gauche à droite (sous-requêtes comprises, chaque paramètre une fois), et `plan.evaluator` le **nom** de l’évaluateur (une chaîne, le résultat de `evaluator:name()`).
+Un `query.Plan` est une valeur immuable : `plan.parameters` contient les valeurs des nœuds `parameter`, chacune une fois, **dans l’ordre
+où l’évaluateur les lie**, que chaque évaluateur documente : des marqueurs numérotés (`$1`) ou un évaluateur sur des listes peuvent
+suivre le parcours en profondeur, de gauche à droite (sous-requêtes comprises), des marqueurs positionnels (`?`) suivent l’ordre du texte. Et `plan.evaluator` le **nom** de l’évaluateur (une chaîne, le résultat de `evaluator:name()`).
 Une implémentation en dérive pour garder ce qu’il faut pour exécuter le plan, le texte pour SQL. Un plan est compilé une fois et
 exécuté plusieurs fois.
 
@@ -374,7 +375,7 @@ exécuté plusieurs fois.
 ```lua
 -- An evaluator turns a tree into a plan. This one only collects the bound
 -- values; a translator of `hecate.sql` also writes the text. `prepare` checks
--- the root, `walk_all` numbers the parameters, sub-queries included.
+-- the root, `walk_all` visits the parameters, sub-queries included.
 local core = require("hecate.core")
 local query = require("hecate.query")
 local interface = require("hecate.query.evaluator_interface")
@@ -454,14 +455,17 @@ Les cas de référence sont des données, `conformance.golden` : un arbre, les n
 
 ## Erreurs
 
-Toute erreur a un `context.reason` stable. Les erreurs d’argument sont des `hecate.core.ArgumentError` ; l’erreur d’une
-instruction dans le mauvais état est une `hecate.core.StateError`.
+Toute erreur a un `context.reason` stable. Les erreurs d’argument sont des `hecate.core.ArgumentError`. Un constructeur appelé
+sur une instruction dans un état qui ne l’autorise pas (`source_already_set`, `where_already_set`, `returning_already_set`,
+`conflicting_scope`) lève une `hecate.core.StateError`. Une instruction incomplète (`incomplete_statement`, levée par
+`statement:check()`, qu’un traducteur appelle sur l’instruction qu’on lui remet) est une erreur d’argument : le problème est
+rencontré quand `compile` reçoit l’instruction.
 
 | Classe | Levée pour |
 |---|---|
-| `query.InvalidExpressionError` | un opérande ou un argument qui ne peut pas faire partie d’une expression |
+| `query.InvalidExpressionError` | un opérande ou un argument qui ne peut pas faire partie d’une expression, ou une instruction incomplète (`incomplete_statement`) |
 | `query.InvalidNameError` | un nom de relation, d’attribut ou d’alias refusé, un nom en double, ou un attribut inconnu (un espace de noms fermé, une instruction sur une relation fermée, une définition qui nomme un attribut qu’elle ne définit pas) |
-| `query.QueryStateError` | une source, un `where` ou un `returning` fixé deux fois, `where` avec `all_rows()` (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) |
+| `query.QueryStateError` | une source, un `where` ou un `returning` fixé deux fois, `where` avec `unrestricted()` (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) |
 | `query.UnsupportedNodeError` | un visiteur ou un évaluateur sans gestionnaire pour un genre de nœud |
 
 Les valeurs de `context.reason` sont listées avec chaque classe d’erreur dans les [codes d’erreur](error-codes.md)
@@ -474,8 +478,7 @@ générés. Celles que vous rencontrerez d’abord sont `missing_operand`, `not_
 Un traducteur parcourt l’arbre et écrit l’instruction. Ses outils sont `node.kind`, `node.field_names`,
 `node.depth`, `node:children()`, `node:accept(visitor)` et `tostring(node)`, le texte canonique d’un arbre, sans valeur
 liée. `children` renvoie les
-nœuds parmi les champs, dans l’ordre des champs. Un traducteur numérote les paramètres dans un parcours en profondeur,
-de gauche à droite. Une `NodeList` se lit par indice, se mesure avec `#` et est immuable.
+nœuds parmi les champs, dans l’ordre des champs. Le parcours donne l’ordre des paramètres dans l’arbre (en profondeur, de gauche à droite). Une `NodeList` se lit par indice, se mesure avec `#` et est immuable.
 
 Les classes de nœuds sont dans `query.nodes` (`query.nodes.Selection`, `query.nodes.Join`, ...), une table en lecture
 seule : utilisez-les avec `hecate.core.is_instance_of` pour reconnaître un nœud. Une classe à laquelle on donne un `kind`,
@@ -497,7 +500,10 @@ Les genres et leurs champs sont listés dans le
   ne dépend pas de la locale ; `-0.0` et `math.mininteger` sont des valeurs valides.
 - Appliquer les limites de types de sa base de données (`query` ne vérifie que la forme d’un type), et borner la taille totale
   du texte en ligne d’une définition si besoin : `query` borne un texte brut à 65536 octets, pas la somme des textes.
-- Appeler `statement:check()` en premier, puis lier les paramètres dans l’ordre de `walk_all`.
+- Appeler `statement:check()` en premier, puis lier chaque paramètre exactement une fois et documenter l’ordre de
+  `plan.parameters`. Un dialecte à marqueurs numérotés peut lier dans l’ordre de `walk_all`. Un dialecte positionnel (`?`)
+  construit `plan.parameters` dans l’ordre du texte : le parcours donne l’ordre de l’arbre, et le traducteur associe chaque
+  nœud `parameter` à sa position.
 
 ### Les outils d’un évaluateur
 
@@ -506,7 +512,7 @@ Les genres et leurs champs sont listés dans le
 | Fonction | Usage |
 |---|---|
 | `prepare(root)` | la première étape de `compile` : la racine doit être un nœud (`invalid_operand`), et une instruction est vérifiée |
-| `walk_all(root, visit)` | visite chaque nœud en profondeur, de gauche à droite, **sous-requêtes comprises** : le parcours qui numérote les paramètres |
+| `walk_all(root, visit)` | visite chaque nœud en profondeur, de gauche à droite, **sous-requêtes comprises** : le parcours de l’ordre des paramètres dans l’arbre |
 | `check_capabilities(capabilities)` | si la table de `capabilities()` est valide, et ce qui ne va pas sinon |
 
 `node.walk` de `hecate.query.node` est l’autre parcours : il **s’arrête aux sous-requêtes**, dont les nœuds appartiennent à cette

@@ -147,7 +147,7 @@ function T:test_an_update_holds_assignments_sorted_by_attribute_name_with_litera
   self:assert_equal("assignment", update.assignments[1].kind)
   self:assert_equal("parameter", update.assignments[2].value.kind)
   self:assert_equal("default", update.assignments[3].value.kind)
-  self:assert_equal(false, update.unrestricted)
+  self:assert_equal(false, update.covers_all)
   self:assert_equal(nil, update.predicate)
   self:assert_equal(tostring(update), tostring(query.update(users, { id = query.default, active = false, email = "a@x" })))
 end
@@ -181,7 +181,7 @@ function T:test_where_sets_the_predicate_once_and_does_not_change_the_receiver()
   local scoped = base:where(users.id:equals(7))
   self:assert_equal(nil, base.predicate)
   self:assert_equal("comparison", scoped.predicate.kind)
-  self:assert_equal(false, scoped.unrestricted)
+  self:assert_equal(false, scoped.covers_all)
   raises(self, STATE, "where_already_set", function() scoped:where(users.id:equals(8)) end)
   raises(self, EXPRESSION, "not_a_predicate", function() base:where(users.id:plus(1)) end)
   raises(self, EXPRESSION, "missing_operand", function() base:where(nil) end)
@@ -194,25 +194,25 @@ function T:test_where_accepts_a_sub_query_that_reads_other_relations()
   self:assert_equal("in_query", update.predicate.kind)
 end
 
-function T:test_all_rows_is_the_explicit_form_of_an_unrestricted_update_or_delete()
-  local update = query.update(users, { active = false }):all_rows()
-  self:assert_equal(true, update.unrestricted)
+function T:test_unrestricted_is_the_explicit_form_of_an_unrestricted_update_or_delete()
+  local update = query.update(users, { active = false }):unrestricted()
+  self:assert_equal(true, update.covers_all)
   self:assert_equal(nil, update.predicate)
   raises(self, STATE, "conflicting_scope", function() update:where(users.id:equals(1)) end)
   raises(self, STATE, "conflicting_scope", function()
-    query.update(users, { active = false }):where(users.id:equals(1)):all_rows()
+    query.update(users, { active = false }):where(users.id:equals(1)):unrestricted()
   end)
-  local delete = query.delete(users):all_rows()
-  self:assert_equal(true, delete.unrestricted)
+  local delete = query.delete(users):unrestricted()
+  self:assert_equal(true, delete.covers_all)
   raises(self, STATE, "conflicting_scope", function() delete:where(users.id:equals(1)) end)
-  raises(self, STATE, "conflicting_scope", function() query.delete(users):where(users.id:equals(1)):all_rows() end)
+  raises(self, STATE, "conflicting_scope", function() query.delete(users):where(users.id:equals(1)):unrestricted() end)
 end
 
 function T:test_a_statement_without_scope_is_never_made_to_look_scoped()
   local update, delete = query.update(users, { active = false }), query.delete(users)
-  self:assert_equal(false, update.unrestricted)
+  self:assert_equal(false, update.covers_all)
   self:assert_equal(nil, update.predicate)
-  self:assert_equal(false, delete.unrestricted)
+  self:assert_equal(false, delete.covers_all)
   self:assert_equal(nil, delete.predicate)
 end
 
@@ -227,7 +227,7 @@ function T:test_a_delete_holds_its_target_predicate_and_returning()
   self:assert_equal(
     'delete(relation=relation(name="users", attribute_names=["id", "email", "active"]), '
       .. 'predicate=comparison(operator="equals", left=attribute(qualifier="users", name="active"), right=parameter(value=false)), '
-      .. 'unrestricted=false, returning_items=[attribute(qualifier="users", name="id")])',
+      .. 'covers_all=false, returning_items=[attribute(qualifier="users", name="id")])',
     delete:describe({ values = true }))
 end
 
@@ -247,7 +247,7 @@ function T:test_returning_takes_attributes_and_expressions_on_the_three_statemen
   self:assert_equal("parameter", insert.returning_items[3].kind)
   local update = query.update(users, { active = true }):where(users.id:equals(1)):returning(users.id)
   self:assert_equal("attribute", update.returning_items[1].kind)
-  local delete = query.delete(users):all_rows():returning(users.id:plus(1))
+  local delete = query.delete(users):unrestricted():returning(users.id:plus(1))
   self:assert_equal("arithmetic", delete.returning_items[1].kind)
 end
 
@@ -283,15 +283,24 @@ function T:test_check_refuses_an_insert_without_source_and_returns_a_complete_on
   raises(self, EXPRESSION, "incomplete_statement", function() insert:returning(users.id):check() end)
 end
 
-function T:test_check_refuses_an_update_or_a_delete_with_neither_where_nor_all_rows()
+function T:test_check_refuses_an_update_or_a_delete_with_neither_where_nor_unrestricted()
   for _, statement in ipairs({ query.update(users, { active = false }), query.delete(users) }) do
     local err = raises(self, EXPRESSION, "incomplete_statement", function() statement:check() end)
     self:assert_equal("where", err.context.missing)
-    self:assert_true(err.message:find("all_rows", 1, true) ~= nil, err.message)
+    self:assert_true(err.message:find("unrestricted", 1, true) ~= nil, err.message)
     local scoped = statement:where(users.id:equals(1))
     self:assert_true(rawequal(scoped, scoped:check()))
-    local unrestricted = statement:all_rows()
+    local unrestricted = statement:unrestricted()
     self:assert_true(rawequal(unrestricted, unrestricted:check()))
+  end
+end
+
+function T:test_the_unrestricted_method_is_not_shadowed_by_a_field()
+  for _, statement in ipairs({ query.update(users, { active = false }), query.delete(users) }) do
+    self:assert_equal("function", type(statement.unrestricted))
+    self:assert_equal(false, statement.covers_all)
+    self:assert_equal(true, statement:unrestricted().covers_all)
+    self:assert_equal("function", type(statement:unrestricted().unrestricted))
   end
 end
 
@@ -311,7 +320,7 @@ function T:test_a_builder_called_in_the_wrong_state_raises_a_query_state_error_t
     { "source_already_set", function() query.insert(users, { "email" }):values({ "a" }):values({ "b" }) end },
     { "where_already_set", function() query.delete(users):where(users.id:equals(1)):where(users.id:equals(2)) end },
     { "returning_already_set", function() query.delete(users):returning(users.id):returning(users.id) end },
-    { "conflicting_scope", function() query.delete(users):all_rows():where(users.id:equals(1)) end },
+    { "conflicting_scope", function() query.delete(users):unrestricted():where(users.id:equals(1)) end },
   }
   for _, case in ipairs(calls) do
     local err = raises(self, STATE, case[1], case[2])
@@ -326,7 +335,7 @@ end
 -- Statements are not queries ---------------------------------------------------------------------------------------
 
 function T:test_statements_are_nodes_that_are_not_queries()
-  local delete = query.delete(users):all_rows()
+  local delete = query.delete(users):unrestricted()
   self:assert_true(core.is_instance_of(delete, query.Node))
   self:assert_true(core.is_instance_of(delete, query.Statement))
   self:assert_false(core.is_instance_of(delete, query.QueryExpression))
@@ -337,7 +346,7 @@ function T:test_statements_are_nodes_that_are_not_queries()
 end
 
 function T:test_a_statement_is_refused_wherever_a_query_is_expected()
-  local delete = query.delete(users):all_rows():returning(users.id)
+  local delete = query.delete(users):unrestricted():returning(users.id)
   local insert = query.insert(users, { "email" }):values({ "a" }):returning(users.email)
   raises(self, EXPRESSION, "not_a_query", function() query.from(users):join(delete, true) end)
   raises(self, EXPRESSION, "not_a_query", function() query.from(users):union(insert) end)
@@ -351,7 +360,7 @@ function T:test_a_statement_is_refused_wherever_a_query_is_expected()
 end
 
 function T:test_a_statement_is_not_an_operand_or_a_selection_predicate()
-  local delete = query.delete(users):all_rows()
+  local delete = query.delete(users):unrestricted()
   raises(self, EXPRESSION, "invalid_operand", function() users.id:equals(delete) end)
   raises(self, EXPRESSION, "not_a_predicate", function() query.from(users):selection(delete) end)
 end
@@ -371,7 +380,7 @@ function T:test_statements_are_visited_by_kind_and_immutable()
   local err = self:assert_error(function() query.delete(users):accept({}) end)
   self:assert_true(core.is_instance_of(err, query.UnsupportedNodeError))
   for _, write in ipairs({
-    function() update.unrestricted = true end,
+    function() update.covers_all = true end,
     function() update.assignments[1] = 1 end,
   }) do
     self:assert_true(core.is_instance_of(self:assert_error(write), core.ConformanceError))

@@ -31,9 +31,11 @@ local InvalidExpressionError = core.error_class(
 local InvalidNameError = core.error_class("InvalidNameError", "hecate.query.InvalidNameError", core.ArgumentError)
 
 --- A builder called on a statement that is not in a state that allows it: a source, a `where` or a `returning` that is set
---- twice, `where` and `all_rows()` together. It is a `hecate.core.StateError`, not an argument error: the arguments are valid,
+--- twice, `where` and `unrestricted()` together. It is a `hecate.core.StateError`, not an argument error: the arguments are valid,
 --- the statement it is applied to is not in the right state. `context.reason` is `source_already_set`, `where_already_set`,
 --- `returning_already_set` or `conflicting_scope`; `context.operation` names the call.
+--- `incomplete_statement` is not one of them: `statement:check()`, which a translator calls on the statement it is handed, raises an
+--- `InvalidExpressionError` (an argument error), because the problem is met when `compile` receives the statement.
 ---@class hecate.query.QueryStateError : hecate.core.StateError
 ---@field context { reason: string, operation: string, [string]: any }
 ---@overload fun(fields: hecate.core.ErrorFields|string, extra?: hecate.core.ErrorFields): hecate.query.QueryStateError

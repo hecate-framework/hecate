@@ -34,6 +34,10 @@ local golden_data = require("hecate.query.evaluator_golden")
 ---  corpus of the suite; `build`, when given, makes the same tree again with no node shared with `root`, and the plan of that
 ---  tree must equal the plan of `root` (the corpus of the suite is checked that way too)
 ---@field compile_options? table  given to `compile` as its second argument
+---@field parameter_order? "walk"  an optional check: `"walk"` demands that `plan.parameters` follow the depth-first, left-to-right
+---  walk of the tree (what an evaluator with numbered placeholders, or one over lists, does). Without it the suite checks that
+---  every parameter of the tree is bound exactly once, in the order that the evaluator documents (ADR 0036, amendment of
+---  2026-12-21): a positional dialect binds in the order of the text, which is not the order of the walk
 
 --- What `run` checked.
 ---@class hecate.query.ConformanceReport
@@ -128,6 +132,22 @@ local function same_plan(options, first, second)
   return first == second
 end
 
+--- Checks that `bound` holds the same values as `expected`, the same number of times each (a multiset: the order is not
+--- compared), so that no value is added or dropped. It reports counts only, never a value: a bound value can be a secret.
+local function check_same_values(case, label, expected, bound)
+  local balance = {}
+  for _, value in ipairs(expected) do balance[value] = (balance[value] or 0) + 1 end
+  local added, dropped = 0, 0
+  for _, value in ipairs(bound) do
+    local count = balance[value] or 0
+    if count > 0 then balance[value] = count - 1 else added = added + 1 end
+  end
+  for _, count in pairs(balance) do dropped = dropped + count end
+  case:assert_true(added == 0 and dropped == 0,
+    ("%s parameter binding: the bound values must be those of the parameter nodes, none added and none dropped (%d added, %d dropped)")
+      :format(label, added, dropped))
+end
+
 --- Runs the checks on one tree. `apart` is the same tree built a second time, sharing no node with it (or `nil`). A failing
 --- comparison never prints the trees or the bound values: a bound value can be a secret.
 local function check_tree(case, evaluator, entry, options, report, apart)
@@ -166,11 +186,14 @@ local function check_tree(case, evaluator, entry, options, report, apart)
   case:assert_true(core.is_instance_of(result, query.Plan), label .. " compile must return a hecate.query.Plan")
   case:assert_equal(evaluator:name(), result.evaluator, label .. " plan.evaluator must be the name of the evaluator")
   case:assert_true(#expected_parameters == #result.parameters,
-    ("%s parameter order: one bound value per parameter node, each exactly once (%d nodes, %d values)"):format(label,
+    ("%s parameter binding: one bound value per parameter node, each exactly once (%d nodes, %d values)"):format(label,
       #expected_parameters, #result.parameters))
-  for index, value in ipairs(expected_parameters) do
-    case:assert_true(value == result.parameters[index],
-      ("%s parameter order: parameter %d must be the value of the %d-th parameter node of the walk"):format(label, index, index))
+  check_same_values(case, label, expected_parameters, result.parameters)
+  if options.parameter_order == "walk" then
+    for index, value in ipairs(expected_parameters) do
+      case:assert_true(value == result.parameters[index],
+        ("%s parameter order: parameter %d must be the value of the %d-th parameter node of the walk"):format(label, index, index))
+    end
   end
   local ok_again, again = pcall(evaluator.compile, evaluator, root, options.compile_options)
   case:assert_true(ok_again, ("%s determinism: the second compile raised %s"):format(label, describe_error(again)))
@@ -218,7 +241,7 @@ end
 --- declares `hecate.query.Evaluator`, has a name and reports every required capability with a valid value; that `supports`
 --- agrees with `compile` on a corpus with at least one tree per node kind (an unsupported kind raises `UnsupportedNodeError`
 --- with `context.kind` and is never ignored); that the bound values of a plan are those of the `parameter` nodes in the
---- order of the walk, each exactly once; that compiling twice, and compiling the same tree built twice, give equal plans; that the tree is not changed; that an
+--- order that it documents, each exactly once (same values, none added, none dropped; `options.parameter_order = "walk"` also demands the order of the walk); that compiling twice, and compiling the same tree built twice, give equal plans; that the tree is not changed; that an
 --- incomplete statement is refused with `incomplete_statement` (an evaluator that does not support its kind may refuse it with
 --- `UnsupportedNodeError` instead, but one that supports it must call `check`); and, when `options.execute` is given, the golden cases of the reference semantics.
 ---
@@ -229,6 +252,8 @@ end
 ---@return hecate.query.ConformanceReport report
 function M.run(case, evaluator, options)
   options = options or {}
+  case:assert_true(options.parameter_order == nil or options.parameter_order == "walk",
+    "[options] parameter_order must be nil or \"walk\"")
   local report = { trees = 0, compiled = 0, refused = 0, golden_run = 0, golden_skipped = {} }
 
   case:assert_true(core.implements(evaluator, interface.Evaluator),

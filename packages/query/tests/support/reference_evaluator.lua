@@ -29,6 +29,9 @@ core.finalise(ReferencePlan)
 --- `generic_check_error` (an incomplete statement is refused with a plain error), `iterate_with_pairs` (the plan holds a
 --- digest that depends on the addresses of the nodes: equal for one tree, different for two trees built apart), and
 --- `like_ignores_escape` (the executed `like` takes the escape character as an ordinary one).
+--- `drop_parameter` (the last bound value is left out), `replace_parameter` (the last bound value is replaced by another, the
+--- count is right). `reorder` is not a defect for a suite that does not ask for the order of the walk: it binds in reverse,
+--- which an evaluator may do when it documents it.
 --- `semantics` adds the kinds `like`, `order_key` and `ordering` to the small evaluator, and runs them.
 ---@class hecate.query.tests.ReferenceOptions
 ---@field supported? table<string, boolean>
@@ -105,6 +108,8 @@ function Reference:compile(root)
     digest = table.concat(kinds, ",")
   end
   if self.options.duplicate_parameter and #parameters > 0 then parameters[#parameters + 1] = parameters[#parameters] end
+  if self.options.drop_parameter and #parameters > 0 then parameters[#parameters] = nil end
+  if self.options.replace_parameter and #parameters > 0 then parameters[#parameters] = "\0replaced" end
   if self.options.reorder then
     local reversed = {}
     for index = #parameters, 1, -1 do reversed[#reversed + 1] = parameters[index] end

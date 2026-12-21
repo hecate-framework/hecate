@@ -1,6 +1,6 @@
 -- Statements change data: insert, update, delete. They are nodes, not
 -- queries, and none is silent: an update or a delete says `where` or
--- `all_rows()`, and `check()` refuses a statement that says neither.
+-- `unrestricted()`, and `check()` refuses a statement that says neither.
 local query = require("hecate.query")
 
 local users = query.relation("users", { attribute_names = { "id", "email", "active" } })
@@ -21,8 +21,8 @@ local _, incomplete = pcall(function() return query.delete(users):check() end)
 print(incomplete.context.reason, incomplete.context.missing)
 -- Prints: incomplete_statement	where
 
--- `all_rows()` says that every tuple is meant.
-print(query.delete(users):all_rows():check().unrestricted)
+-- `unrestricted()` says that every tuple is meant.
+print(query.delete(users):unrestricted():check().covers_all)
 -- Prints: true
 
 -- A boolean literal restricts nothing, so `where(true)` is refused.

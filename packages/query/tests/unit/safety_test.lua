@@ -58,7 +58,7 @@ local function entry_points()
     { "projection", function(a, b, c) return query.from(users):projection(a, b, c) end, { users.id, users.email, users.active } },
     { "ordering", function(a, b, c) return query.from(users):ordering(a, b, c) end, { orders, orders, orders } },
     { "grouping", function(a, b, c) return query.from(users):grouping(a, b, c) end, { users.id, users.email, users.active } },
-    { "returning", function(a, b, c) return query.delete(users):all_rows():returning(a, b, c) end,
+    { "returning", function(a, b, c) return query.delete(users):unrestricted():returning(a, b, c) end,
       { users.id, users.email, users.active } },
     { "insert values", function(a, b, c) return query.insert(users, { "id" }):values(a, b, c) end,
       { { 1 }, { 2 }, { 3 } } },
@@ -335,7 +335,7 @@ function T:test_tostring_never_prints_a_bound_value()
     query.definition.check(query.relation("t").a:not_equals("SECRET")))
   self:assert_equal(nil, tostring(create):find("SECRET", 1, true))
   self:assert_true(tostring(create):find("constant(<string>)", 1, true) ~= nil)
-  self:assert_equal(nil, tostring(query.update(users, { email = "SECRET" }):all_rows()):find("SECRET", 1, true))
+  self:assert_equal(nil, tostring(query.update(users, { email = "SECRET" }):unrestricted()):find("SECRET", 1, true))
   self:assert_equal(nil, tostring(query.insert(users, { "email" }):values({ "SECRET" })):find("SECRET", 1, true))
 end
 
@@ -540,8 +540,8 @@ function T:test_update_assignments_given_in_any_order_give_the_same_tree()
   local forward, backward = {}, {}
   for index = 1, 30 do forward[names[index]] = index end
   for index = 30, 1, -1 do backward[names[index]] = index end
-  local first = query.update(wide, forward):all_rows()
-  local second = query.update(wide, backward):all_rows()
+  local first = query.update(wide, forward):unrestricted()
+  local second = query.update(wide, backward):unrestricted()
   self:assert_equal(first:describe({ values = true }), second:describe({ values = true }))
   self:assert_equal("attribute_01", first.assignments[1].name)
   self:assert_equal("attribute_30", first.assignments[30].name)

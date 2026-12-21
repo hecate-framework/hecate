@@ -76,7 +76,7 @@ end
 
 -- A statement that restricts nothing -----------------------------------------------------------------------------------
 
-function T:test_where_refuses_a_boolean_literal_and_points_to_all_rows()
+function T:test_where_refuses_a_boolean_literal_and_points_to_unrestricted()
   for _, build in ipairs({ query.update(users, { active = false }), query.delete(users) }) do
     for label, predicate in pairs({
       ["true"] = true, ["false"] = false, parameter = query.parameter(true),
@@ -84,22 +84,22 @@ function T:test_where_refuses_a_boolean_literal_and_points_to_all_rows()
       nested_list = query.conjunction({ true, query.parameter(false) }),
     }) do
       local err = raises(self, EXPRESSION, "constant_predicate", function() return build:where(predicate) end)
-      self:assert_true(err.message:find("all_rows()", 1, true) ~= nil, label .. ": " .. err.message)
+      self:assert_true(err.message:find("unrestricted()", 1, true) ~= nil, label .. ": " .. err.message)
     end
     -- what reads the tuples is accepted, also next to a literal
     self:assert_equal("conjunction", build:where(query.conjunction(true, users.id:equals(1))).predicate.kind)
     self:assert_equal("attribute", build:where(users.active).predicate.kind)
-    self:assert_equal(true, build:all_rows().unrestricted)
+    self:assert_equal(true, build:unrestricted().covers_all)
   end
 end
 
 function T:test_check_tests_unrestricted_against_true_and_not_its_truthiness()
   local update = query.update(users, { active = false })
-  local forged = query.nodes.Update({ relation = query.from(users), assignments = update.assignments, unrestricted = "yes" })
+  local forged = query.nodes.Update({ relation = query.from(users), assignments = update.assignments, covers_all = "yes" })
   raises(self, EXPRESSION, "incomplete_statement", function() forged:check() end)
-  local forged_delete = query.nodes.Delete({ relation = query.from(users), unrestricted = 1 })
+  local forged_delete = query.nodes.Delete({ relation = query.from(users), covers_all = 1 })
   raises(self, EXPRESSION, "incomplete_statement", function() forged_delete:check() end)
-  self:assert_true(rawequal(update:all_rows(), update:all_rows():check()) or update:all_rows():check().unrestricted)
+  self:assert_true(rawequal(update:unrestricted(), update:unrestricted():check()) or update:unrestricted():check().covers_all)
 end
 
 -- Statements check the attribute names of a closed relation ---------------------------------------------------------

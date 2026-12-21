@@ -7,12 +7,14 @@ local errors = require("hecate.query.errors")
 local node = require("hecate.query.node")
 
 --- What `Evaluator:compile` returns: an immutable value, compared by value. `parameters` holds the values bound by the
---- `parameter` nodes of the tree, in the order of the depth-first, left-to-right walk of the tree (one per node, none
---- interpolated); `evaluator` is the `name()` of the evaluator that compiled it. An implementation subclasses `Plan` and adds
+--- `parameter` nodes of the tree (one per node, none interpolated, none added or dropped), **in the order in which the
+--- evaluator binds them**, which each evaluator documents (ADR 0036, amendment of 2026-12-21). A dialect with numbered
+--- placeholders (`$1`) or an evaluator over lists may follow the depth-first, left-to-right walk of the tree; a dialect with
+--- positional placeholders (`?`) follows the order of its text, which is not the order of the walk; `evaluator` is the `name()` of the evaluator that compiled it. An implementation subclasses `Plan` and adds
 --- what it needs to run it (for SQL the text, for lists a closure pipeline) as further fields given to the constructor.
 --- Compiling is separate from running so that a plan is reused.
 ---@class hecate.query.Plan
----@field parameters hecate.query.NodeList  the bound values, in the order of the walk of the tree
+---@field parameters hecate.query.NodeList  the bound values, in the order in which the evaluator binds them (documented by it)
 ---@field evaluator string  the name of the evaluator that compiled the plan
 ---@overload fun(fields: { parameters: any[], evaluator: string, [string]: any }): hecate.query.Plan
 local Plan = core.value_class("Plan")

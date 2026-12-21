@@ -30,7 +30,7 @@ local Statement = core.value_class("Statement", Node)
 Statement.is_statement = true
 
 --- Checks that this statement is complete and returns it: an `insert` has a source (`values` or `from`), an `update` or a
---- `delete` has a `where` or declares `all_rows()`. Otherwise it raises `hecate.query.InvalidExpressionError`
+--- `delete` has a `where` or declares `unrestricted()`. Otherwise it raises `hecate.query.InvalidExpressionError`
 --- (`incomplete_statement`). **Every translator of `hecate.sql` calls it first**, and the conformance suite of the translators
 --- verifies that. A definition is complete by construction: for it `check` returns the statement.
 ---@return hecate.query.Statement statement  `self`
@@ -74,19 +74,19 @@ local Insert = define("Insert", Statement, "insert", { "relation", "attribute_na
 ---@field relation hecate.query.Relation  the target, possibly renamed
 ---@field assignments hecate.query.NodeList  non-empty `assignment` nodes, sorted by attribute name
 ---@field predicate? hecate.query.Expression  `where`
----@field unrestricted boolean  `all_rows()` was called: the absence of a predicate is intended
+---@field covers_all boolean  `unrestricted()` was called: the absence of a predicate is intended
 ---@field returning_items? hecate.query.NodeList
 ---@overload fun(fields: table): hecate.query.Update
-local Update = define("Update", Statement, "update", { "relation", "assignments", "predicate", "unrestricted", "returning_items" })
+local Update = define("Update", Statement, "update", { "relation", "assignments", "predicate", "covers_all", "returning_items" })
 
 --- `DELETE FROM relation [WHERE predicate] [RETURNING ...]`.
 ---@class hecate.query.Delete : hecate.query.Statement
 ---@field relation hecate.query.Relation  the target, possibly renamed
 ---@field predicate? hecate.query.Expression  `where`
----@field unrestricted boolean  `all_rows()` was called: the absence of a predicate is intended
+---@field covers_all boolean  `unrestricted()` was called: the absence of a predicate is intended
 ---@field returning_items? hecate.query.NodeList
 ---@overload fun(fields: table): hecate.query.Delete
-local Delete = define("Delete", Statement, "delete", { "relation", "predicate", "unrestricted", "returning_items" })
+local Delete = define("Delete", Statement, "delete", { "relation", "predicate", "covers_all", "returning_items" })
 
 local CLASSES <const> = { insert = Insert, update = Update, delete = Delete }
 local CLASS_NAMES <const> = { insert = "Insert", update = "Update", delete = "Delete" }
@@ -283,32 +283,32 @@ local function is_constant_predicate(predicate)
   return false
 end
 
---- The common rule of `where`: set once, refused after `all_rows`; every attribute the predicate reads outside a sub-query is
+--- The common rule of `where`: set once, refused after `unrestricted`; every attribute the predicate reads outside a sub-query is
 --- qualified by the target; no aggregate.
 local function restrict(self, predicate)
   local operation = ("query.%s.where"):format(CLASS_NAMES[self.kind])
   if self.predicate ~= nil then state_error(operation, "where_already_set", "the statement has a predicate already") end
-  if self.unrestricted then state_error(operation, "conflicting_scope", "all_rows() was called: a statement is restricted or unrestricted, not both") end
+  if self.covers_all then state_error(operation, "conflicting_scope", "unrestricted() was called: a statement is restricted or unrestricted, not both") end
   if core.is_instance_of(predicate, Node) and not expression.is_expression(predicate) then
     invalid(operation, "not_a_predicate", "predicate must be a predicate, got a " .. predicate.kind .. " node")
   end
   local checked = expression.coerce_predicate(operation, predicate, "predicate")
   if is_constant_predicate(checked) then
     invalid(operation, "constant_predicate",
-      "the predicate is a boolean literal, it does not read the tuples and restricts nothing: use all_rows() to cover every tuple")
+      "the predicate is a boolean literal, it does not read the tuples and restricts nothing: use unrestricted() to cover every tuple")
   end
   refuse_aggregate(operation, checked, "predicate")
   check_scope(operation, checked, qualifier_of(self.relation), "predicate")
   return changed(self, { predicate = checked })
 end
 
---- The common rule of `all_rows`: refused after `where`.
+--- The common rule of `unrestricted`: refused after `where`.
 local function unrestrict(self)
   if self.predicate ~= nil then
-    state_error(("query.%s.all_rows"):format(CLASS_NAMES[self.kind]), "conflicting_scope",
+    state_error(("query.%s.unrestricted"):format(CLASS_NAMES[self.kind]), "conflicting_scope",
       "the statement has a predicate: it is restricted or unrestricted, not both")
   end
-  return changed(self, { unrestricted = true })
+  return changed(self, { covers_all = true })
 end
 
 --- The common rule of `returning`: set once, at least one item, no aggregate, every attribute qualified by the target.
@@ -325,11 +325,11 @@ local function give_back(self, ...)
   return changed(self, { returning_items = NodeList(items) })
 end
 
---- Returns this update restricted to the tuples that satisfy `predicate` (SQL `WHERE`). Set once; refused after `all_rows`.
+--- Returns this update restricted to the tuples that satisfy `predicate` (SQL `WHERE`). Set once; refused after `unrestricted`.
 --- Every attribute the predicate reads outside a sub-query is qualified by the target; no aggregate.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
---- `unknown_qualifier`, `constant_predicate` for a boolean literal: use `all_rows()`) or `hecate.query.QueryStateError`
+--- `unknown_qualifier`, `constant_predicate` for a boolean literal: use `unrestricted()`) or `hecate.query.QueryStateError`
 --- (`where_already_set`, `conflicting_scope`).
 ---@param predicate hecate.query.Expression|boolean
 ---@return hecate.query.Update update  an `update` node with `predicate`
@@ -341,16 +341,16 @@ function Update:where(predicate) return restrict(self, predicate) end
 function Delete:where(predicate) return restrict(self, predicate) end
 
 --- Returns this update declared to apply to every tuple of the target (no `WHERE`). An update that has neither `where` nor
---- `all_rows` is incomplete, never silently unrestricted: `check()` refuses it, and every translator calls `check()` first.
+--- `unrestricted` is incomplete, never silently unrestricted: `check()` refuses it, and every translator calls `check()` first.
 --- Refused after `where`.
 ---
 --- Raises `hecate.query.QueryStateError` (`conflicting_scope`).
----@return hecate.query.Update update  an `update` node with `unrestricted` true
-function Update:all_rows() return unrestrict(self) end
+---@return hecate.query.Update update  an `update` node with `covers_all` true
+function Update:unrestricted() return unrestrict(self) end
 
---- Returns this deletion declared to apply to every tuple of the target (no `WHERE`); same rules as `Update:all_rows`.
----@return hecate.query.Delete delete  a `delete` node with `unrestricted` true
-function Delete:all_rows() return unrestrict(self) end
+--- Returns this deletion declared to apply to every tuple of the target (no `WHERE`); same rules as `Update:unrestricted`.
+---@return hecate.query.Delete delete  a `delete` node with `covers_all` true
+function Delete:unrestricted() return unrestrict(self) end
 
 --- Returns this insert that gives back the given expressions for each tuple it adds (SQL `RETURNING`, `OUTPUT`): attributes
 --- of the target or expressions over them, named with `rename` when needed. Set once, at least one item, no aggregate, no
@@ -383,22 +383,22 @@ function Insert:check()
   return self
 end
 
---- The common rule of `check` of an update and a deletion: a `where` or `all_rows()`.
+--- The common rule of `check` of an update and a deletion: a `where` or `unrestricted()`.
 local function check_scope_declared(self)
-  if self.predicate == nil and self.unrestricted ~= true then
+  if self.predicate == nil and self.covers_all ~= true then
     invalid(("query.%s.check"):format(CLASS_NAMES[self.kind]), "incomplete_statement",
-      "the statement has neither where(predicate) nor all_rows(): it is never silently unrestricted", { missing = "where" })
+      "the statement has neither where(predicate) nor unrestricted(): it is never silently unrestricted", { missing = "where" })
   end
   return self
 end
 
---- Checks that this update has a `where` or `all_rows()` and returns it; see `Statement:check`.
+--- Checks that this update has a `where` or `unrestricted()` and returns it; see `Statement:check`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`incomplete_statement`, `context.missing` is `where`).
 ---@return hecate.query.Update update  `self`
 function Update:check() return check_scope_declared(self) end
 
---- Checks that this deletion has a `where` or `all_rows()` and returns it; see `Statement:check`.
+--- Checks that this deletion has a `where` or `unrestricted()` and returns it; see `Statement:check`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`incomplete_statement`, `context.missing` is `where`).
 ---@return hecate.query.Delete delete  `self`
@@ -408,7 +408,7 @@ for _, class in ipairs({ Insert, Update, Delete }) do core.finalise(class) end
 
 --- Returns the update of `relation` that sets each attribute of `assignments` to its value: a literal (bound as a parameter),
 --- an expression over the attributes of the target, `query.null` or `query.default`. The assignments are sorted by attribute
---- name, so that the tree and its parameter order are deterministic. Restrict it with `where`, or declare `all_rows()`.
+--- name, so that the tree and its parameter order are deterministic. Restrict it with `where`, or declare `unrestricted()`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `invalid_operand`, `empty_list`, `aggregate_misplaced`,
 --- `unknown_qualifier`) or `hecate.query.InvalidNameError` (`invalid_name`, `unknown_attribute` when `relation` is closed and a
@@ -438,16 +438,16 @@ function public.update(relation, assignments)
     list[index] = Assignment({ name = name, value = coerce_value(operation, assignments[name], "the value of " .. name,
       qualifier_of(target), false) })
   end
-  return Update({ relation = target, assignments = NodeList(list), unrestricted = false })
+  return Update({ relation = target, assignments = NodeList(list), covers_all = false })
 end
 
---- Returns the deletion from `relation` (SQL `DELETE FROM`). Restrict it with `where`, or declare `all_rows()`.
+--- Returns the deletion from `relation` (SQL `DELETE FROM`). Restrict it with `where`, or declare `unrestricted()`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`).
 ---@param relation hecate.query.RelationNamespace  a relation, possibly renamed
 ---@return hecate.query.Delete delete
 function public.delete(relation)
-  return Delete({ relation = check_target("query.delete", relation), unrestricted = false })
+  return Delete({ relation = check_target("query.delete", relation), covers_all = false })
 end
 
 public.default = Default({})

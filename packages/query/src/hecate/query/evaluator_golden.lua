@@ -67,9 +67,9 @@ local function corpus()
   add("insert from query", query.insert(people, { "id", "email" }):from(query.from(users):selection(users.score:equals(1))
     :projection(users.id, users.email)))
   add("update", query.update(users, { email = "n@x", score = users.score:plus(1) }):where(users.id:equals(4)))
-  add("update all rows", query.update(users, { active = false }):all_rows())
+  add("update all rows", query.update(users, { active = false }):unrestricted())
   add("delete", query.delete(users):where(users.email:like("%@old")))
-  add("delete all rows", query.delete(orders):all_rows())
+  add("delete all rows", query.delete(orders):unrestricted())
 
   add("create relation", definition.create_relation("accounts",
     definition.attribute_definition("id", types.big_integer, { not_null = true, identity = true }),
@@ -106,7 +106,7 @@ local function corpus()
 end
 
 --- Statements that are not complete: an `insert` without source, an `update` and a `delete` that say neither `where` nor
---- `all_rows`. `check` raises `incomplete_statement` for each.
+--- `unrestricted`. `check` raises `incomplete_statement` for each.
 local function incomplete()
   local users = relations()
   return {

@@ -213,20 +213,20 @@ true. Test it with `is_null()` and `is_not_null()`.
   (`INSERT ... SELECT`). The source is set once (`source_already_set`). `query.default` is the SQL `DEFAULT`. The target
   is the namespace of a relation, without alias.
 - `query.update(relation, { attribute = value })` and `query.delete(relation)`, then `:where(predicate)` or
-  `:all_rows()`. Neither is silent. `where` after `all_rows`, and the converse, is `conflicting_scope`.
+  `:unrestricted()`. Neither is silent. `where` after `unrestricted`, and the converse, is `conflicting_scope`.
 - `statement:check()` refuses an incomplete statement: an `insert` without source, an `update` or a `delete` with neither
-  `where` nor `all_rows()` (`incomplete_statement`). **Every translator calls it first.** `where(true)`, or a `where` of boolean
-  literals only, restricts nothing and is refused (`constant_predicate`): use `all_rows()`. When the target is closed
+  `where` nor `unrestricted()` (`incomplete_statement`). **Every translator calls it first.** `where(true)`, or a `where` of boolean
+  literals only, restricts nothing and is refused (`constant_predicate`): use `unrestricted()`. When the target is closed
   (`attribute_names`), `insert` and `update` refuse a name it does not declare (`unknown_attribute`).
 - `:returning(...)` on the three statements, once (`returning_already_set`). The translator checks that the dialect
-  has the capability (`RETURNING`, `OUTPUT`). `where`, `all_rows` and `returning` are real methods of each class, with
+  has the capability (`RETURNING`, `OUTPUT`). `where`, `unrestricted` and `returning` are real methods of each class, with
   their own return type.
 
 <!-- example: packages/query/examples/hecate.query.statement.lua -->
 ```lua
 -- Statements change data: insert, update, delete. They are nodes, not
 -- queries, and none is silent: an update or a delete says `where` or
--- `all_rows()`, and `check()` refuses a statement that says neither.
+-- `unrestricted()`, and `check()` refuses a statement that says neither.
 local query = require("hecate.query")
 
 local users = query.relation("users", { attribute_names = { "id", "email", "active" } })
@@ -247,8 +247,8 @@ local _, incomplete = pcall(function() return query.delete(users):check() end)
 print(incomplete.context.reason, incomplete.context.missing)
 -- Prints: incomplete_statement	where
 
--- `all_rows()` says that every tuple is meant.
-print(query.delete(users):all_rows():check().unrestricted)
+-- `unrestricted()` says that every tuple is meant.
+print(query.delete(users):unrestricted():check().covers_all)
 -- Prints: true
 
 -- A boolean literal restricts nothing, so `where(true)` is refused.
@@ -361,8 +361,9 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 `insert`, `update` or `delete` raises `incomplete_statement`. A node it cannot handle raises `query.UnsupportedNodeError`
 with `context.kind`: it never ignores a node.
 
-A `query.Plan` is an immutable value: `plan.parameters` holds the values of the `parameter` nodes in the order of the
-depth-first, left-to-right walk of the tree (sub-queries included, each parameter once), and `plan.evaluator` the **name** of the
+A `query.Plan` is an immutable value: `plan.parameters` holds the values of the `parameter` nodes, each one once, **in the order
+in which the evaluator binds them**, which each evaluator documents: numbered placeholders (`$1`) or an evaluator over lists may
+follow the depth-first, left-to-right walk of the tree (sub-queries included), positional placeholders (`?`) follow the order of the text. And `plan.evaluator` the **name** of the
 evaluator (a string, the result of `evaluator:name()`). An implementation subclasses it to keep what it needs to run the plan, the text for SQL. A plan is compiled once and
 run many times.
 
@@ -370,7 +371,7 @@ run many times.
 ```lua
 -- An evaluator turns a tree into a plan. This one only collects the bound
 -- values; a translator of `hecate.sql` also writes the text. `prepare` checks
--- the root, `walk_all` numbers the parameters, sub-queries included.
+-- the root, `walk_all` visits the parameters, sub-queries included.
 local core = require("hecate.core")
 local query = require("hecate.query")
 local interface = require("hecate.query.evaluator_interface")
@@ -435,7 +436,8 @@ The reference semantics are the same for every evaluator: a comparison with `NUL
 the predicate is true, `conjunction`, `disjunction` and `negation` follow the three-valued logic of SQL, `is_null` is the
 only test of `NULL`, and `like` has the standard pattern language (`%`, `_` and one escape character). The conformance suite
 `hecate.query.evaluator_conformance` checks an implementation against them and against the contract above (refusal of an
-unsupported kind, parameter order, determinism, no change of the tree). It is called from the tests of the package that
+unsupported kind, every parameter bound exactly once, determinism, no change of the tree; the order of the walk is an optional
+check, `parameter_order = "walk"`). It is called from the tests of the package that
 implements the interface:
 
 ```lua
@@ -450,14 +452,17 @@ The golden cases are data, `conformance.golden`: a tree, the tuples it reads and
 
 ## Errors
 
-Every error has a stable `context.reason`. The errors of an argument are `hecate.core.ArgumentError`; the error of a
-statement in the wrong state is a `hecate.core.StateError`.
+Every error has a stable `context.reason`. The errors of an argument are `hecate.core.ArgumentError`. A builder called on a
+statement in a state that does not allow it (`source_already_set`, `where_already_set`, `returning_already_set`,
+`conflicting_scope`) raises a `hecate.core.StateError`. An incomplete statement (`incomplete_statement`, raised by
+`statement:check()`, which a translator calls on the statement it is handed) is an argument error: the problem is met when
+`compile` receives the statement.
 
 | Class | Raised for |
 |---|---|
-| `query.InvalidExpressionError` | an operand or an argument that cannot take part in an expression |
+| `query.InvalidExpressionError` | an operand or an argument that cannot take part in an expression, or an incomplete statement (`incomplete_statement`) |
 | `query.InvalidNameError` | a relation, attribute or alias name that is refused, a duplicated name, or an unknown attribute (a closed namespace, a statement on a closed relation, a definition that names an attribute it does not define) |
-| `query.QueryStateError` | a source, a `where` or a `returning` set twice, `where` with `all_rows()` (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) |
+| `query.QueryStateError` | a source, a `where` or a `returning` set twice, `where` with `unrestricted()` (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) |
 | `query.UnsupportedNodeError` | a visitor or an evaluator without a handler for a node kind |
 
 The values of `context.reason` are listed with every error class in the generated [error codes](error-codes.md). The
@@ -468,7 +473,7 @@ ones you meet first are `missing_operand`, `not_a_query`, `arity_mismatch`, `unn
 
 A translator walks the tree and writes the statement. The tools are `node.kind`, `node.field_names`, `node.depth`, `node:children()`,
 `node:accept(visitor)` and `tostring(node)`, the canonical text of a tree, without bound values. `children` returns the nodes among the fields
-in the order of the fields. A translator numbers the parameters in a depth-first, left-to-right walk. A `NodeList` is
+in the order of the fields. The walk gives the order of the parameters in the tree (depth first, left to right). A `NodeList` is
 read by index, measured with `#`, and immutable.
 
 The node classes are in `query.nodes` (`query.nodes.Selection`, `query.nodes.Join`, ...), a read-only table: use them
@@ -489,7 +494,9 @@ The kinds and their fields are listed in the
   on the locale; `-0.0` and `math.mininteger` are valid values.
 - Enforce the type limits of its database (`query` checks the form of a type only), and bound the total size of the inline
   text of a definition if it needs to: `query` bounds a raw text to 65536 bytes, not the sum of the texts.
-- Call `statement:check()` first, then bind the parameters in the order of `walk_all`.
+- Call `statement:check()` first, then bind every parameter exactly once and document the order of `plan.parameters`. A dialect
+  with numbered placeholders may bind in the order of `walk_all`. A positional (`?`) dialect builds `plan.parameters` in the order
+  of the text: the walk gives the order of the tree, and the translator maps each parameter node to its position.
 
 ### The helpers of an evaluator
 
@@ -498,7 +505,7 @@ The kinds and their fields are listed in the
 | Function | Use |
 |---|---|
 | `prepare(root)` | the first step of `compile`: the root must be a node (`invalid_operand`), and a statement is checked |
-| `walk_all(root, visit)` | visits every node depth first, left to right, **sub-queries included**: the walk that numbers the parameters |
+| `walk_all(root, visit)` | visits every node depth first, left to right, **sub-queries included**: the walk of the tree order of the parameters |
 | `check_capabilities(capabilities)` | whether the table of `capabilities()` is valid, and what is wrong when it is not |
 
 `node.walk` of `hecate.query.node` is the other walk: it **stops at sub-queries**, whose nodes belong to that query. Neither

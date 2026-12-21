@@ -95,7 +95,7 @@ function T:test_prepare_refuses_a_root_that_is_not_a_node_and_an_incomplete_stat
   self:assert_error(function() interface.prepare({}) end)
   local err = self:assert_error(function() interface.prepare(query.delete(users)) end)
   self:assert_equal("incomplete_statement", err.context.reason)
-  local complete = query.delete(users):all_rows()
+  local complete = query.delete(users):unrestricted()
   self:assert_same(complete, interface.prepare(complete))
   local selection = query.from(users):selection(users.id:equals(1))
   self:assert_same(selection, interface.prepare(selection))
@@ -115,7 +115,8 @@ end
 -- The conformance suite accepts a conforming evaluator ----------------------------------------------------------------
 
 function T:test_a_conforming_small_evaluator_passes_and_refuses_the_other_kinds()
-  local report = conformance.run(self, reference.new(), { execute = reference.execute })
+  -- the reference evaluator binds in the order of the walk and opts into the check of that order
+  local report = conformance.run(self, reference.new(), { execute = reference.execute, parameter_order = "walk" })
   self:assert_true(report.trees > 30)
   self:assert_true(report.compiled > 0)
   self:assert_true(report.refused > report.compiled)
@@ -154,8 +155,21 @@ function T:test_an_evaluator_that_ignores_an_unsupported_node_fails()
   fails(self, { ignore_unknown = true }, "unsupported kind: supports%(.-%) is false but compile accepted the tree")
 end
 
-function T:test_an_evaluator_that_reorders_the_parameters_fails()
-  fails(self, { reorder = true }, "parameter order: parameter %d+ must be the value of the %d+%-th parameter node")
+function T:test_an_evaluator_that_declares_its_own_order_of_binding_passes_the_default_check()
+  -- it binds in reverse (a positional dialect binds in the order of the text): every value is bound once, which is the rule
+  local report = conformance.run(self, reference.new({ reorder = true }))
+  self:assert_equal(report.trees, report.compiled + report.refused)
+  conformance.run(self, reference.new({ reorder = true, everything = true }))
+end
+
+function T:test_an_evaluator_that_opts_into_the_order_of_the_walk_fails_when_it_reorders()
+  fails(self, { reorder = true }, "parameter order: parameter %d+ must be the value of the %d+%-th parameter node",
+    { parameter_order = "walk" })
+  conformance.run(self, reference.new(), { parameter_order = "walk", execute = reference.execute })
+end
+
+function T:test_the_parameter_order_option_takes_nothing_but_walk()
+  self:assert_error(function() conformance.run(self, reference.new(), { parameter_order = "text" }) end, "%[options%] parameter_order")
 end
 
 function T:test_an_evaluator_that_mutates_the_tree_fails()
@@ -227,7 +241,16 @@ end
 -- Each check of the suite is shown to fail an evaluator that breaks exactly its rule (the label of the assertion is pinned) ---
 
 function T:test_an_evaluator_that_binds_a_value_twice_fails()
-  fails(self, { duplicate_parameter = true }, "parameter order: one bound value per parameter node, each exactly once")
+  fails(self, { duplicate_parameter = true }, "parameter binding: one bound value per parameter node, each exactly once")
+  fails(self, { duplicate_parameter = true, reorder = true }, "parameter binding: one bound value per parameter node")
+end
+
+function T:test_an_evaluator_that_drops_a_bound_value_fails()
+  fails(self, { drop_parameter = true }, "parameter binding: one bound value per parameter node, each exactly once")
+end
+
+function T:test_an_evaluator_that_binds_another_value_of_the_right_count_fails()
+  fails(self, { replace_parameter = true }, "parameter binding: the bound values must be those of the parameter nodes, none added and none dropped %(1 added, 1 dropped%)")
 end
 
 function T:test_an_evaluator_that_raises_a_plain_error_for_an_unsupported_kind_fails()
@@ -283,7 +306,7 @@ end
 
 function T:test_a_failing_comparison_never_prints_a_bound_value()
   -- the corpus binds "m@x", "z", "a", "w" ...: none of them may reach the message of a failed assertion
-  for _, options in ipairs({ { reorder = true }, { mutate = true }, { nondeterministic = true }, { duplicate_parameter = true } }) do
+  for _, options in ipairs({ { mutate = true }, { nondeterministic = true }, { duplicate_parameter = true }, { replace_parameter = true } }) do
     local err = fails(self, options, "")
     local text = tostring(err.message) .. tostring(err)
     for _, secret in ipairs({ '"m@x"', "m@x", '"w"' }) do

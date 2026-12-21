@@ -1,6 +1,6 @@
 -- An evaluator turns a tree into a plan. This one only collects the bound
 -- values; a translator of `hecate.sql` also writes the text. `prepare` checks
--- the root, `walk_all` numbers the parameters, sub-queries included.
+-- the root, `walk_all` visits the parameters, sub-queries included.
 local core = require("hecate.core")
 local query = require("hecate.query")
 local interface = require("hecate.query.evaluator_interface")
