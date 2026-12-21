@@ -66,6 +66,7 @@ for _, dialect in ipairs(DIALECTS) do
     local err = self:assert_error(function() default_text(dialect, "a\0b") end)
     self:assert_true(core.is_instance_of(err, query.InvalidExpressionError) or core.is_instance_of(err, sql.TranslationError),
       tostring(err))
+    self:assert_true(err.context.reason == "invalid_text" or err.context.reason == "invalid_constant", tostring(err.context.reason))
   end
 end
 

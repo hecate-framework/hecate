@@ -3,8 +3,8 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-21T12:35:00Z
-- last_update: 2026-12-21T11:05:00Z
+- lock_until: 2026-12-21T12:55:00Z
+- last_update: 2026-12-21T11:25:00Z
 
 ## Done
 
@@ -17,7 +17,7 @@
 
 ## Next steps
 
-1. `/review-package` on `sql` (pkg-sql, security-reviewer, api-reviewer), fix what it finds.
+1. Optional: api-reviewer and security-reviewer passes (pkg-sql review of steps 8-9 done, low findings fixed).
 2. Check CI on the three platforms; then tick the roadmap item, delete this file, mark the PR ready.
 
 ## Decisions taken

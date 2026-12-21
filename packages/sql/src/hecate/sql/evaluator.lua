@@ -63,6 +63,7 @@ function SqlEvaluator:compile(root, options)
     end
   end)
   local statements = dialect.translator_for(self.descriptor):translate(root)
+  if #statements == 0 then error(core.StateError("sql.Evaluator: the translation gave no statement"), 0) end
   local texts = {}
   for index, statement in ipairs(statements) do texts[index] = statement.text end
   return SqlPlan({
