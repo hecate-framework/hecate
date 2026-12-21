@@ -2,10 +2,10 @@
 # Handoff
 
 - roadmap_item: `migration`: versioned, reversible migrations, CLI integration.
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-20T19:52:02Z
-- last_update: 2026-12-20T18:22:02Z
+- lock_until: 2026-12-21T05:15:31Z
+- last_update: 2026-12-21T03:45:31Z
 
 ## Done
 
@@ -13,9 +13,11 @@
 
 - Step 1: runner, checksum, errors, 12 unit tests on `FakeDriver`; lint, typecheck, boundaries, rockspecs ok. Test setup: `eval "$(luarocks path)"; lua tools/run.lua build-native json net`.
 
+- Step 2 (2026-12-21): `gen-catalogue` fix (ubuntu CI), guide page `migrate-the-schema` (en, fr stamped), two tested examples, CHANGELOG, roadmap tick and a follow-up `cli` item for `hecate migrate`. Gates ok locally (typecheck, lint, examples, translations, links, boundaries).
+
 ## Next steps
 
-1. Step 2: README, guide page, examples, CHANGELOG, CLI integration notes (`hecate migrate*` belongs to `cli`: record as a follow-up), roadmap tick.
+1. Check CI on the three platforms; when green, delete this file and mark the pull request ready for review.
 
 ## Decisions taken (and where they are recorded)
 

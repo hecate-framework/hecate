@@ -8,7 +8,7 @@
 | Rock | `hecate-migration` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: the runner (`Migrator`: status, apply, rollback, checksums, applied-migration relation) over the connections of `hecate.sql`; reading the `migrations/` directory and `hecate migrate` belong to `cli` (step 2) |
+| Status | in progress: the runner (`Migrator`: status, apply, rollback, checksums, applied-migration relation) over the connections of `hecate.sql`; reading the `migrations/` directory and `hecate migrate` belong to `cli` (follow-up) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`sql`](../sql), [`query`](../query), [`log`](../log) |
 | Used by | `cli` |
