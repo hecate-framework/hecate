@@ -3,10 +3,12 @@
 
 - roadmap_item: `sql`: driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation (+ database fixtures of `hecate.test`)
 - status: in-progress
-- lock_until: 2026-12-21T12:10:00Z
-- last_update: 2026-12-21T10:40:00Z
+- lock_until: 2026-12-21T12:35:00Z
+- last_update: 2026-12-21T11:05:00Z
 
 ## Done
+
+- Step 9 (2026-12-21): contract of inline constants: golden hostile strings for the five dialects, booleans, locale-independent numbers, `??` of raw default and check (`constants_contract_test.lua`, 15 tests, all passed against the existing code); README, guide (en, fr stamped), rockspec module `hecate.sql.evaluator`.
 
 - Step 8 (2026-12-21): requirements 1, 3 and 4 of the roadmap: `hecate.sql.evaluator` (`SqlEvaluator`, `SqlPlan`) passing the conformance suite for five dialects (adapter in `evaluator_test.lua`, OQ-187, issue #360); type limits per dialect (`type_limit`) and `transactional_ddl` in the descriptor (`sql.dialect.describe`). typecheck, lint, boundaries ok; 176 sql tests pass.
 
@@ -15,9 +17,8 @@
 
 ## Next steps
 
-1. Contract of inline `constant` nodes in definitions (quote doubled, backslash per dialect, numbers locale-independent, booleans per dialect, `??` of a raw default or check) with a golden test of hostile strings per dialect: verify what exists (`Translator:literal`, `string_literal`), add the golden tests.
-2. README of `sql` (evaluator, limits, `describe`), guide page mention (en, fr), then run `/review-package`.
-3. Tick the roadmap item, delete this file, mark the PR ready.
+1. `/review-package` on `sql` (pkg-sql, security-reviewer, api-reviewer), fix what it finds.
+2. Check CI on the three platforms; then tick the roadmap item, delete this file, mark the PR ready.
 
 ## Decisions taken
 

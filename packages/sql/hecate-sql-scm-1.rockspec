@@ -34,6 +34,7 @@ build = {
     ["hecate.sql.dialect.sqlserver"] = "src/hecate/sql/dialect/sqlserver.lua",
     ["hecate.sql.translator"] = "src/hecate/sql/translator.lua",
     ["hecate.sql.fake"] = "src/hecate/sql/fake.lua",
+    ["hecate.sql.evaluator"] = "src/hecate/sql/evaluator.lua",
     ["hecate.sql.instrumentation"] = "src/hecate/sql/instrumentation.lua",
     ["hecate.sql.pool"] = "src/hecate/sql/pool.lua",
     ["hecate.sql.transaction"] = "src/hecate/sql/transaction.lua",

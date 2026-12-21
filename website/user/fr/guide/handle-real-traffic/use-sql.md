@@ -1,7 +1,7 @@
 ---
 description: Parler à une base SQL avec hecate.sql - se connecter depuis une URL, partager un pool entre les requêtes, exécuter une transaction avec points de sauvegarde, passer les paramètres sans risque, savoir quelle erreur est survenue, et tester sans laisser de lignes derrière soi.
 order: 11
-source_hash: 98e0d621b83632f7
+source_hash: 55f9087c2d34d98e
 ---
 
 # Utiliser SQL
@@ -158,3 +158,10 @@ serveur : MariaDB 10.5 et suivants, SQLite 3.35 et suivants et PostgreSQL l’on
 pas. Quand la version rapportée par le pilote est trop ancienne, ou inconnue, la raison est `unsupported_capability`. SQL
 Server pagine avec `OFFSET ... FETCH`, qui exige un `ORDER BY` : un `limit` sans `ordering` est refusé
 (`ordering_required`).
+
+Chaque dialecte connaît aussi les limites de sa base. Un `decimal` au-delà des chiffres que la base stocke, ou un
+`varchar` plus long qu’elle ne le permet, est refusé (`type_limit`) au lieu d’être envoyé. Le descripteur d’un pilote
+rapporte les mêmes faits (`sql.dialect.describe`) : `capabilities.type_limits`, et `capabilities.transactional_ddl`, qui
+dit si un changement de schéma est annulé avec sa transaction (PostgreSQL, SQLite et SQL Server) ou validé aussitôt
+(MySQL et MariaDB). Les traducteurs implémentent aussi `hecate.query.Evaluator` : `sql.evaluator(descripteur):compile(arbre)`
+renvoie un plan avec les instructions et les paramètres, sans rien envoyer.

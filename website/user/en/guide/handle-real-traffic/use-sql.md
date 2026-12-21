@@ -149,3 +149,10 @@ Dialects differ, and the translator says so instead of guessing. A construct the
 server: MariaDB 10.5 and later, SQLite 3.35 and later, and PostgreSQL have it; SQL Server writes it as `OUTPUT`; MySQL has
 none. When the version the driver reported is too old, or unknown, the reason is `unsupported_capability`. SQL Server pages
 with `OFFSET ... FETCH`, which needs an `ORDER BY`: a `limit` without `ordering` is refused (`ordering_required`).
+
+Each dialect also holds the limits of its database. A `decimal` beyond the digits the database stores, or a `varchar`
+longer than it allows, is refused (`type_limit`) instead of being sent. The descriptor of a driver reports the same
+facts (`sql.dialect.describe`): `capabilities.type_limits`, and `capabilities.transactional_ddl`, which says whether a
+schema change is rolled back with its transaction (PostgreSQL, SQLite and SQL Server) or commits at once (MySQL and
+MariaDB). The translators also implement `hecate.query.Evaluator`: `sql.evaluator(descriptor):compile(tree)` returns a
+plan with the statements and the parameters, without sending anything.
