@@ -71,6 +71,18 @@ function Sqlite:identity_clause()
   return ""
 end
 
+--- No `DEFAULT` in `VALUES`, no `INTERSECT ALL` and no `EXCEPT ALL`; `RIGHT JOIN` and `FULL JOIN` from 3.39 (an unknown
+--- version is not enough); `RETURNING` as `allows_returning`.
+---@param kind string
+---@param feature string
+---@return boolean
+function Sqlite:supports_feature(kind, feature)
+  if kind == "insert" and feature == "default" then return false end
+  if (kind == "intersection" or kind == "difference") and feature == "all" then return false end
+  if kind == "join" and (feature == "right" or feature == "full") then return self:version_at_least(3, 39) end
+  return Base.supports_feature(self, kind, feature)
+end
+
 --- `DEFAULT` in a `VALUES` tuple does not exist in SQLite.
 ---@return string
 function Sqlite:default_keyword()
@@ -93,7 +105,7 @@ end
 ---@param join_type string
 ---@return string
 function Sqlite:join_keyword(join_type)
-  if (join_type == "right" or join_type == "full") and not self:version_at_least(3, 39) then
+  if not self:supports_feature("join", join_type) then
     refuse(self, "unsupported_feature",
       ("sqlite has no %s JOIN before 3.39 (version %s)"):format(join_type:upper(), tostring(self.descriptor.version)),
       { feature = join_type .. "_join" })
@@ -105,7 +117,7 @@ end
 ---@param node any
 ---@return string
 function Sqlite:set_operator(node)
-  if node.all and node.kind ~= "union" then
+  if node.all and not self:supports_feature(node.kind, "all") then
     refuse(self, "unsupported_feature", "sqlite has only UNION ALL, not INTERSECT ALL or EXCEPT ALL", { feature = "set_all" })
   end
   return Base.set_operator(self, node)

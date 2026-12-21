@@ -53,7 +53,7 @@ function T:test_parameters_are_never_logged_and_a_failing_hook_is_ignored()
   run(function()
     local inst = sql.Instrumentation({ logger = log.Logger({ sinks = { sink }, severity = "debug" }),
       on_query = function() error("hook") end })
-    inst:measure("SELECT $1", function() end)
+    inst:measure("SELECT ?", function() end)
   end)
   for key in pairs(sink:records()[1].fields) do self:assert_true(key ~= "parameters") end
 end

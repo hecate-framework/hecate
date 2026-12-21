@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 2a9b7c6283eb970b
+source_hash: 9d6b9d440d5a9070
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -358,12 +358,12 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 |---|---|
 | `evaluator:name()` | un nom stable, `"postgresql"` ou `"lists"` |
 | `evaluator:capabilities()` | ce que l’évaluateur a choisi là où la sémantique de référence laisse le choix |
-| `evaluator:supports(kind)` | s’il traite un genre de nœud ; `false` pour un genre qu’il ne connaît pas |
+| `evaluator:supports(kind, feature?)` | s’il traite un genre de nœud, ou une fonctionnalité optionnelle nommée d’un genre (`query.features` : une jointure `full`, le `all` d’un opérateur ensembliste, un `returning`, un `default` dans `values`, `if_exists`) ; `false` pour un genre ou une fonctionnalité inconnus |
 | `evaluator:compile(root, options)` | parcourt l’arbre une fois et renvoie un plan |
 
 `compile` accepte tout nœud de requête, d’instruction ou de définition. Il appelle d’abord `statement:check()` sur une instruction :
 un `insert`, un `update` ou un `delete` incomplet lève `incomplete_statement`. Un nœud qu’il ne sait pas traiter lève
-`query.UnsupportedNodeError` avec `context.kind` : il n’ignore jamais un nœud.
+`query.UnsupportedNodeError` avec `context.kind` (et `context.feature` quand il traite le genre mais refuse l’une de ses fonctionnalités) : il n’ignore jamais un nœud.
 
 Un `query.Plan` est une valeur immuable : `plan.parameters` contient les valeurs des nœuds `parameter`, chacune une fois, **dans l’ordre
 où l’évaluateur les lie**, que chaque évaluateur documente : des marqueurs numérotés (`$1`) ou un évaluateur sur des listes peuvent
@@ -389,7 +389,7 @@ local KINDS = {
   relation = true, selection = true, projection = true, attribute = true, parameter = true, comparison = true,
   conjunction = true, in_query = true, delete = true,
 }
-function Collector:supports(kind) return KINDS[kind] == true end
+function Collector:supports(kind, feature) return feature == nil and KINDS[kind] == true end
 function Collector:compile(root)
   interface.prepare(root)
   local values = {}

@@ -89,10 +89,19 @@ end
 ---@return boolean
 function MySql:allows_returning(kind) return false end
 
+--- No `FULL JOIN`: combine a `LEFT JOIN` and a `RIGHT JOIN` with a union.
+---@param kind string
+---@param feature string
+---@return boolean
+function MySql:supports_feature(kind, feature)
+  if kind == "join" and feature == "full" then return false end
+  return Base.supports_feature(self, kind, feature)
+end
+
 ---@param join_type string
 ---@return string
 function MySql:join_keyword(join_type)
-  if join_type == "full" then
+  if not self:supports_feature("join", join_type) then
     refuse(self, "unsupported_feature", self.name .. " has no FULL JOIN: combine a LEFT JOIN and a RIGHT JOIN with a union",
       { feature = "full_join" })
   end
@@ -145,7 +154,7 @@ end
 ---@param node any
 ---@return string
 function MySql:drop_index(node)
-  if node.if_exists and not self.index_if_exists then
+  if node.if_exists and not self:supports_feature("drop_index", "if_exists") then
     refuse(self, "unsupported_feature", self.name .. " has no DROP INDEX IF EXISTS", { feature = "index_if_exists" })
   end
   return "DROP INDEX " .. (node.if_exists and "IF EXISTS " or "") .. self:identifier(node.name) .. " ON "

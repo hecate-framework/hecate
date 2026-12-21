@@ -214,7 +214,7 @@ function T:test_an_evaluator_that_supports_a_kind_but_refuses_it_fails()
   end
   core.finalise(Refuser)
   self:assert_error(function() conformance.run(self, Refuser({ everything = true })) end,
-    "supports%(%) agrees with compile: every kind is supported but compile raised")
+    "supports%(%) agrees with compile: every kind and feature is supported but compile raised")
 end
 
 function T:test_an_evaluator_that_raises_the_wrong_kind_fails()
@@ -335,6 +335,106 @@ end
 function T:test_an_evaluator_with_a_wrong_like_fails()
   fails(self, { semantics = true, like_ignores_escape = true }, "%[golden: like: the escape character makes %% literal%]",
     { execute = reference.execute })
+end
+
+-- Features of a kind (OQ-187) ------------------------------------------------------------------------------------------
+
+function T:test_the_features_of_the_kinds_are_documented_immutable_data()
+  self:assert_equal({ "inner", "left", "right", "full", "cross" }, { table.unpack(query.features.join) })
+  self:assert_equal({ "all" }, { table.unpack(query.features.intersection) })
+  self:assert_equal({ "default", "returning" }, { table.unpack(query.features.insert) })
+  self:assert_equal({ "if_exists" }, { table.unpack(query.features.drop_index) })
+  for kind in pairs(query.features) do self:assert_true(node.by_kind[kind] ~= nil, kind) end
+  self:assert_error(function() query.features.join = {} end)
+end
+
+function T:test_used_features_names_what_a_node_uses_of_its_own()
+  local other = query.relation("orders", { attribute_names = { "id", "user_id" } })
+  local base = query.from(users)
+  self:assert_equal({ "full" }, interface.used_features(base:full_join(query.from(other), users.id:equals(other.user_id))))
+  self:assert_equal({ "inner" }, interface.used_features(base:join(query.from(other), users.id:equals(other.user_id))))
+  local first = base:projection(users.id)
+  local second = query.from(other):projection(other.id)
+  self:assert_equal({ "all" }, interface.used_features(first:union_all(second)))
+  self:assert_equal({}, interface.used_features(first:union(second)))
+  local insert = query.insert(users, { "email" }):values({ query.default })
+  self:assert_equal({ "default" }, interface.used_features(insert))
+  self:assert_equal({ "default", "returning" }, interface.used_features(insert:returning(users.id)))
+  self:assert_equal({ "returning" }, interface.used_features(query.delete(users):unrestricted():returning(users.id)))
+  self:assert_equal({}, interface.used_features(query.delete(users):unrestricted()))
+  self:assert_equal({ "if_exists" }, interface.used_features(query.definition.drop_index("ix", "t", { if_exists = true })))
+  self:assert_equal({}, interface.used_features(base))
+end
+
+function T:test_the_corpus_has_a_tree_with_each_feature_and_a_tree_of_its_kind_without_it()
+  local with, without = {}, {}
+  for _, entry in ipairs(conformance.corpus()) do
+    local stack = { entry.root }
+    while #stack > 0 do
+      local current = table.remove(stack)
+      local used = {}
+      for _, feature in ipairs(interface.used_features(current)) do
+        used[feature] = true
+        with[current.kind .. "." .. feature] = true
+      end
+      for _, feature in ipairs(query.features[current.kind] or {}) do
+        if not used[feature] then without[current.kind .. "." .. feature] = true end
+      end
+      for _, child in ipairs(current:children()) do stack[#stack + 1] = child end
+    end
+  end
+  for kind, names in pairs(query.features) do
+    for _, feature in ipairs(names) do
+      self:assert_true(with[kind .. "." .. feature], "no tree of the corpus uses " .. kind .. "." .. feature)
+      -- the join types exclude each other: a tree of another type is the tree without it
+      self:assert_true(without[kind .. "." .. feature], "no tree of the corpus holds a " .. kind .. " without " .. feature)
+    end
+  end
+end
+
+function T:test_the_reference_evaluator_answers_for_a_feature()
+  local evaluator = reference.new({ everything = true, refuse_features = { ["join.full"] = true } })
+  self:assert_true(evaluator:supports("join"))
+  self:assert_true(evaluator:supports("join", "inner"))
+  self:assert_false(evaluator:supports("join", "full"))
+  self:assert_false(evaluator:supports("join", "nonsense"))
+  self:assert_false(evaluator:supports("nonsense", "all"))
+  self:assert_false(reference.new():supports("join", "inner"))  -- the small evaluator has no join
+end
+
+function T:test_an_evaluator_that_refuses_a_feature_passes_when_it_raises_with_the_feature()
+  local report = conformance.run(self, reference.new({ everything = true,
+    refuse_features = { ["join.full"] = true, ["intersection.all"] = true, ["insert.default"] = true, ["drop_index.if_exists"] = true } }))
+  self:assert_equal(4, report.refused)
+  self:assert_equal(report.trees, report.compiled + report.refused)
+end
+
+function T:test_an_evaluator_that_ignores_a_refused_feature_fails()
+  fails(self, { everything = true, refuse_features = { ["join.full"] = true }, ignore_features = true },
+    "unsupported feature: supports%(\"join\", \"full\"%) is false but compile accepted")
+end
+
+function T:test_a_refusal_of_a_feature_must_name_the_feature()
+  fails(self, { everything = true, refuse_features = { ["returning"] = true, ["insert.returning"] = true }, feature_without_context = true },
+    "unsupported feature: context%.kind and context%.feature must name a feature")
+end
+
+function T:test_an_evaluator_that_supports_an_unknown_feature_fails()
+  fails(self, { everything = true, supports_unknown_feature = true }, "an unknown feature of")
+end
+
+function T:test_an_evaluator_that_supports_a_feature_of_a_refused_kind_fails()
+  fails(self, { supported = {}, supports_feature_of_refused_kind = true }, "a feature of a refused kind is refused")
+end
+
+function T:test_a_supported_feature_that_compile_refuses_fails()
+  local Refuser = core.class("FeatureRefuser", reference.Evaluator)
+  function Refuser:compile(root)
+    error(query.UnsupportedNodeError("refused", { context = { kind = "join", feature = "full" } }))
+  end
+  core.finalise(Refuser)
+  self:assert_error(function() conformance.run(self, Refuser({ everything = true })) end,
+    "every kind and feature is supported but compile raised")
 end
 
 -- The data of the suite -------------------------------------------------------------------------------------------------

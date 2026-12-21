@@ -70,10 +70,18 @@ function SqlServer:identity_clause() return "IDENTITY(1,1)" end
 function SqlServer:with_keyword(recursive) return "WITH " end -- recursion needs no keyword
 
 --- `INTERSECT` and `EXCEPT` have no `ALL`.
+---@param kind string
+---@param feature string
+---@return boolean
+function SqlServer:supports_feature(kind, feature)
+  if (kind == "intersection" or kind == "difference") and feature == "all" then return false end
+  return Base.supports_feature(self, kind, feature)
+end
+
 ---@param node any
 ---@return string
 function SqlServer:set_operator(node)
-  if node.all and node.kind ~= "union" then
+  if node.all and not self:supports_feature(node.kind, "all") then
     refuse(self, "unsupported_feature", "sqlserver has only UNION ALL, not INTERSECT ALL or EXCEPT ALL", { feature = "set_all" })
   end
   return Base.set_operator(self, node)

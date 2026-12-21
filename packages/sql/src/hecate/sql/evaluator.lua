@@ -30,7 +30,9 @@ local SqlEvaluator = core.class("SqlEvaluator", nil, { implements = { query.Eval
 function SqlEvaluator:init(descriptor)
   self.descriptor = descriptor
   -- Raises `TranslationError` (`unsupported_dialect`) at once for a dialect without translator.
-  self._name = dialect.translator_for(descriptor).name
+  local translating = dialect.translator_for(descriptor)
+  self._name = translating.name
+  self._rules = translating  -- only for `supports_feature`: it holds no state of a translation
 end
 
 --- The dialect name (`"postgresql"`).
@@ -44,12 +46,26 @@ function SqlEvaluator:capabilities()
   return { collation = "database", like_case_sensitive = "database", integer_overflow = "database" }
 end
 
---- Whether the translators write the node kind (a dialect may still refuse a feature of it with a `TranslationError`).
+--- Whether the translators write the node kind, and, with `feature` (`query.features`), whether this dialect on this server
+--- writes that feature of it. `supports(kind)` stays true for a kind that the dialect writes in part. The feature answer is the
+--- rule that the translation itself applies (`Translator:supports_feature`), so that it and `compile` cannot disagree.
 ---@param kind string
+---@param feature? string
 ---@return boolean
-function SqlEvaluator:supports(kind) return type(kind) == "string" and translator.handles(kind) end
+function SqlEvaluator:supports(kind, feature)
+  if type(kind) ~= "string" or not translator.handles(kind) then return false end
+  if feature == nil then return true end
+  if type(feature) ~= "string" then return false end
+  for _, name in ipairs(query.features[kind] or {}) do
+    if name == feature then return self._rules:supports_feature(kind, feature) end
+  end
+  return false
+end
 
---- Translates `root` (`statement:check()` first). A node kind without handler raises `UnsupportedNodeError`.
+--- Translates `root` (`statement:check()` first). A node kind without handler, or a feature that the dialect refuses on this
+--- server (`supports(kind, feature)` false), raises `UnsupportedNodeError` with `context.kind` and, for a feature,
+--- `context.feature`. `sql.dialect.translate` called directly raises `TranslationError` (`unsupported_feature`) for the same
+--- refusal: the evaluator reports it in the vocabulary of the evaluators, before translating.
 --- Complexity: O(n) in the size of the tree.
 ---@param root hecate.query.Node
 ---@param options? table  none yet; accepted for the interface
@@ -60,6 +76,12 @@ function SqlEvaluator:compile(root, options)
     if not translator.handles(current.kind) then
       error(query.UnsupportedNodeError(("sql.Evaluator: no translation of the node kind %s"):format(current.kind),
         { context = { kind = current.kind, evaluator = self._name } }), 0)
+    end
+    for _, feature in ipairs(evaluator_interface.used_features(current)) do
+      if not self._rules:supports_feature(current.kind, feature) then
+        error(query.UnsupportedNodeError(("sql.Evaluator: %s does not write the feature %s of the node kind %s"):format(
+          self._name, feature, current.kind), { context = { kind = current.kind, feature = feature, evaluator = self._name } }), 0)
+      end
     end
   end)
   local statements = dialect.translator_for(self.descriptor):translate(root)
