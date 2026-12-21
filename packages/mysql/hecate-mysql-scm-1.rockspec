@@ -35,5 +35,7 @@ build = {
     ["hecate.mysql.scripted"] = "src/hecate/mysql/scripted.lua",
     ["hecate.mysql.testing"] = "src/hecate/mysql/testing.lua",
     ["hecate.mysql.text"] = "src/hecate/mysql/text.lua",
+    ["hecate.mysql.binary"] = "src/hecate/mysql/binary.lua",
+    ["hecate.mysql.statement"] = "src/hecate/mysql/statement.lua",
   },
 }

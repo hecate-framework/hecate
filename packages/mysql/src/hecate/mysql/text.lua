@@ -53,9 +53,10 @@ local function is_eof(payload) return payload:byte(1) == 0xfe and #payload < 9 e
 --- the driver never sends a local file to a server.
 ---@async
 ---@param channel hecate.mysql.Channel
+---@param binary? boolean  the rows are in the binary protocol (the answer to `COM_STMT_EXECUTE`)
 ---@return hecate.sql.ResultSet result
 ---@return integer status  the server status flags of the final packet (`MORE_RESULTS_EXISTS` announces another result)
-function M.read_result(channel)
+function M.read_result(channel, binary)
   local first = channel:read_packet()
   local lead = first:byte(1)
   if lead == 0xff then error(errors.from_err(messages.parse_err(first)), 0) end
@@ -82,12 +83,16 @@ function M.read_result(channel)
     if is_eof(payload) then
       return sql.ResultSet({ columns = columns, rows = rows }), messages.parse_eof(payload).status
     end
-    local texts, row = messages.parse_text_row(payload, count), {}
-    for i, definition in ipairs(definitions) do
-      local text = texts[i]
-      row[i] = text == false and sql.NULL or M.decode_value(text --[[@as string]], definition.type)
+    if binary then
+      rows[#rows + 1] = require("hecate.mysql.binary").parse_row(payload, definitions)
+    else
+      local texts, row = messages.parse_text_row(payload, count), {}
+      for i, definition in ipairs(definitions) do
+        local text = texts[i]
+        row[i] = text == false and sql.NULL or M.decode_value(text --[[@as string]], definition.type)
+      end
+      rows[#rows + 1] = row
     end
-    rows[#rows + 1] = row
   end
 end
 
@@ -95,14 +100,15 @@ end
 --- read and dropped so the connection stays in step. Returns the result and the final status flags.
 ---@async
 ---@param channel hecate.mysql.Channel
+---@param binary? boolean
 ---@return hecate.sql.ResultSet
 ---@return integer status
-function M.read_results(channel)
-  local result, status = M.read_result(channel)
+function M.read_results(channel, binary)
+  local result, status = M.read_result(channel, binary)
   local more = status
   while more & STATUS.MORE_RESULTS_EXISTS ~= 0 do
     local _
-    _, more = M.read_result(channel)
+    _, more = M.read_result(channel, binary)
     status = more
   end
   return result, status

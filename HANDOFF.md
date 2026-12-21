@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-21T02:15:00Z
-- last_update: 2026-12-21T00:45:00Z
+- lock_until: 2026-12-21T02:30:00Z
+- last_update: 2026-12-21T01:05:00Z
 
 ## Done
 
@@ -16,9 +16,11 @@
 
 - Step 2: text protocol (`text.lua`, COM_QUERY/ping/reset), `Connection` and `Driver` implementing `hecate.sql`, `mysql.connect`; 63 tests, conformance suite passing except the prepared-statement case (removed in `driver_test.lua` until step 3: put it back). Gates ok locally.
 
+- Step 3 (2026-12-21): prepared statements: `binary.lua`, `statement.lua`, `Connection:prepare`, `execute` with parameters (prepare, run, close), conformance prepared-statement test restored; 65 tests, lint, typecheck, boundaries, rockspecs ok. Timestamps with a non-zero offset are refused (DATETIME has no zone): to confirm. Text-protocol dates stay text, binary rows give `Date`/`Timestamp`: align in the codecs step.
+
 ## Next steps
 
-1. Prepared statements (binary protocol, COM_STMT_PREPARE/EXECUTE/CLOSE), type codecs (date, time, JSON, blob), restore the conformance prepared-statement test; parameters currently raise `StateError`.
+1. Type codecs aligned between text and binary (date, time, JSON, blob), then:
 2. Charset/collation (`SET NAMES`), MariaDB detection, README, guide page, examples, CHANGELOG, roadmap tick; integration tests.
 
 ## Decisions taken (and where they are recorded)

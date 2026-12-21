@@ -127,6 +127,25 @@ function M.result_set(columns, rows, status)
   return out
 end
 
+--- The answer to `COM_STMT_PREPARE`: the OK packet, then the definitions of `parameters` and of `columns` (each list followed by EOF).
+---@param id integer
+---@param parameters integer
+---@param columns? { [1]: string, [2]: integer }[]
+---@return string[]
+function M.prepare_ok(id, parameters, columns)
+  columns = columns or {}
+  local out = { "\0" .. string.pack("<I4I2I2BI2", id, #columns, parameters, 0, 0) }
+  if parameters > 0 then
+    for i = 1, parameters do out[#out + 1] = M.column("?" .. i, 253) end
+    out[#out + 1] = M.eof()
+  end
+  if #columns > 0 then
+    for _, c in ipairs(columns) do out[#out + 1] = M.column(c[1], c[2]) end
+    out[#out + 1] = M.eof()
+  end
+  return out
+end
+
 --- A scripted server that has already accepted the login (empty password, no TLS) and answers each command with what
 --- `handler(payload)` returns: a payload, a list of payloads, or `nil` (no answer, as for `COM_QUIT`). Reply packets are numbered
 --- from the sequence id after the command.

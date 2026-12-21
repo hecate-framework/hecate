@@ -8,7 +8,7 @@
 | Rock | `hecate-mysql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; commands, prepared statements and the descriptor are next |
+| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; text protocol, `Connection`, `Driver`, prepared statements (binary protocol) implemented; type codecs, charset and MariaDB details, guide page and integration tests are next |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
@@ -51,3 +51,5 @@ src/hecate/mysql/init.lua   public entry point
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```
+- `hecate.mysql.binary`: `COM_STMT_PREPARE`/`EXECUTE`/`CLOSE`, the encoding of parameters (integers, floats, booleans, strings, `Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`) and the decoding of binary rows (`Date`, `Timestamp`, `Decimal`; `TIME` stays text; a zero date stays text).
+- `Connection:prepare(statement)` gives a `hecate.mysql.Statement` (`execute`, `query`, `close`); `Connection:execute(statement, parameters)` with parameters prepares, runs and closes. Parameters are never interpolated into the text.

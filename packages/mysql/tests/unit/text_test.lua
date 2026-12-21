@@ -134,13 +134,20 @@ function T:test_a_local_infile_request_is_refused()
 end
 
 function T:test_parameters_are_never_interpolated()
-  local connection, stream = open(function() return support.ok_with(0) end)
-  local ok, err = pcall(connection.execute, connection, "SELECT ?", { "x'; DROP TABLE t; --" })
-  self:assert_false(ok)
-  self:assert_true(core.is_instance_of(err, core.StateError))
-  self:assert_equal(0, #commands(stream))
+  local connection, stream = open(function(command)
+    if command:byte(1) == 0x16 then return support.prepare_ok(1, 1) end
+    if command:byte(1) == 0x19 then return nil end
+    return support.ok_with(0)
+  end)
+  connection:execute("SELECT ?", { "x'; DROP TABLE t; --" })
+  local sent = commands(stream)
+  self:assert_equal(3, #sent)
+  self:assert_equal("\22SELECT ?", sent[1].payload)
+  self:assert_equal(0x17, sent[2].payload:byte(1))
+  self:assert_true(sent[2].payload:find("x'; DROP TABLE t; --", 1, true) ~= nil)
+  self:assert_equal(0x19, sent[3].payload:byte(1))
   connection:execute("SELECT 1", {})
-  self:assert_equal(1, #commands(stream))
+  self:assert_equal(4, #commands(stream))
 end
 
 function T:test_a_transaction_commits_and_rolls_back_and_nests_with_savepoints()
@@ -212,9 +219,40 @@ function T:test_the_descriptor_follows_the_server()
   self:assert_false(old:descriptor().capabilities.returning)
 end
 
-function T:test_prepared_statements_are_not_implemented_yet()
-  local connection = open(function() return support.ok() end)
-  local ok, err = pcall(connection.prepare, connection, "SELECT 1")
+function T:test_binary_values_round_trip()
+  local binary = require("hecate.mysql.binary")
+  local payload = binary.execute(7, { 5, "x", sql.NULL, true, 1.5, sql.Date(2020, 2, 29) })
+  self:assert_equal(0x17, payload:byte(1))
+  local row = "\0\0" .. string.pack("<i8", 42) .. string.pack("<BI2BB", 4, 2024, 5, 6) .. "\3abc"
+  local definitions = {}
+  for i, code in ipairs({ 8, 10, 253 }) do
+    definitions[i] = { name = "c", table = "t", charset = 63, length = 20, decimals = 0, type = code, flags = 0 }
+  end
+  local decoded = binary.parse_row(row, definitions)
+  self:assert_equal(42, decoded[1])
+  self:assert_equal("2024-05-06", tostring(decoded[2]))
+  self:assert_equal("abc", decoded[3])
+  local defs3 = {}
+  for i = 1, 3 do defs3[i] = { name = "c", table = "t", charset = 63, length = 20, decimals = 0, type = 8, flags = 0 } end
+  local with_null = binary.parse_row("\0" .. string.char(1 << 3) .. string.pack("<i8i8", 1, 3), defs3)
+  self:assert_equal(sql.NULL, with_null[2])
+end
+
+function T:test_prepared_statement_is_reusable_and_close_is_idempotent()
+  local connection = open(function(command)
+    if command:byte(1) == 0x16 then return support.prepare_ok(3, 1) end
+    if command:byte(1) == 0x17 then return support.ok_with(1) end
+    return nil
+  end)
+  local statement = connection:prepare("UPDATE t SET a = ? WHERE 1")
+  self:assert_equal(1, statement:execute({ 5 }):affected())
+  self:assert_equal(1, statement:execute({ 6 }):affected())
+  local ok, err = pcall(statement.execute, statement, {})
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.ArgumentError))
+  statement:close()
+  statement:close()
+  ok, err = pcall(statement.execute, statement, { 1 })
   self:assert_false(ok)
   self:assert_true(core.is_instance_of(err, core.StateError))
 end

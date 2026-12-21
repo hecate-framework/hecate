@@ -1,7 +1,7 @@
 -- A session with a MySQL or MariaDB server: transport security and login (connection phase), then the commands of the text
 -- protocol (`COM_QUERY`, `COM_PING`, `COM_RESET_CONNECTION`, `COM_QUIT`). One exchange at a time. The binary protocol (prepared
 -- statements) comes with the next step of the roadmap item.
-global <const> require, type, error, pcall, tostring, tonumber, table
+global <const> require, type, error, pcall, tostring, tonumber, table, next, ipairs
 
 local core = require("hecate.core")
 local net = require("hecate.net")
@@ -11,6 +11,8 @@ local messages = require("hecate.mysql.messages")
 local errors = require("hecate.mysql.errors")
 local auth = require("hecate.mysql.auth")
 local text = require("hecate.mysql.text")
+local binary = require("hecate.mysql.binary")
+local Statement = require("hecate.mysql.statement")
 
 local ProtocolViolationError = errors.ProtocolViolationError
 local C = messages.CAPABILITY
@@ -134,8 +136,12 @@ end
 function Connection:execute(statement, parameters)
   if sql.dialect.is_expression(statement) then return sql.dialect.run(self, statement --[[@as hecate.query.Node]], "execute") end
   if type(statement) ~= "string" then error(core.ArgumentError("mysql.Connection: a statement is a string or an expression"), 2) end
-  if parameters ~= nil and #parameters > 0 then
-    error(core.StateError("mysql.Connection: bound parameters need prepared statements, which are not implemented yet"), 2)
+  if parameters ~= nil and next(parameters) ~= nil then
+    local prepared = self:prepare(statement)
+    local ok, result = pcall(prepared.execute, prepared, parameters)
+    prepared:close()
+    if not ok then error(result, 0) end
+    return result
   end
   local result, status = self:_exchange(function(channel)
     channel:write_packet(messages.query(statement))
@@ -152,11 +158,31 @@ end
 ---@return hecate.sql.ResultSet
 function Connection:query(statement, parameters) return self:execute(statement, parameters) end
 
---- Prepared statements (binary protocol) are the next step of the roadmap item: raises `StateError`.
+--- Prepares a statement (`COM_STMT_PREPARE`, *suspends*). The statement uses the uniform placeholders of `hecate.sql` (`$1`,
+--- `:name`), which become the `?` of MySQL; its parameters travel in the binary protocol, never interpolated in the text.
+---@async
 ---@param statement string
----@return hecate.sql.Statement
+---@return hecate.mysql.Statement
 function Connection:prepare(statement)
-  error(core.StateError("mysql.Connection: prepared statements are not implemented yet"), 2)
+  if type(statement) ~= "string" then error(core.ArgumentError("mysql.Connection: a statement is a string"), 2) end
+  local translated, order = sql.translate_placeholders(statement, "question")
+  local info = self:_exchange(function(channel)
+    channel:write_packet(binary.prepare(translated))
+    local first = channel:read_packet()
+    if first:byte(1) == 0xff then error(errors.from_err(messages.parse_err(first)), 0) end
+    local ok = binary.parse_prepare_ok(first)
+    local function skip(count)
+      if count == 0 then return end
+      for _ = 1, count do messages.parse_column_definition(channel:read_packet()) end
+      local eof = channel:read_packet()
+      if eof:byte(1) ~= 0xfe then error(ProtocolViolationError({ message = "mysql: definitions are not followed by EOF",
+        context = { reason = "unexpected_packet" } }), 0) end
+    end
+    skip(ok.parameters)
+    skip(ok.columns)
+    return ok
+  end)
+  return Statement(self, info.id, order, info.parameters, info.columns)
 end
 
 --- Runs `fn(tx)` in a transaction (`hecate.sql.transaction`): a savepoint inside one. MySQL has no `BEGIN ISOLATION LEVEL`: the
@@ -219,6 +245,31 @@ function Connection:reset()
     local payload = channel:read_packet()
     if payload:byte(1) == 0xff then error(errors.from_err(messages.parse_err(payload)), 0) end
     self._status = messages.parse_ok(payload).status
+  end)
+end
+
+--- Runs a prepared statement of this connection (*suspends*); used by `Statement`.
+---@async
+---@param id integer
+---@param values any[]
+---@return hecate.sql.ResultSet
+function Connection:_run_statement(id, values)
+  local result, status = self:_exchange(function(channel)
+    channel:write_packet(binary.execute(id, values))
+    return text.read_results(channel, true)
+  end)
+  self._status = status
+  return result
+end
+
+--- Sends `COM_STMT_CLOSE` (no answer); used by `Statement`.
+---@async
+---@param id integer
+function Connection:_close_statement(id)
+  if self._closed or self._busy then return end
+  pcall(function()
+    self._channel:reset_sequence()
+    self._channel:write_packet(binary.close(id))
   end)
 end
 

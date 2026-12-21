@@ -14,7 +14,11 @@ function T:tear_down() crypto.set_provider(nil) end
 local function scripted_driver(seen)
   return mysql.Driver({ dial = function(host, port)
     if seen then seen.host, seen.port = host, port end
-    return support.session(function() return support.ok() end)
+    return support.session(function(command)
+      if command:byte(1) == 0x16 then return support.prepare_ok(1, 0) end
+      if command:byte(1) == 0x19 then return nil end
+      return support.ok()
+    end)
   end })
 end
 
@@ -48,7 +52,5 @@ sql.conformance.add(T, {
   make_driver = function() return scripted_driver() end,
   target = "mysql://bob@db.example/app",
 })
--- Prepared statements (binary protocol) are the next step of the roadmap item.
-T.test_conformance_a_statement_is_prepared_and_closed = nil
 
 return T
