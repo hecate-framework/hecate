@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-21T14:15:00Z
-- last_update: 2026-12-21T12:45:00Z
+- lock_until: 2026-12-21T14:20:00Z
+- last_update: 2026-12-21T12:50:00Z
 
 ## Done
 
@@ -26,7 +26,7 @@
 
 ## Next steps
 
-1. Remaining codecs (JSON, blob), then:
+1. (JSON and BLOB stay strings: decided conservatively, pinned by a test; no `sql` mapping exists for JSON yet.) Then:
 2. Charset/collation (`SET NAMES`), MariaDB detection, README, guide page, examples, CHANGELOG, roadmap tick; integration tests.
 
 ## Decisions taken (and where they are recorded)

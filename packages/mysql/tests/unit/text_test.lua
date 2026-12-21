@@ -272,4 +272,10 @@ function T:test_text_dates_are_decoded_like_binary_rows_and_a_zero_date_stays_te
   self:assert_equal("-12:30:00", text.decode_value("-12:30:00", 11))
 end
 
+function T:test_json_and_blob_columns_stay_strings()
+  local text = require("hecate.mysql.text")
+  self:assert_equal('{"a":1}', text.decode_value('{"a":1}', 245)) -- JSON
+  self:assert_equal("\0\1\255", text.decode_value("\0\1\255", 252)) -- BLOB
+end
+
 return T
