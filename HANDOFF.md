@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-21T17:10:00Z
-- last_update: 2026-12-21T15:45:00Z
+- lock_until: 2026-12-21T23:14:00Z
+- last_update: 2026-12-21T21:44:00Z
 
 ## Done
 
@@ -25,6 +25,8 @@
 - Resumed 2026-12-21 (12:45Z): merged `origin/claude/relay-sql` (sql ported to the merged `query`; open-questions conflict resolved, OQ-180 and OQ-186 kept). 66 tests, typecheck, lint, boundaries ok. Check the new CI runs.
 
 - Resumed 2026-12-21 (15:40Z): merged `origin/claude/relay-sql` (ready for review; open-questions conflict resolved, OQ-186 kept, OQ-178/179/180 left to sql). Step 4b: guide page `use-mysql.md` (en; fr by translator), examples `connect` and `Connection.transaction` (need `HECATE_MYSQL_URL`; not run here, no MySQL in the container: CI or owner), `examples_test.lua`, README status, CHANGELOG. lint, typecheck, check-examples, check-docs-examples, check-links ok.
+
+- Resumed 2026-12-21 (21:45Z): merged `origin/main` (#331 sql merged; no conflicts). typecheck, lint, changelog, links ok. The macOS run of ebde944 was cancelled: check the new CI runs.
 
 ## Next steps
 
