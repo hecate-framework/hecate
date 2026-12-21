@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
-- status: waiting-owner
-- lock_until: 2026-12-20T15:55:00Z
-- last_update: 2026-12-20T15:50:00Z
+- status: waiting-ci
+- lock_until: 2026-12-21T17:40:00Z
+- last_update: 2026-12-21T16:10:00Z
 
 ## Done
 
@@ -46,6 +46,8 @@
 - SCRAM iteration cap 1,000,000 (`scram.MAX_ITERATIONS`, option `max_scram_iterations`): the derivation blocks the reactor thread. No channel binding (`SCRAM-SHA-256-PLUS` not offered). No SASLprep of the password (the `unicode` package is not an allowed dependency): non-ASCII passwords that SASLprep would change fail to log in. To record as an open question with the other points at the last step.
 - Server errors drop DETAIL, CONTEXT and the internal query, and the message of class 22 (data exception) is the condition name only (OQ-111).
 - `Connection:close()` never suspends and sends no `Terminate` (a detached goodbye leaks a coroutine in `--leaks` tests); `Connection:terminate()` is the polite async close.
+
+- Step 10 (2026-12-21, resumed): #331 merged; merged `origin/main` (CHANGELOG and open-questions conflicts resolved, OQ-181 kept), added the `luasodium` row to the French third-party page and stamped it (docs-checks failure of fbad6d7). typecheck, lint, links, translations ok. Check the new CI runs.
 
 ## Doubts and questions for the owner
 
