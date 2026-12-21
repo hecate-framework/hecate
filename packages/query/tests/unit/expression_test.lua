@@ -5,7 +5,7 @@ local core = require("hecate.core")
 local query = require("hecate.query")
 local T = test.Case("ExpressionTest")
 
-local users = query.relation("users", { "id", "age", "email" })
+local users = query.relation("users", { attribute_names = { "id", "age", "email" } })
 
 --- Asserts that `fn` raises an instance of `class` with `context.reason`; returns the error.
 local function raises(case, class, reason, fn)
@@ -58,7 +58,7 @@ end
 function T:test_null_is_an_expression_that_can_be_projected()
   self:assert_equal("null", query.null.kind)
   self:assert_true(core.is_instance_of(query.null, query.Expression))
-  self:assert_equal("projection", users:projection(query.null:rename("nothing")).kind)
+  self:assert_equal("projection", query.from(users):projection(query.null:rename("nothing")).kind)
 end
 
 function T:test_the_six_comparison_operators()
@@ -74,7 +74,7 @@ function T:test_the_six_comparison_operators()
 end
 
 function T:test_two_attributes_compare_without_a_parameter()
-  local other = query.relation("orders", { "user_id" })
+  local other = query.relation("orders", { attribute_names = { "user_id" } })
   local node = users.id:equals(other.user_id)
   self:assert_equal("attribute", node.right.kind)
   self:assert_equal("orders", node.right.qualifier)
@@ -133,13 +133,33 @@ function T:test_conjunction_disjunction_and_negation()
   local negated = a:negation()
   self:assert_equal("negation", negated.kind)
   self:assert_equal(a, negated.operand)
-  self:assert_equal("negation", query.negation(a).kind)
+  -- negation is a method only
+  self:assert_equal(nil, query.negation)
+end
+
+function T:test_the_free_conjunction_and_disjunction_take_a_list_of_predicates()
+  local a, b, c = users.age:greater_than(18), users.age:less_than(65), users.id:equals(1)
+  local both = query.conjunction({ a, b, c })
+  self:assert_equal("conjunction", both.kind)
+  self:assert_equal(3, #both.operands)
+  self:assert_equal(a, both.operands[1])
+  self:assert_equal(c, both.operands[3])
+  self:assert_equal(tostring(query.conjunction(a, b, c)), tostring(both))
+  self:assert_equal(2, #query.disjunction({ a, false }).operands)
+  self:assert_equal(1, #query.disjunction({ a }).operands)
+  self:assert_equal(1, #query.conjunction(a).operands)
+  raises(self, query.InvalidExpressionError, "empty_list", function() query.conjunction({}) end)
+  raises(self, query.InvalidExpressionError, "missing_operand", function() query.disjunction({ a, nil, b }) end)
+  raises(self, query.InvalidExpressionError, "not_a_predicate", function() query.conjunction({ a, users.id:plus(1) }) end)
+  raises(self, query.InvalidExpressionError, "invalid_operand", function() query.conjunction(query.relation("t")) end)
+  -- the method takes the operands that follow the receiver
+  self:assert_equal(3, #a:conjunction(b, c).operands)
 end
 
 function T:test_a_boolean_connective_needs_an_operand_and_refuses_a_non_predicate()
   raises(self, query.InvalidExpressionError, "empty_list", function() query.conjunction() end)
   raises(self, query.InvalidExpressionError, "not_a_predicate", function() query.conjunction(users.id:plus(1)) end)
-  raises(self, query.InvalidExpressionError, "not_a_predicate", function() query.negation(query.null) end)
+  raises(self, query.InvalidExpressionError, "not_a_predicate", function() query.null:negation() end)
   raises(self, query.InvalidExpressionError, "not_a_predicate", function() query.disjunction("text") end)
 end
 
@@ -186,7 +206,7 @@ function T:test_raw_parameters_are_values_never_expressions()
 end
 
 function T:test_raw_can_be_used_as_a_predicate_and_as_an_operand()
-  self:assert_equal("selection", users:selection(query.raw("age > ?", { 3 })).kind)
+  self:assert_equal("selection", query.from(users):selection(query.raw("age > ?", { 3 })).kind)
   self:assert_equal("comparison", query.raw("count(*)"):greater_than(2).kind)
 end
 

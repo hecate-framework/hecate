@@ -14,12 +14,15 @@ local refuse <const> = translator.refuse
 local MySql = core.class("MySqlTranslator", Base)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 MySql.name = "mysql"
+--- `DECIMAL(M, D)`: M up to 65 and D up to 30; `VARCHAR` is bounded (the limit of `utf8mb4`, the charset the driver must set: a `latin1` column could hold more, which is refused conservatively) by the row size of 65,535 bytes, 16,383 characters in
+--- `utf8mb4` (MySQL reference manual, "Fixed-Point Types" and "Limits on Table Column Count and Row Size").
+MySql.limits = { decimal_precision = 65, decimal_scale = 30, varchar_length = 16383 }
+--- MySQL commits implicitly at each definition statement: a schema change is not transactional.
+MySql.transactional_ddl = false
 --- Placeholders are positional (`?`): values are bound in the order of the placeholders in the text.
 MySql.positional = true
 --- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 MySql.native_nulls_ordering = false
---- There is no `CREATE INDEX IF NOT EXISTS`.
-MySql.index_if_not_exists = false
 --- There is no `DROP INDEX IF EXISTS`.
 MySql.index_if_exists = false
 

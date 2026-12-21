@@ -15,10 +15,10 @@ local refuse <const> = translator.refuse
 local SqlServer = core.class("SqlServerTranslator", Base)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 SqlServer.name = "sqlserver"
+--- `decimal` takes up to 38 digits; `nvarchar(n)` up to 4000 characters (above that only `MAX`, which is the `text` type).
+SqlServer.limits = { decimal_precision = 38, varchar_length = 4000 }
 --- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 SqlServer.native_nulls_ordering = false
---- There is no `CREATE INDEX IF NOT EXISTS`.
-SqlServer.index_if_not_exists = false
 
 --- Transact-SQL, "Database Identifiers": a delimited identifier is written between `[` and `]`, and `]` is doubled.
 ---@param name string
