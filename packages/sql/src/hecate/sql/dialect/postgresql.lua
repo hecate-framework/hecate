@@ -10,6 +10,8 @@ local translator = require("hecate.sql.translator")
 local PostgreSql = core.class("PostgreSqlTranslator", translator.Translator)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 PostgreSql.name = "postgresql"
+--- `NUMERIC` takes up to 1000 digits; `VARCHAR(n)` up to 10485760 characters (PostgreSQL documentation, "Numeric Types" and "Character Types").
+PostgreSql.limits = { decimal_precision = 1000, varchar_length = 10485760 }
 
 --- ISO/IEC 9075-2, 5.4 (regular identifier, delimited identifier): `"` delimits, `""` stands for one `"`.
 ---@param name string

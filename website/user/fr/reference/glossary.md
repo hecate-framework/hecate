@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_hash: b11c2236d5bfeb47
+source_hash: 3eda267f08338762
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never
@@ -209,6 +209,39 @@ termes de « À la place de » restent en anglais.
   *Source :* Codd (1970). *À la place de :* where / filter.
 - **jointure** (*join*, ⋈) : combinaison de relations selon un prédicat.
   *Source :* Codd (1970).
+- **table dérivée** (*derived table*) : une requête devenue relation par un alias, `relation(query, { alias })` ; ses attributs
+  gardent les noms que la requête donne et sont qualifiés par l’alias.
+  *Source :* ISO/IEC 9075-2 (derived table) ; Codd (1970), renommage. *À la place de :* inline view, subquery in `FROM`.
+- **table commune** (*common table*) : une requête nommée, définie à part de son emploi, qu’une autre requête lit comme une
+  relation (`common_table`, `with`) ; une table récursive déclare les noms de ses attributs et `query` ne l’évalue jamais.
+  *Source :* ISO/IEC 9075-2 (with clause). *À la place de :* CTE (comme nom ; « common table expression » est le terme SQL).
+- **agrégat** (*aggregate*) : valeur calculée sur les n-uplets d’un groupe, ou de toute l’entrée sans groupement (`count`,
+  `sum`, `average`, `minimum`, `maximum`) ; refusé dans une sélection, une condition de jointure et une clé de groupement.
+  *Source :* ISO/IEC 9075-2 (set function). *À la place de :* aggregation function, aggregate function.
+- **sous-requête** (*sub-query*) : requête employée comme valeur ou comme prédicat à l’intérieur d’une autre (`scalar`,
+  `exists`, `in_query`) ; elle peut lire les attributs de la requête qui l’entoure.
+  *Source :* ISO/IEC 9075-2 (subquery). *À la place de :* nested select, inner query.
+- **paramètre lié** (*bound parameter*) : littéral qu’une instruction porte à part de son texte : un nœud `parameter` qu’un
+  traducteur lie, dans l’ordre qu’il documente, et que le pilote envoie, jamais écrit dans le texte
+  ni échappé.
+  *Source :* ISO/IEC 9075-2 (dynamic parameter). *À la place de :* valeur interpolée ; placeholder (pour la marque dans le texte).
+- **constante** (*constant*) : le littéral d’une définition de schéma de base de données (une valeur par défaut, une
+  vérification) : une définition ne lie rien, donc `query` valide la valeur et le traducteur l’écrit en ligne, échappée.
+  *Source :* ISO/IEC 9075-2 (default clause, check constraint). *À la place de :* literal, bound value (dans une définition).
+- **instruction** (*statement*) : nœud qui modifie les données (`insert`, `update`, `delete`) ou le schéma de base de données
+  (une définition) ; ce n’est pas une requête : aucun opérateur, jointure, sous-requête ni table commune ne l’accepte, et
+  `statement:check()` la refuse tant qu’elle est incomplète.
+  *Source :* ISO/IEC 9075-2. *À la place de :* command ; query (pour une instruction qui modifie des données).
+- **évaluateur** (*evaluator*) : ce qui transforme un arbre en quelque chose d’exécutable (`hecate.query.Evaluator`) : un
+  traducteur SQL, plus tard un évaluateur sur des listes ; il se nomme, déclare ses `capabilities()`, dit ce qu’il prend en
+  charge (`supports`) et compile (`compile`) un arbre en plan.
+  *Source :* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md).
+  *À la place de :* engine, driver ; « traducteur » reste correct pour les évaluateurs SQL.
+- **plan** (*plan*) : résultat immuable de `compile` : les valeurs liées dans l’ordre où l’évaluateur les lie et ce dont l’évaluateur a
+  besoin pour les exécuter (pour SQL, le texte ; sur des listes, une chaîne de fermetures) ; compilé une fois, exécuté
+  plusieurs fois.
+  *Source :* [ADR 0036](https://github.com/hecate-framework/hecate/blob/main/docs/adr/0036-query-evaluators.md).
+  *À la place de :* prepared statement (en général), query (pour le résultat).
 - **data mapper** (*data mapper*) : déplace des données entre des objets et une base de données, en les gardant
   indépendants.
   *Source :* Fowler, *PoEAA* (2002).
@@ -394,6 +427,7 @@ paramètres de chemin suivent la syntaxe des gabarits d’URI (RFC 6570, sous-en
 - **page des licences** (*licences page*) : la page générée `third-party-licences.md` qui liste les rocks d’un arbre
   installé avec leurs licences et ce que le site embarque (`licences_page`).
   *À la place de :* credits page, NOTICE page, attributions.
+- **complexité en temps, complexité en espace** (*time complexity, space complexity*) : le nombre asymptotique d’étapes, et de mémoire, dont une fonction a besoin en fonction de grandeurs que l’appelant voit (arguments, résultats). Chaque fonction publique les indique dans un bloc de complexité à la fin de sa documentation, au pire cas sauf qualificatif `amortised` ou `expected` ; le travail d’un système externe et le corps d’un rappel ne sont pas comptés.
 - **référence de code** (*code reference*) : la référence des modules, classes et fonctions Lua générée à partir des
   annotations LuaLS (`reference/<package_name>/`) ; elle documente du code Lua et aucune route HTTP.
   *Source :* ADR 0012. *À la place de :* API docs, API reference.

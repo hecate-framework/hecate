@@ -8,8 +8,8 @@ sql.conformance.add(T, { make_driver = function() return sql.FakeDriver() end, t
 function T:test_statements_are_recorded_with_bound_parameters()
   local driver = sql.FakeDriver()
   local connection = driver:connect("x")
-  connection:query("SELECT * FROM t WHERE a = $1", { "x'; DROP TABLE t" })
-  self:assert_equal(connection.statements[1].text, "SELECT * FROM t WHERE a = $1")
+  connection:query("SELECT * FROM t WHERE a = ?", { "x'; DROP TABLE t" })
+  self:assert_equal(connection.statements[1].text, "SELECT * FROM t WHERE a = ?")
   self:assert_equal(connection.statements[1].parameters[1], "x'; DROP TABLE t")
 end
 
