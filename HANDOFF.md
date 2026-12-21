@@ -3,8 +3,8 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: waiting-ci
-- lock_until: 2026-12-21T17:40:00Z
-- last_update: 2026-12-21T16:10:00Z
+- lock_until: 2026-12-21T20:30:00Z
+- last_update: 2026-12-21T18:55:00Z
 
 ## Done
 
@@ -33,6 +33,8 @@
 - Resumed 2026-12-20 (12:55Z): PR was `dirty` against its base `claude/relay-sql` (no CI ran); merged it, kept both OQ rows (OQ-181, OQ-173). typecheck, adr-index, changelog, links, versions ok. Check the new CI runs.
 
 - Resumed 2026-12-20 (15:40Z): CI of 8b118f2 green on the three platforms (ubuntu, macos, windows, markdownlint, links); typecheck ok. Nothing left inside the package without the owner.
+
+- Resumed 2026-12-21 (18:40Z): CI of 3c90469 failed (merged `sql` treats `?` as the uniform positional placeholder and leaves `$n` untouched; `query.relation` takes an options table). Examples, guide, tests and `notify` now use `?`; `bind_parameters` also accepts native `$n` text (what the dialect translator sends) when no `?` or `:name` is found, binding values in order. Known limit: a native text with a literal jsonb `?` operator is read as a placeholder (write `??`). 156 unit tests, typecheck, lint, check-examples, check-docs-examples ok. Check the new CI runs.
 
 ## Next steps
 

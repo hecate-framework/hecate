@@ -150,7 +150,7 @@ function T:test_parameters_are_bound_in_the_binary_format_of_the_inferred_type_a
   stream:push(parse_replies({ INT4, TEXT }, { { "n", INT4 }, { "t", TEXT } }))
   stream:push(backend.bind_complete() .. backend.data_row({ "\0\0\0\5", "abc" }) .. backend.command_complete("SELECT 1")
     .. backend.ready("I"))
-  local rs = c:query("SELECT $1::int4, $2::text", { 5, "abc" })
+  local rs = c:query("SELECT ?::int4, ?::text", { 5, "abc" })
   self:assert_equal(5, rs:first().n)
   self:assert_equal("abc", rs:first().t)
   local wire = since(stream, mark)
@@ -160,7 +160,7 @@ function T:test_parameters_are_bound_in_the_binary_format_of_the_inferred_type_a
   -- the second call does not parse again
   local before = #stream.writes
   stream:push(backend.bind_complete() .. backend.data_row({ "\0\0\0\6", "x" }) .. backend.command_complete("SELECT 1") .. backend.ready("I"))
-  self:assert_equal(6, c:query("SELECT $1::int4, $2::text", { 6, "x" }):first().n)
+  self:assert_equal(6, c:query("SELECT ?::int4, ?::text", { 6, "x" }):first().n)
   self:assert_equal(before + 1, #stream.writes)
   self:assert_equal("B", stream.writes[#stream.writes]:sub(1, 1))
 end
@@ -179,12 +179,12 @@ end
 function T:test_a_parameter_that_does_not_fit_or_a_wrong_count_is_refused_before_sending()
   local c, stream = open()
   stream:push(parse_replies({ 21 }))
-  local ok, err = pcall(c.query, c, "SELECT $1::int2", { 70000 })
+  local ok, err = pcall(c.query, c, "SELECT ?::int2", { 70000 })
   self:assert_false(ok)
   self:assert_true(core.is_instance_of(err, core.ArgumentError))
   self:assert_nil(err.message:find("70000", 1, true))
   local written = #stream.writes
-  local ok2, err2 = pcall(c.query, c, "SELECT $1::int2", { 1, 2 })
+  local ok2, err2 = pcall(c.query, c, "SELECT ?::int2", { 1, 2 })
   self:assert_false(ok2)
   self:assert_true(core.is_instance_of(err2, core.ArgumentError))
   self:assert_equal(written, #stream.writes)
@@ -194,7 +194,7 @@ end
 function T:test_an_error_while_preparing_is_raised_and_the_connection_continues()
   local c, stream = open()
   stream:push(backend.error_response({ sqlstate = "42P01", message = 'relation "nope" does not exist' }) .. backend.ready("I"))
-  local ok, err = pcall(c.query, c, "SELECT * FROM nope WHERE a = $1", { 1 })
+  local ok, err = pcall(c.query, c, "SELECT * FROM nope WHERE a = ?", { 1 })
   self:assert_false(ok)
   self:assert_true(core.is_instance_of(err, sql.SyntaxError))
   self:assert_false(c:is_closed())
@@ -206,7 +206,7 @@ function T:test_a_statement_whose_result_type_changed_is_prepared_again_once()
   stream:push(backend.error_response({ sqlstate = "0A000", message = "cached plan must not change result type" }) .. backend.ready("I"))
   stream:push(parse_replies({ INT4 }, { { "a", TEXT } }))
   stream:push(backend.bind_complete() .. backend.data_row({ "x" }) .. backend.command_complete("SELECT 1") .. backend.ready("I"))
-  self:assert_equal("x", c:query("SELECT * FROM t WHERE a = $1", { 1 }):scalar())
+  self:assert_equal("x", c:query("SELECT * FROM t WHERE a = ?", { 1 }):scalar())
 end
 
 function T:test_a_statement_the_server_forgot_is_prepared_again_once_and_a_second_failure_is_raised()
@@ -216,14 +216,14 @@ function T:test_a_statement_the_server_forgot_is_prepared_again_once_and_a_secon
   stream:push(backend.error_response({ sqlstate = "26000", message = 'prepared statement "hecate_s1" does not exist' }) .. backend.ready("I"))
   stream:push(parse_replies({ INT4 }, { { "a", INT4 } }))
   stream:push(backend.bind_complete() .. backend.data_row({ string.pack(">i4", 7) }) .. backend.command_complete("SELECT 1") .. backend.ready("I"))
-  self:assert_equal(7, c:query("SELECT $1::int4 AS a -- forgotten", { 1 }):scalar())
+  self:assert_equal(7, c:query("SELECT ?::int4 AS a -- forgotten", { 1 }):scalar())
   -- a second 26000 in a row is not retried again
   local d, other = open()
   other:push(parse_replies({ INT4 }, { { "a", INT4 } }))
   other:push(backend.error_response({ sqlstate = "26000", message = "gone" }) .. backend.ready("I"))
   other:push(parse_replies({ INT4 }, { { "a", INT4 } }))
   other:push(backend.error_response({ sqlstate = "26000", message = "gone again" }) .. backend.ready("I"))
-  local ok = pcall(d.query, d, "SELECT $1::int4 AS a -- forgotten twice", { 1 })
+  local ok = pcall(d.query, d, "SELECT ?::int4 AS a -- forgotten twice", { 1 })
   self:assert_false(ok)
   self:assert_false(d:is_closed())
 end
@@ -231,7 +231,7 @@ end
 function T:test_a_prepared_statement_is_reusable_and_closed_with_the_next_exchange()
   local c, stream, mark = open()
   stream:push(parse_replies({ INT4 }, { { "a", INT4 } }))
-  local statement = c:prepare("SELECT $1::int4 AS a")
+  local statement = c:prepare("SELECT ?::int4 AS a")
   self:assert_true(core.implements(statement, sql.Statement))
   for i = 1, 2 do
     stream:push(backend.bind_complete() .. backend.data_row({ string.pack(">i4", i) }) .. backend.command_complete("SELECT 1") .. backend.ready("I"))
@@ -244,16 +244,16 @@ function T:test_a_prepared_statement_is_reusable_and_closed_with_the_next_exchan
   stream:push(parse_replies({ INT4 }))
   stream:push(backend.close_complete() .. backend.bind_complete() .. backend.command_complete("SELECT 0") .. backend.ready("I"))
   -- the close rides with the next extended exchange (it follows the Parse of the new statement's own batch)
-  c:query("SELECT $1::int4 -- other", { 1 })
+  c:query("SELECT ?::int4 -- other", { 1 })
   self:assert_true(since(stream, mark):find(messages.close("S", name), 1, true) ~= nil)
 end
 
 function T:test_the_statement_cache_forgets_the_least_recently_used()
   local c, stream = open({ statement_cache_size = 1 })
   stream:push(parse_replies({ INT4 })) stream:push(backend.bind_complete() .. backend.command_complete("SELECT 0") .. backend.ready("I"))
-  c:query("SELECT $1::int4 -- one", { 1 })
+  c:query("SELECT ?::int4 -- one", { 1 })
   stream:push(parse_replies({ INT4 })) stream:push(backend.bind_complete() .. backend.command_complete("SELECT 0") .. backend.ready("I"))
-  c:query("SELECT $1::int4 -- two", { 1 })
+  c:query("SELECT ?::int4 -- two", { 1 })
   -- the exchange that runs the second closes the first on the server
   self:assert_equal("C", stream.writes[#stream.writes]:sub(1, 1))
 end
@@ -311,10 +311,10 @@ end
 function T:test_an_expression_tree_is_translated_and_sent()
   local query = require("hecate.query")
   local c, stream, mark = open()
-  local users = query.relation("users", { "id" })
+  local users = query.relation("users", { attribute_names = { "id" } })
   stream:push(parse_replies({ INT4 }, { { "id", INT4 } }))
   stream:push(backend.bind_complete() .. backend.data_row({ "\0\0\0\1" }) .. backend.command_complete("SELECT 1") .. backend.ready("I"))
-  local rs = c:query(users:selection(users.id:equals(1)):projection(users.id))
+  local rs = c:query(query.from(users):selection(users.id:equals(1)):projection(users.id))
   self:assert_equal(1, rs:scalar())
   self:assert_match('FROM "users"', since(stream, mark))
 end

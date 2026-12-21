@@ -7,7 +7,7 @@ local postgresql = require("hecate.postgresql")
 reactor.run(function()
   local url = os.getenv("HECATE_POSTGRESQL_URL") or "postgresql://postgres@127.0.0.1:5432/postgres"
   local connection <close> = postgresql.connect(url)
-  local result = connection:query("SELECT $1::int4 + $2::int4 AS total, $3::text AS name", { 40, 2, "Ada" })
+  local result = connection:query("SELECT ?::int4 + ?::int4 AS total, ?::text AS name", { 40, 2, "Ada" })
   local row = assert(result:first())
   print(row.total, row.name)
   -- Prints: 42	Ada

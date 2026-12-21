@@ -45,7 +45,7 @@ print(options.user, options.tls, options.application_name)
 
 ## Bind parameters
 
-Write `$1`, `$2` or `:name` and pass the values apart: they never become SQL. Without parameters the statement goes
+Write `?` or `:name` and pass the values apart: they never become SQL. Without parameters the statement goes
 through the simple query protocol (and may hold several statements); with parameters the driver prepares it once per
 session, keeps it in a cache, and binds the values in the format of the type the server inferred. `connection:prepare(text)`
 gives a `Statement` you run many times. A value that does not fit its parameter (`70000` for a `smallint`) raises
@@ -62,7 +62,7 @@ local postgresql = require("hecate.postgresql")
 reactor.run(function()
   local url = os.getenv("HECATE_POSTGRESQL_URL") or "postgresql://postgres@127.0.0.1:5432/postgres"
   local connection <close> = postgresql.connect(url)
-  local result = connection:query("SELECT $1::int4 + $2::int4 AS total, $3::text AS name", { 40, 2, "Ada" })
+  local result = connection:query("SELECT ?::int4 + ?::int4 AS total, ?::text AS name", { 40, 2, "Ada" })
   local row = assert(result:first())
   print(row.total, row.name)
   -- Prints: 42	Ada

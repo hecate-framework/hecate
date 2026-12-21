@@ -46,8 +46,8 @@ end
 
 function T:test_every_mapped_type_round_trips_through_parameters()
   with_server(self, function(c)
-    local rs = c:query("SELECT $1::int2 a, $2::int4 b, $3::int8 c, $4::float8 d, $5::float4 e, $6::bool f, $7::text g, $8::bytea h,"
-      .. " $9::numeric i, $10::date j, $11::timestamptz k, $12::uuid l, $13::jsonb m, $14::int4[] n, $15::text[] o", {
+    local rs = c:query("SELECT ?::int2 a, ?::int4 b, ?::int8 c, ?::float8 d, ?::float4 e, ?::bool f, ?::text g, ?::bytea h,"
+      .. " ?::numeric i, ?::date j, ?::timestamptz k, ?::uuid l, ?::jsonb m, ?::int4[] n, ?::text[] o", {
       -7, 123456, math.maxinteger, 2.5, 0.5, true, "héllo ' \" \\", "\0\1\255", sql.Decimal("-12.50"), sql.Date(2024, 2, 29),
       sql.Timestamp(sql.Date(2024, 2, 29), 13, 14, 15.5, 60), sql.Uuid("12345678-1234-5678-1234-567812345678"), '{"a": 1}',
       { 1, 2, sql.NULL }, { "a,b", 'q"uote', "NULL" } })
@@ -74,7 +74,7 @@ end
 
 function T:test_null_parameters_and_results()
   with_server(self, function(c)
-    local row = c:query("SELECT $1::int4 a, NULL::text b", { sql.NULL }):first()
+    local row = c:query("SELECT ?::int4 a, NULL::text b", { sql.NULL }):first()
     self:assert_true(row.a == sql.NULL)
     self:assert_true(row.b == sql.NULL)
   end)
@@ -83,14 +83,14 @@ end
 function T:test_errors_carry_the_sqlstate_and_no_row_data()
   with_server(self, function(c)
     c:execute("CREATE TEMP TABLE users_t (id int PRIMARY KEY, email text UNIQUE NOT NULL)")
-    c:execute("INSERT INTO users_t VALUES ($1, $2)", { 1, "ada@example.org" })
-    local ok, err = pcall(c.execute, c, "INSERT INTO users_t VALUES ($1, $2)", { 2, "ada@example.org" })
+    c:execute("INSERT INTO users_t VALUES (?, ?)", { 1, "ada@example.org" })
+    local ok, err = pcall(c.execute, c, "INSERT INTO users_t VALUES (?, ?)", { 2, "ada@example.org" })
     self:assert_false(ok)
     self:assert_true(core.is_instance_of(err, sql.IntegrityViolationError))
     self:assert_equal("23505", err.context.sqlstate)
     self:assert_equal("unique", err.context.kind)
     self:assert_nil(err.message:find("ada@example.org", 1, true))
-    local ok2, err2 = pcall(c.query, c, "SELECT $1::int4", { "not a number" })
+    local ok2, err2 = pcall(c.query, c, "SELECT ?::int4", { "not a number" })
     self:assert_false(ok2)
     self:assert_equal("22P02", err2.context.sqlstate)
     self:assert_nil(err2.message:find("not a number", 1, true))
@@ -123,7 +123,7 @@ end
 
 function T:test_prepared_statements_are_reusable()
   with_server(self, function(c)
-    local statement = c:prepare("SELECT $1::int4 + 1 AS n")
+    local statement = c:prepare("SELECT ?::int4 + 1 AS n")
     for i = 1, 3 do self:assert_equal(i + 1, statement:query({ i }):scalar()) end
     statement:close()
     self:assert_error(function() c:prepare("SELEC") end, { class = sql.SyntaxError })
@@ -133,9 +133,9 @@ end
 function T:test_a_pipeline_recovers_from_an_error_in_the_middle()
   with_server(self, function(c)
     local results = c:pipeline(function(p)
-      p:query("SELECT $1::int4 AS a", { 1 })
-      p:query("SELECT 1 / $1::int4", { 0 })
-      p:query("SELECT $1::int4 AS a", { 3 })
+      p:query("SELECT ?::int4 AS a", { 1 })
+      p:query("SELECT 1 / ?::int4", { 0 })
+      p:query("SELECT ?::int4 AS a", { 3 })
     end)
     self:assert_equal(1, results[1]:scalar())
     self:assert_true(core.is_instance_of(results[2], sql.DatabaseError))
@@ -197,17 +197,17 @@ function T:test_a_cached_statement_survives_a_change_of_its_result_type()
   with_server(self, function(c)
     c:execute("CREATE TEMP TABLE w (a int, b int)")
     c:execute("INSERT INTO w VALUES (1, 2)")
-    self:assert_equal(2, #c:query("SELECT * FROM w WHERE a = $1", { 1 }):columns())
+    self:assert_equal(2, #c:query("SELECT * FROM w WHERE a = ?", { 1 }):columns())
     c:execute("ALTER TABLE w ADD COLUMN c int")
-    self:assert_equal(3, #c:query("SELECT * FROM w WHERE a = $1", { 1 }):columns())
+    self:assert_equal(3, #c:query("SELECT * FROM w WHERE a = ?", { 1 }):columns())
   end)
 end
 
 function T:test_reset_forgets_the_prepared_statements_and_the_session_continues()
   with_server(self, function(c)
-    self:assert_equal(5, c:query("SELECT $1::int4", { 5 }):scalar())
+    self:assert_equal(5, c:query("SELECT ?::int4", { 5 }):scalar())
     c:reset()
-    self:assert_equal(6, c:query("SELECT $1::int4", { 6 }):scalar())
+    self:assert_equal(6, c:query("SELECT ?::int4", { 6 }):scalar())
   end)
 end
 

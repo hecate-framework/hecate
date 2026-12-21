@@ -638,6 +638,15 @@ end
 ---@return any[] values
 local function bind_parameters(text, parameters)
   local translated, order = sql.translate_placeholders(text, "dollar")
+  if #order == 0 and #parameters > 0 and text:find("%$%d") then
+    -- native `$n` text (what the dialect translator of `hecate.sql` produces): the values are bound in order
+    local highest = 0
+    for n in text:gmatch("%$(%d+)") do highest = math.max(highest, tonumber(n)) end
+    if highest ~= #parameters then
+      error(ArgumentError(("postgresql: the statement takes %d parameter(s), %d given"):format(highest, #parameters)), 0)
+    end
+    for i = 1, highest do order[i] = i end
+  end
   if #parameters > 0 and #parameters ~= #order then
     error(ArgumentError(("postgresql: the statement takes %d parameter(s), %d given"):format(#order, #parameters)), 0)
   end
@@ -959,7 +968,7 @@ function Connection:unlisten(channel) self:_simple("UNLISTEN " .. identifier(cha
 ---@param payload? string
 function Connection:notify(channel, payload)
   if type(channel) ~= "string" then error(ArgumentError("postgresql: a channel name is a string"), 2) end
-  self:query("SELECT pg_notify($1, $2)", { channel, payload or "" })
+  self:query("SELECT pg_notify(?, ?)", { channel, payload or "" })
 end
 
 --- Waits for the next notification (*suspends*) and returns `{ pid, channel, payload }`, or `nil` when the connection was closed.
