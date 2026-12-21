@@ -17,6 +17,8 @@
 
 - Step 4a (2026-12-21): associations declared in `orm.entity { associations = ... }` (`belongs_to`, `has_one`, `has_many`, `many_to_many` through a link relation; target a class or a function; checked against the target at first use by `Metadata:association`), loader `loading.lua` (one query per association and level, dotted paths `"orders.items"`, identity map respected), `UnitOfWork:load`/`is_loaded`, `Repository` option `with`. 28 tests pass, typecheck, lint, boundaries, rockspecs ok. Test setup: `eval "$(luarocks path)"; lua tools/run.lua build-native json net`.
 
+- Tried to merge `origin/main` (2026-12-21, after #324 merged): conflicts in CHANGELOG, `data-access.md` and `open-questions.md` resolve cleanly, but the `query` that landed on main changed its API (`query.relation(name, attributes)` returns an attribute namespace, not a node), so `hecate.sql` (#331) fails 6 tests and typecheck, and `orm` 15 tests. Merge undone here. The fix belongs to #331 (the base of this stack): once #331 has merged main and adapted, merge `claude/relay-sql` into this branch, then adapt `orm` (`Metadata` calls `query.relation(name, nil, options)`, and `Repository`/`loading` call `relation:attribute`, `relation:selection`). Also renumber nothing: OQ-173 (#351) is the orm entry on main.
+
 ## Next steps
 
 1. Step 4b: N+1 warning (log in development when `load` is called one entity at a time repeatedly for one association), `Schema:represent` for entities (OQ-99). Transparent lazy loading through `__index` is NOT done: `load` is explicit; record as an open question (OQ for the owner) with the conservative default.
