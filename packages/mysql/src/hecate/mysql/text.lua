@@ -1,8 +1,8 @@
 -- The text protocol (MySQL Internals, "COM_QUERY Response"): the answer to `COM_QUERY` is an OK packet, an ERR packet, or a text
 -- result set (column count, column definitions, EOF, rows, EOF). The values of a row travel as text; they are decoded here by
--- the type of their column (integers, floating-point numbers and exact decimals; the other types stay text until the type
--- codecs of the roadmap item).
-global <const> require, error, math, tonumber, tostring, ipairs
+-- the type of their column (integers, floating-point numbers and exact decimals; the other types stay text until dates and timestamps
+-- like the binary rows do; `TIME` and a zero date stay text).
+global <const> require, error, math, tonumber, tostring, ipairs, pcall
 
 local sql = require("hecate.sql")
 local packet = require("hecate.mysql.packet")
@@ -18,6 +18,7 @@ local M = {}
 
 local INTEGER_TYPES = { [1] = true, [2] = true, [3] = true, [8] = true, [9] = true, [13] = true }
 local FLOAT_TYPES = { [4] = true, [5] = true }
+local DATE_TYPES = { [7] = true, [10] = true, [12] = true } -- TIMESTAMP, DATE, DATETIME
 local DECIMAL_TYPES = { [0] = true, [246] = true }
 
 local function violation(reason, message)
@@ -39,6 +40,15 @@ function M.decode_value(text, type_code)
     return tonumber(text) or text
   elseif DECIMAL_TYPES[type_code] then
     return sql.Decimal(text)
+  elseif DATE_TYPES[type_code] then
+    local year, month, day, rest = text:match("^(%d%d%d%d)-(%d%d)-(%d%d)(.*)$")
+    if year == nil then return text end
+    local ok, date = pcall(function() return sql.Date(tonumber(year), tonumber(month), tonumber(day)) end)
+    if not ok then return text end -- a zero or invalid date stays text
+    if type_code == 10 then return date end
+    local hour, minute, second = rest:match("^ (%d%d):(%d%d):(%d%d%.?%d*)$")
+    if hour == nil then return text end
+    return sql.Timestamp(date, tonumber(hour), tonumber(minute), tonumber(second), 0)
   end
   return text
 end

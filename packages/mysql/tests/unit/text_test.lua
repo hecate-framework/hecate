@@ -257,4 +257,19 @@ function T:test_prepared_statement_is_reusable_and_close_is_idempotent()
   self:assert_true(core.is_instance_of(err, core.StateError))
 end
 
+function T:test_text_dates_are_decoded_like_binary_rows_and_a_zero_date_stays_text()
+  local text = require("hecate.mysql.text")
+  local date = text.decode_value("2026-12-21", 10)
+  self:assert_true(core.is_instance_of(date, sql.Date))
+  self:assert_equal(12, date.month)
+  local stamp = text.decode_value("2026-12-21 06:40:05", 12)
+  self:assert_true(core.is_instance_of(stamp, sql.Timestamp))
+  self:assert_equal(5, stamp.second)
+  stamp = text.decode_value("2026-12-21 06:40:05.250000", 7)
+  self:assert_equal(5.25, stamp.second)
+  self:assert_equal("0000-00-00", text.decode_value("0000-00-00", 10))
+  self:assert_equal("0000-00-00 00:00:00", text.decode_value("0000-00-00 00:00:00", 12))
+  self:assert_equal("-12:30:00", text.decode_value("-12:30:00", 11))
+end
+
 return T
