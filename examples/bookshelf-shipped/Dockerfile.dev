@@ -1,7 +1,8 @@
 # The development image: the dependencies are installed in a layer, and the
-# source is mounted over it by compose.dev-layers.yaml. Replace <version>
-# with a published Hecate version.
-FROM hecateframework/build:<version>-lua5.5-debian
+# source is mounted over it by compose.dev-layers.yaml. The base image is
+# Hecate 0.1.0, pinned by the digest of its manifest list: for another version,
+# change the tag and the digest (`docker buildx imagetools inspect <image>`).
+FROM hecateframework/build:0.1.0-lua5.5-debian@sha256:29206258665202792ba9824dc4e8853b1847dff64800971049abec7e9260c56b
 WORKDIR /app
 # The manifest and the lockfile alone: this layer is rebuilt only when they
 # change.

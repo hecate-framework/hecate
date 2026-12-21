@@ -108,6 +108,7 @@ Decided in [ADR 0018](../adr/0018-error-signalling.md).
   (`packages/reactor/tests/unit/suspension_test.lua`) checks that documented suspension matches
   behaviour (see testing.md).
 - First line of a doc comment: one sentence in the indicative mood ("Returns ...").
+- Every public function and method ends its description with a **complexity block** ([ADR 0035](../adr/0035-complexity-annotation.md)): `Complexity: time O(...), space O(...)`, then one line per variable (`n number of tuples`). It counts what the caller can see, not the work of a database or of a callback; worst case unless qualified `amortised` or `expected`. `check-annotations` enforces it in the packages of its pilot table, and the phase gate checks the packages of the phase.
 
 ### Annotations for the reference
 

@@ -4,7 +4,10 @@ local json = require("hecate.json")
 local schema = require("hecate.schema")
 local http = require("hecate.http")
 local results = require("hecate.kernel.results")
+local reactor = require("hecate.reactor")
+local uv = require("luv")
 local T = test.Case("ResultsTest")
+T.synchronous = true -- one test runs a reactor itself, which cannot nest in the reactor of a test
 
 local User = core.class("ResultsUser", nil, { implements = { schema.Representable } })
 function User.schema()
@@ -41,6 +44,21 @@ end
 function T:test_response_is_returned_as_is()
   local response = http.Response(202)
   self:assert_true(results.serialise(response, request("GET"), {}) == response)
+end
+
+function T:test_a_file_response_of_an_action_is_returned_as_is()
+  local root = uv.os_tmpdir() .. "/hecate-kernel-file-" .. uv.os_getpid()
+  local response
+  reactor.run(function()
+    reactor.fs.mkdir(root)
+    reactor.fs.write_file(root .. "/a.txt", "hello")
+    local ok, err = pcall(function() response = http.file.response(root, "a.txt") end)
+    pcall(reactor.fs.remove, root .. "/a.txt")
+    pcall(reactor.fs.rmdir, root)
+    if not ok then error(err, 0) end
+  end)
+  self:assert_true(results.serialise(response, request("GET"), {}) == response)
+  self:assert_equal("hello", response.content)
 end
 
 function T:test_problem_response_is_returned_as_is()

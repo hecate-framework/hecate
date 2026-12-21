@@ -5,7 +5,8 @@ local T = test.Case("QueryExamplesTest")
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local directory = here:match("^(.*)/tests/unit/") .. "/examples"
-local NAMES = { "hecate.query.relation", "hecate.query.join" }
+local NAMES = { "hecate.query.relation", "hecate.query.join", "hecate.query.statement", "hecate.query.definition",
+  "hecate.query.evaluator" }
 
 function T:test_every_example_runs_and_prints_what_it_says()
   examples.check(self, directory, NAMES)
