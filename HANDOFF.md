@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-21T08:30:00Z
-- last_update: 2026-12-21T07:05:00Z
+- lock_until: 2026-12-21T14:15:00Z
+- last_update: 2026-12-21T12:45:00Z
 
 ## Done
 
@@ -21,6 +21,8 @@
 - Resumed 2026-12-21 (06:40Z): CI of b41916d failed only on markdownlint (MD031/MD032, `packages/mysql/README.md`: the two prepared-statement bullets sat under the layout fence); moved them into the API list. typecheck ok. Check the new CI run.
 
 - Step 4a (2026-12-21): text-protocol `DATE`/`DATETIME`/`TIMESTAMP` decode to `Date`/`Timestamp` like binary rows (zero date and `TIME` stay text); 66 tests, typecheck, lint ok.
+
+- Resumed 2026-12-21 (12:45Z): merged `origin/claude/relay-sql` (sql ported to the merged `query`; open-questions conflict resolved, OQ-180 and OQ-186 kept). 66 tests, typecheck, lint, boundaries ok. Check the new CI runs.
 
 ## Next steps
 
