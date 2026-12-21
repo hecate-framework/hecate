@@ -21,7 +21,8 @@ produces a report, `docs/reviews/phase-<N>.md`, and checks the five points below
 
 1. **Completeness.** Every ticked item of the phase is delivered as the item says: the code exists, the public
    API is annotated, the tests and documentation required by the definition of done in `CLAUDE.md` exist
-   (package README status, website reference, `CHANGELOG.md`, benchmarks of hot paths), and nothing is a stub, a
+   (package README status, website reference, `CHANGELOG.md`, benchmarks of hot paths), every public function of the phase
+   carries its complexity block ([ADR 0035](adr/0035-complexity-annotation.md)), and nothing is a stub, a
    `TODO`, dead code or a silent deviation from the specification.
 2. **It works.** From a clean checkout, the full check catalogue (`lua tools/run.lua --list`), the native
    builds, the tests of every package and the examples and benchmark scenarios of the phase pass, and the CI
@@ -730,21 +731,30 @@ in under five minutes; tutorial reproducible verbatim.
 
 - [x] `http`, `kernel`: a response helper that sends a file named by untrusted input from inside a root (OQ-168 option 3, on top of `reactor.fs.read_file_within`: content type, length, `Content-Disposition` with `filename*`), and the same rule for the names written into an archive. Owner, 2026-12-13: after the safe-open primitive; not blocking the Phase 3 gate. Done: `http.file.response` (type, length, `nosniff`, `Content-Disposition` with `filename*`, 404 for refused names, hidden segments and name-driven file system errors, `max_size`, sandbox policy for active types), the kernel returns it as any `Response`, and `reactor.fs.is_safe_name` is the rule for names written from an archive (no archive writer exists yet: apply it when one does). Deferred: the file is read whole (16 MiB default); streaming a large file in chunks, and a global bound on concurrent reads, need `reactor.fs` chunked reads and a measurement (check with the `reactor` benchmark scenarios).
 - [x] `net`, `http`: the option `check_address(ip)` against requests to internal addresses (OQ-74, resolved by the owner on 2026-12-10; wanted before `0.1.0` final, so do it first if that release comes before the rest of this phase). `net.connect` and `net.connect_tls` call it on each resolved address before connecting to that address (an address it refuses is dropped; none left is a `TransportError` that names the refusal); `hecate.http.Client` takes the option and passes it on, so redirects are checked too; the pool reuses a checked connection without a new call. Tests first: a name resolving to a loopback address, a redirect to a private address, a literal IP host, a name resolving to a safe and an unsafe address; document it in the README and the client guide (SSRF, English and French).
-- [ ] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
-      owner before any `orm` work.
+- [x] Spike OQ-18 (Data Mapper versus Active Record prototypes; owner decision of 2026-12-10: it runs here, first, and the owner decides on its report), report submitted to the
+      owner before any `orm` work. Done (2026-12-15): [report](spikes/OQ-18-orm-pattern.md), the owner decided Data Mapper on 2026-12-19 (OQ-18 resolved, ADR 0011 Accepted).
 - [ ] `sql`: driver interfaces, connection pool, transactions and savepoints, type
       mapping, instrumentation. **Also (from the `test` item, owner decision of 2026-11-16):** the database fixtures of
       `hecate.test`: a fixture that opens a transaction before each test and rolls it back after it (testing.md,
       "Fixtures"), built on the transactions and savepoints of this package, and the rule for parallel test runs that
       share a database (one schema per worker process, see `test.run_parallel`).
-- [ ] `query`: relational-algebra query builder, dialects.
+      **Also (from the `query` item, owner decisions of 2026-12-20, OQ-176 and OQ-177):** every translator calls
+      `statement:check()` first (an incomplete statement is refused); each dialect enforces the type limits of its
+      database (decimal precision, `varchar` length) and reports them in its descriptor, and may offer dialect-specific
+      types; the contract of inline `constant` nodes in definitions (quote doubled, backslash per dialect, numbers
+      written locale-independently, booleans per dialect, `??` of a raw default or check) with a golden test of hostile
+      strings per dialect; the translators implement `hecate.query.Evaluator` and run
+      `hecate.query.evaluator_conformance` in their tests ([ADR 0036](adr/0036-query-evaluators.md)); the descriptor
+      reports transactional DDL. The branches of this phase built on the first version of `query` (`sql`,
+      `postgresql`, `sqlite`) are updated by their runs to `query.relation`/`query.from` and `query.definition`.
+- [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements, the database-schema definition API and the evaluator interface are delivered (OQ-183 and OQ-174 to OQ-177 resolved by the owner on 2026-12-20).
 - [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
 - [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [x] `redis`: RESP3, pipelining, publish/subscribe, transactions. Delivered; deferred (README "Not yet"): Lua scripts helper, connection pool, cluster and sentinel, client-side caching. CI runs it against a `HECATE_REDIS_URL` service container once the `Example: crud` item adds the service containers.
-- [ ] `migration`: versioned, reversible migrations, CLI integration.
-- [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
+- [ ] `migration`: versioned, reversible migrations, CLI integration. **Also (from the `query` item, OQ-176):** the migrations are written with `query.definition` (including `add_constraint` and `drop_constraint`); the order of the changes and their inverse (`down`) are this package's, and whether a migration runs in one transaction follows the transactional-DDL capability of the dialect descriptor (PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB commit at each statement: report which statements were applied and do not record the migration).
+- [ ] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors, the mapping is read with `orm.of(Class)`, and `orm.relation(Class)` returns the closed, typed attribute references for queries, built with `query.relation`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
 - [ ] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
       (service containers).
 - [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
@@ -757,6 +767,9 @@ in under five minutes; tutorial reproducible verbatim.
       resolved: if no formatter supports Lua 5.5 by then, ship without it and say so in the README). Same rules as the
       other images (`check-docker`, `docker.yml`, built when a release is published); the compose development file may
       then use it. Depends on the Docker images item and on OQ-3.
+
+- [ ] `tools`, `doc`, `query`, `core`: the complexity annotation ([ADR 0035](adr/0035-complexity-annotation.md), Accepted 2026-12-19, owner): the rule of `check-annotations` (grammar of the block, presence on every public function of the packages of its pilot table, first `query` and `core`), the "Complexity" row of the code reference extracted by `hecate.doc` from the description, the glossary rows, and the blocks of `query` and `core`. From the acceptance of the ADR every public function that is added or changed carries the block, in every package; the other packages are swept at the latest at their phase gate.
+- [x] `query`: the `hecate.query.Evaluator` interface, `Plan` and the conformance suite of [ADR 0036](adr/0036-query-evaluators.md) (ADR 0036, Accepted 2026-12-19, owner), with `capabilities()` and the golden cases of the reference semantics. The `sql` translators implement the interface and run the conformance suite in the `sql` item, not in this one.
 
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates).
 

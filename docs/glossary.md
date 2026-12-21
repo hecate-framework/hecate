@@ -97,6 +97,15 @@ for public APIs, documentation and internal code.
 | projection (π) | Restriction to a subset of attributes | Codd (1970) | select columns |
 | selection / restriction (σ) | Restriction to tuples satisfying a predicate | Codd (1970) | where / filter |
 | join (⋈) | Combination of relations on a predicate | Codd (1970) | — |
+| derived table | A query made a relation by giving it an alias, `relation(query, { alias })`; its attributes keep the names the query gives and are qualified by the alias | ISO/IEC 9075-2 (derived table); Codd (1970), rename | inline view, subquery in `FROM` |
+| common table | A named query, defined apart from its use, that another query reads as a relation (`common_table`, `with`); a recursive one declares its attribute names and `query` never evaluates it | ISO/IEC 9075-2 (with clause) | CTE (as a name; "common table expression" is the SQL term) |
+| aggregate | A value computed over the tuples of a group, or of the whole input without grouping (`count`, `sum`, `average`, `minimum`, `maximum`); it is refused in a selection, a join condition and a grouping key | ISO/IEC 9075-2 (set function) | aggregation function, aggregate function |
+| sub-query | A query used as a value or as a predicate inside another query (`scalar`, `exists`, `in_query`); it may read the attributes of the query around it | ISO/IEC 9075-2 (subquery) | nested select, inner query |
+| bound parameter | A literal that a statement carries apart from its text: a `parameter` node that a translator binds, in the order it documents, and that the driver sends, never written into the text and never escaped | ISO/IEC 9075-2 (dynamic parameter) | interpolated value; placeholder (for the mark in the text) |
+| constant | The literal of a database-schema definition (a default, a check): a definition binds nothing, so `query` validates the value and the translator writes it inline, escaped | ISO/IEC 9075-2 (default clause, check constraint) | literal, bound value (in a definition) |
+| statement | A node that changes the data (`insert`, `update`, `delete`) or the database schema (a definition); it is not a query, so no operator, join, sub-query or common table accepts it, and `statement:check()` refuses it while it is incomplete | ISO/IEC 9075-2 | command; query (for a statement that changes data) |
+| evaluator | What turns a tree into something runnable (`hecate.query.Evaluator`): an SQL translator, later one over lists; it names itself, reports its `capabilities()`, says what it `supports` and `compile`s a tree into a plan | [ADR 0036](adr/0036-query-evaluators.md) | engine, driver; "translator" stays correct for the SQL evaluators |
+| plan | The immutable result of `compile`: the bound values in the order in which the evaluator binds them and what the evaluator needs to run them (for SQL, the text; over lists, a closure pipeline); compiled once, run many times | [ADR 0036](adr/0036-query-evaluators.md) | prepared statement (in general), query (for the result) |
 | data mapper | Moves data between objects and a database, keeping them independent | Fowler, *PoEAA* (2002) | — |
 | unit of work | Tracks changes during a business transaction and commits them atomically | Fowler, *PoEAA* (2002) | session, entity manager |
 | identity map | Ensures each tuple is loaded once per unit of work | Fowler, *PoEAA* (2002) | cache |
@@ -111,9 +120,10 @@ for public APIs, documentation and internal code.
 |---|---|
 | `projection` | `SELECT a, b` |
 | `selection` (also `restriction`) | `WHERE ...` |
-| `join` | `JOIN ... ON ...` |
+| `join` (⋈) | `JOIN ... ON ...` |
 | `rename` (ρ) | `AS` |
 | `union`, `intersection`, `difference` | `UNION`, `INTERSECT`, `EXCEPT` |
+| `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
 
 This table appears at the top of the `query` and `orm` reference pages.
 
@@ -190,6 +200,7 @@ Errors are *problem details* (RFC 9457; `hecate.problem.*` is the namespace). Pa
 | documentation site | The static site that `hecate.doc` builds from one audience tree (`<guides_dir>/<audience>/`) into its own directory, `<out>/<audience>/`: two audiences are two documentation sites, never one site with two parts. "Site" here is never an origin, which is the scheme, host and port of a URL | `documentation.md` | docs site, website (the website is `website/`, the documentation site of the framework), portal |
 | generated page | A page that `hecate.doc` writes into the content tree and marks as generated (`generated: true`, a header comment); it is never edited by hand and is replaced at each build | `documentation.md` | auto-generated doc, stub |
 | licences page | The generated page `third-party-licences.md` that lists the rocks of an installed tree with their licences and what the site bundles (`licences_page`) | `documentation.md` | credits page, NOTICE page, attributions |
+| time complexity, space complexity | The asymptotic number of steps, and of memory, that a function needs as a function of quantities the caller can see (arguments, results); stated in the complexity block of its documentation, worst case unless qualified `amortised` or `expected`; the work of an external system and the body of a callback are not counted | Cormen, Leiserson, Rivest and Stein, *Introduction to Algorithms*, chapters 3 and 17; [ADR 0035](adr/0035-complexity-annotation.md) | speed, performance (for a bound) |
 | code reference | The reference of Lua modules, classes and functions generated from LuaLS annotations (`reference/<package_name>/`); it documents Lua code and no HTTP route | `documentation.md`; ADR 0012 | API docs, API reference |
 | API reference | Reserved for the reference of the HTTP API, which is the OpenAPI contract: `hecate.doc` does not produce one (the contract is served by `openapi` and a viewer is the user's own wiring) | OpenAPI 3.1; ADR 0012 (amended 2026-11-19), ADR 0022 | code reference (for Lua code) |
 

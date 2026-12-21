@@ -162,7 +162,7 @@ jobs:
 
       - name: Check that the reference was generated
         run: |
-          for package in core reactor net json log http router schema openapi container config kernel test hecate unicode unicode-data doc; do
+          for package in core reactor net json log http router schema query openapi container config kernel test hecate unicode unicode-data doc; do
             test -f "website/dist/user/en/reference/$package/index.html" || { echo "missing reference of $package" >&2; exit 1; }
           done
           for page in error-codes configuration-keys; do
@@ -173,7 +173,7 @@ jobs:
 
       - name: Upload the site
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: website/dist
 

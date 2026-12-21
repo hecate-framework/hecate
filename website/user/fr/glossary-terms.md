@@ -59,6 +59,15 @@ page (avec un lien vers le glossaire), puis le terme français seul.
 | controller, route module, feature module | contrôleur, module de routes, module fonctionnel | |
 | entity | entité | |
 | database schema | schéma de base de données | « schéma » seul : déclaration de type (`hecate.schema`) |
+| derived table | table dérivée | `relation(query, { alias })` en code |
+| common table | table commune | `common_table`, `with` en code ; « expression de table commune » est le terme SQL |
+| aggregate | agrégat | `count`, `sum`, ... en code |
+| sub-query | sous-requête | `scalar`, `exists`, `in_query` en code |
+| bound parameter | paramètre lié | nœud `parameter` ; jamais « paramètre interpolé » |
+| constant (of a definition) | constante | nœud `constant` ; le littéral écrit en ligne par le traducteur |
+| statement | instruction | `insert`, `update`, `delete` et les définitions ; jamais « requête » |
+| evaluator | évaluateur | `hecate.query.Evaluator` en code |
+| plan | plan | résultat de `compile` |
 | problem details | détails de problème | RFC 9457 ; `hecate.problem` en code |
 | service | service | objet enregistré dans le conteneur |
 | local stream socket (`PipeStream`) | socket Unix, tube nommé (Windows) | à distinguer du « tube de messages » |

@@ -59,7 +59,7 @@ Measure performance (`how-to/measure-performance.md`). The Third-party dependenc
 - Theme tokens: every custom property of the `hecate.doc` theme a project can override, what it affects, own fonts (hand-written; `reference/theme-tokens.md`)
 - Compatibility matrix: Hecate × Lua × platforms (hand-written) (P3)
 - Glossary (hand-written, public version, kept in step with `docs/glossary.md`) (P2)
-- Relational algebra ↔ SQL correspondence (hand-written) (P4)
+- Relational algebra ↔ SQL correspondence and the vocabulary of `hecate.query` (hand-written; `reference/query-builder.md`) (P4)
 
 ## Community
 
