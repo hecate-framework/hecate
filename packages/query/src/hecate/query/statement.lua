@@ -2,7 +2,7 @@
 -- but it is not a relational expression: it denotes no relation, so no operator, join, set operator, sub-query or common
 -- table expression accepts it (OQ-175). Only the structure is built; the capability check (`RETURNING`, `OUTPUT`) and the
 -- text belong to the translators of `hecate.sql`, which call `statement:check()` first (an incomplete statement is refused).
-global <const> require, type, ipairs, pairs, error, select, table, tostring
+global <const> require, type, ipairs, pairs, error, select, table
 
 local core = require("hecate.core")
 local node = require("hecate.query.node")
@@ -130,9 +130,25 @@ local function check_target(operation, relation)
     elseif core.is_instance_of(relation, Node) then
       got = "a " .. (relation --[[@as hecate.query.Node]]).kind .. " node"
     end
-    invalid(operation, "not_a_relation", "the target must be a relation made by query.relation(...) (restrict it with where), got " .. got)
+    invalid(operation, "not_a_relation", "the target must be a relation made by query.relation(...), got " .. got)
   end
   return tree --[[@as hecate.query.Relation]]
+end
+
+--- Checks that `name` is an attribute of the target when the target is closed (made with `attribute_names`); an open target
+--- accepts any name.
+local function check_declared(operation, target, name)
+  if #target.attribute_names == 0 then return end
+  for _, declared in ipairs(target.attribute_names --[[@as string[] ]]) do
+    if declared == name then return end
+  end
+  local listed = {}
+  for index, declared in ipairs(target.attribute_names --[[@as string[] ]]) do
+    if index > 20 then listed[#listed + 1] = "..." break end
+    listed[#listed + 1] = declared
+  end
+  invalid_name(operation, "unknown_attribute", ("the relation %s declares no attribute %s (declared: %s)"):format(
+    node.quote(target.name, 32), node.quote(name, 32), table.concat(listed, ", ")), { value = name })
 end
 
 --- Turns a value of a tuple or of an assignment into a node: a literal is bound, `query.null` and `query.default` are kept.
@@ -216,7 +232,8 @@ end
 --- insert with neither is incomplete: `check()` refuses it, and every translator calls `check()` first.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`, `invalid_operand`, `empty_list`) or
---- `hecate.query.InvalidNameError` (`invalid_name`, `duplicate_name`).
+--- `hecate.query.InvalidNameError` (`invalid_name`, `duplicate_name`, `unknown_attribute` when `relation` is closed and a name
+--- is not one of its `attribute_names`).
 ---@param relation hecate.query.RelationNamespace  a relation without alias (`query.relation(name)`)
 ---@param attribute_names string[]  at least one, distinct
 ---@return hecate.query.Insert insert
@@ -235,6 +252,7 @@ function public.insert(relation, attribute_names)
   for index = 1, count do
     local name = attribute_names[index]
     check_name(operation, "attribute name", name)
+    check_declared(operation, target, name)
     if seen[name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is named twice"):format(name), { value = name })
     end
@@ -246,6 +264,25 @@ end
 
 -- Update and delete ------------------------------------------------------------------------------------------------
 
+--- Whether `predicate` is a boolean literal: a `parameter` (or `constant`) of a boolean value.
+local function is_boolean_literal(predicate)
+  return (predicate.kind == "parameter" or predicate.kind == "constant") and type(predicate.value) == "boolean"
+end
+
+--- Whether `predicate` is a boolean literal, or a conjunction or disjunction whose operands are all boolean literals: a
+--- predicate that does not read the tuples, so it does not restrict them. A shallow rule: a deeper constant predicate is the
+--- author's to avoid.
+local function is_constant_predicate(predicate)
+  if is_boolean_literal(predicate) then return true end
+  if predicate.kind == "conjunction" or predicate.kind == "disjunction" then
+    for _, operand in ipairs(predicate.operands --[[@as hecate.query.Node[] ]]) do
+      if not is_boolean_literal(operand) then return false end
+    end
+    return true
+  end
+  return false
+end
+
 --- The common rule of `where`: set once, refused after `all_rows`; every attribute the predicate reads outside a sub-query is
 --- qualified by the target; no aggregate.
 local function restrict(self, predicate)
@@ -256,6 +293,10 @@ local function restrict(self, predicate)
     invalid(operation, "not_a_predicate", "predicate must be a predicate, got a " .. predicate.kind .. " node")
   end
   local checked = expression.coerce_predicate(operation, predicate, "predicate")
+  if is_constant_predicate(checked) then
+    invalid(operation, "constant_predicate",
+      "the predicate is a boolean literal, it does not read the tuples and restricts nothing: use all_rows() to cover every tuple")
+  end
   refuse_aggregate(operation, checked, "predicate")
   check_scope(operation, checked, qualifier_of(self.relation), "predicate")
   return changed(self, { predicate = checked })
@@ -288,7 +329,8 @@ end
 --- Every attribute the predicate reads outside a sub-query is qualified by the target; no aggregate.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
---- `unknown_qualifier`) or `hecate.query.QueryStateError` (`where_already_set`, `conflicting_scope`).
+--- `unknown_qualifier`, `constant_predicate` for a boolean literal: use `all_rows()`) or `hecate.query.QueryStateError`
+--- (`where_already_set`, `conflicting_scope`).
 ---@param predicate hecate.query.Expression|boolean
 ---@return hecate.query.Update update  an `update` node with `predicate`
 function Update:where(predicate) return restrict(self, predicate) end
@@ -343,7 +385,7 @@ end
 
 --- The common rule of `check` of an update and a deletion: a `where` or `all_rows()`.
 local function check_scope_declared(self)
-  if self.predicate == nil and not self.unrestricted then
+  if self.predicate == nil and self.unrestricted ~= true then
     invalid(("query.%s.check"):format(CLASS_NAMES[self.kind]), "incomplete_statement",
       "the statement has neither where(predicate) nor all_rows(): it is never silently unrestricted", { missing = "where" })
   end
@@ -369,7 +411,8 @@ for _, class in ipairs({ Insert, Update, Delete }) do core.finalise(class) end
 --- name, so that the tree and its parameter order are deterministic. Restrict it with `where`, or declare `all_rows()`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `invalid_operand`, `empty_list`, `aggregate_misplaced`,
---- `unknown_qualifier`) or `hecate.query.InvalidNameError` (`invalid_name`).
+--- `unknown_qualifier`) or `hecate.query.InvalidNameError` (`invalid_name`, `unknown_attribute` when `relation` is closed and a
+--- name is not one of its `attribute_names`).
 ---@param relation hecate.query.RelationNamespace  a relation, possibly renamed (`query.relation(name, { alias = ... })`)
 ---@param assignments table<string, hecate.query.Expression|hecate.query.Default|boolean|number|string>  at least one
 ---@return hecate.query.Update update
@@ -382,9 +425,10 @@ function public.update(relation, assignments)
   local names = {}
   for name in pairs(assignments) do
     if type(name) ~= "string" then
-      invalid(operation, "invalid_operand", "assignments must map attribute names to values, found the key " .. tostring(name))
+      invalid(operation, "invalid_operand", "assignments must map attribute names to values, found the key " .. node.show(name))
     end
     check_name(operation, "attribute name", name)
+    check_declared(operation, target, name)
     names[#names + 1] = name
   end
   if #names == 0 then invalid(operation, "empty_list", "at least one assignment is required") end

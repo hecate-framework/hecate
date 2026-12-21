@@ -31,7 +31,7 @@ words come from Codd's relational algebra (1970), as the [glossary](glossary.md)
 
 ## A first query
 
-`query.relation(name, options)` gives the attributes of a relation (a table seen from the program), and
+`query.relation(name, options)` gives the attributes of a relation (a relation as the program sees it), and
 `query.from(relation)` starts a query over it. An operator takes a query and returns a new one. This example builds a
 selection, a projection, an ordering and a limit.
 
@@ -63,7 +63,7 @@ print(query.from(users).kind)
 -- Prints: relation
 
 -- A namespace holds only attributes, so no attribute name is refused: `name`,
--- `kind` and `limit` are columns like any other.
+-- `kind` and `limit` are attributes like any other.
 local author = query.relation("author")
 print(author.name.name, author.kind.name, author.limit.name)
 -- Prints: name	kind	limit
@@ -85,13 +85,16 @@ Two rules follow from this example.
   values and is meant for tests.
 - A name (relation, attribute, alias, database schema, constraint, index) is a non-empty string of valid UTF-8, of at
   most 128 bytes, without control character. Anything else is refused (`invalid_name`). A tree is at most 256 nodes deep
-  (`too_deep`) and a list holds at most 10000 items (`too_many_items`).
+  (`too_deep`), a list holds at most 10000 items (`too_many_items`), and a tree counts at most 1,000,000 nodes when a
+  node shared by two parents is counted at each place (`too_large`), which bounds every walk of a tree. A message that
+  shows a string of the caller quotes it and cuts it.
 
 The value that `query.relation` returns is a namespace of attributes and nothing else: reading any string key returns the
 attribute of that name (the same value every time), writing raises, and it has no member, method or reserved name. So
 `author.name`, `author.kind` and `author.limit` are attributes like any other, and a name that is a Lua keyword is read
 with `author["end"]`. It is not a node of the tree: `query.from(namespace)` gives the query over it, and every place that
-takes a relation (a join input, the target of a statement, a sub-query) takes the namespace.
+takes a relation (a join input, the target of a statement, a sub-query) takes the namespace. Reading a key that is not a
+string (an integer, for instance) returns `nil`, because an attribute name is always a string.
 
 The options of `query.relation` are `alias` (rename, ρ: it qualifies the attributes), `database_schema` (a
 [database schema](glossary.md#data) that qualifies the relation) and `attribute_names`. With `attribute_names` the
@@ -111,7 +114,9 @@ A `QueryExpression` is the query over a relation (`query.from`) or the result of
 | `limit(count)`, `offset(count)` | a non-negative integer; an `offset` directly on a `limit` is refused (`offset_of_limit`): write `offset(m):limit(n)` |
 | `distinct()` | remove duplicates |
 
-A `selection` after a `limit` or a `grouping` is allowed: it filters the result of the query before it. The rename (ρ)
+A `selection` after a `limit` or a `grouping` is allowed: it filters the result of the query before it. Two consecutive
+selections mean `p AND q`: the tree keeps a `selection` whose input is a `selection`, the parameters are numbered `p`
+then `q`, and a translator merges them into one `WHERE`. The rename (ρ)
 of a relation or of a query is the `alias` option of `query.relation`.
 
 ## Joins, set operators and grouping
@@ -187,7 +192,9 @@ The builders of an `Expression` are: `equals`, `not_equals`, `less_than`, `less_
 join the receiver and the predicates that follow.
 
 `query.raw(text, parameters?)` is a raw fragment. Every `?` of the text is a bound placeholder, and `??` is a literal
-`?` (the translator writes `?`). The text has no NUL (`invalid_text`). The `escape` of `like` is one ASCII character
+`?` (the translator writes `?`). The text is non-empty, valid UTF-8, without NUL and at most 65536 bytes (`invalid_text`). The text is the
+caller's responsibility; the values are always bound. Prefer `conjunction(a, b)` to an array whose last item might be `nil`:
+a trailing `nil` of an array is read as its end, and the vararg form refuses every `nil`. The `escape` of `like` is one ASCII character
 that is not a control character.
 
 ### NULL
@@ -199,7 +206,8 @@ true. Test it with `is_null()` and `is_not_null()`.
 ## Data manipulation statements
 
 `query.insert`, `query.update` and `query.delete` build statements. A statement is not a query (`is_statement`, class
-`query.Statement`): every place that expects a query refuses it (`not_a_query`).
+`query.Statement`): every place that expects a query refuses it (`not_a_query`; `query.from` takes the result of
+`query.relation`, so it gives `not_a_relation`).
 
 - `query.insert(relation, attribute_names)`, then `:values(tuple...)` (one array per tuple) or `:from(query)`
   (`INSERT ... SELECT`). The source is set once (`source_already_set`). `query.default` is the SQL `DEFAULT`. The target
@@ -207,10 +215,52 @@ true. Test it with `is_null()` and `is_not_null()`.
 - `query.update(relation, { attribute = value })` and `query.delete(relation)`, then `:where(predicate)` or
   `:all_rows()`. Neither is silent. `where` after `all_rows`, and the converse, is `conflicting_scope`.
 - `statement:check()` refuses an incomplete statement: an `insert` without source, an `update` or a `delete` with neither
-  `where` nor `all_rows()` (`incomplete_statement`). **Every translator calls it first.**
+  `where` nor `all_rows()` (`incomplete_statement`). **Every translator calls it first.** `where(true)`, or a `where` of boolean
+  literals only, restricts nothing and is refused (`constant_predicate`): use `all_rows()`. When the target is closed
+  (`attribute_names`), `insert` and `update` refuse a name it does not declare (`unknown_attribute`).
 - `:returning(...)` on the three statements, once (`returning_already_set`). The translator checks that the dialect
   has the capability (`RETURNING`, `OUTPUT`). `where`, `all_rows` and `returning` are real methods of each class, with
   their own return type.
+
+<!-- example: packages/query/examples/hecate.query.statement.lua -->
+```lua
+-- Statements change data: insert, update, delete. They are nodes, not
+-- queries, and none is silent: an update or a delete says `where` or
+-- `all_rows()`, and `check()` refuses a statement that says neither.
+local query = require("hecate.query")
+
+local users = query.relation("users", { attribute_names = { "id", "email", "active" } })
+
+local insert = query.insert(users, { "email", "active" })
+  :values({ "a@example.org", true }, { "b@example.org", query.default })
+  :returning(users.id)
+print(insert.kind, #insert.tuples)
+-- Prints: insert	2
+
+local update = query.update(users, { active = false })
+  :where(users.email:equals("a@example.org"))
+print(update.kind, update.predicate.kind)
+-- Prints: update	comparison
+
+-- An update with no `where` is not silently unrestricted: it is incomplete.
+local _, incomplete = pcall(function() return query.delete(users):check() end)
+print(incomplete.context.reason, incomplete.context.missing)
+-- Prints: incomplete_statement	where
+
+-- `all_rows()` says that every tuple is meant.
+print(query.delete(users):all_rows():check().unrestricted)
+-- Prints: true
+
+-- A boolean literal restricts nothing, so `where(true)` is refused.
+local _, constant = pcall(function() return query.delete(users):where(true) end)
+print(constant.context.reason)
+-- Prints: constant_predicate
+
+-- A closed relation refuses a name it does not declare.
+local _, unknown = pcall(function() return query.insert(users, { "emial" }) end)
+print(unknown.context.reason)
+-- Prints: unknown_attribute
+```
 
 Not provided yet: `on_conflict` (upsert), `UPDATE ... FROM`, `DELETE ... USING`, `DEFAULT VALUES` and `WITH` before a
 statement.
@@ -221,8 +271,6 @@ The definition API builds nodes that describe a [database schema](glossary.md#da
 and indexes of a database. They are statements too (`is_definition`, class `query.DefinitionStatement`) and not queries. The
 package `migration` sequences them and `hecate.sql` renders them.
 
-| Group | Functions |
-|---|---|
 All the builders are grouped under `query.definition`. The first argument is the object that is created, dropped or
 altered.
 
@@ -244,6 +292,50 @@ dialect needs it, a number in a form that does not depend on the locale). A stri
 and has at most 4096 bytes (`invalid_constant`). A `raw` default or check has no placeholder, and a `??` in its text is
 a literal `?` that the translator collapses. Whether a migration runs in one transaction, and what a dialect cannot
 alter, are the business of the translators.
+
+<!-- example: packages/query/examples/hecate.query.definition.lua -->
+```lua
+-- The database-schema definition API: the relations, constraints and indexes
+-- of a database, as nodes. Nothing is rendered or run here; `hecate.sql`
+-- renders them and `hecate.migration` sequences them.
+local query = require("hecate.query")
+
+local definition = query.definition
+local types = definition.types
+
+local accounts = definition.create_relation("accounts",
+  definition.attribute_definition("id", types.big_integer, { identity = true, not_null = true }),
+  definition.attribute_definition("owner", types.varchar(80), { not_null = true }),
+  definition.attribute_definition("balance", types.decimal(12, 2), { default = 0 }),
+  definition.primary_key({ "id" }),
+  definition.check(query.relation("accounts").balance:greater_than_or_equal(0)))
+print(accounts.kind, #accounts.attributes, #accounts.constraints)
+-- Prints: create_relation	3	2
+
+-- A definition binds nothing: the literal of a default is a constant node,
+-- written inline by the translator, never a bound parameter.
+print(accounts.attributes[3].default.kind)
+-- Prints: constant
+
+-- A definition is a statement but not a query.
+print(accounts.is_statement, accounts.is_query)
+-- Prints: true	nil
+
+-- Only integer types can be an identity.
+local _, misuse = pcall(function()
+  return definition.attribute_definition("name", types.text, { identity = true })
+end)
+print(misuse.context.reason)
+-- Prints: identity_misuse
+
+-- A constraint that names an attribute that is not defined is refused.
+local _, unknown = pcall(function()
+  return definition.create_relation("t",
+    definition.attribute_definition("id", types.integer), definition.primary_key({ "nope" }))
+end)
+print(unknown.context.reason)
+-- Prints: unknown_attribute
+```
 
 ## Evaluators
 
@@ -270,9 +362,66 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 with `context.kind`: it never ignores a node.
 
 A `query.Plan` is an immutable value: `plan.parameters` holds the values of the `parameter` nodes in the order of the
-depth-first, left-to-right walk of the tree (sub-queries included, each parameter once), and `plan.evaluator` the name of the
-evaluator. An implementation subclasses it to keep what it needs to run the plan, the text for SQL. A plan is compiled once and
+depth-first, left-to-right walk of the tree (sub-queries included, each parameter once), and `plan.evaluator` the **name** of the
+evaluator (a string, the result of `evaluator:name()`). An implementation subclasses it to keep what it needs to run the plan, the text for SQL. A plan is compiled once and
 run many times.
+
+<!-- example: packages/query/examples/hecate.query.evaluator.lua -->
+```lua
+-- An evaluator turns a tree into a plan. This one only collects the bound
+-- values; a translator of `hecate.sql` also writes the text. `prepare` checks
+-- the root, `walk_all` numbers the parameters, sub-queries included.
+local core = require("hecate.core")
+local query = require("hecate.query")
+local interface = require("hecate.query.evaluator_interface")
+
+local Collector = core.class("Collector", nil, { implements = { query.Evaluator } })
+function Collector:name() return "collector" end
+function Collector:capabilities()
+  return { collation = "binary", like_case_sensitive = true, integer_overflow = "error" }
+end
+local KINDS = {
+  relation = true, selection = true, projection = true, attribute = true, parameter = true, comparison = true,
+  conjunction = true, in_query = true, delete = true,
+}
+function Collector:supports(kind) return KINDS[kind] == true end
+function Collector:compile(root)
+  interface.prepare(root)
+  local values = {}
+  interface.walk_all(root, function(current)
+    if not KINDS[current.kind] then
+      error(query.UnsupportedNodeError("collector: unsupported kind " .. current.kind, { context = { kind = current.kind } }))
+    end
+    if current.kind == "parameter" then
+      ---@cast current hecate.query.Parameter
+      values[#values + 1] = current.value
+    end
+  end)
+  return query.Plan({ parameters = values, evaluator = self:name() })
+end
+core.finalise(Collector)
+
+local users = query.relation("users", { attribute_names = { "id", "email" } })
+local orders = query.relation("orders", { attribute_names = { "id", "user_id" } })
+local inner = query.from(orders):selection(orders.id:equals(7)):projection(orders.user_id)
+local tree = query.from(users):selection(users.email:equals("a@example.org"):conjunction(users.id:in_query(inner)))
+
+local plan = Collector():compile(tree)
+print(plan.evaluator, #plan.parameters, plan.parameters[1], plan.parameters[2])
+-- Prints: collector	2	a@example.org	7
+
+-- The same tree gives an equal plan.
+print(plan == Collector():compile(tree))
+-- Prints: true
+
+-- An incomplete statement is refused before anything else.
+local _, err = pcall(function() return Collector():compile(query.delete(users)) end)
+print(err.context.reason)
+-- Prints: incomplete_statement
+
+-- The conformance suite runs an evaluator against the whole contract, from the
+-- tests of its package: `conformance.run(case, Collector(), options)`.
+```
 
 Every evaluator reports each key of `query.required_capabilities` in `capabilities()`:
 
@@ -307,9 +456,9 @@ statement in the wrong state is a `hecate.core.StateError`.
 | Class | Raised for |
 |---|---|
 | `query.InvalidExpressionError` | an operand or an argument that cannot take part in an expression |
-| `query.InvalidNameError` | a relation, attribute or alias name that is refused, or an unknown attribute of a closed namespace |
+| `query.InvalidNameError` | a relation, attribute or alias name that is refused, a duplicated name, or an unknown attribute (a closed namespace, a statement on a closed relation, a definition that names an attribute it does not define) |
 | `query.QueryStateError` | a source, a `where` or a `returning` set twice, `where` with `all_rows()` (`source_already_set`, `where_already_set`, `returning_already_set`, `conflicting_scope`) |
-| `query.UnsupportedNodeError` | a visitor without a handler for a node kind |
+| `query.UnsupportedNodeError` | a visitor or an evaluator without a handler for a node kind |
 
 The values of `context.reason` are listed with every error class in the generated [error codes](error-codes.md). The
 ones you meet first are `missing_operand`, `not_a_query`, `arity_mismatch`, `unnamed_input`, `unknown_qualifier`,
@@ -331,6 +480,29 @@ above. The package `sql` has a hostile-name golden test for each dialect.
 
 The kinds and their fields are listed in the
 [README of the package](https://github.com/hecate-framework/hecate/blob/main/packages/query/README.md#node-kinds).
+
+### What a translator must do
+
+- Quote every identifier, with the quote character doubled.
+- Write the `like` escape inline and escaped: it is any printable ASCII character, the quote and the backslash included.
+- Write an inline constant (a default, a check) with the escaping of the dialect and a number format that does not depend
+  on the locale; `-0.0` and `math.mininteger` are valid values.
+- Enforce the type limits of its database (`query` checks the form of a type only), and bound the total size of the inline
+  text of a definition if it needs to: `query` bounds a raw text to 65536 bytes, not the sum of the texts.
+- Call `statement:check()` first, then bind the parameters in the order of `walk_all`.
+
+### The helpers of an evaluator
+
+`require("hecate.query.evaluator_interface")` is public API for the implementations of `query.Evaluator`:
+
+| Function | Use |
+|---|---|
+| `prepare(root)` | the first step of `compile`: the root must be a node (`invalid_operand`), and a statement is checked |
+| `walk_all(root, visit)` | visits every node depth first, left to right, **sub-queries included**: the walk that numbers the parameters |
+| `check_capabilities(capabilities)` | whether the table of `capabilities()` is valid, and what is wrong when it is not |
+
+`node.walk` of `hecate.query.node` is the other walk: it **stops at sub-queries**, whose nodes belong to that query. Neither
+deduplicates a node that is shared by two parents. The data of the conformance suite are in `hecate.query.evaluator_golden`.
 
 ## See also
 

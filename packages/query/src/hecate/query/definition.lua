@@ -9,7 +9,7 @@
 -- DDL accepts no bound parameter (ISO/IEC 9075-2, section 11.5 `<default clause>` and 11.9 `<check constraint definition>` take
 -- literals): a literal of a default or of a check is a `constant` node (never a `parameter`), validated here, which a translator
 -- writes inline, escaped, and never binds.
-global <const> require, type, ipairs, pairs, select, table, tostring, utf8
+global <const> require, type, ipairs, pairs, select, table, utf8
 
 local core = require("hecate.core")
 local node = require("hecate.query.node")
@@ -449,7 +449,7 @@ function public.foreign_key(attribute_names, referenced, referenced_attribute_na
     if action == nil then action = "no_action" end
     if type(action) ~= "string" or not ACTIONS[action] then
       invalid(operation, "invalid_action", ("%s must be no_action, restrict, cascade, set_null or set_default, got %s"):format(
-        key, tostring(action)), { value = action })
+        key, node.show(action)), { value = node.show(action) })
     end
     actions[key] = action
   end
@@ -502,7 +502,7 @@ end
 local function check_known(operation, known, names, what)
   for _, name in ipairs(names) do
     if not known[name] then
-      invalid(operation, "unknown_attribute", ("%s names %q, which is not an attribute of the relation"):format(what, name),
+      invalid_name(operation, "unknown_attribute", ("%s names %q, which is not an attribute of the relation"):format(what, name),
         { value = name })
     end
   end
@@ -564,8 +564,8 @@ end
 --- are distinct; a `set_null` action needs a nullable attribute.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
---- `unknown_attribute`, `unknown_qualifier`, `multiple_primary_keys`, `invalid_action`) or `hecate.query.InvalidNameError`
---- (`invalid_name`, `duplicate_name`).
+--- `unknown_qualifier`, `multiple_primary_keys`, `invalid_action`) or `hecate.query.InvalidNameError` (`invalid_name`,
+--- `duplicate_name`, `unknown_attribute`).
 ---@param relation string|hecate.query.RelationNamespace  the name, or a relation node (for its database schema, and to write checks as `users.age`)
 ---@param ... hecate.query.AttributeDefinition|hecate.query.Constraint
 ---@return hecate.query.CreateRelation
@@ -835,13 +835,12 @@ end
 --- Returns the raw definition `text`, which a translator writes as it is: the explicit way out for what the vocabulary does
 --- not name. It takes no parameter (a `?` is text), and it is the author's to write for the dialect that runs it.
 ---
---- Raises `hecate.query.InvalidExpressionError` (`invalid_text`).
----@param text string  non-empty, no NUL
+--- Raises `hecate.query.InvalidExpressionError` (`invalid_text`: not a string, empty, a NUL, not valid UTF-8, more than 65536
+--- bytes).
+---@param text string  non-empty, valid UTF-8, no NUL, at most 65536 bytes
 ---@return hecate.query.RawDefinition
 function public.raw_definition(text)
-  if type(text) ~= "string" or text == "" or text:find("\0", 1, true) then
-    invalid("query.definition.raw_definition", "invalid_text", "the text must be a non-empty string without NUL, got " .. (type(text) == "string" and node.quote(text, 32) or type(text)))
-  end
+  expression.check_text("query.definition.raw_definition", text)
   return RawDefinition({ text = text })
 end
 

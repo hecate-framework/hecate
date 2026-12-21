@@ -1,5 +1,5 @@
 -- The result of `Evaluator:compile` (ADR 0036): an immutable value that holds the bound parameters and the name of the
--- evaluator that made it.
+-- evaluator that made it. Public API: `hecate.query.Plan` is this class, which a translator subclasses.
 global <const> require, type, pairs, error
 
 local core = require("hecate.core")
@@ -24,7 +24,8 @@ local function invalid(message)
 end
 
 ---@param fields { parameters: any[], evaluator: string, [string]: any }  `parameters` is copied into an immutable list;
---- the other fields are kept as given
+--- the other fields (those that a subclass adds) are stored as given, not copied: the immutability of a plan is shallow, a
+--- table or a closure given as a field stays the caller's to keep unchanged
 function Plan:init(fields)
   if type(fields) ~= "table" then invalid("the fields must be a table") end
   if type(fields.evaluator) ~= "string" or fields.evaluator == "" then invalid("evaluator must be a non-empty string") end

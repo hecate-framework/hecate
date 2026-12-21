@@ -25,6 +25,7 @@ function T:test_a_class_without_every_method_cannot_be_finalised()
   local Partial = core.class("PartialEvaluator", nil, { implements = { query.Evaluator } })
   function Partial:name() return "partial" end
   local err = self:assert_error(function() core.finalise(Partial) end)
+  self:assert_true(core.is_instance_of(err, core.ConformanceError), tostring(err))
   self:assert_equal("hecate.core.ConformanceError", err.code)
   self:assert_true(err.message:find("compile", 1, true) ~= nil, err.message)
 end
@@ -150,15 +151,15 @@ local function fails(case, options, pattern, run_options)
 end
 
 function T:test_an_evaluator_that_ignores_an_unsupported_node_fails()
-  fails(self, { ignore_unknown = true }, "unsupported kind")
+  fails(self, { ignore_unknown = true }, "unsupported kind: supports%(.-%) is false but compile accepted the tree")
 end
 
 function T:test_an_evaluator_that_reorders_the_parameters_fails()
-  fails(self, { reorder = true }, "parameter order")
+  fails(self, { reorder = true }, "parameter order: parameter %d+ must be the value of the %d+%-th parameter node")
 end
 
 function T:test_an_evaluator_that_mutates_the_tree_fails()
-  fails(self, { mutate = true }, "mutation")
+  fails(self, { mutate = true }, "mutation: compile changed the tree")
 end
 
 function T:test_an_evaluator_that_omits_a_capability_key_fails()
@@ -173,11 +174,11 @@ function T:test_an_evaluator_with_a_capability_value_out_of_range_fails()
 end
 
 function T:test_an_evaluator_that_does_not_check_a_statement_fails()
-  fails(self, { everything = true, skip_check = true }, "incomplete statement")
+  fails(self, { everything = true, skip_check = true }, "%[incomplete statement: insert without a source%] compile must refuse it")
 end
 
 function T:test_a_nondeterministic_evaluator_fails_unless_it_compares_its_plans()
-  fails(self, { nondeterministic = true }, "determinism")
+  fails(self, { nondeterministic = true }, "determinism: compiling the same tree twice must give equal plans")
   local equal = function(a, b) return a.parameters == b.parameters and a.evaluator == b.evaluator end
   conformance.run(self, reference.new({ nondeterministic = true }), { plans_equal = equal })
 end
@@ -198,7 +199,8 @@ function T:test_an_evaluator_that_supports_a_kind_but_refuses_it_fails()
     error(query.UnsupportedNodeError("refused", { context = { kind = root.kind } }))
   end
   core.finalise(Refuser)
-  self:assert_error(function() conformance.run(self, Refuser({ everything = true })) end, "supports%(%) agrees with compile")
+  self:assert_error(function() conformance.run(self, Refuser({ everything = true })) end,
+    "supports%(%) agrees with compile: every kind is supported but compile raised")
 end
 
 function T:test_an_evaluator_that_raises_the_wrong_kind_fails()
@@ -207,7 +209,7 @@ function T:test_an_evaluator_that_raises_the_wrong_kind_fails()
     error(query.UnsupportedNodeError("refused", { context = { kind = "no_such_kind" } }))
   end
   core.finalise(Wrong)
-  self:assert_error(function() conformance.run(self, Wrong({ supported = {} })) end, "context.kind")
+  self:assert_error(function() conformance.run(self, Wrong({ supported = {} })) end, "context%.kind must be a kind of the tree")
 end
 
 function T:test_a_wrong_result_of_a_golden_case_fails()
@@ -220,6 +222,96 @@ function T:test_a_golden_case_that_needs_a_capability_is_skipped_when_the_evalua
   local database = conformance.run(self, reference.new({ collation = "database" }), { execute = reference.execute })
   self:assert_equal(binary.golden_run - 1, database.golden_run)
   self:assert_true(table.concat(database.golden_skipped, "\n"):find("needs collation = binary", 1, true) ~= nil)
+end
+
+-- Each check of the suite is shown to fail an evaluator that breaks exactly its rule (the label of the assertion is pinned) ---
+
+function T:test_an_evaluator_that_binds_a_value_twice_fails()
+  fails(self, { duplicate_parameter = true }, "parameter order: one bound value per parameter node, each exactly once")
+end
+
+function T:test_an_evaluator_that_raises_a_plain_error_for_an_unsupported_kind_fails()
+  fails(self, { plain_error = true }, "unsupported kind: compile must raise UnsupportedNodeError")
+end
+
+function T:test_an_evaluator_that_returns_a_table_instead_of_a_plan_fails()
+  fails(self, { plain_plan = true }, "compile must return a hecate%.query%.Plan")
+end
+
+function T:test_an_evaluator_whose_plan_names_another_evaluator_fails()
+  fails(self, { wrong_evaluator_name = true }, "plan%.evaluator must be the name of the evaluator")
+end
+
+function T:test_an_evaluator_that_supports_a_kind_that_does_not_exist_fails()
+  fails(self, { supports_unknown = true }, "%[supports%] an unknown kind is not supported: answer false")
+end
+
+function T:test_an_evaluator_whose_supports_does_not_answer_a_boolean_fails()
+  fails(self, { supports_number = true }, "%[supports%] supports%(\"[a-z_]+\"%) must return a boolean")
+end
+
+function T:test_an_evaluator_that_compiles_a_root_that_is_not_a_node_fails()
+  fails(self, { accept_nil = true }, "%[compile%] a root that is not a node must be refused")
+end
+
+function T:test_an_evaluator_that_reports_the_wrong_missing_part_of_a_statement_fails()
+  fails(self, { everything = true, wrong_missing = true }, "%[incomplete statement: insert without a source%] context%.missing")
+end
+
+function T:test_an_evaluator_that_refuses_an_incomplete_statement_with_a_plain_error_fails()
+  fails(self, { everything = true, generic_check_error = true },
+    "%[incomplete statement: insert without a source%] compile must call statement:check%(%) first and raise incomplete_statement")
+end
+
+function T:test_a_plan_does_not_depend_on_the_construction_order()
+  -- two corpora built apart share no node: an evaluator whose plan depends on the identity of the nodes is caught
+  local first, second = conformance.corpus(), conformance.corpus()
+  self:assert_equal(#first, #second)
+  local evaluator = reference.new({ everything = true })
+  for index, entry in ipairs(first) do
+    self:assert_false(rawequal(entry.root, second[index].root))
+    self:assert_true(evaluator:compile(entry.root) == evaluator:compile(second[index].root), entry.name)
+  end
+  fails(self, { everything = true, iterate_with_pairs = true },
+    "determinism: the same tree built twice must give equal plans")
+  -- a tree of `options.trees` is built twice through its `build`
+  local function build() return query.from(users):selection(users.id:equals(1)) end
+  conformance.run(self, reference.new(), { trees = { { name = "built", root = build(), build = build } } })
+  fails(self, { iterate_with_pairs = true, supported = nil, everything = true }, "determinism",
+    { trees = { { name = "built", root = build(), build = build } } })
+end
+
+function T:test_a_failing_comparison_never_prints_a_bound_value()
+  -- the corpus binds "m@x", "z", "a", "w" ...: none of them may reach the message of a failed assertion
+  for _, options in ipairs({ { reorder = true }, { mutate = true }, { nondeterministic = true }, { duplicate_parameter = true } }) do
+    local err = fails(self, options, "")
+    local text = tostring(err.message) .. tostring(err)
+    for _, secret in ipairs({ '"m@x"', "m@x", '"w"' }) do
+      self:assert_equal(nil, text:find(secret, 1, true), "a bound value is in the message of " .. next(options) .. ": " .. text:sub(1, 300))
+    end
+  end
+end
+
+-- The golden cases of `like` and of the collation run on an evaluator that has them ---------------------------------------------
+
+function T:test_the_golden_cases_of_like_and_of_ordering_run_on_an_evaluator_that_has_them()
+  local report = conformance.run(self, reference.new({ semantics = true }), { execute = reference.execute })
+  self:assert_true(#report.golden_skipped >= 1)
+  for _, skipped in ipairs(report.golden_skipped) do
+    self:assert_true(skipped:find("(needs ", 1, true) ~= nil, "a case is skipped for another reason than a capability: " .. skipped)
+  end
+  self:assert_equal("(needs like_case_sensitive = false)", report.golden_skipped[1]:match("%(needs [^)]*%)"))
+  self:assert_equal(#conformance.golden, report.golden_run + #report.golden_skipped)
+  local count = 0
+  for _, golden in ipairs(conformance.golden) do
+    if golden.rule == "like" then count = count + 1 end
+  end
+  self:assert_true(count >= 8)
+end
+
+function T:test_an_evaluator_with_a_wrong_like_fails()
+  fails(self, { semantics = true, like_ignores_escape = true }, "%[golden: like: the escape character makes %% literal%]",
+    { execute = reference.execute })
 end
 
 -- The data of the suite -------------------------------------------------------------------------------------------------

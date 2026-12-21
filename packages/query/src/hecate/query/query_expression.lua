@@ -3,12 +3,13 @@
 -- grouping and having; and the nodes that hold a query: sub-queries and common table expressions. Each builder returns a
 -- new immutable node. A relation is read through its attribute namespace (`query.relation`), which holds only attributes;
 -- `query.from` gives the query over it.
-global <const> require, type, ipairs, pairs, error, math, tostring, select, table, setmetatable
+global <const> require, type, ipairs, pairs, error, math, select, table
 
 local core = require("hecate.core")
 local errors = require("hecate.query.errors")
 local node = require("hecate.query.node")
 local expression = require("hecate.query.expression")
+local relation_namespace = require("hecate.query.namespace")
 
 local Node, NodeList, define = node.Node, node.NodeList, node.define
 local Expression, Attribute = expression.Expression, expression.Attribute
@@ -168,7 +169,7 @@ end
 ---@return hecate.query.Limit limit  a `limit` node
 function QueryExpression:limit(count)
   if not is_count(count) then
-    invalid("query.QueryExpression.limit", "invalid_count", "count must be a non-negative integer, got " .. tostring(count))
+    invalid("query.QueryExpression.limit", "invalid_count", "count must be a non-negative integer, got " .. node.show(count))
   end
   return Limit({ input = self, count = count })
 end
@@ -181,7 +182,7 @@ end
 ---@return hecate.query.Offset offset  an `offset` node
 function QueryExpression:offset(count)
   if not is_count(count) then
-    invalid("query.QueryExpression.offset", "invalid_count", "count must be a non-negative integer, got " .. tostring(count))
+    invalid("query.QueryExpression.offset", "invalid_count", "count must be a non-negative integer, got " .. node.show(count))
   end
   if self.kind == "limit" then
     invalid("query.QueryExpression.offset", "offset_of_limit",
@@ -501,65 +502,6 @@ core.finalise(Relation)
 ---@class hecate.query.RelationNamespace
 ---@field [string] hecate.query.Attribute
 
---- The most names an error message lists.
-local LISTED <const> = 20
-
---- Builds the namespace of `tree` whose attributes are qualified by `qualifier`; `declared` is the list of names of a closed
---- namespace, `nil` for an open one.
----@param qualifier string
----@param tree hecate.query.Node
----@param declared string[]?
----@return hecate.query.RelationNamespace
-local function make_namespace(qualifier, tree, declared)
-  local operation = "query.relation"
-  local cache, order = {}, {}
-  local function attribute(name)
-    local found = Attribute({ qualifier = qualifier, name = name })
-    cache[name] = found
-    order[#order + 1] = name
-    return found
-  end
-  if declared ~= nil then
-    for _, name in ipairs(declared) do attribute(name) end
-  end
-  local metatable = {}
-  function metatable.__index(_, key)
-    local cached = cache[key]
-    if cached ~= nil then return cached end
-    check_name(operation, "attribute name", key)
-    if declared ~= nil then
-      local listed = {}
-      for index = 1, #declared do
-        if index > LISTED then listed[#listed + 1] = "..." break end
-        listed[#listed + 1] = declared[index]
-      end
-      invalid_name(operation, "unknown_attribute", ("the relation %s declares no attribute %s (declared: %s)"):format(
-        node.quote(qualifier, 32), node.quote(key, 32), table.concat(listed, ", ")), { value = key })
-    end
-    node.check_count(operation, #order + 1)
-    return attribute(key)
-  end
-  function metatable.__newindex(_, key)
-    error(core.ConformanceError(("%s: a relation namespace is read-only, %s cannot be set"):format(operation,
-      type(key) == "string" and node.quote(key, 32) or type(key))), 2)
-  end
-  function metatable.__pairs()
-    local position = 0
-    return function()
-      position = position + 1
-      local name = order[position]
-      if name ~= nil then return name, cache[name] end
-      return nil
-    end
-  end
-  function metatable.__tostring() return tostring(tree) end
-  -- A proxy whose metatable answers every key: no object-model class can, because a class fallback does not receive the
-  -- instance and a class has members. Needs an exemption of check-boundaries (OQ-48); see the report of this change.
-  local namespace = setmetatable({}, metatable)
-  node.register_namespace(namespace, tree)
-  return namespace
-end
-
 --- Reads the `attribute_names` option: a non-empty array of distinct names.
 local function declared_names(operation, value)
   if type(value) ~= "table" or core.is_instance_of(value, Node) or node.namespace_node(value) ~= nil then
@@ -616,7 +558,7 @@ function public.relation(subject, options)
     if options.database_schema ~= nil then
       invalid(operation, "invalid_operand", "a derived table has no database schema")
     end
-    return make_namespace(alias, RenamedQuery({ input = input, alias = alias }), declared)
+    return relation_namespace.make(alias, RenamedQuery({ input = input, alias = alias }), declared)
   end
   check_name(operation, "name", subject)
   local database_schema
@@ -626,7 +568,7 @@ function public.relation(subject, options)
   local tree = Relation({
     name = subject --[[@as string]], database_schema = database_schema, alias = alias, attribute_names = NodeList(declared or {}),
   })
-  return make_namespace(alias or (subject --[[@as string]]), tree, declared)
+  return relation_namespace.make(alias or (subject --[[@as string]]), tree, declared)
 end
 
 --- Returns the query over the relation or the derived table of `namespace` (the result of `query.relation`): the start of

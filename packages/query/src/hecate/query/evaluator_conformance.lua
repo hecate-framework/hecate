@@ -30,7 +30,9 @@ local golden_data = require("hecate.query.evaluator_golden")
 ---  translator cannot execute a plan)
 ---@field plans_equal? fun(first: hecate.query.Plan, second: hecate.query.Plan): boolean  compares two plans of one tree; `==` by
 ---  default (a plan that holds closures needs its own comparison)
----@field trees? { name: string, root: hecate.query.Node }[]  more trees to check, after the corpus of the suite
+---@field trees? { name: string, root: hecate.query.Node, build?: fun(): hecate.query.Node }[]  more trees to check, after the
+---  corpus of the suite; `build`, when given, makes the same tree again with no node shared with `root`, and the plan of that
+---  tree must equal the plan of `root` (the corpus of the suite is checked that way too)
 ---@field compile_options? table  given to `compile` as its second argument
 
 --- What `run` checked.
@@ -120,8 +122,15 @@ local function describe_error(err)
   return tostring(err)
 end
 
---- Runs the checks on one tree.
-local function check_tree(case, evaluator, entry, options, report)
+--- Whether two plans of one tree are equal: `options.plans_equal`, else `==`.
+local function same_plan(options, first, second)
+  if options.plans_equal then return options.plans_equal(first, second) end
+  return first == second
+end
+
+--- Runs the checks on one tree. `apart` is the same tree built a second time, sharing no node with it (or `nil`). A failing
+--- comparison never prints the trees or the bound values: a bound value can be a secret.
+local function check_tree(case, evaluator, entry, options, report, apart)
   local label = ("[%s]"):format(entry.name)
   local root = entry.root
   local kinds, expected_parameters, nodes = survey(root)
@@ -135,7 +144,7 @@ local function check_tree(case, evaluator, entry, options, report)
   local before = fingerprint(nodes)
   local ok, result = pcall(evaluator.compile, evaluator, root, options.compile_options)
   ---@cast result any
-  case:assert_equal(before, fingerprint(nodes), label .. " mutation: compile changed the tree")
+  case:assert_true(before == fingerprint(nodes), label .. " mutation: compile changed the tree")
   report.trees = report.trees + 1
 
   if #unsupported > 0 then
@@ -156,17 +165,23 @@ local function check_tree(case, evaluator, entry, options, report)
   report.compiled = report.compiled + 1
   case:assert_true(core.is_instance_of(result, query.Plan), label .. " compile must return a hecate.query.Plan")
   case:assert_equal(evaluator:name(), result.evaluator, label .. " plan.evaluator must be the name of the evaluator")
-  case:assert_equal(#expected_parameters, #result.parameters,
-    label .. " parameter order: one bound value per parameter node, each exactly once")
+  case:assert_true(#expected_parameters == #result.parameters,
+    ("%s parameter order: one bound value per parameter node, each exactly once (%d nodes, %d values)"):format(label,
+      #expected_parameters, #result.parameters))
   for index, value in ipairs(expected_parameters) do
-    case:assert_equal(value, result.parameters[index],
+    case:assert_true(value == result.parameters[index],
       ("%s parameter order: parameter %d must be the value of the %d-th parameter node of the walk"):format(label, index, index))
   end
   local ok_again, again = pcall(evaluator.compile, evaluator, root, options.compile_options)
   case:assert_true(ok_again, ("%s determinism: the second compile raised %s"):format(label, describe_error(again)))
-  local equal = options.plans_equal and options.plans_equal(result, again) or (not options.plans_equal and result == again)
-  case:assert_true(equal, label .. " determinism: compiling the same tree twice must give equal plans")
-  case:assert_equal(before, fingerprint(nodes), label .. " mutation: compile changed the tree")
+  case:assert_true(same_plan(options, result, again), label .. " determinism: compiling the same tree twice must give equal plans")
+  if apart ~= nil then
+    local ok_apart, other = pcall(evaluator.compile, evaluator, apart, options.compile_options)
+    case:assert_true(ok_apart, ("%s determinism: compiling the same tree built apart raised %s"):format(label, describe_error(other)))
+    case:assert_true(same_plan(options, result, other), label ..
+      " determinism: the same tree built twice must give equal plans (a plan must not depend on the identity of the nodes or on the order of pairs)")
+  end
+  case:assert_true(before == fingerprint(nodes), label .. " mutation: compile changed the tree")
 end
 
 --- Runs the golden cases that the evaluator can run.
@@ -203,7 +218,7 @@ end
 --- declares `hecate.query.Evaluator`, has a name and reports every required capability with a valid value; that `supports`
 --- agrees with `compile` on a corpus with at least one tree per node kind (an unsupported kind raises `UnsupportedNodeError`
 --- with `context.kind` and is never ignored); that the bound values of a plan are those of the `parameter` nodes in the
---- order of the walk, each exactly once; that compiling twice gives equal plans; that the tree is not changed; that an
+--- order of the walk, each exactly once; that compiling twice, and compiling the same tree built twice, give equal plans; that the tree is not changed; that an
 --- incomplete statement is refused with `incomplete_statement` (an evaluator that does not support its kind may refuse it with
 --- `UnsupportedNodeError` instead, but one that supports it must call `check`); and, when `options.execute` is given, the golden cases of the reference semantics.
 ---
@@ -233,8 +248,11 @@ function M.run(case, evaluator, options)
   local ok_root = pcall(evaluator.compile, evaluator, nil, options.compile_options)
   case:assert_true(not ok_root, "[compile] a root that is not a node must be refused")
 
-  for _, entry in ipairs(M.corpus()) do check_tree(case, evaluator, entry, options, report) end
-  for _, entry in ipairs(options.trees or {}) do check_tree(case, evaluator, entry, options, report) end
+  local corpus, again = M.corpus(), M.corpus()
+  for index, entry in ipairs(corpus) do check_tree(case, evaluator, entry, options, report, again[index].root) end
+  for _, entry in ipairs(options.trees or {}) do
+    check_tree(case, evaluator, entry, options, report, entry.build and entry.build() or nil)
+  end
 
   for _, entry in ipairs(golden_data.incomplete()) do
     local label = ("[incomplete statement: %s]"):format(entry.name)

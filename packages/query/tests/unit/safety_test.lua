@@ -124,9 +124,9 @@ end
 
 function T:test_relation_and_common_table_refuse_an_unknown_option()
   local err = raises(self, EXPRESSION, "unknown_option", function() query.relation("t", { databse_schema = "x" }) end)
-  self:assert_equal("databse_schema", err.context.option)
+  self:assert_equal('"databse_schema"', err.context.option)
   err = raises(self, EXPRESSION, "unknown_option", function() query.common_table("c", query.from(users):distinct(), { recursiv = true }) end)
-  self:assert_equal("recursiv", err.context.option)
+  self:assert_equal('"recursiv"', err.context.option)
   raises(self, EXPRESSION, "invalid_operand", function() query.relation("t", "options") end)
   raises(self, EXPRESSION, "unknown_option", function() query.relation("t", { "a", "b" }) end)
   raises(self, EXPRESSION, "invalid_operand", function() query.common_table("c", query.from(users):distinct(), 5) end)
@@ -223,6 +223,13 @@ function T:test_every_name_entry_point_refuses_a_hostile_name()
   local checked = 0
   for entry, build in pairs(ENTRY_POINTS) do
     for label, hostile in pairs(HOSTILE_NAMES) do
+      local reads_namespace = entry == "namespace_attribute" or entry == "closed_namespace_attribute" or entry == "derived_table_attribute"
+      if reads_namespace and type(hostile) ~= "string" then
+        -- an attribute name is always a string: a key of another type is no attribute, it reads nil
+        self:assert_equal(nil, build(hostile), entry .. " / " .. label)
+        checked = checked + 1
+        goto continue
+      end
       local err = self:assert_error(function() build(hostile) end)
       if (entry == "create_index_key" or entry == "update_attribute_names") and type(hostile) ~= "string" then
         -- a key is a name or an ordered attribute: anything else is not a key
@@ -237,6 +244,7 @@ function T:test_every_name_entry_point_refuses_a_hostile_name()
         self:assert_equal("invalid_name", err.context.reason, entry .. " / " .. label)
       end
       checked = checked + 1
+      ::continue::
     end
   end
   self:assert_true(checked > 300)
@@ -342,7 +350,9 @@ function T:test_the_text_of_a_tree_has_no_raw_line_break()
   local text = tostring(query.raw("first\nsecond\r\27[31m \"quoted\" \\"))
   self:assert_equal(nil, text:find("[\0-\31\127]"))
   self:assert_true(text:find("first\\x0Asecond\\x0D\\x1B[31m \\x22quoted\\x22 \\x5C", 1, true) ~= nil, text)
-  self:assert_equal(nil, tostring(query.raw("\xff\xfe bytes")):find("[\128-\255]"))
+  -- `query.raw` refuses invalid UTF-8; a node built through its class (which validates nothing) still prints on one ASCII line
+  local forged = query.nodes.Raw({ text = "\xff\xfe bytes", parameters = query.NodeList({}) })
+  self:assert_equal(nil, tostring(forged):find("[\128-\255]"))
   local long = tostring(query.raw(string.rep("a", 5000)))
   self:assert_true(#long < 400 and long:find("5000 bytes", 1, true) ~= nil, long)
 end
@@ -360,7 +370,7 @@ end
 
 function T:test_the_text_of_a_tree_that_shares_nodes_is_bounded()
   local p = users.id:equals(1)
-  for _ = 1, 40 do p = p:conjunction(p) end -- 2^40 leaves as text, 40 levels in memory
+  for _ = 1, 17 do p = p:conjunction(p) end -- about 400,000 leaves as text, 17 levels in memory (the weight limit stops it there)
   self:assert_true(#tostring(p) < 3 * 1024 * 1024)
 end
 

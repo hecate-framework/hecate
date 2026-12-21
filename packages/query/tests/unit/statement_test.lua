@@ -309,9 +309,9 @@ function T:test_a_builder_called_in_the_wrong_state_raises_a_query_state_error_t
   self:assert_false(core.is_instance_of(sample, core.ArgumentError))
   local calls = {
     { "source_already_set", function() query.insert(users, { "email" }):values({ "a" }):values({ "b" }) end },
-    { "where_already_set", function() query.delete(users):where(true):where(true) end },
+    { "where_already_set", function() query.delete(users):where(users.id:equals(1)):where(users.id:equals(2)) end },
     { "returning_already_set", function() query.delete(users):returning(users.id):returning(users.id) end },
-    { "conflicting_scope", function() query.delete(users):all_rows():where(true) end },
+    { "conflicting_scope", function() query.delete(users):all_rows():where(users.id:equals(1)) end },
   }
   for _, case in ipairs(calls) do
     local err = raises(self, STATE, case[1], case[2])

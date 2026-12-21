@@ -1,5 +1,7 @@
 -- The data of the conformance suite of evaluators (ADR 0036): the corpus of trees (one or more per node kind) and the golden
 -- cases of the reference semantics. Built once, from the public builders; used by `hecate.query.evaluator_conformance`.
+-- Public API: a translator reads `cases` and `truth_tables` (re-exported by the conformance suite as `golden` and
+-- `truth_tables`) to implement and to document the semantics; the module returns plain data and builds no dialect.
 global <const> require, ipairs
 
 local query = require("hecate.query")
@@ -9,11 +11,17 @@ local types = definition.types
 
 -- The trees ---------------------------------------------------------------------------------------------------------
 
-local users = query.relation("users", { attribute_names = { "id", "email", "active", "score" } })
-local orders = query.relation("orders", { attribute_names = { "id", "user_id", "total" } })
-local people = query.relation("people", { attribute_names = { "id", "email" } })
+--- The relations of the corpus, made anew by each call so that two corpora share no node.
+local function relations()
+  return query.relation("users", { attribute_names = { "id", "email", "active", "score" } }),
+    query.relation("orders", { attribute_names = { "id", "user_id", "total" } }),
+    query.relation("people", { attribute_names = { "id", "email" } })
+end
 
+--- The corpus of trees, built anew by each call: two calls give trees that share no node (an evaluator whose plan depends on
+--- the identity of the nodes, not on the tree, is caught by comparing the plans of the two).
 local function corpus()
+  local users, orders, people = relations()
   local trees = {}
   local function add(name, root) trees[#trees + 1] = { name = name, root = root } end
 
@@ -100,6 +108,7 @@ end
 --- Statements that are not complete: an `insert` without source, an `update` and a `delete` that say neither `where` nor
 --- `all_rows`. `check` raises `incomplete_statement` for each.
 local function incomplete()
+  local users = relations()
   return {
     { name = "insert without a source", root = query.insert(users, { "email" }), missing = "source", kind = "insert" },
     { name = "update without where", root = query.update(users, { active = false }), missing = "where", kind = "update" },

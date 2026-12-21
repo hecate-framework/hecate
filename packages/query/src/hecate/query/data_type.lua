@@ -3,7 +3,7 @@
 -- The vocabulary is small on purpose; what it does not name is written with `query.definition.raw_definition` in a migration.
 -- `query` checks only that a type is well formed (positive integers, a scale of at most the precision): it knows no maximum.
 -- Each translator enforces the limits of its database and reports them in its descriptor.
-global <const> require, type, math, ipairs, tostring
+global <const> require, type, math, ipairs
 
 local core = require("hecate.core")
 local node = require("hecate.query.node")
@@ -100,10 +100,10 @@ function types.decimal(precision, scale)
   local operation = "query.definition.types.decimal"
   if scale == nil then scale = 0 end
   if not is_integer(precision) or precision < 1 then
-    invalid(operation, "invalid_data_type", ("precision must be a positive integer, got %s"):format(tostring(precision)))
+    invalid(operation, "invalid_data_type", ("precision must be a positive integer, got %s"):format(node.show(precision)))
   end
   if not is_integer(scale) or scale < 0 or scale > precision then
-    invalid(operation, "invalid_data_type", ("scale must be an integer from 0 to the precision (%d), got %s"):format(precision, tostring(scale)))
+    invalid(operation, "invalid_data_type", ("scale must be an integer from 0 to the precision (%d), got %s"):format(precision, node.show(scale)))
   end
   return DecimalType({ precision = precision, scale = scale })
 end
@@ -116,7 +116,7 @@ end
 ---@return hecate.query.VarcharType
 function types.varchar(length)
   if not is_integer(length) or length < 1 then
-    invalid("query.definition.types.varchar", "invalid_data_type", ("length must be a positive integer, got %s"):format(tostring(length)))
+    invalid("query.definition.types.varchar", "invalid_data_type", ("length must be a positive integer, got %s"):format(node.show(length)))
   end
   return VarcharType({ length = length })
 end

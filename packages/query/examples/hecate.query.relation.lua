@@ -24,7 +24,7 @@ print(query.from(users).kind)
 -- Prints: relation
 
 -- A namespace holds only attributes, so no attribute name is refused: `name`,
--- `kind` and `limit` are columns like any other.
+-- `kind` and `limit` are attributes like any other.
 local author = query.relation("author")
 print(author.name.name, author.kind.name, author.limit.name)
 -- Prints: name	kind	limit

@@ -96,7 +96,10 @@ function T:test_a_namespace_with_attribute_names_is_closed_and_an_unknown_attrib
   raises(self, query.InvalidNameError, "unknown_attribute", function() return users["end"] end)
   -- a name that is not valid is refused as a name first
   raises(self, query.InvalidNameError, "invalid_name", function() return users[""] end)
-  raises(self, query.InvalidNameError, "invalid_name", function() return users[1] end)
+  -- a key that is not a string is no attribute name: it reads nil (a debugger probes integer keys)
+  self:assert_equal(nil, users[1])
+  self:assert_equal(nil, users[true])
+  self:assert_equal(nil, users[{}])
 end
 
 function T:test_a_namespace_without_attribute_names_is_open()
@@ -107,7 +110,8 @@ function T:test_a_namespace_without_attribute_names_is_open()
   self:assert_true(rawequal(users.created_at, attribute))
   raises(self, query.InvalidNameError, "invalid_name", function() return users[""] end)
   raises(self, query.InvalidNameError, "invalid_name", function() return users["a\0b"] end)
-  raises(self, query.InvalidNameError, "invalid_name", function() return users[true] end)
+  self:assert_equal(nil, users[true])
+  self:assert_equal(nil, users[2.5])
 end
 
 function T:test_a_relation_can_be_qualified_by_a_database_schema()

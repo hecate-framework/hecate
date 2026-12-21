@@ -28,8 +28,9 @@ local METATABLE_EXEMPT = {
   ["packages/reactor/src/hecate/reactor/offload.lua"] = true,
   -- The attribute namespace of `query.relation` answers every attribute name with no member and no reserved name
   -- (`author.name`, `author.kind`, OQ-183 point 5): a proxy table with an `__index` function. A class cannot do it,
-  -- because the fallback of a class receives the class and a class has members (`init`, `__index`).
-  ["packages/query/src/hecate/query/query_expression.lua"] = true,
+  -- because the fallback of a class receives the class and a class has members (`init`, `__index`). The proxy is built in
+  -- this one small file, so that the exemption covers nothing else of the package.
+  ["packages/query/src/hecate/query/namespace.lua"] = true,
 }
 
 return {

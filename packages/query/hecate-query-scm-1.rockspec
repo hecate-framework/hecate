@@ -25,6 +25,7 @@ build = {
     ["hecate.query.expression"] = "src/hecate/query/expression.lua",
     ["hecate.query.node"] = "src/hecate/query/node.lua",
     ["hecate.query.aggregate"] = "src/hecate/query/aggregate.lua",
+    ["hecate.query.namespace"] = "src/hecate/query/namespace.lua",
     ["hecate.query.query_expression"] = "src/hecate/query/query_expression.lua",
     ["hecate.query.statement"] = "src/hecate/query/statement.lua",
     ["hecate.query.data_type"] = "src/hecate/query/data_type.lua",

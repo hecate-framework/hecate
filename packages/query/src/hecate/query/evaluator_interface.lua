@@ -53,7 +53,8 @@ local capability_values = CapabilityValues({
   integer_overflow = { "error", "wrap", "database" },
 })
 
---- Checks a table returned by `capabilities()`: every required key is present and has a valid value.
+--- Checks a table returned by `capabilities()`: every required key is present and has a valid value. Public API, for the
+--- evaluators and their tests (`hecate.query.evaluator_interface.check_capabilities`).
 ---@param capabilities any
 ---@return boolean ok
 ---@return string? problem  what is wrong, when `ok` is false
@@ -75,13 +76,14 @@ end
 
 --- The preliminary steps of every `compile`: the root must be a node, and a statement is checked (`statement:check()`)
 --- before anything else, so that an incomplete statement raises `InvalidExpressionError` `incomplete_statement`.
---- Returns `root`.
+--- Returns `root`. Public API, for the evaluators (`hecate.query.evaluator_interface.prepare`): call it first in `compile`.
 ---@param root hecate.query.Node
 ---@return hecate.query.Node root
 local function prepare(root)
   if not node.is_node(root) then
-    error(errors.InvalidExpressionError("evaluator compile: the root must be a node of an expression tree",
-      { context = { reason = "invalid_operand", operation = "evaluator.compile" } }), 2)
+    error(errors.InvalidExpressionError(
+      ("query.Evaluator.compile: the root must be a node of an expression tree, got %s"):format(type(root)),
+      { context = { reason = "invalid_operand", operation = "query.Evaluator.compile" } }), 2)
   end
   if root.is_statement then (root --[[@as hecate.query.Statement]]):check() end
   return root
@@ -89,7 +91,9 @@ end
 
 --- Calls `visit(node)` for `root` and every node under it, depth first, left to right, in the order of `children()`: the
 --- order in which bound parameters are numbered. Unlike `hecate.query.node.walk` it also enters sub-queries, because their
---- parameters belong to the statement that holds them. It uses a stack, not recursion.
+--- parameters belong to the statement that holds them, and a node shared by two parents is visited once for each (the number of
+--- visits is the `weight` of the root, at most 1,000,000). It uses a stack, not recursion. Public API, for the evaluators
+--- (`hecate.query.evaluator_interface.walk_all`).
 ---@param root hecate.query.Node
 ---@param visit fun(node: hecate.query.Node)
 local function walk_all(root, visit)

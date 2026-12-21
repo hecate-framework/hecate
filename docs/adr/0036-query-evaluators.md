@@ -1,8 +1,8 @@
 # 0036 — Evaluators: the interface between the query expression tree and what runs it
 
 - **Status:** Accepted
-- **Date:** 2026-12-19
-- **Deciders:** project owner (proposal and acceptance of 2026-12-19, with `capabilities()` and the reference semantics)
+- **Date:** 2026-12-19 (amended 2026-12-21: the meaning of `plan.parameters`)
+- **Deciders:** project owner (proposal and acceptance of 2026-12-19, with `capabilities()` and the reference semantics; amendment of 2026-12-21)
 - **Packages:** query, sql, later a package that evaluates over Lua lists
 - **Related:** [ADR 0026](0026-query-sql-layering.md), [ADR 0011](0011-orm-data-mapper.md), [ADR 0035](0035-complexity-annotation.md), [data-access.md](../architecture/data-access.md), OQ-183, OQ-185
 
@@ -48,8 +48,10 @@ loop, so the interface must not impose a cost that only pays on large inputs wit
     choose or to refuse early.
   - `evaluator:compile(root, options) -> Plan`: walks the tree once, from any query, statement or definition node, and returns a
     `Plan`. A node it cannot handle raises `UnsupportedNodeError` with `context.kind`; it never silently ignores a node.
-- A `Plan` is an immutable value with `plan.parameters` (the bound values, in the order of the depth-first walk of the tree) and
-  whatever the implementation needs to run it. For SQL it is the text and the parameters, sent by a connection of `sql`; for lists
+- A `Plan` is an immutable value with `plan.parameters` (the bound values **in the order in which the evaluator binds them**, documented by each evaluator: a
+  dialect whose placeholders are numbered (`$1`) may follow the walk of the tree, a dialect whose placeholders are positional
+  (`?`) follows the order of the text, which is not the order of the walk, since a `SELECT` item comes before the `WHERE` while
+  the tree visits its input first) and whatever the implementation needs to run it. For SQL it is the text and the parameters, sent by a connection of `sql`; for lists
   it is a closure pipeline, run over the sources it is given. Compiling is separate from running so that a plan is reused.
 - **Reference semantics, written once** (in `data-access.md`, owner question of 2026-12-19: "what is your take on stating them in every
   implementation"): stating them per implementation is necessary but not enough, because a caller cannot compare five
@@ -83,6 +85,6 @@ loop, so the interface must not impose a cost that only pays on large inputs wit
 ## Verification
 
 - The conformance suite of `query` runs against every implementation in CI: refusal of an unsupported kind with
-  `UnsupportedNodeError`, parameter order equal to the walk order, determinism (the same tree gives the same plan), no mutation of
+  `UnsupportedNodeError`, every parameter of the tree bound exactly once (same values, none added or dropped), determinism (the same tree gives the same plan), no mutation of
   the tree.
 - `check-boundaries` keeps `query` dependent on `core` only; an evaluator that needs more lives in another package.
