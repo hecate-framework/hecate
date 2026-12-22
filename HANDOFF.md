@@ -4,8 +4,8 @@
 - roadmap_item: `orm`: data mapper, unit of work, identity map, associations, repositories (OQ-18 decided: Data Mapper, ADR 0011 Accepted; OQ-173 entity declaration; OQ-99 lazy associations with `Schema:represent`).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-22T02:45:00Z
-- last_update: 2026-12-22T01:10:00Z
+- lock_until: 2026-12-22T14:30:00Z
+- last_update: 2026-12-22T12:55:00Z
 
 ## Done
 
@@ -21,10 +21,12 @@
 
 - Resumed 2026-12-22 (01:10Z): merged `origin/main` (sql and query are merged). Ported `orm` to the merged `query`: `query.relation(name, { database_schema, attribute_names })` gives a namespace, attributes are `relation[name]`, queries start at `query.from(relation)`, statements take the namespace. 28 tests, typecheck, lint, boundaries ok. Check the new CI runs.
 
+- Resumed 2026-12-22 (12:40Z): the ubuntu CI failure of c7ce0f8 is `cli_e2e_test` (2 failures, health check, unrelated to `orm`; same as seen on the sqlite branch). Step 4b: N+1 detector in `UnitOfWork` (option `n_plus_one`, warning `orm.n_plus_one`, 4 tests), `Metadata:representation()` (1 test), `hecate-log` dependency (rockspec, README), OQ-189 (issue #362: transparent lazy loading, detector default), CHANGELOG. 33 tests, typecheck, lint, boundaries, rockspecs ok.
+
 ## Next steps
 
-1. Step 4b: N+1 warning (log in development when `load` is called one entity at a time repeatedly for one association), `Schema:represent` for entities (OQ-99). Transparent lazy loading through `__index` is NOT done: `load` is explicit; record as an open question (OQ for the owner) with the conservative default.
-2. README, guide page (en, fr), examples, CHANGELOG, benchmark, roadmap tick; integration tests per driver.
+1. README (status, API summary), guide page `use-orm.md` (en, fr stamped) with tested examples, benchmark, roadmap tick, integration tests per driver (SQLite first).
+2. `/review-package` (pkg-orm, api-reviewer, security-reviewer), then CI on three platforms.
 
 ## Decisions taken (and where they are recorded)
 

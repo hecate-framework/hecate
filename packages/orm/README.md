@@ -10,7 +10,7 @@
 | Roadmap phase | 4 |
 | Status | specified — no code yet |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
-| Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql), [`query`](../query), [`schema`](../schema) |
+| Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql), [`query`](../query), [`schema`](../schema), [`log`](../log) |
 | Used by | — |
 | Native code | none |
 | Specification | [data-access.md](../../docs/architecture/data-access.md) |

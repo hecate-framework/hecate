@@ -1,11 +1,12 @@
 -- The unit of work (Fowler, PoEAA): it tracks the entities loaded, added and removed during one business transaction,
 -- keeps one instance per identity (the identity map), and writes the change set in one database transaction.
 -- It owns one pooled connection for its life, and it is bound to the reactor task that created it (ADR 0011).
-global <const> require, type, error, pairs, ipairs, pcall, table, tostring
+global <const> require, type, error, pairs, ipairs, pcall, math, table, tostring
 
 local core = require("hecate.core")
 local query = require("hecate.query")
 local sql = require("hecate.sql")
+local log = require("hecate.log")
 local metadata = require("hecate.orm.metadata")
 
 local of = metadata.of
@@ -28,11 +29,38 @@ local UnitOfWork = core.class("UnitOfWork")
 
 local function state_error(message) return core.StateError("orm.UnitOfWork: " .. message) end
 
+--- Detection of the N+1 pattern: `load` called for one entity at a time, again and again, for one association.
+---@class hecate.orm.NPlusOneOptions
+---@field threshold? integer  number of single-entity loads of one association that triggers the warning (default 10)
+---@field logger? hecate.log.Logger  receives `orm.n_plus_one` (warning), once per association and class (default: `log.default()`)
+
+--- Options of a unit of work.
+---@class hecate.orm.UnitOfWorkOptions
+---@field n_plus_one? hecate.orm.NPlusOneOptions|false  `false` turns the detector off
+
+local DEFAULT_N_PLUS_ONE_THRESHOLD = 10
+
 --- Creates a unit of work lending connections from `pool`. No connection is acquired before the first statement.
+---
+--- Raises `hecate.core.ArgumentError` for an invalid pool or option.
 ---@param pool hecate.sql.Pool
-function UnitOfWork:init(pool)
+---@param options? hecate.orm.UnitOfWorkOptions
+function UnitOfWork:init(pool, options)
   if type(pool) ~= "table" or type(pool.acquire) ~= "function" or type(pool.release) ~= "function" then
     error(core.ArgumentError("orm.UnitOfWork: expects a hecate.sql.Pool"), 2)
+  end
+  options = options or {}
+  local detector = options.n_plus_one
+  if detector ~= nil and detector ~= false and type(detector) ~= "table" then
+    error(core.ArgumentError("orm.UnitOfWork: invalid n_plus_one option: expected a table or false"), 2)
+  end
+  if detector ~= false then
+    detector = detector or {}
+    local threshold = detector.threshold or DEFAULT_N_PLUS_ONE_THRESHOLD
+    if math.type(threshold) ~= "integer" or threshold < 1 then
+      error(core.ArgumentError("orm.UnitOfWork: invalid n_plus_one threshold: expected a positive integer"), 2)
+    end
+    self._n_plus_one = { threshold = threshold, logger = detector.logger, counts = {} }
   end
   self._pool, self._closed = pool, false
   ---@type hecate.orm.Connection|nil
@@ -125,7 +153,25 @@ function UnitOfWork:load(entities, paths)
   for _, entity in ipairs(entities) do
     if self._records[entity] == nil then error(state_error("the entity is not tracked"), 2) end
   end
+  if #entities == 1 then
+    for _, path in ipairs(paths) do self:_count_single_load(entities[1], path:match("^[^.]+")) end
+  end
   require("hecate.orm.loading").load(self, entities, paths)
+end
+
+-- Counts the loads of one association for a single entity; at the threshold, warns once (the N+1 pattern: one query
+-- per entity instead of one per list, which `with` or `load` of the whole list would run).
+function UnitOfWork:_count_single_load(entity, name)
+  local detector = self._n_plus_one
+  if detector == nil then return end
+  local class = core.name(core.class_of(entity))
+  local id = class .. "\0" .. name
+  local count = (detector.counts[id] or 0) + 1
+  detector.counts[id] = count
+  if count == detector.threshold then
+    (detector.logger or log.default()):warning("orm.n_plus_one", { entity = class, association = name, count = count,
+      hint = "load the association for the whole list with `with` or `UnitOfWork:load(list, name)`" })
+  end
 end
 
 --- Registers a new entity: it is inserted by the next `commit`. Raises `hecate.core.StateError` if it is already tracked.

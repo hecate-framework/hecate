@@ -3,6 +3,7 @@ local test = require("hecate.test")
 local core = require("hecate.core")
 local schema = require("hecate.schema")
 local sql = require("hecate.sql")
+local log = require("hecate.log")
 local orm = require("hecate.orm")
 local T = test.Case("OrmAssociationTest")
 
@@ -123,6 +124,59 @@ function T:test_a_foreign_key_that_does_not_match_the_target_is_refused_at_first
   end
   core.finalise(Bad)
   self:assert_error(function() orm.of(Bad):association("orders") end)
+end
+
+local function n_plus_one_setup(options)
+  local sink = log.MemorySink()
+  options = options or {}
+  options.logger = log.Logger({ sinks = { sink }, severity = "debug" })
+  local driver = sql.FakeDriver({ dialect = "postgresql" })
+  driver:respond("FROM \"customers\"", sql.ResultSet({ columns = { { name = "id" }, { name = "name" } },
+    rows = { { 1, "Ada" }, { 2, "Bob" }, { 3, "Cy" }, { 4, "Di" } } }))
+  driver:respond("FROM \"orders\"", sql.ResultSet({ columns = { { name = "id" }, { name = "customer_id" } }, rows = {} }))
+  local uow = orm.UnitOfWork(sql.Pool({ driver = driver, url = "fake://" }), { n_plus_one = options })
+  return uow, sink, uow:repository(Customer):all()
+end
+
+function T:test_loading_one_entity_at_a_time_warns_once_at_the_threshold()
+  local uow, sink, customers = n_plus_one_setup({ threshold = 3 })
+  for _, customer in ipairs(customers) do uow:load(customer, "orders") end
+  local warnings = {}
+  for _, record in ipairs(sink:records()) do
+    if record.message == "orm.n_plus_one" then warnings[#warnings + 1] = record end
+  end
+  self:assert_equal(#warnings, 1)
+  self:assert_equal(warnings[1].fields.association, "orders")
+  self:assert_equal(warnings[1].fields.count, 3)
+  self:assert_equal(warnings[1].severity.name, "warning")
+end
+
+function T:test_loading_a_list_in_one_call_never_warns()
+  local uow, sink, customers = n_plus_one_setup({ threshold = 2 })
+  uow:load(customers, "orders")
+  uow:load(customers, "orders")
+  for _, record in ipairs(sink:records()) do self:assert_not_equal(record.message, "orm.n_plus_one") end
+end
+
+function T:test_the_detector_can_be_disabled()
+  local sink = log.MemorySink()
+  local driver = sql.FakeDriver({ dialect = "postgresql" })
+  driver:respond("FROM \"customers\"", sql.ResultSet({ columns = { { name = "id" }, { name = "name" } },
+    rows = { { 1, "Ada" }, { 2, "Bob" } } }))
+  driver:respond("FROM \"orders\"", sql.ResultSet({ columns = { { name = "id" }, { name = "customer_id" } }, rows = {} }))
+  local uow = orm.UnitOfWork(sql.Pool({ driver = driver, url = "fake://" }),
+    { n_plus_one = { threshold = 1, logger = log.Logger({ sinks = { sink } }) } })
+  local off = orm.UnitOfWork(sql.Pool({ driver = driver, url = "fake://" }),
+    { n_plus_one = false })
+  for _, customer in ipairs(off:repository(Customer):all()) do off:load(customer, "orders") end
+  self:assert_equal(#sink:records(), 0)
+  self:assert_equal(uow ~= nil, true)
+end
+
+function T:test_a_bad_threshold_is_refused()
+  local pool = sql.Pool({ driver = sql.FakeDriver({ dialect = "postgresql" }), url = "fake://" })
+  self:assert_error(function() orm.UnitOfWork(pool, { n_plus_one = { threshold = 0 } }) end)
+  self:assert_error(function() orm.UnitOfWork(pool, { n_plus_one = 3 }) end)
 end
 
 return T

@@ -182,6 +182,16 @@ end
 --- Raises `hecate.core.ArgumentError` for a name the entity does not declare.
 ---@param name string
 ---@return hecate.query.Expression
+--- The representation schema of the entity: an object schema of its mapped attributes, none of its associations (an
+--- association loaded or not is never serialised implicitly, OQ-99). Use it as the class-level `schema()` of an
+--- entity that implements `schema.Representable`, or extend it; `Schema:represent(entity)` then gives the plain values.
+---@return hecate.schema.Schema
+function Metadata:representation()
+  local properties = {}
+  for name, attribute in pairs(self.schemas) do properties[name] = attribute end
+  return schema.object(properties)
+end
+
 function Metadata:attribute(name)
   if self.schemas[name] == nil then
     refuse(("%s has no attribute %q"):format(core.name(self.class), tostring(name)), { attribute = name })

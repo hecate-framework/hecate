@@ -19,6 +19,7 @@ dependencies = {
   "hecate-sql",
   "hecate-query",
   "hecate-schema",
+  "hecate-log",
 }
 
 build = {

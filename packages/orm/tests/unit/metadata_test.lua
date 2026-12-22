@@ -63,4 +63,21 @@ function T:test_bad_declarations_are_refused()
   bad(function(d) d.generated = { "missing" } end)
 end
 
+function T:test_the_representation_keeps_the_mapped_attributes_and_no_association()
+  local Customer = core.class("RepCustomer", nil, { implements = { orm.Entity, schema.Representable } })
+  function Customer.entity()
+    return orm.entity({ relation = "customers", key = { "id" }, attributes = { id = schema.integer(), name = schema.string() },
+      associations = { friends = { kind = "has_many", target = function() return Customer end, foreign_key = { "id" } } } })
+  end
+  function Customer.schema() return orm.of(Customer):representation() end
+  core.finalise(Customer)
+  local customer = Customer()
+  customer.id, customer.name, customer.friends, customer.secret = 1, "Ada", { "x" }, "hidden"
+  local plain = orm.of(Customer):representation():represent(customer)
+  self:assert_equal(plain.id, 1)
+  self:assert_equal(plain.name, "Ada")
+  self:assert_equal(plain.friends, nil)
+  self:assert_equal(plain.secret, nil)
+end
+
 return T
