@@ -1,9 +1,10 @@
 -- Entity metadata: the declaration of the mapping next to the class (OQ-173), validated once and cached.
-global <const> require, type, error, pairs, ipairs, next, table, tostring
+global <const> require, type, error, pairs, ipairs, next, math, table, tostring
 
 local core = require("hecate.core")
 local query = require("hecate.query")
 local schema = require("hecate.schema")
+local node = require("hecate.query.node")
 
 ---@type fun(class: table): hecate.orm.Metadata
 local M_of -- `of`, defined below, used to resolve the targets of the associations
@@ -194,7 +195,8 @@ end
 ---@return hecate.query.Expression
 function Metadata:attribute(name)
   if self.schemas[name] == nil then
-    refuse(("%s has no attribute %q"):format(core.name(self.class), tostring(name)), { attribute = name })
+    local shown = node.show(name)
+    refuse(("%s has no attribute %s"):format(core.name(self.class), shown), { attribute = shown })
   end
   return self.relation[name]
 end
@@ -223,8 +225,9 @@ function Metadata:association(name)
   if resolved then return resolved end
   local declared = self._associations[name]
   if declared == nil then
-    error(core.ArgumentError(("orm: %s has no association %q"):format(core.name(self.class), tostring(name)),
-      { context = { association = name } }), 0)
+    local shown = node.show(name)
+    error(core.ArgumentError(("orm: %s has no association %s"):format(core.name(self.class), shown),
+      { context = { association = shown } }), 0)
   end
   local target = declared.target
   if type(target) == "function" then target = target() end
@@ -303,4 +306,17 @@ local function of(class)
 end
 M_of = of
 
-return { Entity = Entity, entity = entity, of = of, Metadata = Metadata }
+-- The text that identifies a tuple of key values: each part is a type tag and a length before its text, so no value can
+-- imitate the boundary of another (a string holding a NUL or a tag); a float is written exactly (`%a`).
+---@param values any[]
+---@return string
+local function encode(values)
+  local parts = {}
+  for index, value in ipairs(values) do
+    local text = math.type(value) == "float" and ("%a"):format(value) or tostring(value)
+    parts[index] = ("%s%d:%s"):format(type(value):sub(1, 1), #text, text)
+  end
+  return table.concat(parts)
+end
+
+return { Entity = Entity, entity = entity, of = of, Metadata = Metadata, encode = encode }

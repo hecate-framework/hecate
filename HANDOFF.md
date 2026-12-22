@@ -4,7 +4,7 @@
 - roadmap_item: `orm`: data mapper, unit of work, identity map, associations, repositories (OQ-18 decided: Data Mapper, ADR 0011 Accepted; OQ-173 entity declaration; OQ-99 lazy associations with `Schema:represent`).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-22T23:10:00Z
+- lock_until: 2026-12-23T00:30:00Z
 - last_update: 2026-12-22T21:45:00Z
 
 ## Done
@@ -31,8 +31,13 @@
 
 ## Next steps
 
-1. Benchmark, CHANGELOG line for the guide and examples, roadmap tick, integration tests per driver (SQLite driver #349 not merged yet).
-2. `/review-package` (pkg-orm, api-reviewer, security-reviewer), then CI on three platforms.
+1. Record the four open points above in `docs/open-questions.md` (with mirror issue), fix (b) and (d) if trivial.
+2. Benchmark scenario, roadmap tick, integration tests per driver (SQLite driver #349 not merged yet), then CI on three platforms.
+
+## Review (2026-12-22)
+
+- Security review and pkg-orm review done: F1 (bounded names), F2 (length-prefixed identity keys), F5 (path limits, type checks) fixed with tests; F3/F4 documented as known limits.
+- Open, for the owner: (a) the unit of work cannot enforce one reactor scope (no public scope accessor in `hecate.reactor`); (b) `packages/orm/CLAUDE.md` does not list `log` as allowed but the code requires it; (c) `hecate.query.node.show` is used but not exported publicly; (d) generated keys are not cleared on entities after a rolled-back commit.
 
 ## Decisions taken (and where they are recorded)
 

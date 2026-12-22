@@ -179,4 +179,32 @@ function T:test_a_bad_threshold_is_refused()
   self:assert_error(function() orm.UnitOfWork(pool, { n_plus_one = 3 }) end)
 end
 
+function T:test_a_path_deeper_than_the_limit_or_not_a_string_is_refused_as_an_argument_error()
+  local _, uow = setup()
+  local customers = uow:repository(Customer):all()
+  local ok, err = pcall(function() uow:load(customers, "a.b.c.d.e.f") end)
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.ArgumentError))
+  ok, err = pcall(function() uow:load(customers, { 42 }) end)
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.ArgumentError))
+  ok, err = pcall(function() uow:load(customers, 42) end)
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.ArgumentError))
+  uow:close()
+end
+
+function T:test_an_unknown_association_name_is_quoted_and_bounded_in_the_message_and_context()
+  local _, uow = setup()
+  local customers = uow:repository(Customer):all()
+  local name = "x\nFAKE LOG LINE" .. ("y"):rep(200)
+  local ok, err = pcall(function() uow:load(customers, name) end)
+  self:assert_false(ok)
+  self:assert_nil(err.message:find("\n", 1, true))
+  self:assert_true(#err.message < 200)
+  self:assert_true(type(err.context.association) == "string" and #err.context.association < 80)
+  self:assert_nil(err.context.association:find("\n", 1, true))
+  uow:close()
+end
+
 return T

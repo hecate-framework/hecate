@@ -1,7 +1,7 @@
 -- The unit of work (Fowler, PoEAA): it tracks the entities loaded, added and removed during one business transaction,
 -- keeps one instance per identity (the identity map), and writes the change set in one database transaction.
 -- It owns one pooled connection for its life, and it is bound to the reactor task that created it (ADR 0011).
-global <const> require, type, error, pairs, ipairs, pcall, math, table, tostring
+global <const> require, type, error, pairs, ipairs, pcall, math, table
 
 local core = require("hecate.core")
 local query = require("hecate.query")
@@ -73,9 +73,8 @@ function UnitOfWork:init(pool, options)
 end
 
 local function identity_of(meta, key)
-  local parts = { core.name(meta.class) }
-  for index, value in ipairs(key) do parts[index + 1] = type(value) .. ":" .. tostring(value) end
-  return table.concat(parts, "\0")
+  local name = core.name(meta.class)
+  return ("%d:%s%s"):format(#name, name, metadata.encode(key))
 end
 
 local function copy_attributes(meta, entity)
@@ -149,6 +148,10 @@ end
 function UnitOfWork:load(entities, paths)
   self:_check_open()
   if type(paths) == "string" then paths = { paths } end
+  if type(paths) ~= "table" then error(core.ArgumentError("orm.UnitOfWork: load expects association names"), 2) end
+  for _, path in ipairs(paths) do
+    if type(path) ~= "string" then error(core.ArgumentError("orm.UnitOfWork: load expects association names (strings)"), 2) end
+  end
   if core.class_of(entities) ~= nil then entities = { entities } end
   for _, entity in ipairs(entities) do
     if self._records[entity] == nil then error(state_error("the entity is not tracked"), 2) end

@@ -1,6 +1,6 @@
 -- Loading of associations: one query per association and per level for a whole list of entities (explicit eager loading,
 -- `with`), or for one entity (`UnitOfWork:load`). The entities found go through the identity map of the unit of work.
-global <const> require, type, error, pairs, ipairs, table, tostring
+global <const> require, type, error, pairs, ipairs, table
 
 local core = require("hecate.core")
 local query = require("hecate.query")
@@ -8,11 +8,11 @@ local metadata = require("hecate.orm.metadata")
 
 local of = metadata.of
 
-local function join(values)
-  local parts = {}
-  for index, value in ipairs(values) do parts[index] = type(value) .. ":" .. tostring(value) end
-  return table.concat(parts, "\0")
-end
+local join = metadata.encode
+
+-- The deepest nested association path (`"a.b.c.d"`) and the most paths one call accepts.
+local MAX_PATH_DEPTH <const> = 4
+local MAX_PATHS <const> = 64
 
 local function values_of(source, names)
   local values = {}
@@ -161,8 +161,15 @@ local function load(uow, entities, paths)
   local meta = of(class)
   local nested = {}
   local order = {}
+  if #paths > MAX_PATHS then
+    error(core.ArgumentError(("orm: at most %d association paths per load"):format(MAX_PATHS)), 3)
+  end
   for _, path in ipairs(paths) do
     if type(path) ~= "string" then error(core.ArgumentError("orm: `with` expects association names (strings)"), 3) end
+    local _, dots = path:gsub("%.", "")
+    if dots + 1 > MAX_PATH_DEPTH then
+      error(core.ArgumentError(("orm: an association path nests at most %d levels"):format(MAX_PATH_DEPTH)), 3)
+    end
     local head, rest = split(path)
     if nested[head] == nil then nested[head], order[#order + 1] = {}, head end
     if rest then nested[head][#nested[head] + 1] = rest end

@@ -142,4 +142,19 @@ function T:test_close_gives_the_connection_back_and_refuses_later_use()
   self:assert_error(function() uow:commit() end)
 end
 
+function T:test_composite_keys_with_embedded_separators_do_not_share_an_identity()
+  local Pair = core.class("Pair", nil, { implements = { orm.Entity } })
+  function Pair.entity()
+    return orm.entity({ relation = "pairs", key = { "a", "b" },
+      attributes = { a = schema.string(), b = schema.string() } })
+  end
+  core.finalise(Pair)
+  local _, pool = setup()
+  local uow <close> = orm.UnitOfWork(pool)
+  local first = uow:attach(Pair, { a = "x\0string:y", b = "z" })
+  local second = uow:attach(Pair, { a = "x", b = "y\0string:z" })
+  self:assert_true(first ~= second)
+  self:assert_true(uow:get(Pair, "x", "y\0string:z") == second)
+end
+
 return T

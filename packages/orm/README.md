@@ -53,6 +53,12 @@ Guide: [Use the ORM](../../website/user/en/guide/handle-real-traffic/use-orm.md)
 | `orm.Repository(uow, class)` | `where`, `all`, `find`, `find_by`, `find_one_by`; options `order`, `limit`, `offset` and `with` (associations to load with the entities). Derive it for custom finders; `uow:repository(Class)` creates it. |
 | Associations | Declared in `orm.entity { associations = ... }`: `belongs_to`, `has_one`, `has_many`, `many_to_many` (through a link relation); the target is a class or a function. |
 
+Known limits:
+
+- An association path nests at most 4 levels (`"a.b.c.d"`) and one call takes at most 64 paths; more raises `hecate.core.ArgumentError`.
+- Eager loading sends the keys of the whole list in one `IN` list, not chunked: a list larger than the parameter limit of the driver fails. Load large lists in slices.
+- `Repository:all()` without `limit` reads every row into the identity map of the unit of work; pass `limit` and `offset` for large relations.
+
 Not decided yet: transparent lazy loading and the default of the detector (OQ-189).
 
 ## Layout

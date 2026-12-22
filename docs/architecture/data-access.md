@@ -1,7 +1,7 @@
 # Data access
 
 Packages: `sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`, `orm`,
-later `mongodb`, `sqlserver`. Status: specification (Phase 4, not started: the ORM spike OQ-18 is done; no package of this page has code yet).
+later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `postgresql`, `mysql`, `sqlite`, `migration` and `orm` have code; see the package READMEs).
 
 ## Driver coverage
 

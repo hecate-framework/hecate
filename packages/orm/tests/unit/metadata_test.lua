@@ -80,4 +80,14 @@ function T:test_the_representation_keeps_the_mapped_attributes_and_no_associatio
   self:assert_equal(plain.secret, nil)
 end
 
+function T:test_an_unknown_attribute_name_is_quoted_and_bounded()
+  local meta = orm.of(user_class(valid()))
+  local ok, err = pcall(function() meta:attribute("x\nFAKE" .. ("y"):rep(200)) end)
+  self:assert_false(ok)
+  self:assert_nil(err.message:find("\n", 1, true))
+  self:assert_true(#err.message < 200)
+  self:assert_nil(err.context.attribute:find("\n", 1, true))
+  self:assert_true(#err.context.attribute < 80)
+end
+
 return T
