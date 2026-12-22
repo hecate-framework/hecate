@@ -47,13 +47,13 @@ local Entity = core.interface("Entity", { "entity" })
 ---@field target hecate.orm.Metadata
 ---@field source string[]  `belongs_to`: foreign key attributes of this entity; the others: key attributes of this entity
 ---@field target_names string[]  the attributes of the target compared to `source` (not used by `many_to_many`)
----@field through? { relation: hecate.query.Relation, source_key: string[], target_key: string[] }
+---@field through? { relation: hecate.query.RelationNamespace, source_key: string[], target_key: string[] }
 
 --- The validated mapping of a class to its relation.
 ---@class hecate.orm.Metadata
 ---@field class table  the entity class
 ---@field relation_name string
----@field relation hecate.query.Relation  the relation of `hecate.query`, to build queries over `attribute(name)`
+---@field relation hecate.query.RelationNamespace  the relation of `hecate.query`, to build queries over `attribute(name)`
 ---@field attribute_names string[]  sorted by name (a Lua table has no order)
 ---@field key_names string[]
 ---@field schemas table<string, hecate.schema.Schema>
@@ -173,8 +173,8 @@ function Metadata:init(class, declaration)
   self._associations, self._resolved = declaration.associations or {}, {}
   self._generated = {}
   for _, name in ipairs(declaration.generated or {}) do self._generated[name] = true end
-  self.relation = query.relation(declaration.relation, nil,
-    declaration.database_schema and { database_schema = declaration.database_schema } or nil)
+  self.relation = query.relation(declaration.relation,
+    { database_schema = declaration.database_schema, attribute_names = names })
 end
 
 --- The reference to an attribute of the relation, for the builders of `hecate.query`.
@@ -186,7 +186,20 @@ function Metadata:attribute(name)
   if self.schemas[name] == nil then
     refuse(("%s has no attribute %q"):format(core.name(self.class), tostring(name)), { attribute = name })
   end
-  return self.relation:attribute(name)
+  return self.relation[name]
+end
+
+-- The attribute names of a link relation: its two keys.
+---@param through hecate.orm.ThroughDeclaration
+---@return string[]
+local function link_names(through)
+  local names, seen = {}, {}
+  for _, list in ipairs({ through.source_key, through.target_key }) do
+    for _, name in ipairs(list) do
+      if not seen[name] then seen[name], names[#names + 1] = true, name end
+    end
+  end
+  return names
 end
 
 --- The association of this name, checked against its target at first use: the foreign key attributes of a `has_one` or
@@ -230,8 +243,8 @@ function Metadata:association(name)
     check_length(through.source_key, self.key_names, "`through.source_key`")
     check_length(through.target_key, target_meta.key_names, "`through.target_key`")
     association.through = {
-      relation = query.relation(through.relation, nil,
-        through.database_schema and { database_schema = through.database_schema } or nil),
+      relation = query.relation(through.relation,
+        { database_schema = through.database_schema, attribute_names = link_names(through) }),
       source_key = through.source_key, target_key = through.target_key,
     }
   else

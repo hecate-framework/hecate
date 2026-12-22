@@ -4,8 +4,8 @@
 - roadmap_item: `orm`: data mapper, unit of work, identity map, associations, repositories (OQ-18 decided: Data Mapper, ADR 0011 Accepted; OQ-173 entity declaration; OQ-99 lazy associations with `Schema:represent`).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-21T09:18:00Z
-- last_update: 2026-12-21T07:48:00Z
+- lock_until: 2026-12-22T02:45:00Z
+- last_update: 2026-12-22T01:10:00Z
 
 ## Done
 
@@ -18,6 +18,8 @@
 - Step 4a (2026-12-21): associations declared in `orm.entity { associations = ... }` (`belongs_to`, `has_one`, `has_many`, `many_to_many` through a link relation; target a class or a function; checked against the target at first use by `Metadata:association`), loader `loading.lua` (one query per association and level, dotted paths `"orders.items"`, identity map respected), `UnitOfWork:load`/`is_loaded`, `Repository` option `with`. 28 tests pass, typecheck, lint, boundaries, rockspecs ok. Test setup: `eval "$(luarocks path)"; lua tools/run.lua build-native json net`.
 
 - Tried to merge `origin/main` (2026-12-21, after #324 merged): conflicts in CHANGELOG, `data-access.md` and `open-questions.md` resolve cleanly, but the `query` that landed on main changed its API (`query.relation(name, attributes)` returns an attribute namespace, not a node), so `hecate.sql` (#331) fails 6 tests and typecheck, and `orm` 15 tests. Merge undone here. The fix belongs to #331 (the base of this stack): once #331 has merged main and adapted, merge `claude/relay-sql` into this branch, then adapt `orm` (`Metadata` calls `query.relation(name, nil, options)`, and `Repository`/`loading` call `relation:attribute`, `relation:selection`). Also renumber nothing: OQ-173 (#351) is the orm entry on main.
+
+- Resumed 2026-12-22 (01:10Z): merged `origin/main` (sql and query are merged). Ported `orm` to the merged `query`: `query.relation(name, { database_schema, attribute_names })` gives a namespace, attributes are `relation[name]`, queries start at `query.from(relation)`, statements take the namespace. 28 tests, typecheck, lint, boundaries ok. Check the new CI runs.
 
 ## Next steps
 

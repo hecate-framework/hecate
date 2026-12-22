@@ -50,7 +50,7 @@ end
 function Repository:where(predicate, options)
   options = options or {}
   ---@type hecate.query.QueryExpression
-  local expression = self.metadata.relation
+  local expression = query.from(self.metadata.relation)
   if predicate ~= nil then expression = expression:selection(predicate) end
   if options.order and #options.order > 0 then expression = expression:ordering(table.unpack(options.order)) end
   if options.limit then expression = expression:limit(options.limit) end

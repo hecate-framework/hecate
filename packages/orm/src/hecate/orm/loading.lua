@@ -93,7 +93,7 @@ local function load_one(uow, entities, association)
     local links = {}
     if #wanted > 0 then
       local relation = through.relation
-      local expression = relation:selection(matching(function(name) return relation:attribute(name) end,
+      local expression = query.from(relation):selection(matching(function(name) return relation[name] end,
         through.source_key, wanted))
       for tuple in uow:connection():query(expression):rows() do links[#links + 1] = tuple end
     end
@@ -104,7 +104,7 @@ local function load_one(uow, entities, association)
     end
     local found = {}
     if #keys > 0 then
-      found = fetch(uow, target.relation:selection(matching(function(name) return target:attribute(name) end,
+      found = fetch(uow, query.from(target.relation):selection(matching(function(name) return target:attribute(name) end,
         target.key_names, keys)), target.class)
     end
     local targets = {}
@@ -130,7 +130,7 @@ local function load_one(uow, entities, association)
   local wanted = wanted_of(entities, entity_names)
   local found = {}
   if #wanted > 0 then
-    found = fetch(uow, target.relation:selection(matching(function(name) return target:attribute(name) end,
+    found = fetch(uow, query.from(target.relation):selection(matching(function(name) return target:attribute(name) end,
       target_names, wanted)), target.class)
   end
   local groups = by_values(found, target_names)
