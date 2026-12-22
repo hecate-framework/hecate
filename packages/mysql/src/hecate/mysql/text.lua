@@ -59,7 +59,7 @@ end
 local function is_eof(payload) return payload:byte(1) == 0xfe and #payload < 9 end
 
 --- Reads one result (an OK, or a result set) after a command that answers like `COM_QUERY` (*suspends*). A server error raises
---- the error of `hecate.mysql.errors.from_err`; the result set is read to its end first. `LOCAL INFILE` requests are refused:
+--- the error of `hecate.mysql.errors.from_err` as soon as its packet arrives (an `ERR_Packet` ends the answer). `LOCAL INFILE` requests are refused:
 --- the driver never sends a local file to a server.
 ---@async
 ---@param channel hecate.mysql.Channel

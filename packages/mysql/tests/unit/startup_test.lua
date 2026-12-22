@@ -105,6 +105,16 @@ function T:test_an_auth_switch_to_caching_sha2_password_uses_the_new_nonce()
   self:assert_equal(auth.scramble("pencil", fresh), sent[2].payload)
 end
 
+function T:test_a_server_that_keeps_switching_authentication_is_cut_off()
+  local answers = {}
+  for i = 1, 40 do answers[i] = support.auth_switch("caching_sha2_password", support.NONCE) end
+  local stream = server(support.handshake(), answers)
+  local ok, err = pcall(Connection.establish, stream, options())
+  self:assert_false(ok)
+  self:assert_equal("unexpected_packet", err.context.reason)
+  self:assert_true(stream.closed)
+end
+
 function T:test_mysql_native_password_is_refused_with_a_clear_error()
   local stream = server(support.handshake({ plugin = "mysql_native_password" }),
     { support.auth_switch("mysql_native_password", support.NONCE) })

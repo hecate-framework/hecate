@@ -11,6 +11,8 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(mysql): protocol micro-benchmarks (`packages/mysql/benchmarks/protocol.lua`: row decoding, `COM_STMT_EXECUTE` encoding, packet framing).
+- fix(mysql): a login is bounded to 4 authentication switches (a hostile server could loop forever), and the microseconds of a bound `Timestamp` are clamped to 999999.
 - docs(mysql): guide page "Use MySQL and MariaDB" and two examples tested against a server (`HECATE_MYSQL_URL`).
 - feat(mysql): prepared statements over the binary protocol (`COM_STMT_PREPARE`, `EXECUTE`, `CLOSE`): `Connection:prepare`, `hecate.mysql.Statement`, parameters bound by type (`Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`), binary rows decoded by column type; `execute` with parameters now works instead of raising.
 - feat(mysql): first step of `hecate.mysql`: the packet codec (4-byte header, sequence ids, length-encoded integers and strings, splitting at 16 MiB), handshake v10 and `HandshakeResponse41` with capability flags and `utf8mb4`, `caching_sha2_password` (fast path, full authentication over TLS, `AuthSwitchRequest`), TLS negotiation (`SSLRequest` then upgrade), MariaDB detection, `OK`/`ERR`/`EOF` packets mapped onto the `hecate.sql` error hierarchy by code and SQLSTATE, and a scripted in-memory server for unit tests. `mysql_native_password` is refused with a clear error (OQ-45); the RSA public-key exchange is refused too (OQ-186).

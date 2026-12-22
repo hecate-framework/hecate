@@ -82,7 +82,8 @@ local function encode(value)
       error(bad("a timestamp with an offset from UTC cannot be bound (DATETIME has no time zone): convert it to UTC first"), 0)
     end
     local seconds = math.floor(value.second)
-    local micro = math.floor((value.second - seconds) * 1000000 + 0.5)
+    -- a fraction that rounds up to a whole second stays below it: 1 000 000 microseconds is not a valid value
+    local micro = math.min(math.floor((value.second - seconds) * 1000000 + 0.5), 999999)
     local date = value.date
     local body
     if micro ~= 0 then

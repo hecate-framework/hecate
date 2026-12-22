@@ -8,7 +8,7 @@
 | Rock | `hecate-mysql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; text protocol, `Connection`, `Driver`, prepared statements (binary protocol) implemented; `utf8mb4` negotiated in the handshake, MariaDB detection, guide page and examples written; integration tests against a server are next |
+| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; text protocol, `Connection`, `Driver`, prepared statements (binary protocol) implemented; `utf8mb4` negotiated in the handshake, MariaDB detection, guide page and examples written; integration tests against a server are written (they run when `HECATE_MYSQL_URL` is set) and the two versions of each server in the CI matrix are still to be checked |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
@@ -43,7 +43,11 @@
 - `hecate.mysql.binary`: `COM_STMT_PREPARE`/`EXECUTE`/`CLOSE`, the encoding of parameters (integers, floats, booleans, strings, `Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`) and the decoding of binary rows (`Date`, `Timestamp`, `Decimal`; `TIME` stays text; a zero date stays text).
 - `Connection:prepare(statement)` gives a `hecate.mysql.Statement` (`execute`, `query`, `close`); `Connection:execute(statement, parameters)` with parameters prepares, runs and closes. Parameters are never interpolated into the text.
 - Examples: `packages/mysql/examples/` (run with `HECATE_MYSQL_URL`); guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/use-mysql.md).
+- `hecate.mysql.Driver` (`connect` takes a `mysql://` or `mariadb://` URL or a table of options; `descriptor`) and `hecate.mysql.connect`. `Connection` also has `descriptor` (`mysql` or `mariadb`, version, capabilities), `transaction`, `ping` and `reset`.
+- `hecate.mysql.text`: the decoding of text result sets (`read_result`, `read_results`, `decode_value`).
 - `hecate.mysql.scripted` and `hecate.mysql.testing`: a scripted in-memory server stream and packet builders for tests.
+
+Benchmarks: `lua tools/run.lua bench mysql/protocol` (row decoding, `COM_STMT_EXECUTE`, packet framing, the scramble).
 
 Cryptography: SHA-256 from `luasodium` (ADR 0030), loaded on first use.
 
@@ -52,5 +56,5 @@ Cryptography: SHA-256 from `luasodium` (ADR 0030), loaded on first use.
 ```text
 src/hecate/mysql/init.lua   public entry point
 tests/unit/  tests/integration/  tests/fixtures/
-examples/    benchmarks/
+examples/    benchmarks/protocol.lua
 ```

@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-22T08:15:00Z
-- last_update: 2026-12-22T06:45:00Z
+- lock_until: 2026-12-22T08:50:00Z
+- last_update: 2026-12-22T07:20:00Z
 
 ## Done
 
@@ -32,11 +32,13 @@
 
 - Resumed 2026-12-22 (03:45Z): CI of 6693614 green except markdownlint (MD029 in this file, fixed); merged `origin/main` (CHANGELOG conflict with redis, both kept).
 
+- Step 6 (2026-12-22): review pass (pkg-mysql): fixed the unbounded `AuthSwitchRequest` loop and the microsecond overflow (tests first), README brought up to date, benchmark `mysql/protocol` (text row parse 614k/s, binary row decode 80k/s, execute encode 243k/s; scramble not measured, no luasodium). 80 tests, typecheck, lint, boundaries ok.
+
 ## Next steps
 
 1. Owner: MariaDB support question above (record as OQ if wanted); `integration.yml` has no MySQL service (ci-engineer, then `HECATE_REQUIRE_MYSQL=1`).
-2. `/review-package` on `mysql`, benchmark, roadmap tick.
-3. Check the new CI runs (macOS run of 7d08ebe was cancelled).
+2. Review findings deferred (record as an OQ with the owner): total result-set size is unbounded (only one packet is limited), a statement close while busy is skipped (server-side leak until close), no unit tests for `binary.parse_row` of TIME/YEAR/unsigned BIGINT/zero dates.
+3. Check the new CI runs, then roadmap tick and finish.
 
 ## Decisions taken (and where they are recorded)
 

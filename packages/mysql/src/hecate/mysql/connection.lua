@@ -18,6 +18,9 @@ local ProtocolViolationError = errors.ProtocolViolationError
 local C = messages.CAPABILITY
 local transactions = require("hecate.sql.transaction")
 
+-- A server that asks again and again to switch authentication would hold the login forever: a login needs one switch at most.
+local MAX_AUTH_SWITCHES = 4
+
 local ISOLATION = {
   ["read uncommitted"] = "READ UNCOMMITTED", ["read committed"] = "READ COMMITTED",
   ["repeatable read"] = "REPEATABLE READ", serializable = "SERIALIZABLE",
@@ -318,6 +321,7 @@ end
 ---@return hecate.mysql.OkPacket
 local function authenticate(channel, options, secure)
   local password = options.password or ""
+  local switches = 0
   while true do
     local payload = channel:read_packet()
     local kind = messages.kind(payload)
@@ -326,6 +330,11 @@ local function authenticate(channel, options, secure)
     elseif kind == "err" then
       error(errors.from_err(messages.parse_err(payload)), 0)
     elseif kind == "auth_switch" then
+      switches = switches + 1
+      if switches > MAX_AUTH_SWITCHES then
+        error(ProtocolViolationError({ message = "mysql: the server keeps asking for another authentication",
+          context = { reason = "unexpected_packet" } }), 0)
+      end
       local plugin, data = messages.parse_auth_switch(payload)
       if plugin ~= auth.CACHING_SHA2 then error(auth.unsupported(plugin), 0) end
       channel:write_packet(auth.scramble(password, data))
