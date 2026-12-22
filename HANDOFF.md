@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-22T05:20:00Z
-- last_update: 2026-12-22T03:50:00Z
+- lock_until: 2026-12-22T08:15:00Z
+- last_update: 2026-12-22T06:45:00Z
 
 ## Done
 
