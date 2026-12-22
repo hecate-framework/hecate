@@ -5,7 +5,7 @@ local core = require("hecate.core")
 local query = require("hecate.query")
 local T = test.Case("NodeTest")
 
-local users = query.relation("users", { "id", "age" })
+local users = query.relation("users", { attribute_names = { "id", "age" } })
 
 local ALL_KINDS = {
   "relation", "selection", "projection", "ordering", "limit", "offset", "distinct", "attribute", "parameter", "null",
@@ -18,7 +18,7 @@ local ALL_KINDS = {
   "attribute_definition", "integer_type", "decimal_type", "varchar_type", "timestamp_type", "text_type", "boolean_type",
   "binary_type", "date_type", "time_type", "uuid_type", "json_type", "primary_key", "unique", "foreign_key", "check",
   "create_relation", "drop_relation", "rename_relation", "alter_relation", "add_attribute", "drop_attribute",
-  "rename_attribute", "alter_attribute", "index_key", "create_index", "drop_index", "raw_definition",
+  "rename_attribute", "alter_attribute", "add_constraint", "drop_constraint", "index_key", "create_index", "drop_index", "raw_definition",
 }
 
 --- A visitor that records the kinds of the nodes it reaches, depth first, in walk order.
@@ -34,7 +34,7 @@ local function recording_visitor(kinds)
 end
 
 function T:test_every_node_is_an_instance_of_node_with_a_kind()
-  for _, node in ipairs({ users, users.id, query.null, query.parameter(1), users:limit(1), users.id:ascending() }) do
+  for _, node in ipairs({ query.from(users), users.id, query.null, query.parameter(1), query.from(users):limit(1), users.id:ascending() }) do
     self:assert_true(core.is_instance_of(node, query.Node))
     self:assert_equal("string", type(node.kind))
   end
@@ -47,12 +47,12 @@ function T:test_children_follow_the_order_of_the_fields()
   self:assert_equal("attribute", children[1].kind)
   self:assert_equal(1, children[2].value)
   self:assert_equal(5, children[3].value)
-  self:assert_equal(0, #users:children())
+  self:assert_equal(0, #query.from(users):children())
   self:assert_equal(0, #users.id:children())
 end
 
 function T:test_the_walk_visits_parameters_depth_first_and_left_to_right()
-  local q = users:selection(users.age:between(1, 5):conjunction(users.id:in_list({ 7, 8 }))):limit(3)
+  local q = query.from(users):selection(users.age:between(1, 5):conjunction(users.id:in_list({ 7, 8 }))):limit(3)
   local values = {}
   local visitor = {}
   function visitor:limit(node) node.input:accept(self) end
@@ -80,7 +80,7 @@ end
 
 function T:test_a_generic_walk_reaches_every_kind_of_a_whole_tree()
   local kinds = {}
-  local q = users:selection(users.id:equals(1)):projection(users.id):ordering(users.id:descending())
+  local q = query.from(users):selection(users.id:equals(1)):projection(users.id):ordering(users.id:descending())
   q:accept(recording_visitor(kinds))
   self:assert_equal(
     "ordering,projection,selection,relation,comparison,attribute,parameter,attribute,order_key,attribute",
@@ -99,15 +99,15 @@ function T:test_all_kinds_lists_the_kind_of_every_node_class()
 end
 
 function T:test_a_visitor_with_a_handler_per_kind_walks_statements_and_definitions_in_walk_order()
-  local orders = query.relation("orders", { "id", "user_id" })
-  local int = query.types.integer
+  local orders = query.relation("orders", { attribute_names = { "id", "user_id" } })
+  local int = query.definition.types.integer
   local cases = {
     {
       query.insert(users, { "id", "age" }):values({ 1, query.default }, { query.null, 2 }):returning(users.id),
       "insert,relation,tuple,parameter,default,tuple,null,parameter,attribute",
     },
     {
-      query.insert(users, { "id" }):from(orders:projection(orders.id)),
+      query.insert(users, { "id" }):from(query.from(orders):projection(orders.id)),
       "insert,relation,projection,relation,attribute",
     },
     {
@@ -116,22 +116,22 @@ function T:test_a_visitor_with_a_handler_per_kind_walks_statements_and_definitio
     },
     { query.delete(users):where(users.id:equals(1)), "delete,relation,comparison,attribute,parameter" },
     {
-      query.create_relation("t", query.attribute_definition("a", int, { default = 1 }), query.primary_key({ "a" }),
-        query.check(query.relation("t"):attribute("a"):greater_than(0))),
+      query.definition.create_relation("t", query.definition.attribute_definition("a", int, { default = 1 }), query.definition.primary_key({ "a" }),
+        query.definition.check(query.relation("t").a:greater_than(0))),
       "create_relation,attribute_definition,integer_type,constant,primary_key,check,comparison,attribute,constant",
     },
     {
-      query.alter_relation("t", query.add_attribute(query.attribute_definition("b", int)), query.drop_attribute("c"),
-        query.rename_attribute("d", "e"), query.alter_attribute("f", { type = query.types.decimal(5, 2), default = 1 })),
+      query.definition.alter_relation("t", query.definition.add_attribute(query.definition.attribute_definition("b", int)), query.definition.drop_attribute("c"),
+        query.definition.rename_attribute("d", "e"), query.definition.alter_attribute("f", { type = query.definition.types.decimal(5, 2), default = 1 })),
       "alter_relation,add_attribute,attribute_definition,integer_type,drop_attribute,rename_attribute,alter_attribute,decimal_type,constant",
     },
-    { query.create_index("i", "t", { "a", "b" }), "create_index,index_key,index_key" },
-    { query.drop_index("i", "t"), "drop_index" },
-    { query.drop_relation("t"), "drop_relation" },
-    { query.rename_relation("t", "u"), "rename_relation" },
-    { query.raw_definition("x"), "raw_definition" },
-    { query.foreign_key({ "a" }, "t", { "id" }), "foreign_key" },
-    { query.unique({ "a" }), "unique" },
+    { query.definition.create_index("i", "t", { "a", "b" }), "create_index,index_key,index_key" },
+    { query.definition.drop_index("i", "t"), "drop_index" },
+    { query.definition.drop_relation("t"), "drop_relation" },
+    { query.definition.rename_relation("t", "u"), "rename_relation" },
+    { query.definition.raw_definition("x"), "raw_definition" },
+    { query.definition.foreign_key({ "a" }, "t", { "id" }), "foreign_key" },
+    { query.definition.unique({ "a" }), "unique" },
   }
   for _, case in ipairs(cases) do
     local kinds = {}

@@ -1,4 +1,4 @@
--- Uniform placeholders (`$1` positional, `:name` named) translated to the style of a driver.
+-- Uniform placeholders (`?` positional, `:name` named) translated to the style of a driver.
 global <const> require, type, error, table, math, tonumber, tostring, ipairs, pairs
 
 local core = require("hecate.core")
@@ -12,9 +12,10 @@ local M = {}
 local STYLES = { dollar = true, question = true }
 
 --- Finds the placeholders of a statement, skipping literals, quoted identifiers, comments, dollar-quoted strings and
---- the `::` cast operator. Returns the list of `{ start, stop, kind, key }`.
+--- the `::` cast operator. Returns the list of `{ start, stop, kind, key }`: `positional` (a `?`, keyed by its rank),
+--- `named` (a `:name`) or `escape` (a `??`, a literal `?`). A `$1` is plain text and is never a placeholder.
 local function scan(text)
-  local found, i, n = {}, 1, #text
+  local found, i, n, rank = {}, 1, #text, 0
   while i <= n do
     local c = text:sub(i, i)
     local two = text:sub(i, i + 1)
@@ -43,13 +44,16 @@ local function scan(text)
         local _, stop = text:find(open, i + #open, true)
         i = (stop or n) + 1
       else
-        local digits = text:match("^%$(%d+)", i)
-        if digits then
-          found[#found + 1] = { i, i + #digits, "positional", math.tointeger(tonumber(digits)) }
-          i = i + #digits + 1
-        else
-          i = i + 1
-        end
+        i = i + 1
+      end
+    elseif c == "?" then
+      if two == "??" then
+        found[#found + 1] = { i, i + 1, "escape" }
+        i = i + 2
+      else
+        rank = rank + 1
+        found[#found + 1] = { i, i, "positional", rank }
+        i = i + 1
       end
     elseif c == ":" then
       if two == "::" then
@@ -72,9 +76,12 @@ end
 
 --- Translates the uniform placeholders of a statement to the style of a driver.
 ---
---- A statement uses either positional placeholders (`$1`, `$2`, ...) or named ones (`:name`), never both. The
---- `dollar` style (PostgreSQL) numbers the parameters, and a named parameter used twice keeps one number; the
---- `question` style (MySQL, SQLite) writes `?` for each use, so a parameter used twice appears twice in the order.
+--- A statement uses either positional placeholders (`?`, as in `query.raw`) or named ones (`:name`), never both; `??`
+--- is a literal `?` (for example the PostgreSQL JSONB operators `?`, `?|` and `?&` are written `??`, `??|` and `??&`:
+--- a lone `?` is always a placeholder, even before `|` or `&`). A `$1` in the text is left untouched. The
+--- `dollar` style (PostgreSQL) writes `$1`..`$n` (a named parameter used twice keeps one number); the `question`
+--- style (MySQL, SQLite) writes `?` for each use, so a named parameter used twice appears twice in the order. A
+--- positional value used twice is passed twice, once per `?`.
 --- The returned `order` tells which parameter each driver-side position takes, for `bind`.
 ---
 --- Raises `hecate.core.ArgumentError` for an unknown style or a statement that mixes the two kinds.
@@ -93,20 +100,24 @@ function M.translate_placeholders(text, style)
   local found = scan(text)
   local kind
   for _, p in ipairs(found) do
+    if p[3] == "escape" then goto continue end
     if kind and kind ~= p[3] then
-      error(core.ArgumentError("sql: a statement cannot mix positional ($n) and named (:name) placeholders"), 2)
+      error(core.ArgumentError("sql: a statement cannot mix positional (?) and named (:name) placeholders"), 2)
     end
     kind = p[3]
+    ::continue::
   end
   local out, order, last, numbers, next_number = {}, {}, 1, {}, 1
   for _, p in ipairs(found) do
     local start, stop, pkind, key = p[1], p[2], p[3], p[4]
     out[#out + 1] = text:sub(last, start - 1)
-    if style == "question" then
+    if pkind == "escape" then
+      out[#out + 1] = "?"
+    elseif style == "question" then
       out[#out + 1] = "?"
       order[#order + 1] = key
     elseif pkind == "positional" then
-      out[#out + 1] = text:sub(start, stop)
+      out[#out + 1] = "$" .. key
       order[key] = key
     else
       local number = numbers[key]
@@ -121,12 +132,6 @@ function M.translate_placeholders(text, style)
     last = stop + 1
   end
   out[#out + 1] = text:sub(last)
-  if style == "dollar" and kind == "positional" then
-    -- Fill the order with 1..max so that the list is a sequence.
-    local max = 0
-    for k in pairs(order) do if k > max then max = k end end
-    for k = 1, max do order[k] = order[k] or k end
-  end
   return table.concat(out), order
 end
 
@@ -142,7 +147,7 @@ function M.bind(order, values)
   for position, key in ipairs(order) do
     local value = values[key]
     if value == nil then
-      error(core.ArgumentError("sql: no value for parameter " .. (type(key) == "number" and "$" or ":")
+      error(core.ArgumentError("sql: no value for parameter " .. (type(key) == "number" and "#" or ":")
         .. tostring(key) .. " (use sql.NULL to bind NULL)"), 2)
     end
     list[position] = value

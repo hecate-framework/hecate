@@ -26,6 +26,14 @@ local function invalid(operation, reason, message, context)
   error(InvalidExpressionError(operation .. ": " .. message, { context = context }))
 end
 
+--- Raises a `QueryStateError` (a `hecate.core.StateError`): the statement is not in a state that allows `operation`.
+local function state_error(operation, reason, message, context)
+  context = context or {}
+  context.reason = reason
+  context.operation = operation
+  error(errors.QueryStateError(operation .. ": " .. message, { context = context }))
+end
+
 --- Raises an `InvalidNameError`.
 local function invalid_name(operation, reason, message, context)
   context = context or {}
@@ -49,11 +57,11 @@ local MAX_NAME <const> = 128
 ---@return string value
 function M.check_name(operation, what, value)
   if type(value) ~= "string" then
-    invalid_name(operation, "invalid_name", ("%s must be a non-empty string, got %s"):format(what, type(value)), { value = value })
+    invalid_name(operation, "invalid_name", ("%s must be a non-empty string, got %s"):format(what, type(value)), { value = node.show(value) })
   end
   ---@cast value string
   if value == "" then
-    invalid_name(operation, "invalid_name", what .. " must be a non-empty string, got an empty string", { value = value })
+    invalid_name(operation, "invalid_name", what .. " must be a non-empty string, got an empty string", { value = node.show(value) })
   end
   if #value > MAX_NAME then
     invalid_name(operation, "invalid_name", ("%s must be at most %d bytes, got %d bytes"):format(what, MAX_NAME, #value),
@@ -81,16 +89,46 @@ function M.read_options(operation, options, known)
   if type(options) ~= "table" or core.is_instance_of(options, Node) then
     invalid(operation, "invalid_operand", "options must be a table, got " .. type(options))
   end
+  -- The smallest unknown key (as shown) is the one reported, so that the error does not depend on the order of `pairs`.
+  local unknown
   for key in pairs(options) do
     if not known[key] then
-      local names = {}
-      for name in pairs(known) do names[#names + 1] = name end
-      table.sort(names)
-      invalid(operation, "unknown_option", ("unknown option %s (known: %s)"):format(
-        type(key) == "string" and node.quote(key, 32) or tostring(key), table.concat(names, ", ")), { option = tostring(key) })
+      local shown = node.show(key)
+      if unknown == nil or shown < unknown then unknown = shown end
     end
   end
+  if unknown ~= nil then
+    local names = {}
+    for name in pairs(known) do names[#names + 1] = name end
+    table.sort(names)
+    invalid(operation, "unknown_option", ("unknown option %s (known: %s)"):format(unknown, table.concat(names, ", ")),
+      { option = unknown })
+  end
   return options
+end
+
+--- The longest text of a raw fragment or a raw definition, in bytes.
+local MAX_TEXT <const> = 65536
+
+--- Checks the text of a raw fragment or of a raw definition: a non-empty string of valid UTF-8, without NUL, of at most 65536
+--- bytes (`invalid_text`). The text is the caller's responsibility; this keeps hostile bytes and a huge text out of the tree.
+---@param operation string
+---@param text any
+function M.check_text(operation, text)
+  if type(text) ~= "string" then
+    invalid(operation, "invalid_text", "text must be a non-empty string, got " .. type(text))
+  end
+  ---@cast text string
+  if text == "" then invalid(operation, "invalid_text", "text must be a non-empty string, got an empty string") end
+  if #text > MAX_TEXT then
+    invalid(operation, "invalid_text", ("text must be at most %d bytes, got %d bytes"):format(MAX_TEXT, #text), { length = #text })
+  end
+  if text:find("\0", 1, true) then
+    invalid(operation, "invalid_text", "text must not contain NUL, got " .. node.quote(text, 32))
+  end
+  if not utf8.len(text) then
+    invalid(operation, "invalid_text", "text must be valid UTF-8, got " .. node.quote(text, 32))
+  end
 end
 
 --- An expression: a node that denotes a value (an attribute, a literal, a predicate, a computation). It has the builders of
@@ -134,6 +172,11 @@ local function coerce(operation, value, what, allow_null)
     end
     return expression
   end
+  if node.namespace_node(value) ~= nil then
+    invalid(operation, "invalid_operand",
+      what .. " is a relation namespace, not a value: read one of its attributes (relation.name)", { operand = what })
+  end
+  if core.is_instance_of(value, Node) then kind = "a " .. (value --[[@as hecate.query.Node]]).kind .. " node" end
   invalid(operation, "invalid_operand",
     ("%s must be an expression, a boolean, a number or a string, got %s"):format(what, kind), { operand = what })
   error("unreachable")
@@ -166,6 +209,7 @@ M.coerce_predicate = coerce_predicate
 local function coerce_all(operation, count, convert, ...)
   if count == 0 then invalid(operation, "empty_list", "at least one operand is required") end
   node.check_count(operation, count)
+  node.argument_count(operation, "operand", ...)
   local list = {}
   for index = 1, count do list[index] = convert(operation, (select(index, ...)), "operand " .. index) end
   return list
@@ -240,22 +284,20 @@ function Expression:in_list(items)
   if type(items) ~= "table" or core.is_instance_of(items, Node) then
     invalid(operation, "invalid_operand", "items must be an array, got " .. type(items))
   end
-  local count = 0
-  while items[count + 1] ~= nil do
-    count = count + 1
-    node.check_count(operation, count)
-  end
+  local count = node.sequence_length(operation, items, "items")
   local list = coerce_all(operation, count, convert_value, table.unpack(items, 1, count))
   return InList({ operand = self, items = NodeList(list) })
 end
 
 --- Returns `self IN (query)`: true when the value of `self` is one of the tuples of `query`, a query of one attribute
---- (SQL `IN (subquery)`; `negation()` gives `NOT IN`). Raises `hecate.query.InvalidExpressionError` when `query` is not a
---- query (`not_a_query`) or has a known arity other than 1 (`arity_mismatch`).
----@param query hecate.query.QueryExpression
+--- (SQL `IN (subquery)`; `negation()` gives `NOT IN`). `query` is a query, or a relation namespace (`query.relation(...)`)
+--- for the whole relation. Raises `hecate.query.InvalidExpressionError` when `query` is not a query (`not_a_query`) or has a
+--- known arity other than 1 (`arity_mismatch`).
+---@param query hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@return hecate.query.Expression in_query  an `in_query` node
 function Expression:in_query(query)
   local operation = "query.Expression.in_query"
+  query = node.namespace_node(query) or query --[[@as hecate.query.QueryExpression]]
   if not (core.is_instance_of(query, Node) and (query --[[@as hecate.query.Node]]).is_query == true) then
     invalid(operation, "not_a_query", "query must be a query, got " .. (is_expression(query) and "an expression" or type(query)))
   end
@@ -333,7 +375,7 @@ function Expression:modulo(other) return calculate(self, "modulo", other) end
 local function sort(self, direction, nulls)
   local operation = "query.Expression." .. direction
   if nulls ~= nil and nulls ~= "first" and nulls ~= "last" then
-    invalid(operation, "invalid_nulls_order", ("nulls must be \"first\", \"last\" or nil, got %s"):format(tostring(nulls)))
+    invalid(operation, "invalid_nulls_order", ("nulls must be \"first\", \"last\" or nil, got %s"):format(node.show(nulls)))
   end
   return OrderKey({ operand = self, direction = direction, nulls = nulls })
 end
@@ -496,6 +538,7 @@ M.coerce = coerce
 M.coerce_all = coerce_all
 M.is_expression = is_expression
 M.invalid = invalid
+M.state_error = state_error
 M.invalid_name = invalid_name
 M.null = Null({})
 public.null = M.null
@@ -507,44 +550,47 @@ public.null = M.null
 ---@return hecate.query.Expression parameter
 function public.parameter(value) return coerce("query.parameter", value, "value", false) end
 
---- Returns the conjunction (AND) of the predicates; at least one.
----@param ... hecate.query.Expression|boolean
+--- Reads the predicates of `query.conjunction` and `query.disjunction`: a list (an array, read whole, a hole is refused) or
+--- the predicates as arguments.
+local function predicate_list(operation, ...)
+  local first = ...
+  if select("#", ...) == 1 and type(first) == "table" and not core.is_instance_of(first, Node)
+    and node.namespace_node(first) == nil then
+    local count = node.sequence_length(operation, first, "the predicates")
+    return coerce_all(operation, count, coerce_predicate, table.unpack(first, 1, count))
+  end
+  return coerce_all(operation, select("#", ...), coerce_predicate, ...)
+end
+
+--- Returns the conjunction (AND) of a list of predicates, given as an array or as arguments; at least one. The method
+--- `a:conjunction(b)` joins two.
+---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression conjunction
 function public.conjunction(...)
-  local list = coerce_all("query.conjunction", select("#", ...), coerce_predicate, ...)
-  return Conjunction({ operands = NodeList(list) })
+  return Conjunction({ operands = NodeList(predicate_list("query.conjunction", ...)) })
 end
 
---- Returns the disjunction (OR) of the predicates; at least one.
----@param ... hecate.query.Expression|boolean
+--- Returns the disjunction (OR) of a list of predicates, given as an array or as arguments; at least one. The method
+--- `a:disjunction(b)` joins two.
+---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression disjunction
 function public.disjunction(...)
-  local list = coerce_all("query.disjunction", select("#", ...), coerce_predicate, ...)
-  return Disjunction({ operands = NodeList(list) })
-end
-
---- Returns `NOT operand`.
----@param operand hecate.query.Expression|boolean
----@return hecate.query.Expression negation
-function public.negation(operand)
-  return Negation({ operand = coerce_predicate("query.negation", operand, "operand") })
+  return Disjunction({ operands = NodeList(predicate_list("query.disjunction", ...)) })
 end
 
 --- Returns a raw fragment. Every `?` of `text` is a placeholder bound to the next of `parameters` (`??` is a literal
 --- question mark, collapsed to `?` by a translator, also in a default or a check of a definition); a value is never written
 --- into `text`. The number of placeholders must equal `#parameters`.
 ---
---- Raises `hecate.query.InvalidExpressionError` for an empty text or a text with a NUL (`invalid_text`), a placeholder count that differs from the parameters, or a
---- parameter that is not a boolean, a number or a string.
+--- Raises `hecate.query.InvalidExpressionError` for an empty text, a text with a NUL, a text that is not valid UTF-8 or longer
+--- than 65536 bytes (`invalid_text`), a placeholder count that differs from the parameters, or a parameter that is not a
+--- boolean, a number or a string.
 ---@param text string  the fragment, written for the dialect it will run on
 ---@param parameters? (boolean|number|string)[]  the values to bind, in order
 ---@return hecate.query.Expression raw
 function public.raw(text, parameters)
   local operation = "query.raw"
-  if type(text) ~= "string" or text == "" or text:find("\0", 1, true) then
-    invalid(operation, "invalid_text", "text must be a non-empty string without NUL, got " ..
-      (type(text) == "string" and (text == "" and "an empty string" or "a NUL in " .. node.quote(text, 32)) or type(text)))
-  end
+  M.check_text(operation, text)
   parameters = parameters or {}
   if type(parameters) ~= "table" then invalid(operation, "invalid_operand", "parameters must be an array, got " .. type(parameters)) end
   local placeholders = 0
@@ -557,16 +603,7 @@ function public.raw(text, parameters)
       position = found + 1
     end
   end
-  local count = 0
-  while parameters[count + 1] ~= nil do
-    count = count + 1
-    node.check_count(operation, count)
-  end
-  for key in pairs(parameters) do
-    if type(key) ~= "number" or key > count then
-      invalid(operation, "missing_operand", ("parameters must be a sequence without holes, found a value at %s after the end"):format(tostring(key)))
-    end
-  end
+  local count = node.sequence_length(operation, parameters, "parameters")
   if placeholders ~= count then
     invalid(operation, "placeholder_mismatch", ("the text has %d placeholder(s) but %d parameter(s) are given"):format(placeholders, count),
       { placeholders = placeholders, parameters = count })

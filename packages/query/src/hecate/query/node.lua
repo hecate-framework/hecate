@@ -1,6 +1,6 @@
 -- The base of every node of an expression tree: an immutable value with a `kind`, an ordered list of documented fields,
 -- `children` (the walk order) and `accept` (the visitor, Gamma et al., 1994).
-global <const> require, type, ipairs, pairs, table, tostring, error, utf8
+global <const> require, type, ipairs, pairs, table, tostring, error, utf8, select
 
 local core = require("hecate.core")
 local errors = require("hecate.query.errors")
@@ -10,45 +10,10 @@ local errors = require("hecate.query.errors")
 local MAX_DEPTH <const> = 256
 --- The most items of one list (`NodeList`, the operands of a connective, the items of an `in_list`, ...).
 local MAX_ITEMS <const> = 10000
-
---- Raises an `InvalidExpressionError` for a limit that is exceeded (`too_deep`, `too_many_items`).
-local function exceeded(operation, reason, message, context)
-  context.reason = reason
-  context.operation = operation
-  error(errors.InvalidExpressionError(operation .. ": " .. message, { context = context }))
-end
-
---- Raises `too_many_items` when `count` is more than the limit of a list.
----@param operation string
----@param count integer
-local function check_count(operation, count)
-  if count > MAX_ITEMS then
-    exceeded(operation, "too_many_items", ("a list holds at most %d items, got more (%d)"):format(MAX_ITEMS, count),
-      { limit = MAX_ITEMS, count = count })
-  end
-end
-
---- An immutable list of nodes (or of names) held by a node: read by index, measured with `#`, iterated with `ipairs`;
---- a write raises `hecate.core.ConformanceError`. Two lists are equal when their items are.
----@class hecate.query.NodeList
----@field [integer] any
----@overload fun(items: any[]): hecate.query.NodeList
-local NodeList = core.value_class("NodeList")
-
----@param items any[]  copied, never adopted
-function NodeList:init(items)
-  local count = 0
-  for index, item in ipairs(items) do
-    count = index
-    check_count("query.NodeList", count)
-    self[index] = item
-  end
-  self.count = count
-end
-
----@return integer
-function NodeList:__len() return self.count end
-core.finalise(NodeList)
+--- The most nodes a tree counts when every occurrence of a shared node is counted (`weight`): a tree that shares nodes
+--- (`p = p:conjunction(p)`, repeated) is small in memory and exponentially large for a walk (CWE-407), so the size that every
+--- consumer pays is bounded when the node is built.
+local MAX_WEIGHT <const> = 1000000
 
 --- Quotes `value` as one line of text: the quote, the backslash and every control character (also the line break) are
 --- written as `\xNN`, so a value cannot break a log line or a message; a text longer than `limit` bytes is cut (on a character
@@ -73,10 +38,103 @@ local function quote(value, limit)
   return '"' .. value:gsub(pattern, function(char) return ("\\x%02X"):format(char:byte()) end) .. suffix .. '"'
 end
 
+--- Shows `value` in a message or a context, bounded: a string is quoted (`quote`, at most 32 bytes), a number or a boolean is
+--- written with `tostring`, anything else is shown as its type (never `__tostring` of a caller's object).
+---@param value any
+---@return string shown
+local function show(value)
+  local kind = type(value)
+  if kind == "string" then return quote(value, 32) end
+  if kind == "number" or kind == "boolean" or kind == "nil" then return tostring(value) end
+  return kind
+end
+
+--- Raises an `InvalidExpressionError` for a limit that is exceeded (`too_deep`, `too_many_items`).
+local function exceeded(operation, reason, message, context)
+  context.reason = reason
+  context.operation = operation
+  error(errors.InvalidExpressionError(operation .. ": " .. message, { context = context }))
+end
+
+--- Raises `too_many_items` when `count` is more than the limit of a list.
+---@param operation string
+---@param count integer
+local function check_count(operation, count)
+  if count > MAX_ITEMS then
+    exceeded(operation, "too_many_items", ("a list holds at most %d items, got more (%d)"):format(MAX_ITEMS, count),
+      { limit = MAX_ITEMS, count = count })
+  end
+end
+
+--- Returns the length of the array `array` (a table argument of a builder) and raises `missing_operand` when it is not a
+--- sequence: a hole (`{ 1, nil, 3 }`) or a key that is not a positive integer up to the length (`{ 1, x = 2 }`). Nothing is
+--- ever truncated at a hole. A trailing `nil` (`{ "a", "b", nil }`) is not a hole: Lua cannot tell it from the end of the
+--- array. A NULL is `query.null` and an absent value is an error. Raises `too_many_items` beyond the limit of a list.
+---@param operation string
+---@param array table
+---@param what string  what the array is, for the message
+---@return integer length
+local function sequence_length(operation, array, what)
+  local count = 0
+  while array[count + 1] ~= nil do
+    count = count + 1
+    check_count(operation, count)
+  end
+  for key in pairs(array) do
+    if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > count then
+      exceeded(operation, "missing_operand",
+        ("%s must be a sequence without holes (a NULL is query.null), found a value at %s after the end"):format(what,
+          show(key)),
+        { limit = MAX_ITEMS, count = count })
+    end
+  end
+  return count
+end
+
+--- Returns the number of the values of a vararg (`select("#", ...)`) and raises `missing_operand` when one of them is
+--- `nil` (a trailing `nil` included: it is written, so it is an error). A NULL is `query.null`.
+---@param operation string
+---@param what string  what the values are, for the message
+---@param ... any
+---@return integer count
+local function argument_count(operation, what, ...)
+  local count = select("#", ...)
+  check_count(operation, count)
+  for index = 1, count do
+    if (select(index, ...)) == nil then
+      exceeded(operation, "missing_operand", ("%s %d is nil: a NULL is query.null, and an absent value is an error"):format(what, index),
+        { limit = MAX_ITEMS, count = count })
+    end
+  end
+  return count
+end
+
+--- An immutable list of nodes (or of names) held by a node: read by index, measured with `#`, iterated with `ipairs`;
+--- a write raises `hecate.core.ConformanceError`. Two lists are equal when their items are.
+---@class hecate.query.NodeList
+---@field [integer] any
+---@overload fun(items: any[]): hecate.query.NodeList
+local NodeList = core.value_class("NodeList")
+
+---@param items any[]  copied, never adopted
+function NodeList:init(items)
+  local count = 0
+  for index, item in ipairs(items) do
+    count = index
+    check_count("query.NodeList", count)
+    self[index] = item
+  end
+  self.count = count
+end
+
+---@return integer
+function NodeList:__len() return self.count end
+core.finalise(NodeList)
+
 --- The keys that a node takes from its class and never from its input: a caller that could set them would forge a node.
 local RESERVED <const> = {
   kind = true, field_names = true, depth = true, is_query = true, is_statement = true, is_definition = true,
-  is_constraint = true, is_alteration = true, is_data_type = true,
+  is_constraint = true, is_alteration = true, is_data_type = true, weight = true,
 }
 
 --- A node of an expression tree. The tree is an immutable value: no builder changes a node, each returns a new one.
@@ -93,6 +151,7 @@ local RESERVED <const> = {
 ---@field kind string  the kind of the node, one of the kinds documented in the README of the package
 ---@field field_names string[]  the documented fields of the kind, in walk order
 ---@field depth integer  the height of the tree under this node, a leaf being 1; at most 256 (`too_deep`)
+---@field weight integer  the number of nodes under this node, itself included, a node shared by two parents counted twice (the size of a walk); at most 1,000,000 (`too_large`)
 ---@field is_query? boolean  `true` on the nodes that denote a relation (`QueryExpression`), not on expressions
 ---@field is_statement? boolean  `true` on the data manipulation statements (`insert`, `update`, `delete`) and the database-schema definitions
 ---@overload fun(fields: table): hecate.query.Node
@@ -100,27 +159,34 @@ local Node = core.value_class("Node")
 
 local function is_node(value) return core.is_instance_of(value, Node) end
 
---- Sets the fields of `self` from `fields` and computes `depth` (O(1): the depth of a child is already known). Used by the
---- constructor of every node.
+--- Sets the fields of `self` from `fields` and computes `depth` and `weight` (O(children): those of a child are already known).
+--- Used by the constructor of every node.
 ---@param self hecate.query.Node
 ---@param fields table
 local function initialise(self, fields)
-  for key, value in pairs(fields) do
-    if RESERVED[key] then
-      exceeded("query.Node", "reserved_field", ("the field %s belongs to the class of a node, it cannot be given"):format(
-        quote(tostring(key), 32)), { field = tostring(key) })
-    end
-    self[key] = value
+  -- The smallest reserved key is the one reported, so that the error does not depend on the order of `pairs`.
+  local reserved
+  for key in pairs(fields) do
+    if RESERVED[key] and (reserved == nil or key < reserved) then reserved = key end
   end
-  local deepest = 0
+  if reserved ~= nil then
+    exceeded("query.Node", "reserved_field", ("the field %s belongs to the class of a node, it cannot be given"):format(
+      quote(reserved, 32)), { field = reserved })
+  end
+  for key, value in pairs(fields) do self[key] = value end
+  local deepest, weight = 0, 1
   for _, name in ipairs(self.field_names or {}) do
     local value = self[name]
     if type(value) == "table" then
       if is_node(value) then
         if value.depth > deepest then deepest = value.depth end
+        weight = weight + value.weight
       elseif core.is_instance_of(value, NodeList) then
         for _, item in ipairs(value --[[@as any[] ]]) do
-          if type(item) == "table" and is_node(item) and item.depth > deepest then deepest = item.depth end
+          if type(item) == "table" and is_node(item) then
+            if item.depth > deepest then deepest = item.depth end
+            weight = weight + item.weight
+          end
         end
       end
     end
@@ -128,6 +194,11 @@ local function initialise(self, fields)
   if deepest + 1 > MAX_DEPTH then
     exceeded("query.Node", "too_deep", ("a tree is at most %d nodes deep"):format(MAX_DEPTH), { limit = MAX_DEPTH })
   end
+  if weight > MAX_WEIGHT then
+    exceeded("query.Node", "too_large", ("a tree counts at most %d nodes, a shared node counted at each place it is used"):format(MAX_WEIGHT),
+      { limit = MAX_WEIGHT })
+  end
+  self.weight = weight
   self.depth = deepest + 1
 end
 
@@ -222,6 +293,23 @@ function Node:__tostring() return describe_node(self, {}, { size = 0 }, 1) end
 
 core.finalise(Node)
 
+--- The tree node behind each attribute namespace (`query.relation(...)`), found through a weak table: the namespace has no
+--- field or member that could reach it, so every attribute name stays free. Used inside the package only.
+local namespaces = core.weak_table("k")
+
+--- Records that `namespace` is the attribute namespace of the relation node `tree`.
+---@param namespace table
+---@param tree hecate.query.Node
+local function register_namespace(namespace, tree) namespaces[namespace] = tree end
+
+--- Returns the node behind `value` when it is an attribute namespace, else `nil`.
+---@param value any
+---@return hecate.query.Node?
+local function namespace_node(value)
+  if type(value) ~= "table" then return nil end
+  return namespaces[value]
+end
+
 --- Every node class by class name and by kind, filled by `define`.
 local classes, by_kind = {}, {}
 
@@ -296,6 +384,7 @@ end
 
 return {
   Node = Node, NodeList = NodeList, define = define, register = register, classes = classes, by_kind = by_kind,
+  register_namespace = register_namespace, namespace_node = namespace_node,
   is_node = is_node, walk = walk, find_kind = find_kind, initialise = initialise, quote = quote,
-  check_count = check_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
+  check_count = check_count, show = show, sequence_length = sequence_length, argument_count = argument_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
 }
