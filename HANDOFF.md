@@ -23,6 +23,8 @@
 
 - Resumed 2026-12-22 (12:40Z): the ubuntu CI failure of c7ce0f8 is `cli_e2e_test` (2 failures, health check, unrelated to `orm`; same as seen on the sqlite branch). Step 4b: N+1 detector in `UnitOfWork` (option `n_plus_one`, warning `orm.n_plus_one`, 4 tests), `Metadata:representation()` (1 test), `hecate-log` dependency (rockspec, README), OQ-189 (issue #362: transparent lazy loading, detector default), CHANGELOG. 33 tests, typecheck, lint, boundaries, rockspecs ok.
 
+- Resumed 2026-12-22 (15:45Z): CI of b7564c2 failed at `check-annotations` (the doc block of `Metadata:attribute` ended up above `representation`); moved back. check-annotations, typecheck, lint ok.
+
 ## Next steps
 
 1. README (status, API summary), guide page `use-orm.md` (en, fr stamped) with tested examples, benchmark, roadmap tick, integration tests per driver (SQLite first).
