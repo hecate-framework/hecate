@@ -4,7 +4,7 @@
 - roadmap_item: `orm`: data mapper, unit of work, identity map, associations, repositories (OQ-18 decided: Data Mapper, ADR 0011 Accepted; OQ-173 entity declaration; OQ-99 lazy associations with `Schema:represent`).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-22T17:10:00Z
+- lock_until: 2026-12-22T17:30:00Z
 - last_update: 2026-12-22T15:42:00Z
 
 ## Done
@@ -25,9 +25,11 @@
 
 - Resumed 2026-12-22 (15:45Z): CI of b7564c2 failed at `check-annotations` (the doc block of `Metadata:attribute` ended up above `representation`); moved back. check-annotations, typecheck, lint ok.
 
+- Step 5 (2026-12-22): README, guide page `use-orm.md` (en, fr stamped, under guide/handle-real-traffic), two tested examples (`packages/orm/examples`, `examples_test.lua`). typecheck, lint, check-examples, docs-examples, translations, links, glossary, annotations, changelog ok.
+
 ## Next steps
 
-1. README (status, API summary), guide page `use-orm.md` (en, fr stamped) with tested examples, benchmark, roadmap tick, integration tests per driver (SQLite first).
+1. Benchmark, CHANGELOG line for the guide and examples, roadmap tick, integration tests per driver (SQLite driver #349 not merged yet).
 2. `/review-package` (pkg-orm, api-reviewer, security-reviewer), then CI on three platforms.
 
 ## Decisions taken (and where they are recorded)

@@ -8,7 +8,7 @@
 | Rock | `hecate-orm` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | specified — no code yet |
+| Status | in progress — entities, unit of work, repositories, associations and the N+1 detector are implemented and tested on the fake driver; integration tests per real driver, benchmarks and the review are pending |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql), [`query`](../query), [`schema`](../schema), [`log`](../log) |
 | Used by | — |
@@ -38,13 +38,27 @@
 
 ## Public API
 
-*To be filled during implementation: list every exported class and function with a one-line
-description, linking to the generated reference.*
+Guide: [Use the ORM](../../website/user/en/guide/handle-real-traffic/use-orm.md). Examples: `examples/`.
 
-## Layout (once implemented)
+| Name | What it is |
+|---|---|
+| `orm.Entity` | Interface of a class that declares its mapping with a class-level `entity()`. |
+| `orm.entity(declaration)` | Validates a mapping: relation, key, attributes (schemas), generated attributes, associations. |
+| `orm.of(class)` | The `Metadata` of an entity class, built at first use and cached. |
+| `orm.Metadata` | The validated mapping: `attribute(name)`, `association(name)`, `key_of`, `is_generated`, `representation()` (object schema of the attributes, none of the associations). |
+| `orm.UnitOfWork(pool, options?)` | One business transaction: `add`, `remove`, `attach`, `get`, `state`, `changes`, `commit` (inserts, updates, deletes in one transaction, rollback restores the state), `connection`, `repository`, `close` (`<close>`). Holds the identity map; one lazy pooled connection. |
+| `UnitOfWork:load(entities, paths)` | Loads associations (dotted paths such as `"orders.items"`) with one query per association and level. |
+| `UnitOfWork:is_loaded(entity, name)` | Whether an association was loaded, an empty one included. |
+| N+1 detector | Option `n_plus_one = { threshold?, logger? }` (or `false`) of the unit of work: warning `orm.n_plus_one` once per class and association after `threshold` single-entity loads (default 10). |
+| `orm.Repository(uow, class)` | `where`, `all`, `find`, `find_by`, `find_one_by`; options `order`, `limit`, `offset` and `with` (associations to load with the entities). Derive it for custom finders; `uow:repository(Class)` creates it. |
+| Associations | Declared in `orm.entity { associations = ... }`: `belongs_to`, `has_one`, `has_many`, `many_to_many` (through a link relation); the target is a class or a function. |
+
+Not decided yet: transparent lazy loading and the default of the detector (OQ-189).
+
+## Layout
 
 ```text
 src/hecate/orm/init.lua   public entry point
 tests/unit/  tests/integration/  tests/fixtures/
-examples/    benchmarks/
+examples/    benchmarks/   (integration tests and benchmarks: pending)
 ```
