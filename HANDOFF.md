@@ -3,8 +3,8 @@
 
 - roadmap_item: `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-21T23:14:00Z
-- last_update: 2026-12-21T21:44:00Z
+- lock_until: 2026-12-22T02:11:31Z
+- last_update: 2026-12-22T00:41:31Z
 
 ## Done
 
@@ -28,9 +28,12 @@
 
 - Resumed 2026-12-21 (21:45Z): merged `origin/main` (#331 sql merged; no conflicts). typecheck, lint, changelog, links ok. The macOS run of ebde944 was cancelled: check the new CI runs.
 
+- Step 5 (2026-12-22): `tests/integration/server_test.lua` (conformance suite + parameters, temporary table, rollback, server error) run against a real **MySQL 8.0.46** (apt `mysql-server-8.0`, started in `spikes/mysql` with the `packages/net` fixture certificate; user `IDENTIFIED WITH caching_sha2_password`): 18 assertions pass. Env: `HECATE_MYSQL_URL=mysql://hecate:secretpw@localhost:33069/hecate_test?tls=true`, `HECATE_MYSQL_CA_FILE=packages/net/tests/fixtures/ca.pem`, `luasodium` installed (`apt install libsodium-dev; luarocks install luasodium`), `build-native json net`. MariaDB 10.11 cannot be tested: it offers only `mysql_native_password`/`ed25519` (the driver refuses them, OQ-45), so the MariaDB row of the matrix needs a MariaDB with `caching_sha2_password` (none yet) or an owner decision. The unit `examples_test` fails against this server only because the examples connect without the CA: expected in this setup.
+
 ## Next steps
 
-1. Integration tests against a real MySQL and MariaDB server (`integration.yml` has no service yet: ci-engineer), then `/review-package`, benchmark, roadmap tick.
+1. Owner: MariaDB support question above (record as OQ if wanted); `integration.yml` has no MySQL service (ci-engineer, then `HECATE_REQUIRE_MYSQL=1`).
+2. `/review-package` on `mysql`, benchmark, roadmap tick.
 2. Check the new CI runs (macOS run of 7d08ebe was cancelled).
 
 ## Decisions taken (and where they are recorded)
