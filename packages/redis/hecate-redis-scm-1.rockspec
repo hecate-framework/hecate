@@ -21,5 +21,10 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.redis"] = "src/hecate/redis/init.lua",
+    ["hecate.redis.connection"] = "src/hecate/redis/connection.lua",
+    ["hecate.redis.errors"] = "src/hecate/redis/errors.lua",
+    ["hecate.redis.resp"] = "src/hecate/redis/resp.lua",
+  },
 }
