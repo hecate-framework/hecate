@@ -4,8 +4,8 @@
 - roadmap_item: `orm`: data mapper, unit of work, identity map, associations, repositories (OQ-18 decided: Data Mapper, ADR 0011 Accepted; OQ-173 entity declaration; OQ-99 lazy associations with `Schema:represent`).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-22T14:30:00Z
-- last_update: 2026-12-22T12:55:00Z
+- lock_until: 2026-12-22T17:10:00Z
+- last_update: 2026-12-22T15:42:00Z
 
 ## Done
 
