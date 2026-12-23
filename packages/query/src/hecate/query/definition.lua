@@ -492,7 +492,7 @@ end
 --- `subquery_in_definition`, `placeholder_in_definition`, `invalid_constant`, `unknown_option`); `create_relation` checks the attributes it reads.
 --- Complexity: time O(m + s), space O(m)
 --- m number of nodes of the predicate, a shared node counted at each use
---- s number of bytes of the string literals of the predicate
+--- s number of bytes of the string constants of the predicate
 ---@param predicate hecate.query.Expression|boolean
 ---@param options? { name?: string }
 ---@return hecate.query.Check
