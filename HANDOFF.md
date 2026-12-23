@@ -29,15 +29,16 @@
 
 - Resumed 2026-12-22 (18:40Z): CI of f2f30d1 failed only in `cli_e2e_test` (ubuntu): `plan` built `hecate.http.native` only when http was affected, but `tools/tests` always runs and serves a project. `ci.yml` now sets `http_native=true` on every run (same reasoning as json). macOS was cancelled, windows green. Check the new CI runs.
 
+- Resumed 2026-12-23 (00:45Z): macOS CI of 21ae939 was cancelled by the runner (not a failure). (b) `log` added to `packages/orm/CLAUDE.md`; (d) generated keys cleared after a failed commit (test). (a) and (c) recorded as OQ-190 (issue #363). 39 tests, typecheck, lint ok.
+
 ## Next steps
 
-1. Record the four open points above in `docs/open-questions.md` (with mirror issue), fix (b) and (d) if trivial.
-2. Benchmark scenario, roadmap tick, integration tests per driver (SQLite driver #349 not merged yet), then CI on three platforms.
+1. Benchmark scenario, roadmap tick, integration tests per driver (SQLite driver #349 not merged yet), then CI on three platforms.
 
 ## Review (2026-12-22)
 
 - Security review and pkg-orm review done: F1 (bounded names), F2 (length-prefixed identity keys), F5 (path limits, type checks) fixed with tests; F3/F4 documented as known limits.
-- Open, for the owner: (a) the unit of work cannot enforce one reactor scope (no public scope accessor in `hecate.reactor`); (b) `packages/orm/CLAUDE.md` does not list `log` as allowed but the code requires it; (c) `hecate.query.node.show` is used but not exported publicly; (d) generated keys are not cleared on entities after a rolled-back commit.
+- Open, for the owner: OQ-190 (#363): (a) no reactor scope accessor, (c) `query.node.show` not exported. (b) and (d) fixed.
 
 ## Decisions taken (and where they are recorded)
 

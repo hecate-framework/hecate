@@ -131,6 +131,19 @@ function T:test_a_failed_commit_rolls_back_and_keeps_the_state()
   self:assert_equal("ROLLBACK", list[#list])
 end
 
+function T:test_a_failed_commit_clears_the_generated_keys_it_assigned()
+  local driver, pool = setup()
+  driver:respond("^INSERT", sql.ResultSet({ columns = {}, rows = {}, last_insert_id = 41 }))
+  driver:respond("^UPDATE", sql.IntegrityViolationError("duplicate"))
+  local uow <close> = orm.UnitOfWork(pool)
+  local user = uow:add(core.allocate(User))
+  user.email = "a"
+  local other = loaded(uow)
+  other.email = "changed"
+  self:assert_error(function() uow:commit() end)
+  self:assert_equal(nil, user.id)
+end
+
 function T:test_close_gives_the_connection_back_and_refuses_later_use()
   local driver, pool = setup()
   local uow = orm.UnitOfWork(pool)

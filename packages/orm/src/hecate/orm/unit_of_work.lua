@@ -362,12 +362,22 @@ function UnitOfWork:commit()
     local record = self._records[entity]
     saved[entity] = { state = record.state, snapshot = record.snapshot, identity = record.identity }
   end
+  local unassigned = {}
+  for _, entity in ipairs(set.inserts) do
+    local meta = self._records[entity].metadata
+    for _, name in ipairs(meta.attribute_names) do
+      if meta:is_generated(name) and entity[name] == nil then
+        unassigned[#unassigned + 1] = { entity, name }
+      end
+    end
+  end
   local ok, failure = pcall(sql.transaction, connection, function()
     for _, entity in ipairs(set.inserts) do insert(self, connection, entity, self._records[entity]) end
     for _, entity in ipairs(set.updates) do update(connection, entity, self._records[entity]) end
     for _, entity in ipairs(set.deletes) do delete(self, connection, entity, self._records[entity]) end
   end)
   if not ok then
+    for _, pair in ipairs(unassigned) do pair[1][pair[2]] = nil end
     for entity, before in pairs(saved) do
       local record = self._records[entity]
       if record == nil then
