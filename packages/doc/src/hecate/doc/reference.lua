@@ -88,6 +88,34 @@ local function paragraphs_of(text)
   return paragraphs, see
 end
 
+--- Takes the complexity block of ADR 0035 out of a description: the line `Complexity: time <bound>, space <bound>` and the
+--- variable lines after it (the block is the last part of the description). Returns the description without the block and
+--- the block as `{ time, space, variables = { { name, meaning } } }`, or nil when there is none.
+---@param text string?
+---@return string? text
+---@return { time: string, space: string, variables: { [1]: string, [2]: string }[] }? complexity
+local function split_complexity(text)
+  if text == nil or text == "" then return text, nil end
+  local kept, block = {}, nil
+  for line in (text:gsub("\r\n", "\n") .. "\n"):gmatch("([^\n]*)\n") do
+    local bare = line:gsub("^ ", "")
+    local time, space = bare:match("^Complexity: time (.-), space (.-)%s*$")
+    if block == nil and time then
+      block = { time = time, space = space, variables = {} }
+    elseif block then
+      local name, meaning = bare:match("^([%a_][%w_]*)%s+(%S.*)$")
+      if name then
+        block.variables[#block.variables + 1] = { name, meaning }
+      elseif not bare:find("^%s*$") then
+        kept[#kept + 1] = line
+      end
+    else
+      kept[#kept + 1] = line
+    end
+  end
+  return table.concat(kept, "\n"), block
+end
+
 local function one_line(text)
   return (text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
@@ -122,6 +150,7 @@ end
 ---@field raises string[]  paragraphs that start with `Raises`
 ---@field implements string[]  paragraphs that start with `Implements`
 ---@field since? string
+---@field complexity? { time: string, space: string, variables: { [1]: string, [2]: string }[] }  the complexity block (ADR 0035)
 ---@field see string[]
 ---@field parameters hecate.doc.ReferenceParameter[]
 ---@field returns hecate.doc.ReferenceParameter[]
@@ -213,8 +242,10 @@ end
 
 local function member_of(field)
   local member = { name = field.name, async = field.async == true, file = field.file }
-  local paragraphs, see = paragraphs_of(field.rawdesc)
+  local description, complexity = split_complexity(field.rawdesc)
+  local paragraphs, see = paragraphs_of(description)
   classify(member, paragraphs, see)
+  member.complexity = complexity
   if is_function_field(field) then
     member.kind = field.type == "setmethod" and "method" or "function"
     signature_of(member, field.extends, member.kind == "method")
@@ -589,10 +620,22 @@ local function compatibility_text(options, subject)
   return ("Introduced in hecate %s. Lua 5.5."):format(subject.since or options.since or "0.x")
 end
 
+--- The "Complexity" row of a function: time and space bounds, then the variables they use (ADR 0035).
+local function complexity_row(member)
+  local c = member.complexity
+  if not c then return nil end
+  local line = ("**Complexity**: time `%s`, space `%s`"):format(c.time, c.space)
+  if #c.variables == 0 then return line .. "." end
+  local parts = {}
+  for _, variable in ipairs(c.variables) do parts[#parts + 1] = ("`%s` is the %s"):format(variable[1], one_line(variable[2])) end
+  return line .. ", where " .. table.concat(parts, "; ") .. "."
+end
+
 local function summary_block(context, subject)
   local out = {}
   out[#out + 1] = subject.summary ~= "" and link_prose(context, subject.summary) or "No description yet."
   for _, paragraph in ipairs(subject.details) do out[#out + 1] = link_prose(context, paragraph) end
+  out[#out + 1] = complexity_row(subject)
   return table.concat(out, "\n\n")
 end
 
@@ -665,6 +708,10 @@ local function render_member(context, class, member)
   for _, paragraph in ipairs(member.details) do
     out[#out + 1] = ""
     out[#out + 1] = link_prose(context, paragraph)
+  end
+  if complexity_row(member) then
+    out[#out + 1] = ""
+    out[#out + 1] = complexity_row(member)
   end
   out[#out + 1] = ""
   if member.kind == "field" then

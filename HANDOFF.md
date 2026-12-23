@@ -11,6 +11,8 @@
 
 - Step 1: rule `complexity_problem` in `tools/lib/annotations.lua` (`scan(source, { complexity = true })`), 9 tests, pilot table `COMPLEXITY_PACKAGES` in `tools/tasks/check_annotations.lua` (EMPTY until the blocks exist: set `core = true, query = true` in the step that writes them; 146 functions lack a block: core 42, query 104). typecheck, lint ok.
 
+- Step 2: `hecate.doc` extracts the block (`split_complexity` in `reference.lua`) and shows a "Complexity" row on function pages and class members; unit test `test_the_complexity_block_is_a_row_...`. doc tests pass (534).
+
 ## Next steps
 
 1. Step 2: write the blocks of `core` and `query` (specialist agents), then enable the pilot table.
