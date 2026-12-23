@@ -8,7 +8,7 @@
 | Rock | `hecate-orm` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress — entities, unit of work, repositories, associations and the N+1 detector are implemented and tested on the fake driver; integration tests per real driver, benchmarks and the review are pending |
+| Status | in progress — entities, unit of work, repositories, associations and the N+1 detector are implemented and tested on the fake driver; the micro-benchmark `orm/unit-of-work` is written; integration tests per real driver wait for the drivers (item `Example: crud`) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql), [`query`](../query), [`schema`](../schema), [`log`](../log) |
 | Used by | — |
@@ -66,5 +66,5 @@ Not decided yet: transparent lazy loading and the default of the detector (OQ-18
 ```text
 src/hecate/orm/init.lua   public entry point
 tests/unit/  tests/integration/  tests/fixtures/
-examples/    benchmarks/   (integration tests and benchmarks: pending)
+examples/    benchmarks/   (integration tests per real driver: pending)
 ```

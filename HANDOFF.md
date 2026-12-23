@@ -2,10 +2,10 @@
 # Handoff
 
 - roadmap_item: `orm`: data mapper, unit of work, identity map, associations, repositories (OQ-18 decided: Data Mapper, ADR 0011 Accepted; OQ-173 entity declaration; OQ-99 lazy associations with `Schema:represent`).
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-23T02:15:00Z
-- last_update: 2026-12-23T00:45:00Z
+- lock_until: 2026-12-23T05:30:00Z
+- last_update: 2026-12-23T03:55:00Z
 
 ## Done
 
@@ -31,9 +31,12 @@
 
 - Resumed 2026-12-23 (00:45Z): macOS CI of 21ae939 was cancelled by the runner (not a failure). (b) `log` added to `packages/orm/CLAUDE.md`; (d) generated keys cleared after a failed commit (test). (a) and (c) recorded as OQ-190 (issue #363). 39 tests, typecheck, lint ok.
 
+- Resumed 2026-12-23 (03:45Z): micro-benchmark `packages/orm/benchmarks/unit-of-work.lua` (`bench orm/unit-of-work`; inserts ~8.8k/s, updates ~9.5k/s on the fake driver), README, CHANGELOG.
+
 ## Next steps
 
-1. Benchmark scenario, roadmap tick, integration tests per driver (SQLite driver #349 not merged yet), then CI on three platforms.
+1. Check CI on three platforms (macOS was cancelled by the runner on 8328de3 twice; re-check). When green: tick the `orm` roadmap item, delete `HANDOFF.md`, mark ready, ask the owner for review.
+2. Integration tests per real driver belong to the item `Example: crud` (drivers not merged yet); say so in the review request.
 
 ## Review (2026-12-22)
 
