@@ -366,6 +366,8 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`, `invalid_default`, `placeholder_in_definition`,
 --- `invalid_constant`, `identity_misuse`, `unknown_option`, `invalid_operand`) or `hecate.query.InvalidNameError` (`invalid_name`).
+--- Complexity: time O(n), space O(1)
+--- n number of bytes of a string default (0 for any other default)
 ---@param name string
 ---@param attribute_type hecate.query.DataType  one of `query.definition.types`
 ---@param options? { not_null?: boolean, default?: hecate.query.Expression|boolean|number|string, identity?: boolean }
@@ -398,6 +400,8 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `unknown_option`) or
 --- `hecate.query.InvalidNameError` (`invalid_name`, `duplicate_name`).
+--- Complexity: time O(n), space O(n)
+--- n number of attribute names
 ---@param attribute_names string[]  at least one, distinct
 ---@param options? { name?: string }  the name of the constraint
 ---@return hecate.query.PrimaryKey
@@ -411,6 +415,8 @@ end
 --- Returns the unique constraint over `attribute_names`.
 ---
 --- Raises as `primary_key`.
+--- Complexity: time O(n), space O(n)
+--- n number of attribute names
 ---@param attribute_names string[]  at least one, distinct
 ---@param options? { name?: string }
 ---@return hecate.query.Unique
@@ -427,6 +433,9 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`arity_mismatch`, `invalid_action`, `not_a_relation`, `aliased_target`,
 --- `empty_list`, `invalid_operand`, `unknown_option`) or `hecate.query.InvalidNameError`.
+--- Complexity: time O(n + m), space O(n + m)
+--- n number of attribute names
+--- m number of referenced attribute names
 ---@param attribute_names string[]
 ---@param referenced string|hecate.query.RelationNamespace  the referenced relation: a name or a relation (for its database schema)
 ---@param referenced_attribute_names string[]  as many as `attribute_names`
@@ -481,6 +490,9 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
 --- `subquery_in_definition`, `placeholder_in_definition`, `invalid_constant`, `unknown_option`); `create_relation` checks the attributes it reads.
+--- Complexity: time O(m + s), space O(m)
+--- m number of nodes of the predicate, a shared node counted at each use
+--- s number of bytes of the string literals of the predicate
 ---@param predicate hecate.query.Expression|boolean
 ---@param options? { name?: string }
 ---@return hecate.query.Check
@@ -566,6 +578,9 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
 --- `unknown_qualifier`, `multiple_primary_keys`, `invalid_action`) or `hecate.query.InvalidNameError` (`invalid_name`,
 --- `duplicate_name`, `unknown_attribute`).
+--- Complexity: time O(n^2 + m), space O(n)
+--- n number of attribute definitions and constraints
+--- m number of attribute names of the constraints and of nodes of the check predicates
 ---@param relation string|hecate.query.RelationNamespace  the name, or a relation node (for its database schema, and to write checks as `users.age`)
 ---@param ... hecate.query.AttributeDefinition|hecate.query.Constraint
 ---@return hecate.query.CreateRelation
@@ -600,6 +615,7 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`, `unknown_option`, `invalid_operand`) or
 --- `hecate.query.InvalidNameError`.
+--- Complexity: time O(1), space O(1)
 ---@param relation string|hecate.query.RelationNamespace
 ---@param options? { if_exists?: boolean }
 ---@return hecate.query.DropRelation
@@ -614,6 +630,7 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`) or `hecate.query.InvalidNameError`
 --- (`invalid_name`, `same_name`).
+--- Complexity: time O(1), space O(1)
 ---@param relation string|hecate.query.RelationNamespace
 ---@param new_name string  a name different from the current one
 ---@return hecate.query.RenameRelation
@@ -630,6 +647,7 @@ end
 --- Returns the change that adds an attribute to a relation.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_operand`).
+--- Complexity: time O(1), space O(1)
 ---@param definition hecate.query.AttributeDefinition  from `query.definition.attribute_definition`
 ---@return hecate.query.AddAttribute
 function public.add_attribute(definition)
@@ -642,6 +660,7 @@ end
 --- Returns the change that drops an attribute.
 ---
 --- Raises `hecate.query.InvalidNameError` (`invalid_name`).
+--- Complexity: time O(1), space O(1)
 ---@param name string
 ---@return hecate.query.DropAttribute
 function public.drop_attribute(name)
@@ -651,6 +670,7 @@ end
 --- Returns the change that renames an attribute.
 ---
 --- Raises `hecate.query.InvalidNameError` (`invalid_name`, `same_name`).
+--- Complexity: time O(1), space O(1)
 ---@param name string
 ---@param new_name string  a name different from the current one
 ---@return hecate.query.RenameAttribute
@@ -667,6 +687,7 @@ end
 --- primary key, a check that reads only the relation; the attributes it names are the database's to check.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_operand`).
+--- Complexity: time O(1), space O(1)
 ---@param constraint hecate.query.Constraint  from `primary_key`, `unique`, `foreign_key` or `check`
 ---@return hecate.query.AddConstraint
 function public.add_constraint(constraint)
@@ -680,6 +701,7 @@ end
 --- Returns the change that drops the constraint called `name`.
 ---
 --- Raises `hecate.query.InvalidNameError` (`invalid_name`).
+--- Complexity: time O(1), space O(1)
 ---@param name string  the name of the constraint
 ---@return hecate.query.DropConstraint
 function public.drop_constraint(name)
@@ -691,6 +713,8 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list` when there is no change, `invalid_data_type`, `invalid_default`,
 --- `placeholder_in_definition`, `invalid_constant`, `conflicting_options`, `unknown_option`, `invalid_operand`).
+--- Complexity: time O(n), space O(1)
+--- n number of bytes of a string default (0 for any other default)
 ---@param name string
 ---@param changes { type?: hecate.query.DataType, not_null?: boolean, default?: hecate.query.Expression|boolean|number|string, drop_default?: boolean }
 ---   `not_null = false` allows NULL again; `default` and `drop_default` exclude each other
@@ -723,6 +747,9 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
 --- `unknown_qualifier`, `multiple_primary_keys`) or `hecate.query.InvalidNameError` (`duplicate_name` for a constraint added twice).
+--- Complexity: time O(n^2 + m), space O(n)
+--- n number of alterations
+--- m number of nodes of the check predicates of the constraints added
 ---@param relation string|hecate.query.RelationNamespace
 ---@param ... hecate.query.Alteration  at least one: `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`, `drop_constraint`
 ---@return hecate.query.AlterRelation
@@ -781,6 +808,8 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `unknown_qualifier`, `not_a_relation`,
 --- `aliased_target`, `unknown_option`) or `hecate.query.InvalidNameError` (`invalid_name`, `duplicate_name`).
+--- Complexity: time O(n), space O(n)
+--- n number of keys
 ---@param name string  the index
 ---@param relation string|hecate.query.RelationNamespace
 ---@param keys (string|hecate.query.Expression)[]  at least one, distinct attributes: a name (ascending) or `relation.attribute:descending()`
@@ -816,6 +845,7 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`, `unknown_option`) or
 --- `hecate.query.InvalidNameError`.
+--- Complexity: time O(1), space O(1)
 ---@param name string
 ---@param relation string|hecate.query.RelationNamespace  the relation the index belongs to
 ---@param options? { if_exists?: boolean }
@@ -837,6 +867,8 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_text`: not a string, empty, a NUL, not valid UTF-8, more than 65536
 --- bytes).
+--- Complexity: time O(n), space O(1)
+--- n number of bytes of `text`
 ---@param text string  non-empty, valid UTF-8, no NUL, at most 65536 bytes
 ---@return hecate.query.RawDefinition
 function public.raw_definition(text)

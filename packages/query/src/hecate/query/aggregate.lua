@@ -35,31 +35,43 @@ end
 --- Returns `COUNT(*)` without an operand, or `COUNT(operand)` (the tuples where `operand` is not NULL).
 ---
 --- Raises `hecate.query.InvalidExpressionError` when the operand is an aggregate (`nested_aggregate`) or not an expression.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `operand` (0 without operand)
 ---@param operand? hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Aggregate aggregate  an `aggregate` node, operator `count`
 function public.count(operand) return build("query.count", "count", operand, false) end
 
 --- Returns `COUNT(DISTINCT operand)`.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `operand` (0 without operand)
 ---@param operand hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Aggregate aggregate  an `aggregate` node, operator `count_distinct`
 function public.count_distinct(operand) return build("query.count_distinct", "count_distinct", operand, true) end
 
 --- Returns `SUM(operand)`.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `operand` (0 without operand)
 ---@param operand hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Aggregate aggregate  an `aggregate` node, operator `sum`
 function public.sum(operand) return build("query.sum", "sum", operand, true) end
 
 --- Returns `AVG(operand)`.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `operand` (0 without operand)
 ---@param operand hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Aggregate aggregate  an `aggregate` node, operator `average`
 function public.average(operand) return build("query.average", "average", operand, true) end
 
 --- Returns `MIN(operand)`.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `operand` (0 without operand)
 ---@param operand hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Aggregate aggregate  an `aggregate` node, operator `minimum`
 function public.minimum(operand) return build("query.minimum", "minimum", operand, true) end
 
 --- Returns `MAX(operand)`.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `operand` (0 without operand)
 ---@param operand hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Aggregate aggregate  an `aggregate` node, operator `maximum`
 function public.maximum(operand) return build("query.maximum", "maximum", operand, true) end

@@ -8,7 +8,7 @@ local annotations = require("lib.annotations")
 -- Pilot table of the complexity block (ADR 0035): the packages whose exported functions must carry
 -- `Complexity: time O(...), space O(...)`. Grows until it lists every package; the phase gate checks the
 -- others.
-local COMPLEXITY_PACKAGES = {} -- core and query are added once their blocks are written (roadmap item, Phase 4)
+local COMPLEXITY_PACKAGES = { core = true, query = true }
 
 return {
   description = "exported symbols of packages/**/src carry LuaLS annotations (@param, @return, @class); "
