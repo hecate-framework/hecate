@@ -2,10 +2,10 @@
 # Handoff
 
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
-- status: waiting-owner            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci               <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-23T10:30:00Z
-- last_update: 2026-12-23T09:00:00Z
+- lock_until: 2026-12-23T14:45:00Z
+- last_update: 2026-12-23T13:15:00Z
 
 ## Done
 
@@ -26,6 +26,8 @@
 - CI of 09d0b45 green on the three platforms (2026-12-20). Remaining work needs the owner: OQ-182 (offload design, reactor change).
 
 - Step 8 (2026-12-23): PR was `dirty` again after #340 merged; merged `origin/main` (CHANGELOG, open-questions conflicts: kept all rows, OQ-185 added). adr-index, changelog, versions ok. Typecheck warning from the merged `query` types fixed (`query.from(items):selection(...)` in `driver_test.lua`). Check the new CI runs.
+
+- Step 9 (2026-12-23, resumed): CI of 3cacdfd failed in `SqliteDriverTest.test_expression_trees_are_translated_and_run` (`query.relation` takes an options table, not a list; also the attribute is `name`). Fixed; typecheck, lint ok (`test sqlite` not runnable here: no `luv`). Check the new CI runs.
 
 ## Next steps
 
