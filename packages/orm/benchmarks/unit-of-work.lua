@@ -1,7 +1,7 @@
----@diagnostic disable: assign-type-mismatch
 -- Micro-benchmark: the unit of work of `orm` on the fake driver (no network, no database): the commit of
 -- many inserts, the commit of many updates (snapshot comparison of every managed entity) and a commit with no change.
 -- Usage: lua packages/orm/benchmarks/unit-of-work.lua   (from the repository root)
+---@diagnostic disable: assign-type-mismatch
 global <const> _VERSION, package, string, print, require, ipairs
 for _, name in ipairs({ "core", "reactor", "net", "log", "json", "schema", "query", "sql", "orm" }) do
   package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(name, name) .. package.path
