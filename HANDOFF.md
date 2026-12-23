@@ -4,8 +4,8 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: waiting-owner            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-20T11:15:00Z
-- last_update: 2026-12-20T09:45:00Z
+- lock_until: 2026-12-23T10:30:00Z
+- last_update: 2026-12-23T09:00:00Z
 
 ## Done
 
@@ -24,6 +24,8 @@
 - Step 7 (2026-12-20, resumed): CI of 1ee052a failed on the three platforms in `Test`: `ci.yml` never built `hecate.sqlite.native` (all native tests failed with `module not found`). Added the `sqlite_native` plan output (`needs sqlite`), POSIX and Windows build steps and the check in "Verify the native modules" (no cache: the amalgamation builds in about a minute). `build-native sqlite` and typecheck ok locally; `test sqlite` not runnable in this container (no `luv`), CI is the check.
 
 - CI of 09d0b45 green on the three platforms (2026-12-20). Remaining work needs the owner: OQ-182 (offload design, reactor change).
+
+- Step 8 (2026-12-23): PR was `dirty` again after #340 merged; merged `origin/main` (CHANGELOG, open-questions conflicts: kept all rows, OQ-185 added). adr-index, changelog, versions ok. Check the new CI runs.
 
 ## Next steps
 
