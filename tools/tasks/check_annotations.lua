@@ -5,9 +5,15 @@
 local util = require("lib.util")
 local annotations = require("lib.annotations")
 
+-- Pilot table of the complexity block (ADR 0035): the packages whose exported functions must carry
+-- `Complexity: time O(...), space O(...)`. Grows until it lists every package; the phase gate checks the
+-- others.
+local COMPLEXITY_PACKAGES = {} -- core and query are added once their blocks are written (roadmap item, Phase 4)
+
 return {
   description = "exported symbols of packages/**/src carry LuaLS annotations (@param, @return, @class); "
-    .. "nil-for-absence returns are nullable (ADR 0018); `---@async` consistency is not checked yet",
+    .. "nil-for-absence returns are nullable (ADR 0018); the packages of the pilot table also carry the complexity block "
+    .. "of every exported function (ADR 0035); `---@async` consistency is not checked yet",
   run = function(ctx)
     local problems = {}
     local pkgs = ctx.root .. "/packages"
@@ -19,7 +25,7 @@ return {
           if f then
             local src = f:read("a")
             f:close()
-            for _, hit in ipairs(annotations.scan(src)) do
+            for _, hit in ipairs(annotations.scan(src, { complexity = COMPLEXITY_PACKAGES[name] == true })) do
               problems[#problems + 1] = ("%s:%d: `%s`: %s"):format(rel, hit.line, hit.name, hit.message)
             end
           end

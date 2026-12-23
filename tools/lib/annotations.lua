@@ -135,10 +135,67 @@ local function nullable(type_text)
   return type_text:find("?", 1, true) ~= nil or type_text:find("%f[%w_]nil%f[^%w_]") ~= nil
 end
 
+--- Checks the complexity block of a description (ADR 0035); returns an error message or nil.
+--- The block is the last part of the description, before the first `---@` tag: a first line
+--- `Complexity: time <bound>, space <bound>`, then one `<variable> <meaning>` line per variable.
+---@param block string[]
+---@return string? message
+local function complexity_problem(block)
+  local desc = {}
+  for _, l in ipairs(block) do
+    if l:match("^%s*%-%-%-@") then break end
+    desc[#desc + 1] = (l:gsub("^%s*%-%-%-%s?", ""):gsub("%s+$", ""))
+  end
+  local first
+  for i, l in ipairs(desc) do
+    if l:match("^Complexity:") then first = i; break end
+  end
+  if not first then
+    return "no complexity block (`Complexity: time O(...), space O(...)`, ADR 0035)"
+  end
+  local time, space = desc[first]:match("^Complexity: time (.-), space (.-)$")
+  if not time then
+    return "the complexity block must start with `Complexity: time <bound>, space <bound>`"
+  end
+  local used = {}
+  for _, bound in ipairs({ time, space }) do
+    local inner = bound:match("^O(%b())")
+    local rest = inner and bound:sub(#inner + 2)
+    if not inner or not (rest == "" or rest == " amortised" or rest == " expected") then
+      return "`" .. bound .. "` is not a bound: write `O(...)`, optionally followed by `amortised` or `expected`"
+    end
+    inner = inner:sub(2, -2)
+    if inner == "" or inner:find("[^%w_%s%*%^%+%-/%.%(%)]") then
+      return "`" .. bound .. "` is not a bound: `O(1)`, `O(n)`, `O(n log m)`, `O(n * m)`"
+    end
+    for word in inner:gmatch("[%a_][%w_]*") do
+      if word ~= "log" then used[word] = true end
+    end
+  end
+  local defined = {}
+  for i = first + 1, #desc do
+    local var, meaning = desc[i]:match("^([%a_][%w_]*)%s+(%S.*)$")
+    if not var then
+      return "line " .. i - first .. " after `Complexity:` must define one variable as `<variable> <meaning>`"
+    end
+    if defined[var] then return "variable `" .. var .. "` is defined twice" end
+    defined[var] = true
+  end
+  for var in pairs(used) do
+    if not defined[var] then return "variable `" .. var .. "` of the bounds is not defined" end
+  end
+  for var in pairs(defined) do
+    if not used[var] then return "variable `" .. var .. "` is defined but appears in no bound" end
+  end
+  return nil
+end
+
 --- Scans one source; returns { line, name, message }[].
 ---@param source string
+---@param opts? { complexity?: boolean } `complexity`: also check the complexity block of every exported function (ADR 0035)
 ---@return { line: integer, name: string, message: string }[]
-function M.scan(source)
+function M.scan(source, opts)
+  local want_complexity = opts ~= nil and opts.complexity == true
   local found = {}
   local function report(line, name, message) found[#found + 1] = { line = line, name = name, message = message } end
   local lines = {}
@@ -203,6 +260,10 @@ function M.scan(source)
           if p ~= "" and p ~= "self" then params_list[#params_list + 1] = p end
         end
         local typed = has_tag(block, "type") or has_tag(block, "overload")
+        if want_complexity and #block > 0 then
+          local problem = complexity_problem(block)
+          if problem then report(i, label, problem) end
+        end
         if #block == 0 then
           report(i, label, "exported function has no `---` annotation block")
         elseif not typed then

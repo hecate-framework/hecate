@@ -4,17 +4,18 @@
 - roadmap_item: `tools`, `doc`, `query`, `core`: the complexity annotation (ADR 0035)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-23T11:11:29Z
-- last_update: 2026-12-23T09:41:29Z
+- lock_until: 2026-12-23T11:15:37Z
+- last_update: 2026-12-23T09:45:37Z
 
 ## Done
 
+- Step 1: rule `complexity_problem` in `tools/lib/annotations.lua` (`scan(source, { complexity = true })`), 9 tests, pilot table `COMPLEXITY_PACKAGES` in `tools/tasks/check_annotations.lua` (EMPTY until the blocks exist: set `core = true, query = true` in the step that writes them; 146 functions lack a block: core 42, query 104). typecheck, lint ok.
+
 ## Next steps
 
-1. Step 1: the `check-annotations` rule (grammar, pilot table `query`, `core`), tests first.
-2. Step 2: `hecate.doc` "Complexity" row.
-3. Step 3: blocks of `query`, then `core`.
-4. Step 4: docs, CHANGELOG, tick roadmap.
+1. Step 2: write the blocks of `core` and `query` (specialist agents), then enable the pilot table.
+2. Step 2b: `hecate.doc` "Complexity" row.
+3. Step 4: docs, CHANGELOG, tick roadmap.
 
 ## Decisions taken (and where they are recorded)
 

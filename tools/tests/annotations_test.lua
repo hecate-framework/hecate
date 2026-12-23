@@ -90,4 +90,65 @@ function T:test_crlf_sources()
   self:assert_equal(0, #scan(src))
 end
 
+-- Complexity block (ADR 0035).
+local function cscan(source)
+  return annotations.scan("global <const> require\n" .. source, { complexity = true })
+end
+
+local function fn(description, tags)
+  return CLASS .. description .. (tags or "---@param a integer\n---@return integer\n")
+    .. "function M.f(a) return a end\n\nreturn M\n"
+end
+
+function T:test_complexity_is_not_checked_by_default()
+  self:assert_equal(0, #scan(fn("--- Doc.\n")))
+end
+
+function T:test_complexity_block_is_required()
+  local hits = cscan(fn("--- Doc.\n"))
+  self:assert_equal(1, #hits)
+  self:assert_equal("M.f", hits[1].name)
+end
+
+function T:test_complexity_constant()
+  self:assert_equal(0, #cscan(fn("--- Doc.\n--- Complexity: time O(1), space O(1)\n")))
+end
+
+function T:test_complexity_variables_are_defined()
+  local ok = fn("--- Doc.\n--- Complexity: time O(n log m), space O(n)\n--- n number of tuples\n--- m number of keys\n")
+  self:assert_equal(0, #cscan(ok))
+  local missing = fn("--- Doc.\n--- Complexity: time O(n log m), space O(n)\n--- n number of tuples\n")
+  self:assert_equal(1, #cscan(missing))
+  local unused = fn("--- Doc.\n--- Complexity: time O(1), space O(1)\n--- n number of tuples\n")
+  self:assert_equal(1, #cscan(unused))
+  local nomeaning = fn("--- Doc.\n--- Complexity: time O(n), space O(1)\n--- n\n")
+  self:assert_equal(1, #cscan(nomeaning))
+end
+
+function T:test_complexity_qualifiers()
+  self:assert_equal(0, #cscan(fn("--- Doc.\n--- Complexity: time O(1) amortised, space O(n) expected\n--- n size\n")))
+  self:assert_equal(1, #cscan(fn("--- Doc.\n--- Complexity: time O(1) average, space O(1)\n")))
+end
+
+function T:test_complexity_malformed()
+  self:assert_equal(1, #cscan(fn("--- Doc.\n--- Complexity: O(1)\n")))
+  self:assert_equal(1, #cscan(fn("--- Doc.\n--- Complexity: time O(1), space 1\n")))
+  self:assert_equal(1, #cscan(fn("--- Doc.\n--- Complexity: time O(1), space O(1)\n---\n--- n size\n")))
+  self:assert_equal(1, #cscan(fn("--- Complexity: time O(1), space O(1)\n--- Doc after the block.\n")))
+end
+
+function T:test_complexity_powers_and_products()
+  self:assert_equal(0, #cscan(fn("--- Doc.\n--- Complexity: time O(n * m^2), space O(n + m)\n--- n rows\n--- m columns\n")))
+end
+
+function T:test_complexity_exceptions_and_private()
+  self:assert_equal(0, #cscan(CLASS .. "--- Doc.\n---@private\nfunction M.f() end\n\nreturn M\n"))
+  self:assert_equal(0, #cscan(CLASS .. "function M.f() end -- annotations-ok\n\nreturn M\n"))
+end
+
+function T:test_complexity_applies_to_typed_functions()
+  local src = CLASS .. "--- Doc.\n---@type fun(a: integer): integer\nfunction M.f(a) return a end\n\nreturn M\n"
+  self:assert_equal(1, #cscan(src))
+end
+
 return require("hecate.core").finalise(T)
