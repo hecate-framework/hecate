@@ -7,32 +7,41 @@ order: 12
 
 *The bookshelf's table changes every week. How do I change the schema on every machine the same way, and undo a change that went wrong?*
 
-`hecate.migration` keeps the schema in versioned files. A migration is a Lua file named `<id>_<name>.lua` that returns
-an `up` function (the change) and a `down` function (how to undo it). The runner remembers what it applied in a relation
+`hecate.migration` keeps the schema in versioned files. A migration is a class that extends `hecate.migration.Migration`, written in a Lua file named `<id>_<name>.lua` that returns
+it. The class overrides `up` (the change) and, when the change can be undone, `down`. The runner remembers what it applied in a relation
 of the database itself, `hecate_migrations`, with the SHA-256 of each file.
 
 ## Write a migration
 
-`from_source(file_name, source)` makes a migration from the text of a file. The identifier is the part of the file name
-before the first underscore: it orders the migrations, so a timestamp works well. `up` and `down` receive a context whose
-`execute` takes text or an expression tree of `hecate.query`, so the same file can serve every dialect.
+`from_source(file_name, source)` evaluates the text of a file, checks that it returns a class that extends `Migration`, and
+instantiates it. The identifier is the part of the file name before the first underscore: it orders the migrations, so a
+timestamp works well. `up` and `down` receive a context whose `execute` takes text or an expression tree of
+`hecate.query`, so the same file can serve every dialect. A class that does not override `up` is refused
+(`invalid_migration`); one that does not override `down` is not reversible (`is_reversible()`), and a rollback of it stops with
+`irreversible`. Because a migration is a class, a project can write its own base class, extending `Migration`, to share helpers.
 
 <!-- example: packages/migration/examples/hecate.migration.from_source.lua -->
 ```lua
--- A migration file returns `up` and `down`; its checksum is the SHA-256
--- of the text, so an edited file is detected once it was applied.
+-- A migration is a class that extends `Migration`; its file returns the
+-- class. The checksum is the SHA-256 of the text, so an edited file is
+-- detected once it was applied.
 local migration = require("hecate.migration")
 
 local file = migration.from_source("20261220000001_create_books.lua", [[
-return {
-  up = function(context) context:execute("CREATE TABLE books (id INTEGER)") end,
-  down = function(context) context:execute("DROP TABLE books") end,
-}
+local core = require("hecate.core")
+local migration = require("hecate.migration")
+
+local CreateBooks = core.class("CreateBooks", migration.Migration)
+
+function CreateBooks:up(context) context:execute("CREATE TABLE books (id INTEGER)") end
+function CreateBooks:down(context) context:execute("DROP TABLE books") end
+
+return core.finalise(CreateBooks)
 ]])
 print(file.id, file.name)
 -- Prints: 20261220000001	create_books
-print(#file.checksum)
--- Prints: 64
+print(#file.checksum, file:is_reversible())
+-- Prints: 64	true
 ```
 
 ## Apply and roll back
@@ -61,10 +70,15 @@ local migrator = migration.Migrator({
   connection = connection,
   migrations = {
     migration.from_source("1_create_books.lua", [[
-return {
-  up = function(context) context:execute("CREATE TABLE books (id INTEGER)") end,
-  down = function(context) context:execute("DROP TABLE books") end,
-}
+local core = require("hecate.core")
+local migration = require("hecate.migration")
+
+local CreateBooks = core.class("CreateBooks", migration.Migration)
+
+function CreateBooks:up(context) context:execute("CREATE TABLE books (id INTEGER)") end
+function CreateBooks:down(context) context:execute("DROP TABLE books") end
+
+return core.finalise(CreateBooks)
 ]]),
   },
 })

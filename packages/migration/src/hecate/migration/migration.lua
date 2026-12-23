@@ -1,4 +1,4 @@
--- A migration: an identifier sortable by time, a name, the checksum of its source, and the functions `up` and `down`.
+-- A migration: a class that extends `Migration` and defines `up` (and `down` when it is reversible).
 global <const> require, type, error, pcall, load, tostring, string, setmetatable
 
 local core = require("hecate.core")
@@ -7,14 +7,21 @@ local sha256 = require("hecate.migration.sha256").sha256
 
 local MigrationError = errors.MigrationError
 
---- One migration. `up` (and `down` when it is reversible) receive a `hecate.migration.Context`.
+--- The base class of every migration. A migration is a class that extends it and overrides `up` (the change), and `down`
+--- when the change can be undone; both receive a `hecate.migration.Context`. The loader (`from_source`, or the command line)
+--- instantiates the class with the identifier and the name of its file and the checksum of its text.
+---
+--- ```lua
+--- local CreateBooks = core.class("CreateBooks", migration.Migration)
+--- function CreateBooks:up(context) context:execute("CREATE TABLE books (id INTEGER)") end
+--- function CreateBooks:down(context) context:execute("DROP TABLE books") end
+--- return core.finalise(CreateBooks)
+--- ```
 ---@class hecate.migration.Migration
 ---@field id string  digits, sortable by time (`20261220175800`)
 ---@field name string  lowercase words joined by `_`
 ---@field checksum string  SHA-256 of the source text, as hexadecimal
----@field up fun(context: hecate.migration.Context)
----@field down? fun(context: hecate.migration.Context)
----@overload fun(fields: { id: string, name: string, source: string, up: function, down?: function }): hecate.migration.Migration
+---@overload fun(fields: { id: string, name: string, source: string }): hecate.migration.Migration
 local Migration = core.class("Migration")
 
 local function refuse(reason, message, context)
@@ -23,9 +30,10 @@ local function refuse(reason, message, context)
   error(MigrationError("migration: " .. message, { context = context }), 3)
 end
 
---- Creates a migration. `source` is the text the checksum is computed over (the file); a migration built in code gives
---- any text that changes when the migration does.
----@param fields { id: string, name: string, source: string, up: function, down?: function }
+--- Creates a migration from the identifier, the name and the source text (the text the checksum is computed over: the
+--- file; a migration built in code gives any text that changes when the migration does). Raises `MigrationError`
+--- (`invalid_migration`) for an invalid identifier or name, and for a class that does not override `up`.
+---@param fields { id: string, name: string, source: string }
 function Migration:init(fields)
   if type(fields) ~= "table" then refuse("invalid_migration", "fields must be a table") end
   if type(fields.id) ~= "string" or not fields.id:find("^%d+$") then
@@ -35,16 +43,42 @@ function Migration:init(fields)
     refuse("invalid_migration", "the name must be lowercase words joined by '_'", { id = fields.id })
   end
   if type(fields.source) ~= "string" then refuse("invalid_migration", "source must be a string", { id = fields.id }) end
-  if type(fields.up) ~= "function" then refuse("invalid_migration", "up must be a function", { id = fields.id }) end
-  if fields.down ~= nil and type(fields.down) ~= "function" then
-    refuse("invalid_migration", "down must be a function", { id = fields.id })
+  if self.up == Migration.up then
+    refuse("invalid_migration", "the class must override up", { id = fields.id, name = fields.name })
   end
-  self.id, self.name, self.up, self.down = fields.id, fields.name, fields.up, fields.down
+  self.id, self.name = fields.id, fields.name
   self.checksum = sha256(fields.source)
 end
 
---- Reads a migration from the text of its file `<id>_<name>.lua`. The file returns `{ up = function(context) ... end,
---- down = function(context) ... end }`; `down` is optional (without it the migration cannot be rolled back).
+--- The change. Overridden by every migration.
+---@param context hecate.migration.Context
+function Migration:up(context) refuse("invalid_migration", "the class must override up") end
+
+--- The inverse of `up`. A migration that can be undone overrides it; by default it raises `MigrationError`
+--- (`irreversible`).
+---@param context hecate.migration.Context
+function Migration:down(context)
+  refuse("irreversible", "migration " .. tostring(self.id) .. " (" .. tostring(self.name) .. ") has no down",
+    { id = self.id, name = self.name })
+end
+
+--- Whether the class overrides `down`.
+---@return boolean
+function Migration:is_reversible() return self.down ~= Migration.down end
+
+
+local function extends_migration(class)
+  local parent = core.superclass(class)
+  while parent ~= nil do
+    if parent == Migration then return true end
+    parent = core.superclass(parent)
+  end
+  return false
+end
+
+--- Reads a migration from the text of its file `<id>_<name>.lua`. The file returns a class that extends
+--- `hecate.migration.Migration`; it is instantiated with the identifier and the name of the file name and the checksum of
+--- `source`.
 ---@param file_name string  the base name, `20261220175800_create_users.lua`
 ---@param source string
 ---@return hecate.migration.Migration
@@ -56,10 +90,12 @@ local function from_source(file_name, source)
   end
   local chunk, why = load(source, "@" .. file_name, "t")
   if not chunk then refuse("invalid_source", tostring(why), { id = id, name = name }) end
-  local ok, spec = pcall(chunk --[[@as function]])
-  if not ok then refuse("invalid_source", "the file raised: " .. tostring(spec), { id = id, name = name }) end
-  if type(spec) ~= "table" then refuse("invalid_source", "the file must return a table", { id = id, name = name }) end
-  return Migration({ id = id, name = name, source = source, up = spec.up --[[@as function]], down = spec.down --[[@as function]] })
+  local ok, class = pcall(chunk --[[@as function]])
+  if not ok then refuse("invalid_source", "the file raised: " .. tostring(class), { id = id, name = name }) end
+  if not (core.is_class(class) and extends_migration(class)) then
+    refuse("invalid_source", "the file must return a class that extends hecate.migration.Migration", { id = id, name = name })
+  end
+  return class({ id = id, name = name, source = source })
 end
 
 return { Migration = core.finalise(Migration), from_source = from_source }

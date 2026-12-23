@@ -177,7 +177,7 @@ function Migrator:_run(migration, direction)
   local connection, relation = self._connection, self._relation
   local context = Context(connection)
   local function body()
-    migration[direction](context)
+    migration[direction](migration, context)
     if direction == "up" then
       local applied_at = tostring(self._now())
       connection:execute(query.insert(relation, { "id", "name", "checksum", "applied_at" })
@@ -241,7 +241,7 @@ function Migrator:rollback(options)
     if report[i].state == "applied" and #chosen < steps then chosen[#chosen + 1] = self._by_id[report[i].id] end
   end
   for _, migration in ipairs(chosen) do
-    if not migration.down then
+    if not migration:is_reversible() then
       refuse("irreversible", "migration " .. migration.id .. " (" .. migration.name .. ") has no down",
         { id = migration.id, name = migration.name })
     end

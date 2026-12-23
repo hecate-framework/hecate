@@ -13,7 +13,12 @@ end
 
 local function joined(connection) return table.concat(texts(connection), "\n") end
 
-local function source(body) return "return { up = function(m) m:execute('" .. body .. "') end, down = function(m) m:execute('UNDO " .. body .. "') end }" end
+local HEAD = "local core = require('hecate.core'); local migration = require('hecate.migration'); "
+  .. "local C = core.class('C', migration.Migration); "
+local function class_source(methods) return HEAD .. methods .. " return core.finalise(C)" end
+local function source(body)
+  return class_source("function C:up(m) m:execute('" .. body .. "') end function C:down(m) m:execute('UNDO " .. body .. "') end")
+end
 
 local function setup(dialect, applied_rows)
   local driver = sql.FakeDriver({ dialect = dialect or "postgresql" })
@@ -36,6 +41,29 @@ function T:test_a_file_name_and_a_source_make_a_migration()
   local err = self:assert_error(function() migration.from_source("bad.lua", "return {}") end)
   self:assert_equal("invalid_file_name", err.context.reason)
   err = self:assert_error(function() migration.from_source("1_x.lua", "return 3") end)
+  self:assert_equal("invalid_source", err.context.reason)
+end
+
+function T:test_a_migration_is_an_instance_of_a_subclass_of_migration()
+  local one = m("1", "first", "A")
+  self:assert_true(core.is_instance_of(one, migration.Migration))
+  self:assert_true(one:is_reversible())
+  local _, connection = setup()
+  local up_only = migration.from_source("2_up_only.lua", class_source("function C:up() end"))
+  self:assert_true(not up_only:is_reversible())
+  local err = self:assert_error(function() up_only:down(migration.Context(connection)) end)
+  self:assert_equal("irreversible", err.context.reason)
+end
+
+function T:test_a_class_without_up_is_refused()
+  local err = self:assert_error(function() migration.from_source("1_x.lua", class_source("")) end)
+  self:assert_equal("invalid_migration", err.context.reason)
+end
+
+function T:test_a_file_must_return_a_subclass_of_migration()
+  local err = self:assert_error(function()
+    migration.from_source("1_x.lua", "return { up = function() end }")
+  end)
   self:assert_equal("invalid_source", err.context.reason)
 end
 
@@ -102,7 +130,7 @@ end
 
 function T:test_a_failing_migration_stops_the_run_and_names_it()
   local _, connection = setup()
-  local bad = migration.from_source("2_bad.lua", "return { up = function() error('boom') end }")
+  local bad = migration.from_source("2_bad.lua", class_source("function C:up() error('boom') end"))
   local migrator = migration.Migrator({ connection = connection, migrations = { m("1", "first", "A"), bad, m("3", "third", "C") } })
   local err = self:assert_error(function() migrator:apply() end)
   self:assert_equal("failed", err.context.reason)
@@ -114,7 +142,7 @@ end
 function T:test_a_failure_without_transactional_ddl_reports_what_was_applied_and_records_nothing()
   local _, connection = setup("mysql")
   local bad = migration.from_source("1_bad.lua",
-    "return { up = function(m) m:execute('STEP ONE'); m:execute('STEP TWO'); error('boom') end }")
+    class_source("function C:up(m) m:execute('STEP ONE'); m:execute('STEP TWO'); error('boom') end"))
   local migrator = migration.Migrator({ connection = connection, migrations = { bad } })
   local err = self:assert_error(function() migrator:apply() end)
   self:assert_equal("failed", err.context.reason)
@@ -133,7 +161,7 @@ function T:test_rollback_runs_down_newest_first_and_forgets_the_record()
 end
 
 function T:test_a_migration_without_down_is_irreversible()
-  local one = migration.from_source("1_first.lua", "return { up = function() end }")
+  local one = migration.from_source("1_first.lua", class_source("function C:up() end"))
   local _, connection = setup("postgresql", { { "1", "first", one.checksum, "T" } })
   local err = self:assert_error(function() migration.Migrator({ connection = connection, migrations = { one } }):rollback() end)
   self:assert_equal("irreversible", err.context.reason)

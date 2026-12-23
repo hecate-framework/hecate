@@ -15,10 +15,15 @@ local migrator = migration.Migrator({
   connection = connection,
   migrations = {
     migration.from_source("1_create_books.lua", [[
-return {
-  up = function(context) context:execute("CREATE TABLE books (id INTEGER)") end,
-  down = function(context) context:execute("DROP TABLE books") end,
-}
+local core = require("hecate.core")
+local migration = require("hecate.migration")
+
+local CreateBooks = core.class("CreateBooks", migration.Migration)
+
+function CreateBooks:up(context) context:execute("CREATE TABLE books (id INTEGER)") end
+function CreateBooks:down(context) context:execute("DROP TABLE books") end
+
+return core.finalise(CreateBooks)
 ]]),
   },
 })

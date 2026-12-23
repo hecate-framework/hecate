@@ -1,40 +1,49 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 12
-source_hash: c1380369a81abcdd
+source_hash: d5c02d029a12b182
 ---
 
 # Migrer le schéma
 
 *La table de la bibliothèque change chaque semaine. Comment changer le schéma de la même façon sur chaque machine, et annuler un changement qui a mal tourné ?*
 
-`hecate.migration` garde le schéma dans des fichiers versionnés. Une migration est un fichier Lua nommé `<id>_<nom>.lua`
-qui retourne une fonction `up` (le changement) et une fonction `down` (comment l’annuler). Le lanceur retient ce qu’il a
+`hecate.migration` garde le schéma dans des fichiers versionnés. Une migration est une classe qui étend `hecate.migration.Migration`, écrite dans un fichier Lua nommé `<id>_<nom>.lua`
+qui la retourne. La classe redéfinit `up` (le changement) et, quand le changement peut être annulé, `down`. Le lanceur retient ce qu’il a
 appliqué dans une relation de la base elle-même, `hecate_migrations`, avec le SHA-256 de chaque fichier.
 
 ## Écrire une migration
 
-`from_source(file_name, source)` fabrique une migration à partir du texte d’un fichier. L’identifiant est la partie du nom
-de fichier avant le premier tiret bas : il ordonne les migrations, un horodatage convient donc bien. `up` et `down`
-reçoivent un contexte dont `execute` accepte du texte ou un arbre d’expressions de `hecate.query`, si bien qu’un même
-fichier peut servir tous les dialectes.
+`from_source(file_name, source)` évalue le texte d’un fichier, vérifie qu’il retourne une classe qui étend `Migration`, et
+l’instancie. L’identifiant est la partie du nom de fichier avant le premier tiret bas : il ordonne les migrations, un
+horodatage convient donc bien. `up` et `down` reçoivent un contexte dont `execute` accepte du texte ou un arbre
+d’expressions de `hecate.query`, si bien qu’un même fichier peut servir tous les dialectes. Une classe qui ne redéfinit pas
+`up` est refusée (`invalid_migration`) ; celle qui ne redéfinit pas `down` n’est pas réversible (`is_reversible()`), et son
+annulation s’arrête avec `irreversible`. Une migration étant une classe, un projet peut écrire sa propre classe de base, qui
+étend `Migration`, pour partager des aides.
 
 <!-- example: packages/migration/examples/hecate.migration.from_source.lua -->
 ```lua
--- A migration file returns `up` and `down`; its checksum is the SHA-256
--- of the text, so an edited file is detected once it was applied.
+-- A migration is a class that extends `Migration`; its file returns the
+-- class. The checksum is the SHA-256 of the text, so an edited file is
+-- detected once it was applied.
 local migration = require("hecate.migration")
 
 local file = migration.from_source("20261220000001_create_books.lua", [[
-return {
-  up = function(context) context:execute("CREATE TABLE books (id INTEGER)") end,
-  down = function(context) context:execute("DROP TABLE books") end,
-}
+local core = require("hecate.core")
+local migration = require("hecate.migration")
+
+local CreateBooks = core.class("CreateBooks", migration.Migration)
+
+function CreateBooks:up(context) context:execute("CREATE TABLE books (id INTEGER)") end
+function CreateBooks:down(context) context:execute("DROP TABLE books") end
+
+return core.finalise(CreateBooks)
 ]])
 print(file.id, file.name)
 -- Prints: 20261220000001	create_books
-print(#file.checksum)
--- Prints: 64
+print(#file.checksum, file:is_reversible())
+-- Prints: 64	true
 ```
 
 ## Appliquer et annuler
@@ -64,10 +73,15 @@ local migrator = migration.Migrator({
   connection = connection,
   migrations = {
     migration.from_source("1_create_books.lua", [[
-return {
-  up = function(context) context:execute("CREATE TABLE books (id INTEGER)") end,
-  down = function(context) context:execute("DROP TABLE books") end,
-}
+local core = require("hecate.core")
+local migration = require("hecate.migration")
+
+local CreateBooks = core.class("CreateBooks", migration.Migration)
+
+function CreateBooks:up(context) context:execute("CREATE TABLE books (id INTEGER)") end
+function CreateBooks:down(context) context:execute("DROP TABLE books") end
+
+return core.finalise(CreateBooks)
 ]]),
   },
 })
