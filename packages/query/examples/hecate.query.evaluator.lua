@@ -14,7 +14,7 @@ local KINDS = {
   relation = true, selection = true, projection = true, attribute = true, parameter = true, comparison = true,
   conjunction = true, in_query = true, delete = true,
 }
-function Collector:supports(kind) return KINDS[kind] == true end
+function Collector:supports(kind, feature) return feature == nil and KINDS[kind] == true end
 function Collector:compile(root)
   interface.prepare(root)
   local values = {}

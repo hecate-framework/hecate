@@ -354,12 +354,12 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 |---|---|
 | `evaluator:name()` | a stable name, `"postgresql"` or `"lists"` |
 | `evaluator:capabilities()` | what the evaluator chose where the reference semantics leave the choice open |
-| `evaluator:supports(kind)` | whether it handles a node kind; `false` for a kind it does not know |
+| `evaluator:supports(kind, feature?)` | whether it handles a node kind, or a named optional feature of a kind (`query.features`: a `full` join, the `all` of a set operator, a `returning`, a `default` in `values`, `if_exists`); `false` for a kind or feature it does not know |
 | `evaluator:compile(root, options)` | walks the tree once and returns a plan |
 
 `compile` accepts any query, statement or definition node. It calls `statement:check()` on a statement first, so an incomplete
 `insert`, `update` or `delete` raises `incomplete_statement`. A node it cannot handle raises `query.UnsupportedNodeError`
-with `context.kind`: it never ignores a node.
+with `context.kind` (and `context.feature` when it handles the kind but refuses one of its features): it never ignores a node.
 
 A `query.Plan` is an immutable value: `plan.parameters` holds the values of the `parameter` nodes, each one once, **in the order
 in which the evaluator binds them**, which each evaluator documents: numbered placeholders (`$1`) or an evaluator over lists may
@@ -385,7 +385,7 @@ local KINDS = {
   relation = true, selection = true, projection = true, attribute = true, parameter = true, comparison = true,
   conjunction = true, in_query = true, delete = true,
 }
-function Collector:supports(kind) return KINDS[kind] == true end
+function Collector:supports(kind, feature) return feature == nil and KINDS[kind] == true end
 function Collector:compile(root)
   interface.prepare(root)
   local values = {}
