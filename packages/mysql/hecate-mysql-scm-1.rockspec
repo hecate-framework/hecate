@@ -18,9 +18,24 @@ dependencies = {
   "hecate-reactor",
   "hecate-net",
   "hecate-sql",
+  "luasodium",
 }
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.mysql"] = "src/hecate/mysql/init.lua",
+    ["hecate.mysql.auth"] = "src/hecate/mysql/auth.lua",
+    ["hecate.mysql.connection"] = "src/hecate/mysql/connection.lua",
+    ["hecate.mysql.crypto"] = "src/hecate/mysql/crypto.lua",
+    ["hecate.mysql.driver"] = "src/hecate/mysql/driver.lua",
+    ["hecate.mysql.errors"] = "src/hecate/mysql/errors.lua",
+    ["hecate.mysql.messages"] = "src/hecate/mysql/messages.lua",
+    ["hecate.mysql.packet"] = "src/hecate/mysql/packet.lua",
+    ["hecate.mysql.scripted"] = "src/hecate/mysql/scripted.lua",
+    ["hecate.mysql.testing"] = "src/hecate/mysql/testing.lua",
+    ["hecate.mysql.text"] = "src/hecate/mysql/text.lua",
+    ["hecate.mysql.binary"] = "src/hecate/mysql/binary.lua",
+    ["hecate.mysql.statement"] = "src/hecate/mysql/statement.lua",
+  },
 }
