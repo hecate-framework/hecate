@@ -17,6 +17,14 @@ local core = require("hecate.core")
 local query = require("hecate.query")
 local errors = require("hecate.sql.errors")
 
+--- The limits of the types of a database, `nil` for a limit that the dialect does not enforce (SQLite). The translator refuses a
+--- type beyond them (`TranslationError` `type_limit`) instead of sending a definition that the server would refuse or, worse,
+--- change silently.
+---@class hecate.sql.TypeLimits
+---@field decimal_precision? integer  the most significant digits of `decimal`
+---@field decimal_scale? integer  the most digits after the point (also at most the precision)
+---@field varchar_length? integer  the most characters of `varchar`
+
 --- One statement ready for a driver.
 ---@class hecate.sql.TranslatedStatement
 ---@field text string  SQL with the placeholders of the dialect
@@ -27,13 +35,15 @@ local errors = require("hecate.sql.errors")
 ---@field name string  the dialect name (`postgresql`)
 ---@field positional boolean  the placeholders carry no number (`?`): the parameters are bound in the order of the text
 ---@field native_nulls_ordering boolean  the dialect writes `NULLS FIRST`/`NULLS LAST`; otherwise it is emulated
----@field index_if_not_exists boolean  the dialect writes `CREATE INDEX IF NOT EXISTS`
 ---@field index_if_exists boolean  the dialect writes `DROP INDEX IF EXISTS`
 ---@field descriptor table  what the driver reports: `{ dialect, version, capabilities }`
+---@field transactional_ddl boolean  a schema change can be rolled back with its transaction (PostgreSQL, SQLite and SQL Server); MySQL and MariaDB commit at each definition statement
+---@field limits hecate.sql.TypeLimits  the type limits that the database enforces
 local Translator = core.class("Translator")
+Translator.transactional_ddl = true
+Translator.limits = {}
 Translator.positional = false
 Translator.native_nulls_ordering = true
-Translator.index_if_not_exists = true
 Translator.index_if_exists = true
 
 local JOINS <const> = { inner = "INNER JOIN", left = "LEFT JOIN", right = "RIGHT JOIN", full = "FULL JOIN", cross = "CROSS JOIN" }
@@ -80,6 +90,42 @@ function Translator:boolean_literal(value) return value and "TRUE" or "FALSE" en
 ---@return string
 function Translator:type_name(node) refuse(self, "unsupported_dialect", "type_name is not implemented", { kind = node.kind }) return "" end
 
+--- `type_name` after the check of the limits of the database. Complexity O(1).
+---@param node any
+---@return string
+function Translator:written_type(node)
+  local limits = self.limits
+  local kind = node.kind
+  if kind == "decimal_type" then
+    local maximum = limits.decimal_precision
+    if maximum ~= nil and node.precision > maximum then
+      refuse(self, "type_limit", ("%s holds at most %d digits in a decimal, got %d"):format(self.name, maximum, node.precision),
+        { limit = "decimal_precision", maximum = maximum, value = node.precision })
+    end
+    maximum = limits.decimal_scale
+    if maximum ~= nil and node.scale ~= nil and node.scale > maximum then
+      refuse(self, "type_limit", ("%s holds at most %d digits after the point in a decimal, got %d"):format(self.name, maximum, node.scale),
+        { limit = "decimal_scale", maximum = maximum, value = node.scale })
+    end
+  elseif kind == "varchar_type" then
+    local maximum = limits.varchar_length
+    if maximum ~= nil and node.length > maximum then
+      refuse(self, "type_limit", ("%s holds at most %d characters in a varchar, got %d"):format(self.name, maximum, node.length),
+        { limit = "varchar_length", maximum = maximum, value = node.length })
+    end
+  end
+  return self:type_name(node)
+end
+
+--- What the dialect reports about itself (merged into the descriptor of a driver by `hecate.sql.dialect.describe`): whether a
+--- schema change is transactional and the type limits.
+---@return { transactional_ddl: boolean, type_limits: hecate.sql.TypeLimits }
+function Translator:capabilities()
+  local limits = {}
+  for key, value in pairs(self.limits) do limits[key] = value end
+  return { transactional_ddl = self.transactional_ddl, type_limits = limits }
+end
+
 --- The words after the type of an identity attribute. A dialect implements it.
 ---@return string
 function Translator:identity_clause() refuse(self, "unsupported_dialect", "identity_clause is not implemented") return "" end
@@ -87,12 +133,22 @@ function Translator:identity_clause() refuse(self, "unsupported_dialect", "ident
 --- The keyword of a join. A dialect refuses a join it lacks (`unsupported_feature`).
 ---@param join_type string
 ---@return string
-function Translator:join_keyword(join_type) return JOINS[join_type] end
+function Translator:join_keyword(join_type)
+  if not self:supports_feature("join", join_type) then
+    refuse(self, "unsupported_feature", ("%s has no %s JOIN"):format(self.name, join_type:upper()), { feature = join_type .. "_join" })
+  end
+  return JOINS[join_type]
+end
 
 --- The text of a set operator (`UNION ALL`); a dialect refuses a combination it lacks (`unsupported_feature`).
 ---@param node any  a `union`, `intersection` or `difference`
 ---@return string
-function Translator:set_operator(node) return SET_OPERATORS[node.kind] .. (node.all and " ALL" or "") end
+function Translator:set_operator(node)
+  if node.all and not self:supports_feature(node.kind, "all") then
+    refuse(self, "unsupported_feature", ("%s has no ALL on %s"):format(self.name, SET_OPERATORS[node.kind]), { feature = "set_all" })
+  end
+  return SET_OPERATORS[node.kind] .. (node.all and " ALL" or "")
+end
 
 --- The `LIMIT`/`OFFSET` text (with a leading space), or `""`. `limit` and `offset` are counts or nil.
 ---@param limit any
@@ -109,7 +165,12 @@ end
 
 --- The text of the `DEFAULT` keyword of a `VALUES` tuple.
 ---@return string
-function Translator:default_keyword() return "DEFAULT" end
+function Translator:default_keyword()
+  if not self:supports_feature("insert", "default") then
+    refuse(self, "unsupported_feature", self.name .. " has no DEFAULT in VALUES", { feature = "default_values" })
+  end
+  return "DEFAULT"
+end
 
 --- `RECURSIVE` or not after `WITH`.
 ---@param recursive boolean
@@ -127,6 +188,20 @@ function Translator:referential_action(action) return ACTIONS[action] end
 ---@param kind string
 ---@return boolean
 function Translator:allows_returning(kind) return true end
+
+--- Whether the dialect, on the server that the driver reported, writes the optional feature of a node kind (the names of
+--- `query.features`: a `full` join, the `all` of an `intersection`, a `returning` of an `insert`, ...). It is the one rule
+--- that both `SqlEvaluator:supports(kind, feature)` and the translation consult, so that they cannot disagree: the
+--- refusals of `translate` (`unsupported_feature`, `unsupported_capability`) are made exactly where it answers `false`.
+--- A dialect overrides it, calling this one for the rest. Complexity O(1).
+---@param kind string
+---@param feature string
+---@return boolean
+function Translator:supports_feature(kind, feature)
+  if feature == "returning" then return self:allows_returning(kind) end
+  if kind == "drop_index" and feature == "if_exists" then return self.index_if_exists end
+  return true
+end
 
 --- The `OUTPUT` clause of a statement (without spaces around), or `""`; only the dialects that have `OUTPUT` instead of
 --- `RETURNING` write one.
@@ -349,7 +424,7 @@ function Translator:relation_reference(node, with_alias)
   return text
 end
 
----@param node any  a relation, a join or a renamed query
+---@param node any  a relation, a join or a derived table (a `renamed_query` node)
 ---@param right boolean  the right side of a join: a nested join is parenthesised
 ---@return string
 function Translator:source(node, right)
@@ -362,7 +437,7 @@ function Translator:source(node, right)
   if kind == "renamed_query" then
     return "(" .. self:select(node.input) .. ") AS " .. self:identifier(node.alias)
   end
-  refuse(self, "unsupported_shape", "a source of FROM is a relation, a join or a renamed query, got " .. kind,
+  refuse(self, "unsupported_shape", "a source of FROM is a relation, a join or a derived table (a `renamed_query` node), got " .. kind,
     { kind = kind })
   return ""
 end
@@ -381,7 +456,7 @@ function Translator:set_operation(node)
   return "(" .. self:select(node.left) .. ") " .. self:set_operator(node) .. " (" .. self:select(node.right) .. ")"
 end
 
---- The layers of a query chain, outermost first, and the node under them (a relation, a join, a renamed query, a set
+--- The layers of a query chain, outermost first, and the node under them (a relation, a join, a derived table, a set
 --- operation or a `with`).
 ---@param node any
 ---@return any[] layers
@@ -410,7 +485,7 @@ function Translator:select(node)
     local layer = layers[index]
     local kind, rank = layer.kind, STAGE[layer.kind]
     if base.kind == "with" or (is_set and rank < 7) then
-      refuse(self, "unsupported_shape", ("a %s over a %s: rename the query first"):format(kind, base.kind), { kind = kind })
+      refuse(self, "unsupported_shape", ("a %s over a %s: make it a derived table first: query.relation(query, { alias = ... })"):format(kind, base.kind), { kind = kind })
     end
     if kind == "selection" and stage == 1 then
       wheres[#wheres + 1] = layer.predicate
@@ -432,7 +507,7 @@ function Translator:select(node)
       else limit = layer.count end
     else
       refuse(self, "unsupported_shape",
-        ("a %s after a clause that comes later in SQL: rename the inner query to make a derived table"):format(kind),
+        ("a %s after a clause that comes later in SQL: make the inner query a derived table: query.relation(query, { alias = ... })"):format(kind),
         { kind = kind })
     end
   end
@@ -479,7 +554,7 @@ end
 ---@return string
 function Translator:returning(node)
   if node.returning_items == nil then return "" end
-  if not self:allows_returning(node.kind) then
+  if not self:supports_feature(node.kind, "returning") then
     refuse(self, "unsupported_capability",
       ("%s: RETURNING on %s is not available on this server (version %s); read the generated values with a query"):format(
         self.name, node.kind, tostring(self.descriptor.version)), { kind = node.kind, capability = "returning" })
@@ -490,11 +565,8 @@ end
 ---@param node any
 ---@return string
 function Translator:where_clause(node)
+  -- `translate` called `statement:check()`: without predicate, the statement is `unrestricted()`.
   if node.predicate ~= nil then return " WHERE " .. self:expression(node.predicate) end
-  if node.unrestricted ~= true then
-    refuse(self, "unrestricted_statement",
-      ("an %s without where() or all_rows() is refused: say which tuples it concerns"):format(node.kind), { kind = node.kind })
-  end
   return ""
 end
 
@@ -511,7 +583,7 @@ end
 ---@param node any  an `attribute_definition`
 ---@return string
 function Translator:attribute_definition(node)
-  local text = self:identifier(node.name) .. " " .. self:type_name(node.type)
+  local text = self:identifier(node.name) .. " " .. self:written_type(node.type)
   if node.identity then text = text .. " " .. self:identity_clause() end
   if node.not_null then text = text .. " NOT NULL" end
   if node.default ~= nil then text = text .. " DEFAULT " .. self:default_value(node.default, node.type) end
@@ -564,7 +636,7 @@ function Translator:alteration(node, alteration)
     return prefix .. "RENAME COLUMN " .. self:identifier(alteration.name) .. " TO " .. self:identifier(alteration.new_name)
   elseif kind == "alter_attribute" then
     local column, actions = "ALTER COLUMN " .. self:identifier(alteration.name) .. " ", {}
-    if alteration.type ~= nil then actions[#actions + 1] = column .. "TYPE " .. self:type_name(alteration.type) end
+    if alteration.type ~= nil then actions[#actions + 1] = column .. "TYPE " .. self:written_type(alteration.type) end
     if alteration.not_null ~= nil then
       actions[#actions + 1] = column .. (alteration.not_null and "SET NOT NULL" or "DROP NOT NULL")
     end
@@ -609,10 +681,8 @@ function Translator:insert(node)
   if output ~= "" then text = text .. output .. " " end
   if node.tuples ~= nil then
     text = text .. "VALUES " .. self:join_list(node.tuples, plain, ", ")
-  elseif node.query ~= nil then
-    text = text .. self:select(node.query)
   else
-    refuse(self, "incomplete_insert", "an insert without values() or from() is refused")
+    text = text .. self:select(node.query)
   end
   return text .. self:returning(node)
 end
@@ -663,14 +733,11 @@ end
 ---@param node any  a `create_index`
 ---@return string
 function Translator:create_index(node)
-  if node.if_not_exists and not self.index_if_not_exists then
-    refuse(self, "unsupported_feature", self.name .. " has no CREATE INDEX IF NOT EXISTS", { feature = "index_if_not_exists" })
-  end
   local keys = {}
   for index, key in ipairs(node.keys) do
     keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
   end
-  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
+  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX "
     .. self:identifier(node.name) .. " ON " .. self:qualified(node.relation_name, node.database_schema) .. " ("
     .. table.concat(keys, ", ") .. ")"
 end
@@ -678,7 +745,7 @@ end
 ---@param node any  a `drop_index`
 ---@return string
 function Translator:drop_index(node)
-  if node.if_exists and not self.index_if_exists then
+  if node.if_exists and not self:supports_feature("drop_index", "if_exists") then
     refuse(self, "unsupported_feature", self.name .. " has no DROP INDEX IF EXISTS", { feature = "index_if_exists" })
   end
   return "DROP INDEX " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)
@@ -799,14 +866,16 @@ end
 
 --- Translates a query, a data manipulation statement or a definition into the statements to send, in order: one for
 --- everything but an `alter_relation`, which gives one per alteration. Raises `hecate.sql.TranslationError` for a tree
---- that the dialect cannot write (an update or a delete without `where` or `all_rows`, an insert without source, a
---- clause out of order, ...) and `hecate.core.ArgumentError` when `expression` is not a node.
+--- that the dialect cannot write (a clause out of order, a feature the dialect lacks, ...), `hecate.query.InvalidExpressionError`
+--- (`incomplete_statement`, from `statement:check()`, which it calls first) for an update or a delete without `where` or
+--- `unrestricted`, or an insert without source, and `hecate.core.ArgumentError` when `expression` is not a node.
 ---@param expression hecate.query.Node
 ---@return hecate.sql.TranslatedStatement[] statements
 function Translator:translate(expression)
   if not query.Node or not core.is_instance_of(expression, query.Node) then
     error(core.ArgumentError("sql.Translator.translate: expected a node of a query expression tree"), 2)
   end
+  if expression.is_statement then (expression --[[@as hecate.query.Statement]]):check() end
   self:number_parameters(expression)
   local result = expression:accept(self._visitor)
   local texts = type(result) == "string" and { result } or result
@@ -822,4 +891,9 @@ function Translator:translate(expression)
   return statements
 end
 
-return { Translator = core.finalise(Translator), refuse = refuse }
+--- Whether the translators have a handler for the node kind.
+---@param kind string
+---@return boolean
+local function handles(kind) return HANDLERS[kind] ~= nil end
+
+return { Translator = core.finalise(Translator), refuse = refuse, handles = handles }

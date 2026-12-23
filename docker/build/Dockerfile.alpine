@@ -8,7 +8,7 @@
 
 # The base image is pinned by the digest of its multi-architecture manifest list (OpenSSF Scorecard,
 # Pinned-Dependencies): the tag says which release it is, the digest says which bytes. Dependabot proposes the next one.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS base
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS base
 
 # Stage 1: the executable of the release, for the architecture of the build.
 FROM base AS executable

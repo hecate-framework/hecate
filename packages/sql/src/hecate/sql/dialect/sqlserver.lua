@@ -15,10 +15,10 @@ local refuse <const> = translator.refuse
 local SqlServer = core.class("SqlServerTranslator", Base)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 SqlServer.name = "sqlserver"
+--- `decimal` takes up to 38 digits; `nvarchar(n)` up to 4000 characters (above that only `MAX`, which is the `text` type).
+SqlServer.limits = { decimal_precision = 38, varchar_length = 4000 }
 --- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 SqlServer.native_nulls_ordering = false
---- There is no `CREATE INDEX IF NOT EXISTS`.
-SqlServer.index_if_not_exists = false
 
 --- Transact-SQL, "Database Identifiers": a delimited identifier is written between `[` and `]`, and `]` is doubled.
 ---@param name string
@@ -70,10 +70,18 @@ function SqlServer:identity_clause() return "IDENTITY(1,1)" end
 function SqlServer:with_keyword(recursive) return "WITH " end -- recursion needs no keyword
 
 --- `INTERSECT` and `EXCEPT` have no `ALL`.
+---@param kind string
+---@param feature string
+---@return boolean
+function SqlServer:supports_feature(kind, feature)
+  if (kind == "intersection" or kind == "difference") and feature == "all" then return false end
+  return Base.supports_feature(self, kind, feature)
+end
+
 ---@param node any
 ---@return string
 function SqlServer:set_operator(node)
-  if node.all and node.kind ~= "union" then
+  if node.all and not self:supports_feature(node.kind, "all") then
     refuse(self, "unsupported_feature", "sqlserver has only UNION ALL, not INTERSECT ALL or EXCEPT ALL", { feature = "set_all" })
   end
   return Base.set_operator(self, node)

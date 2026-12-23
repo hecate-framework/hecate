@@ -1,13 +1,15 @@
 -- Query expressions: relations and the operators of the relational algebra (Codd, 1970) that take a relation and give a
 -- relation: selection, projection, rename, ordering, limit, offset, distinct, join, union, intersection, difference,
 -- grouping and having; and the nodes that hold a query: sub-queries and common table expressions. Each builder returns a
--- new immutable node.
-global <const> require, type, ipairs, pairs, error, math, tostring, select, table
+-- new immutable node. A relation is read through its attribute namespace (`query.relation`), which holds only attributes;
+-- `query.from` gives the query over it.
+global <const> require, type, ipairs, pairs, error, math, select, table
 
 local core = require("hecate.core")
 local errors = require("hecate.query.errors")
 local node = require("hecate.query.node")
 local expression = require("hecate.query.expression")
+local relation_namespace = require("hecate.query.namespace")
 
 local Node, NodeList, define = node.Node, node.NodeList, node.define
 local Expression, Attribute = expression.Expression, expression.Attribute
@@ -36,8 +38,11 @@ local function is_expression(value) return core.is_instance_of(value, Expression
 --- A query is a node of the class `QueryExpression` (a relation or the result of an operator).
 local function is_query(value) return core.is_instance_of(value, QueryExpression) end
 
---- Checks that `value` is a query.
+--- Checks that `value` is a query, or the attribute namespace of a relation (the whole relation), and returns the query node.
+---@return hecate.query.QueryExpression query
 local function check_query(operation, what, value)
+  local tree = node.namespace_node(value)
+  if tree ~= nil then return tree --[[@as hecate.query.QueryExpression]] end
   if not is_query(value) then
     ---@type string
     local got = type(value)
@@ -49,6 +54,7 @@ local function check_query(operation, what, value)
     end
     invalid(operation, "not_a_query", what .. " must be a query, got " .. got)
   end
+  return value
 end
 
 --- Refuses an aggregate in `predicate` (outside a sub-query): an aggregate is computed after the selection (SQL `WHERE`) and
@@ -60,7 +66,7 @@ local function refuse_aggregate(operation, predicate, where)
 end
 
 --- The qualifiers (alias, else name) that a join input provides, or `nil` for an input that has no name of its own: a relation,
---- a renamed query and a join are named; any other query must be renamed first (a derived table needs an alias in SQL).
+--- a derived table (`renamed_query`) and a join are named; any other query must become a derived table first (`relation(query, { alias })`).
 ---@return string[]?
 local function qualifiers(input)
   ---@cast input any
@@ -137,14 +143,18 @@ function QueryExpression:projection(...)
   return Projection({ input = self, items = NodeList(items) })
 end
 
---- Returns `self` ordered by the given keys; an expression that is not an order key is ascending. When an ordering
---- wraps another, the outer one is the one that applies.
+--- Returns `self` ordered by the given keys; an expression that is not an order key is ascending. An ordering applied
+--- directly on an ordering is refused (`ordering_of_ordering`): give all the keys to one `ordering(...)` call.
 ---
---- Raises `hecate.query.InvalidExpressionError` when there is no key.
+--- Raises `hecate.query.InvalidExpressionError` when there is no key or `self` is an ordering.
 ---@param ... hecate.query.Expression  order keys (`ascending`, `descending`) or expressions; at least one
 ---@return hecate.query.Ordering ordering  an `ordering` node
 function QueryExpression:ordering(...)
   local operation = "query.QueryExpression.ordering"
+  if self.kind == "ordering" then
+    invalid(operation, "ordering_of_ordering",
+      "an ordering applied directly on an ordering is refused: give all the keys to one ordering(...) call")
+  end
   local keys = expression.coerce_all(operation, select("#", ...), function(op, value, what)
     if is_expression(value) and value.kind == "order_key" then return value end
     return expression.coerce(op, value, what, false):ascending()
@@ -159,19 +169,24 @@ end
 ---@return hecate.query.Limit limit  a `limit` node
 function QueryExpression:limit(count)
   if not is_count(count) then
-    invalid("query.QueryExpression.limit", "invalid_count", "count must be a non-negative integer, got " .. tostring(count))
+    invalid("query.QueryExpression.limit", "invalid_count", "count must be a non-negative integer, got " .. node.show(count))
   end
   return Limit({ input = self, count = count })
 end
 
---- Returns `self` without its first `count` tuples (SQL `OFFSET`).
+--- Returns `self` without its first `count` tuples (SQL `OFFSET`). An offset applied directly on a limit is refused
+--- (`offset_of_limit`): write `offset(m):limit(n)`.
 ---
---- Raises `hecate.query.InvalidExpressionError` unless `count` is a non-negative integer.
+--- Raises `hecate.query.InvalidExpressionError` unless `count` is a non-negative integer, or when `self` is a limit.
 ---@param count integer
 ---@return hecate.query.Offset offset  an `offset` node
 function QueryExpression:offset(count)
   if not is_count(count) then
-    invalid("query.QueryExpression.offset", "invalid_count", "count must be a non-negative integer, got " .. tostring(count))
+    invalid("query.QueryExpression.offset", "invalid_count", "count must be a non-negative integer, got " .. node.show(count))
+  end
+  if self.kind == "limit" then
+    invalid("query.QueryExpression.offset", "offset_of_limit",
+      "an offset applied directly on a limit is refused: write offset(m):limit(n)")
   end
   return Offset({ input = self, count = count })
 end
@@ -180,23 +195,11 @@ end
 ---@return hecate.query.Distinct distinct  a `distinct` node
 function QueryExpression:distinct() return Distinct({ input = self }) end
 
---- Returns `self` named `alias` (relational algebra rename, ρ; SQL `AS`): a derived table whose attributes are read with
---- `attribute` and qualified by `alias`. Renaming a renamed query replaces the alias. A relation is renamed in place
---- (`Relation:rename`).
----
---- Raises `hecate.query.InvalidNameError` when `alias` is not a name.
----@param alias string
----@return hecate.query.RenamedQuery renamed  a `renamed_query` node
-function QueryExpression:rename(alias)
-  check_name("query.QueryExpression.rename", "alias", alias)
-  return RenamedQuery({ input = self, alias = alias })
-end
-
 local function join(self, other, join_type, on, operation)
-  check_query(operation, "the other input", other)
+  other = check_query(operation, "the other input", other)
   local own, theirs = qualifiers(self), qualifiers(other)
   if own == nil or theirs == nil then
-    invalid(operation, "unnamed_input", ("a join input must be a relation, a join or a renamed query, got a %s node: rename it first")
+    invalid(operation, "unnamed_input", ("a join input must be a relation, a join or a derived table, got a %s node: give it an alias with relation(query, { alias = ... })")
       :format((own == nil and self or other).kind))
   end
   ---@cast own string[]
@@ -228,31 +231,31 @@ end
 
 --- Returns the inner join of `self` and `other` on `on` (relational algebra join, ⋈; SQL `INNER JOIN ... ON`).
 ---
---- Each input must be a relation, a join or a renamed query; its qualifier is its alias, else its name, and the qualifiers of
+--- Each input is a relation namespace (`query.relation(...)`, also a derived table), or a join; its qualifier is its alias, else its name, and the qualifiers of
 --- the two inputs must differ (`ambiguous_qualifier`: rename one, as for a self-join). Every attribute `on` reads must be
 --- qualified by one of the two inputs (`unknown_qualifier`). `on` holds no aggregate (`aggregate_misplaced`).
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_query`, `unnamed_input`, `not_a_predicate`, `unknown_qualifier`,
 --- `aggregate_misplaced`) or `hecate.query.InvalidNameError` (`ambiguous_qualifier`).
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression  a relation namespace or a join
 ---@param on hecate.query.Expression|boolean  the join predicate
 ---@return hecate.query.Join join  a `join` node, `join_type` `inner`
 function QueryExpression:join(other, on) return join(self, other, "inner", on, "query.QueryExpression.join") end
 
 --- Returns the left outer join (SQL `LEFT JOIN ... ON`); same rules as `join`.
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@param on hecate.query.Expression|boolean
 ---@return hecate.query.Join join  a `join` node, `join_type` `left`
 function QueryExpression:left_join(other, on) return join(self, other, "left", on, "query.QueryExpression.left_join") end
 
 --- Returns the right outer join (SQL `RIGHT JOIN ... ON`); same rules as `join`.
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@param on hecate.query.Expression|boolean
 ---@return hecate.query.Join join  a `join` node, `join_type` `right`
 function QueryExpression:right_join(other, on) return join(self, other, "right", on, "query.QueryExpression.right_join") end
 
 --- Returns the full outer join (SQL `FULL JOIN ... ON`); same rules as `join`.
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@param on hecate.query.Expression|boolean
 ---@return hecate.query.Join join  a `join` node, `join_type` `full`
 function QueryExpression:full_join(other, on) return join(self, other, "full", on, "query.QueryExpression.full_join") end
@@ -263,7 +266,7 @@ function QueryExpression:full_join(other, on) return join(self, other, "full", o
 function QueryExpression:cross_join(other) return join(self, other, "cross", nil, "query.QueryExpression.cross_join") end
 
 local function set_operator(class, self, other, all, operation)
-  check_query(operation, "the other query", other)
+  other = check_query(operation, "the other query", other)
   local own, theirs = self:arity(), other:arity()
   if own ~= nil and theirs ~= nil and own ~= theirs then
     invalid(operation, "arity_mismatch", ("the queries have %d and %d attributes: a set operator needs the same arity"):format(own, theirs),
@@ -274,38 +277,38 @@ end
 
 --- Returns the union of `self` and `other`, duplicates removed (relational algebra union, ∪; SQL `UNION`). The two queries
 --- must have the same arity when both are known (`arity_mismatch`); a translator or the database checks the rest.
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression union  a `union` node, `all` false
 function QueryExpression:union(other) return set_operator(Union, self, other, false, "query.QueryExpression.union") end
 
 --- Returns the union that keeps duplicates (SQL `UNION ALL`).
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression union  a `union` node, `all` true
 function QueryExpression:union_all(other) return set_operator(Union, self, other, true, "query.QueryExpression.union_all") end
 
 --- Returns the tuples of both `self` and `other` (relational algebra intersection, ∩; SQL `INTERSECT`).
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression intersection  an `intersection` node, `all` false
 function QueryExpression:intersection(other)
   return set_operator(Intersection, self, other, false, "query.QueryExpression.intersection")
 end
 
 --- Returns the intersection that keeps duplicates (SQL `INTERSECT ALL`).
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression intersection  an `intersection` node, `all` true
 function QueryExpression:intersection_all(other)
   return set_operator(Intersection, self, other, true, "query.QueryExpression.intersection_all")
 end
 
 --- Returns the tuples of `self` that are not in `other` (relational algebra difference, −; SQL `EXCEPT`; Oracle `MINUS`).
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression difference  a `difference` node, `all` false
 function QueryExpression:difference(other)
   return set_operator(Difference, self, other, false, "query.QueryExpression.difference")
 end
 
 --- Returns the difference that keeps duplicates (SQL `EXCEPT ALL`).
----@param other hecate.query.QueryExpression
+---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression difference  a `difference` node, `all` true
 function QueryExpression:difference_all(other)
   return set_operator(Difference, self, other, true, "query.QueryExpression.difference_all")
@@ -447,28 +450,12 @@ Grouping = define("Grouping", QueryExpression, "grouping", { "input", "keys" })
 ---@overload fun(fields: table): hecate.query.Having
 Having = define("Having", QueryExpression, "having", { "input", "predicate" })
 
---- A query named `alias` (rename, ρ): a derived table.
+--- A query named `alias` (rename, ρ): a derived table, made by `query.relation(query, { alias = ... })`.
 ---@class hecate.query.RenamedQuery : hecate.query.QueryExpression
 ---@field input hecate.query.QueryExpression
 ---@field alias string
 ---@overload fun(fields: table): hecate.query.RenamedQuery
 RenamedQuery = define("RenamedQuery", QueryExpression, "renamed_query", { "input", "alias" })
-
---- Returns the attribute `name` of this derived table, qualified by its alias.
----@param name string
----@return hecate.query.Attribute attribute
-function RenamedQuery:attribute(name)
-  check_name("query.RenamedQuery.attribute", "name", name)
-  return Attribute({ qualifier = self.alias, name = name })
-end
-
---- Returns this derived table renamed to `alias` (the alias is replaced).
----@param alias string
----@return hecate.query.RenamedQuery renamed
-function RenamedQuery:rename(alias)
-  check_name("query.RenamedQuery.rename", "alias", alias)
-  return RenamedQuery({ input = self.input, alias = alias })
-end
 
 --- A query used as a value: a scalar sub-query.
 ---@class hecate.query.ScalarQuery : hecate.query.Expression
@@ -489,14 +476,14 @@ end
 
 -- Relation ---------------------------------------------------------------------------------------------------------
 
---- A named relation of the database, possibly renamed (aliased). Declared attribute names are readable as fields
---- (`users.id`); `attribute` reads any name.
+--- A named relation of the database, possibly renamed (aliased): the tree node behind a relation namespace. It has no
+--- attribute field and no builder of attributes: `query.relation` returns the namespace that reads the attributes, and
+--- `query.from` the query over this node. Its class is `query.nodes.Relation`.
 ---@class hecate.query.Relation : hecate.query.QueryExpression
 ---@field name string  the name of the relation in the database
 ---@field database_schema? string  the database schema that holds it (never "schema" alone: `hecate.schema` is another thing)
 ---@field alias? string  the name it is renamed to (ρ), which qualifies its attributes
----@field attribute_names hecate.query.NodeList  the declared attribute names, in order
----@field [string] any  a declared attribute (`hecate.query.Attribute`) or a method
+---@field attribute_names hecate.query.NodeList  the declared attribute names, in order (empty: the namespace is open)
 ---@overload fun(fields: table): hecate.query.Relation
 ---@diagnostic disable-next-line: param-type-mismatch  -- the base is a class declared with `---@class`, an overloaded callable
 local Relation = core.value_class("Relation", QueryExpression)
@@ -505,97 +492,99 @@ Relation.kind = "relation"
 --- The fields of the node, in walk order.
 Relation.field_names = { "name", "database_schema", "alias", "attribute_names" }
 node.register("Relation", Relation --[[@as table]], "relation")
-
---- Builds a relation node from validated fields (use `query.relation`).
----@param fields table  the node fields
-function Relation:init(fields)
-  node.initialise(self, fields)
-  local qualifier = fields.alias or fields.name
-  for _, attribute_name in ipairs(fields.attribute_names --[[@as string[] ]]) do
-    self[attribute_name] = Attribute({ qualifier = qualifier, name = attribute_name })
-  end
-end
-
---- Returns the attribute `name` of this relation, declared or not, qualified by the alias or by the name.
----@param name string
----@return hecate.query.Attribute attribute
-function Relation:attribute(name)
-  check_name("query.Relation.attribute", "name", name)
-  return Attribute({ qualifier = self.alias or self.name, name = name })
-end
-
---- Returns this relation renamed to `alias` (relational algebra rename, ρ; SQL `AS`): its attributes are qualified by the
---- alias. Renaming a renamed relation replaces the alias.
----@param alias string
----@return hecate.query.Relation relation  a `relation` node with `alias`
-function Relation:rename(alias)
-  check_name("query.Relation.rename", "alias", alias)
-  local names = {}
-  for index, attribute_name in ipairs(self.attribute_names --[[@as string[] ]]) do names[index] = attribute_name end
-  return Relation({
-    name = self.name, database_schema = self.database_schema, alias = alias, attribute_names = NodeList(names),
-  })
-end
 core.finalise(Relation)
 
-local RESERVED <const> = { name = true, database_schema = true, alias = true, attribute_names = true, depth = true }
+--- The attributes of a relation or of a derived table, and nothing else: reading any string key returns the attribute of that
+--- name (the same value every time), writing raises, and it has no member, method or reserved name, so `author.name`,
+--- `author.kind` and `author.limit` are attributes; a name that is a Lua keyword is read with `author["end"]`. It is not a
+--- tree node: `query.from(namespace)` gives the query over its node. When it was made with `attribute_names` it is closed
+--- (an attribute that is not declared raises `InvalidNameError` `unknown_attribute`), otherwise it is open.
+---@class hecate.query.RelationNamespace
+---@field [string] hecate.query.Attribute
 
---- Options of `query.relation`.
----@class hecate.query.RelationOptions
----@field database_schema? string  the database schema that holds the relation
-
---- Returns the relation `name`. `attribute_names` declares the attributes readable as fields of the result.
----
---- Raises `hecate.query.InvalidNameError` for a name that is not a non-empty string without NUL, a duplicated attribute
---- name, or an attribute name that is also a member of the relation (`name`, `selection`, ...: read it with `attribute`).
----@param name string  the name of the relation
----@param attribute_names? string[]  declared attribute names
----@param options? hecate.query.RelationOptions
----@return hecate.query.Relation relation
-function public.relation(name, attribute_names, options)
-  local operation = "query.relation"
-  check_name(operation, "name", name)
-  options = read_options(operation, options, { database_schema = true })
-  local database_schema
-  if options.database_schema ~= nil then
-    database_schema = check_name(operation, "database_schema", options.database_schema)
+--- Reads the `attribute_names` option: a non-empty array of distinct names.
+local function declared_names(operation, value)
+  if type(value) ~= "table" or core.is_instance_of(value, Node) or node.namespace_node(value) ~= nil then
+    invalid(operation, "invalid_operand", "attribute_names must be an array of names, got " .. type(value))
   end
-  if attribute_names ~= nil and (type(attribute_names) ~= "table" or core.is_instance_of(attribute_names, Node)) then
-    invalid(operation, "invalid_operand", "attribute_names must be an array of names, got " .. type(attribute_names))
-  end
+  local count = node.sequence_length(operation, value, "attribute_names")
+  if count == 0 then invalid(operation, "empty_list", "attribute_names names at least one attribute (omit it for an open namespace)") end
   local names, seen = {}, {}
-  for index, attribute_name in ipairs(attribute_names or {}) do
-    node.check_count(operation, index)
+  for index = 1, count do
+    local attribute_name = value[index]
     check_name(operation, "attribute name", attribute_name)
     if seen[attribute_name] then
       invalid_name(operation, "duplicate_name", ("attribute %q is declared twice"):format(attribute_name),
         { value = attribute_name })
     end
-    if RESERVED[attribute_name] or Relation[attribute_name] ~= nil then
-      invalid_name(operation, "reserved_name",
-        ("attribute %q is also a member of a relation: read it with relation:attribute(%q)"):format(attribute_name, attribute_name),
-        { value = attribute_name })
-    end
     seen[attribute_name] = true
     names[index] = attribute_name
   end
-  return Relation({ name = name, database_schema = database_schema, attribute_names = NodeList(names) })
+  return names
 end
 
---- Returns `query` as a value expression (a scalar sub-query); see `QueryExpression:scalar`.
----@param query hecate.query.QueryExpression
----@return hecate.query.Expression scalar  a `scalar_query` node
-function public.scalar(query)
-  check_query("query.scalar", "query", query)
-  return query:scalar()
+--- Options of `query.relation`.
+---@class hecate.query.RelationOptions
+---@field alias? string  the name the relation is renamed to (ρ), which qualifies its attributes; required for a derived table
+---@field database_schema? string  the database schema that holds the relation (not for a derived table)
+---@field attribute_names? string[]  the attributes of the relation: the namespace is then closed
+
+--- Returns the attribute namespace of the relation `name`, or of the derived table made of a query (`relation(query,
+--- { alias = "x" })`; the alias is required, `unnamed_input`). The namespace holds only attributes (see
+--- `hecate.query.RelationNamespace`); `query.from(namespace)` starts a query over it, and every place that takes a relation
+--- (a join input, the target of a statement, a sub-query) takes the namespace. The qualifier of its attributes is the alias,
+--- else the name.
+---
+--- Raises `hecate.query.InvalidNameError` for a name that is not valid or a duplicated attribute name, and
+--- `hecate.query.InvalidExpressionError` (`unknown_option`, `invalid_operand`, `empty_list`, `not_a_query`, `unnamed_input`).
+---@param subject string|hecate.query.QueryExpression  the name of the relation, or a query (a derived table)
+---@param options? hecate.query.RelationOptions
+---@return hecate.query.RelationNamespace namespace
+function public.relation(subject, options)
+  local operation = "query.relation"
+  options = read_options(operation, options, { alias = true, database_schema = true, attribute_names = true })
+  local alias
+  if options.alias ~= nil then alias = check_name(operation, "alias", options.alias) end
+  local declared
+  if options.attribute_names ~= nil then declared = declared_names(operation, options.attribute_names) end
+  if type(subject) == "table" and (node.namespace_node(subject) ~= nil or core.is_instance_of(subject, Node)) then
+    if node.namespace_node(subject) ~= nil then
+      invalid(operation, "not_a_query", "a relation namespace is not a query: use query.from(namespace) to start one")
+    end
+    local input = check_query(operation, "the subject", subject)
+    if alias == nil then
+      invalid(operation, "unnamed_input", "a derived table needs an alias: relation(query, { alias = ... })")
+    end
+    if options.database_schema ~= nil then
+      invalid(operation, "invalid_operand", "a derived table has no database schema")
+    end
+    return relation_namespace.make(alias, RenamedQuery({ input = input, alias = alias }), declared)
+  end
+  check_name(operation, "name", subject)
+  local database_schema
+  if options.database_schema ~= nil then
+    database_schema = check_name(operation, "database_schema", options.database_schema)
+  end
+  local tree = Relation({
+    name = subject --[[@as string]], database_schema = database_schema, alias = alias, attribute_names = NodeList(declared or {}),
+  })
+  return relation_namespace.make(alias or (subject --[[@as string]]), tree, declared)
 end
 
---- Returns the predicate `EXISTS (query)`; see `QueryExpression:exists`.
----@param query hecate.query.QueryExpression
----@return hecate.query.Expression exists  an `exists` node
-function public.exists(query)
-  check_query("query.exists", "query", query)
-  return query:exists()
+--- Returns the query over the relation or the derived table of `namespace` (the result of `query.relation`): the start of
+--- a query, to which the operators `selection`, `projection`, `join`, ... apply. A namespace has no operator itself.
+---
+--- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`) for anything else.
+---@param namespace hecate.query.RelationNamespace
+---@return hecate.query.QueryExpression query  a `relation` node, or a `renamed_query` node for a derived table
+function public.from(namespace)
+  local tree = node.namespace_node(namespace)
+  if tree == nil then
+    local got = type(namespace)
+    if core.is_instance_of(namespace, Node) then got = "a " .. (namespace --[[@as hecate.query.Node]]).kind .. " node" end
+    invalid("query.from", "not_a_relation", "from takes the result of query.relation(...), got " .. got)
+  end
+  return tree --[[@as hecate.query.QueryExpression]]
 end
 
 -- Common table expressions -----------------------------------------------------------------------------------------
@@ -610,13 +599,14 @@ end
 ---@overload fun(fields: table): hecate.query.CommonTable
 local CommonTable = define("CommonTable", Node, "common_table", { "name", "definition", "recursive", "attribute_names" })
 
---- Returns the relation that refers to this common table by name, with its declared attributes. It is a plain `relation`
---- node: a translator knows from `with` that the name is a common table.
----@return hecate.query.Relation relation
+--- Returns the attribute namespace of the relation that refers to this common table by name: closed over its declared
+--- attributes, open when it declares none. Its node is a plain `relation`: a translator knows from `with` that the name is a
+--- common table.
+---@return hecate.query.RelationNamespace relation
 function CommonTable:relation()
   local names = {}
   for index, attribute_name in ipairs(self.attribute_names --[[@as string[] ]]) do names[index] = attribute_name end
-  return public.relation(self.name, names)
+  return public.relation(self.name, #names > 0 and { attribute_names = names } or nil)
 end
 core.finalise(CommonTable)
 
@@ -627,25 +617,26 @@ core.finalise(CommonTable)
 
 --- Returns the definition of the common table `name` as `definition`. For a recursive table (`options.recursive`), the attribute
 --- names are required and `definition` is a function that receives the relation that refers to the table itself and returns
---- its definition, which is a `union` or a `union_all` (anchor and recursive part). Only the structure is built.
+--- its definition, which is a `union` or a `union_all` (anchor and recursive part). The definition is a query or a relation
+--- namespace. Only the structure is built.
 ---
 --- Raises `hecate.query.InvalidNameError` for a bad name, `hecate.query.InvalidExpressionError` with `not_a_query`,
 --- `missing_attribute_names`, `invalid_recursion` or `arity_mismatch`.
 ---@param name string
----@param definition hecate.query.QueryExpression|fun(self_reference: hecate.query.Relation): hecate.query.QueryExpression
+---@param definition hecate.query.QueryExpression|hecate.query.RelationNamespace|fun(self_reference: hecate.query.RelationNamespace): hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@param options? hecate.query.CommonTableOptions
 ---@return hecate.query.CommonTable common_table
 function public.common_table(name, definition, options)
   local operation = "query.common_table"
   check_name(operation, "name", name)
   options = read_options(operation, options, { attribute_names = true, recursive = true })
-  local attribute_names = options.attribute_names or {}
   if options.recursive ~= nil and type(options.recursive) ~= "boolean" then
     invalid(operation, "invalid_operand", "option recursive must be a boolean, got " .. type(options.recursive))
   end
   local recursive = options.recursive == true
-  local reference = public.relation(name, attribute_names)
-  if recursive and #reference.attribute_names == 0 then
+  local reference = public.relation(name, options.attribute_names ~= nil and { attribute_names = options.attribute_names } or nil)
+  local reference_node = node.namespace_node(reference) --[[@as hecate.query.Relation]]
+  if recursive and #reference_node.attribute_names == 0 then
     invalid(operation, "missing_attribute_names", "a recursive common table needs attribute_names")
   end
   if type(definition) == "function" then
@@ -654,16 +645,17 @@ function public.common_table(name, definition, options)
     end
     definition = definition(reference)
   end
-  check_query(operation, "definition", definition)
+  definition = check_query(operation, "definition", definition)
   if recursive and definition.kind ~= "union" then
     invalid(operation, "invalid_recursion", "the definition of a recursive common table is a union or a union_all, got a " .. definition.kind .. " node")
   end
   local arity = definition:arity()
-  if arity ~= nil and #reference.attribute_names > 0 and arity ~= #reference.attribute_names then
-    invalid(operation, "arity_mismatch", ("the definition has %d attributes but %d names are declared"):format(arity, #reference.attribute_names),
-      { arity = arity, names = #reference.attribute_names })
+  local declared = #reference_node.attribute_names
+  if arity ~= nil and declared > 0 and arity ~= declared then
+    invalid(operation, "arity_mismatch", ("the definition has %d attributes but %d names are declared"):format(arity, declared),
+      { arity = arity, names = declared })
   end
-  return CommonTable({ name = name, definition = definition, recursive = recursive, attribute_names = reference.attribute_names })
+  return CommonTable({ name = name, definition = definition, recursive = recursive, attribute_names = reference_node.attribute_names })
 end
 
 --- A query preceded by the common table expressions it can use (SQL `WITH`).
@@ -675,21 +667,23 @@ local With = define("With", QueryExpression, "with", { "definitions", "body" })
 core.finalise(With)
 
 --- Returns `body` preceded by the common table expressions `definitions` (SQL `WITH`). The body (and the later definitions)
---- use a common table through `common_table:relation()`.
+--- use a common table through `common_table:relation()`, which is a relation namespace.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_query`) or
 --- `hecate.query.InvalidNameError` (`duplicate_name`).
 ---@param definitions hecate.query.CommonTable[]  at least one
----@param body hecate.query.QueryExpression
+---@param body hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@return hecate.query.With with  a `with` node
 function public.with(definitions, body)
   local operation = "query.with"
   if type(definitions) ~= "table" or core.is_instance_of(definitions, Node) then
     invalid(operation, "invalid_operand", "definitions must be an array of common tables, got " .. type(definitions))
   end
-  if #definitions == 0 then invalid(operation, "empty_list", "at least one common table is required") end
+  local count = node.sequence_length(operation, definitions, "definitions")
+  if count == 0 then invalid(operation, "empty_list", "at least one common table is required") end
   local list, seen = {}, {}
-  for index, definition in ipairs(definitions) do
+  for index = 1, count do
+    local definition = definitions[index]
     if not core.is_instance_of(definition, CommonTable) then
       invalid(operation, "invalid_operand", ("definition %d must be a common table (query.common_table)"):format(index))
     end
@@ -699,7 +693,7 @@ function public.with(definitions, body)
     seen[definition.name] = true
     list[index] = definition
   end
-  check_query(operation, "body", body)
+  body = check_query(operation, "body", body)
   return With({ definitions = NodeList(list), body = body })
 end
 

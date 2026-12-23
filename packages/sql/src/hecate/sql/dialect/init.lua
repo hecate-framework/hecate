@@ -1,6 +1,6 @@
 -- The registry of the translators and the entry point of `connection:execute(expression)`: the translator is selected from
 -- the descriptor (`{ dialect, version, capabilities }`) that the driver reports (data-access.md, "Translation to a dialect").
-global <const> require, type, ipairs, error, tostring
+global <const> require, type, ipairs, pairs, error, tostring
 
 local core = require("hecate.core")
 local query = require("hecate.query")
@@ -32,6 +32,19 @@ function M.translator_for(descriptor)
       { context = { reason = "unsupported_dialect", dialect = tostring(name) } }), 0)
   end
   return require(entry[1])[entry[2]](descriptor)
+end
+
+--- The descriptor of a driver for `dialect`: `{ dialect, version, capabilities }` where `capabilities` holds what the dialect
+--- fixes (`transactional_ddl`, `type_limits`) next to what the driver reports (`extra`, which wins). A driver builds its
+--- descriptor with it, so that `migration` and the pool read the same keys from every driver.
+---@param dialect string
+---@param version string
+---@param extra? table<string, any>  the capabilities that the driver knows (`returning`, ...)
+---@return { dialect: string, version: string, capabilities: table }
+function M.describe(dialect, version, extra)
+  local capabilities = M.translator_for({ dialect = dialect }):capabilities()
+  for key, value in pairs(extra or {}) do capabilities[key] = value end
+  return { dialect = dialect, version = version, capabilities = capabilities }
 end
 
 --- Translates `expression` for the dialect of `descriptor`: the statements to send, in order (see `Translator:translate`).
