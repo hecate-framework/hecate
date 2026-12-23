@@ -25,7 +25,7 @@
 
 - CI of 09d0b45 green on the three platforms (2026-12-20). Remaining work needs the owner: OQ-182 (offload design, reactor change).
 
-- Step 8 (2026-12-23): PR was `dirty` again after #340 merged; merged `origin/main` (CHANGELOG, open-questions conflicts: kept all rows, OQ-185 added). adr-index, changelog, versions ok. Check the new CI runs.
+- Step 8 (2026-12-23): PR was `dirty` again after #340 merged; merged `origin/main` (CHANGELOG, open-questions conflicts: kept all rows, OQ-185 added). adr-index, changelog, versions ok. Typecheck warning from the merged `query` types fixed (`query.from(items):selection(...)` in `driver_test.lua`). Check the new CI runs.
 
 ## Next steps
 

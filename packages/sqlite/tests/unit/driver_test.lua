@@ -139,7 +139,7 @@ function T:test_expression_trees_are_translated_and_run()
   local query = require("hecate.query")
   local items = query.relation("t", { "id", "name_" })
   self.db:execute("INSERT INTO t (id, name) VALUES (1, 'a'), (2, 'b')")
-  local rs = self.db:query(items:selection(items.id:greater_than(1)):projection(items.id))
+  local rs = self.db:query(query.from(items):selection(items.id:greater_than(1)):projection(items.id))
   self:assert_equal(1, rs:count())
   self:assert_equal(2, rs:scalar())
 end
