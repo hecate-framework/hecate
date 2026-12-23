@@ -22,7 +22,9 @@ M.KILOBYTES = 16 * 1024
 local STEP = 1000 -- instructions between two checks of the hook
 
 --- Runs `chunk` (a function) in a coroutine with the limits. Returns `true` and what it returns, or `false` and the
---- message of the error (`instruction limit`, `memory limit`, or the error of the chunk).
+--- message of the error (`instruction limit`, `memory limit`, or the error of the chunk). Calls `chunk` once; its
+--- work, bounded by the limits, is not counted, and the hook adds a constant cost every 1000 instructions of it.
+--- Complexity: time O(1), space O(1)
 ---@param chunk function
 ---@param limits? { instructions?: integer, kilobytes?: integer }
 ---@return boolean ok

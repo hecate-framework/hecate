@@ -45,6 +45,10 @@ end
 --- A module that is already loaded is returned as it is. What `require` raises (the module is not
 --- built, or its loading failed) is raised again unchanged, so a caller may `pcall` it. When the plain module cannot be
 --- loaded and a file `<name>_musl` exists on `package.cpath`, that file is loaded instead: the musl build of a Linux binary rock.
+--- The work of the loader and of the file system is not counted. The thread that loaded a module is kept for the life
+--- of the process.
+--- Complexity: time O(n) amortised, space O(1)
+--- n length of `name`
 ---@param name string  module name, for example `"hecate.net.tls_native"`
 ---@return any module
 function M.require_native(name)
