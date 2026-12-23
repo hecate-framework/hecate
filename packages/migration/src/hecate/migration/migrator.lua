@@ -3,6 +3,7 @@ global <const> require, type, error, pcall, ipairs, table, os, tostring, string,
 
 local core = require("hecate.core")
 local query = require("hecate.query")
+local log = require("hecate.log")
 local errors = require("hecate.migration.errors")
 local Migration = require("hecate.migration.migration").Migration
 
@@ -44,7 +45,7 @@ function Context:query(statement, parameters) return self.connection:query(state
 ---@field id string
 ---@field name string
 ---@field state "applied"|"pending"|"changed"|"missing"  `changed`: applied, but the source no longer matches the recorded checksum; `missing`: applied, but no migration of that identifier is known
----@field applied_at? string  UTC, ISO 8601, when applied
+---@field applied_at? string  UTC, when applied
 
 --- Options of `Migrator`.
 ---@class hecate.migration.MigratorOptions
@@ -52,7 +53,8 @@ function Context:query(statement, parameters) return self.connection:query(state
 ---@field migrations hecate.migration.Migration[]
 ---@field table_name? string  the applied-migration relation (default `hecate_migrations`)
 ---@field transactional_ddl? boolean  overrides what the dialect says (default: PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB no, they commit implicitly on DDL)
----@field now? fun(): string  the clock, UTC ISO 8601 (tests)
+---@field logger? hecate.log.Logger  receives the warning for a pending migration older than the latest applied one (default: `log.default()`)
+---@field now? fun(): string  the clock, UTC, `YYYY-MM-DD hh:mm:ss` (tests); stored in a `timestamp` attribute (no zone)
 
 --- Applies and rolls back migrations, and reports where the database stands.
 ---@class hecate.migration.Migrator
@@ -86,9 +88,10 @@ function Migrator:init(options)
     return a.id < b.id
   end)
   self._connection, self._migrations, self._by_id = options.connection, ordered, seen
+  self._logger = options.logger
   local name = options.table_name or "hecate_migrations"
-  self._relation = query.relation(name, { attribute_names = { "id", "migration_name", "checksum", "applied_at" } })
-  self._now = options.now or function() return tostring(os.date("!%Y-%m-%dT%H:%M:%SZ")) end
+  self._relation = query.relation(name, { attribute_names = { "id", "name", "checksum", "applied_at" } })
+  self._now = options.now or function() return tostring(os.date("!%Y-%m-%d %H:%M:%S")) end
   local dialect = options.connection:descriptor().dialect
   if options.transactional_ddl ~= nil then self._transactional = options.transactional_ddl == true
   else self._transactional = TRANSACTIONAL[dialect] == true end
@@ -102,9 +105,9 @@ function Migrator:_ensure_relation()
   local types = definition.types
   self._connection:execute(definition.create_relation(relation,
     definition.attribute_definition("id", types.varchar(32), { not_null = true }),
-    definition.attribute_definition("migration_name", types.varchar(255), { not_null = true }),
+    definition.attribute_definition("name", types.varchar(255), { not_null = true }),
     definition.attribute_definition("checksum", types.varchar(64), { not_null = true }),
-    definition.attribute_definition("applied_at", types.varchar(32), { not_null = true }),
+    definition.attribute_definition("applied_at", types.timestamp, { not_null = true }),
     definition.primary_key({ "id" })))
 end
 
@@ -112,10 +115,10 @@ end
 function Migrator:_applied()
   self:_ensure_relation()
   local relation = self._relation
-  local result = self._connection:query(query.from(relation):projection(relation.id, relation.migration_name, relation.checksum,
+  local result = self._connection:query(query.from(relation):projection(relation.id, relation.name, relation.checksum,
     relation.applied_at):ordering(relation.id:ascending()))
   local rows = {}
-  for row in result:rows() do rows[#rows + 1] = { id = row[1], name = row[2], checksum = row[3], applied_at = row[4] } end
+  for row in result:rows() do rows[#rows + 1] = { id = row[1], name = row[2], checksum = row[3], applied_at = row[4] ~= nil and tostring(row[4]) or nil } end
   table.sort(rows, function(a, b)
     if #a.id ~= #b.id then return #a.id < #b.id end
     return a.id < b.id
@@ -158,12 +161,16 @@ function Migrator:_check_consistent(report)
     end
     if line.state == "applied" then latest = line.id end
   end
-  for _, line in ipairs(report) do
-    if line.state == "pending" and latest and (#line.id < #latest or (#line.id == #latest and line.id < latest)) then
-      refuse("out_of_order", "migration " .. line.id .. " (" .. line.name .. ") is older than the latest applied one",
-        { id = line.id, name = line.name })
-    end
-  end
+  return latest
+end
+
+-- A pending migration older than the latest applied one (two developers added migrations in parallel) is applied, in
+-- order, with a warning: it is not an error, the database is not left behind (the rule of Doctrine Migrations).
+function Migrator:_warn_out_of_order(line, latest)
+  local logger = self._logger or log.default()
+  pcall(logger.log, logger, "warning",
+    "migration " .. line.id .. " (" .. line.name .. ") is older than the latest applied migration " .. latest .. "; applied anyway",
+    { id = line.id, name = line.name, latest_applied = latest })
 end
 
 function Migrator:_run(migration, direction)
@@ -173,7 +180,7 @@ function Migrator:_run(migration, direction)
     migration[direction](context)
     if direction == "up" then
       local applied_at = tostring(self._now())
-      connection:execute(query.insert(relation, { "id", "migration_name", "checksum", "applied_at" })
+      connection:execute(query.insert(relation, { "id", "name", "checksum", "applied_at" })
         :values({ migration.id, migration.name, migration.checksum, applied_at }))
     else
       connection:execute(query.delete(relation):where(relation.id:equals(migration.id)))
@@ -194,20 +201,22 @@ end
 
 --- Applies the pending migrations in order, each in its own transaction when the dialect has transactional DDL, and
 --- records each one. Stops at the first failure (`MigrationError`, `reason = "failed"`). Refuses to run when an applied
---- migration was edited (`checksum_mismatch`), is gone (`missing_migration`) or a pending one is older than the latest
---- applied (`out_of_order`).
+--- migration was edited (`checksum_mismatch`) or is gone (`missing_migration`). A pending migration older than the latest applied one is applied with a warning (logger).
 ---@param options? { to?: string }  stop after the migration `to`
 ---@return string[] applied  the identifiers applied
 function Migrator:apply(options)
   options = options or {}
   local report = self:status()
-  self:_check_consistent(report)
+  local latest = self:_check_consistent(report)
   if options.to and not self._by_id[options.to] then
     refuse("unknown_target", "no migration " .. tostring(options.to), { id = options.to })
   end
   local applied = {}
   for _, line in ipairs(report) do
     if line.state == "pending" then
+      if latest and (#line.id < #latest or (#line.id == #latest and line.id < latest)) then
+        self:_warn_out_of_order(line, latest)
+      end
       self:_run(self._by_id[line.id], "up")
       applied[#applied + 1] = line.id
       if options.to == line.id then break end

@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 12
-source_hash: 7fc8170145d5e828
+source_hash: c1380369a81abcdd
 ---
 
 # Migrer le schéma
@@ -55,7 +55,7 @@ local migration = require("hecate.migration")
 
 local driver = sql.FakeDriver({ dialect = "postgresql" })
 driver:respond('SELECT "hecate_migrations"', sql.ResultSet({
-  columns = { { name = "id" }, { name = "migration_name" }, { name = "checksum" }, { name = "applied_at" } },
+  columns = { { name = "id" }, { name = "name" }, { name = "checksum" }, { name = "applied_at" } },
   rows = {},
 }))
 local connection = driver:connect("fake://")
@@ -76,15 +76,18 @@ print(table.concat(migrator:apply(), ","))
 -- Prints: 1
 ```
 
-## Ce que le lanceur refuse
+## Ce que le lanceur refuse, et ce dont il avertit seulement
 
 Le lanceur s’arrête avec une `MigrationError` dont `context.reason` dit pourquoi, au lieu de deviner :
 
 - `checksum_mismatch`: un fichier appliqué a été modifié. Écrivez plutôt une nouvelle migration.
 - `missing_migration`: une migration appliquée n’a plus de fichier.
-- `out_of_order`: une migration en attente est plus ancienne qu’une migration déjà appliquée.
 - `irreversible`: une annulation a atteint une migration sans `down`.
 - `failed`: une migration a levé une erreur. Là où le dialecte n’a pas de DDL transactionnel (MySQL, MariaDB), ce qui s’est exécuté avant l’échec reste dans la base et la migration n’est pas enregistrée : `context.applied_statements` liste les instructions déjà appliquées.
 
 La lecture du répertoire `migrations/` et les commandes `hecate migrate` relèvent de la ligne de commande (`hecate.cli`),
 pas de ce paquet : `hecate.migration` s’exécute sur la connexion qu’on lui donne.
+
+Une migration en attente plus ancienne qu’une migration déjà appliquée arrive quand deux développeurs ajoutent des migrations en
+parallèle. Elle est appliquée, dans l’ordre, et le lanceur journalise un avertissement (option `logger`, par défaut
+`log.default()`) : la refuser casserait l’environnement du second développeur pour une migration qui s’exécute très bien.

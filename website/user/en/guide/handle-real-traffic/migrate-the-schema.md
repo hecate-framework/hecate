@@ -52,7 +52,7 @@ local migration = require("hecate.migration")
 
 local driver = sql.FakeDriver({ dialect = "postgresql" })
 driver:respond('SELECT "hecate_migrations"', sql.ResultSet({
-  columns = { { name = "id" }, { name = "migration_name" }, { name = "checksum" }, { name = "applied_at" } },
+  columns = { { name = "id" }, { name = "name" }, { name = "checksum" }, { name = "applied_at" } },
   rows = {},
 }))
 local connection = driver:connect("fake://")
@@ -73,15 +73,18 @@ print(table.concat(migrator:apply(), ","))
 -- Prints: 1
 ```
 
-## What the runner refuses
+## What the runner refuses, and what it only warns about
 
 The runner stops with a `MigrationError` whose `context.reason` says why, instead of guessing:
 
 - `checksum_mismatch`: an applied file was edited. Write a new migration instead.
 - `missing_migration`: an applied migration has no file any more.
-- `out_of_order`: a pending migration is older than one already applied.
 - `irreversible`: a rollback reached a migration without `down`.
 - `failed`: a migration raised. Where the dialect has no transactional DDL (MySQL, MariaDB), what ran before the failure stays in the database and the migration is not recorded: `context.applied_statements` lists the statements already applied.
 
 Reading the `migrations/` directory and the `hecate migrate` commands belong to the command line (`hecate.cli`), not to this
 package: `hecate.migration` runs on the connection it is given.
+
+A pending migration older than one already applied happens when two developers add migrations in parallel. It is applied, in
+order, and the runner logs a warning (`logger` option, default `log.default()`): refusing it would break the second developer's
+environment for a migration that runs fine.

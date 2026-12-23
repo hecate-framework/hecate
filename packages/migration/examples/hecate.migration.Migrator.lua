@@ -6,7 +6,7 @@ local migration = require("hecate.migration")
 
 local driver = sql.FakeDriver({ dialect = "postgresql" })
 driver:respond('SELECT "hecate_migrations"', sql.ResultSet({
-  columns = { { name = "id" }, { name = "migration_name" }, { name = "checksum" }, { name = "applied_at" } },
+  columns = { { name = "id" }, { name = "name" }, { name = "checksum" }, { name = "applied_at" } },
   rows = {},
 }))
 local connection = driver:connect("fake://")

@@ -17,7 +17,7 @@ local function source(body) return "return { up = function(m) m:execute('" .. bo
 
 local function setup(dialect, applied_rows)
   local driver = sql.FakeDriver({ dialect = dialect or "postgresql" })
-  driver:respond('SELECT "hecate_migrations"', sql.ResultSet({ columns = { { name = "id" }, { name = "migration_name" }, { name = "checksum" }, { name = "applied_at" } },
+  driver:respond('SELECT "hecate_migrations"', sql.ResultSet({ columns = { { name = "id" }, { name = "name" }, { name = "checksum" }, { name = "applied_at" } },
     rows = applied_rows or {} }))
   return driver, driver:connect("x")
 end
@@ -41,7 +41,7 @@ end
 
 function T:test_apply_runs_pending_migrations_in_order_in_transactions_and_records_them()
   local driver, connection = setup()
-  local migrator = migration.Migrator({ connection = connection, now = function() return "T" end,
+  local migrator = migration.Migrator({ connection = connection, now = function() return "2026-12-21 03:00:00" end,
     migrations = { m("2", "second", "B"), m("1", "first", "A") } })
   self:assert_equal({ "1", "2" }, migrator:apply())
   local log = joined(connection)
@@ -49,6 +49,11 @@ function T:test_apply_runs_pending_migrations_in_order_in_transactions_and_recor
   self:assert_true(a and b and a < b)
   self:assert_true(log:find("BEGIN", 1, true) ~= nil)
   self:assert_true(log:find('INSERT INTO "hecate_migrations"', 1, true) ~= nil)
+  local inserted
+  for _, statement in ipairs(connection.statements) do
+    if statement.text:find("INSERT INTO", 1, true) then inserted = statement.parameters[4] end
+  end
+  self:assert_equal("2026-12-21 03:00:00", inserted)
 end
 
 function T:test_mysql_runs_without_a_transaction()
@@ -74,14 +79,25 @@ function T:test_an_edited_applied_migration_is_refused()
   self:assert_equal("checksum_mismatch", err.context.reason)
 end
 
-function T:test_a_missing_file_and_an_out_of_order_migration_are_refused()
+function T:test_a_missing_file_is_refused()
   local two = m("2", "second", "B")
   local _, connection = setup("postgresql", { { "2", "second", two.checksum, "T" }, { "3", "gone", "x", "T" } })
   local err = self:assert_error(function() migration.Migrator({ connection = connection, migrations = { two } }):apply() end)
   self:assert_equal("missing_migration", err.context.reason)
-  local _, c2 = setup("postgresql", { { "2", "second", two.checksum, "T" } })
-  err = self:assert_error(function() migration.Migrator({ connection = c2, migrations = { two, m("1", "old", "A") } }):apply() end)
-  self:assert_equal("out_of_order", err.context.reason)
+end
+
+function T:test_an_older_pending_migration_is_applied_with_a_warning()
+  local warnings = {}
+  local logger = { log = function(_, severity, message, fields) warnings[#warnings + 1] = { severity, message, fields } end }
+  local two = m("2", "second", "B")
+  local _, connection = setup("postgresql", { { "2", "second", two.checksum, "T" } })
+  local migrator = migration.Migrator({ connection = connection, logger = logger, migrations = { two, m("1", "old", "A") } })
+  self:assert_equal({ "1" }, migrator:apply())
+  self:assert_true(joined(connection):find("\nA\n", 1, true) ~= nil)
+  self:assert_equal(1, #warnings)
+  self:assert_equal("warning", warnings[1][1])
+  self:assert_equal("1", warnings[1][3].id)
+  self:assert_equal("2", warnings[1][3].latest_applied)
 end
 
 function T:test_a_failing_migration_stops_the_run_and_names_it()
