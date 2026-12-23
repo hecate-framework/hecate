@@ -30,7 +30,10 @@ local Error = class_module.class("Error")
 
 Error.code = "hecate.core.Error"
 
---- Initialises an error from a message string, or from a table of fields.
+--- Initialises an error from a message string, or from a table of fields. With debug mode on it also walks the
+--- stack and keeps a traceback; that cost, proportional to the depth of the stack, is not counted below.
+--- Complexity: time O(n), space O(1)
+--- n number of fields of `extra`, copied when `fields` is a message string
 ---@param fields hecate.core.ErrorFields|string
 ---@param extra? hecate.core.ErrorFields  further fields when `fields` is a message
 function Error:init(fields, extra)
@@ -69,7 +72,8 @@ function Error:init(fields, extra)
   end
 end
 
---- Returns the deepest cause of this error, or the error itself when it has none.
+--- Returns the deepest cause of this error, or the error itself when it has none. The walk stops after 32 causes.
+--- Complexity: time O(1), space O(1)
 ---@return any
 function Error:root_cause()
   local current = self
@@ -127,6 +131,9 @@ end
 ---
 --- Raises `hecate.core.ArgumentError` if `name` or `code` is not a non-empty string, or if
 --- `superclass` is not `Error` or one of its subclasses.
+--- Complexity: time O(d + n), space O(n)
+--- d depth of the inheritance chain of `superclass`
+--- n number of members of `superclass`, copied into the new class by finalisation
 ---@param name string  class name
 ---@param code string  stable identifier, for example "hecate.http.FieldTooLargeError"
 ---@param superclass? any  `Error` or one of its subclasses; defaults to `Error`
@@ -211,6 +218,9 @@ DatabaseError.code = "hecate.core.DatabaseError"
 ---@class hecate.core.DatabaseErrorFields : hecate.core.ErrorFields
 ---@field sqlstate? string
 
+--- Initialises a database error like `Error:init`, and keeps the `sqlstate` field when there is one.
+--- Complexity: time O(n), space O(1)
+--- n number of fields of `extra`, copied when `fields` is a message string
 ---@param fields hecate.core.DatabaseErrorFields|string
 ---@param extra? hecate.core.DatabaseErrorFields
 function DatabaseError:init(fields, extra)
@@ -222,10 +232,12 @@ end
 errors.DatabaseError = class_module.finalise(DatabaseError)
 
 --- Turns capture of tracebacks on error creation on or off (debug mode).
+--- Complexity: time O(1), space O(1)
 ---@param enabled boolean  `true` captures a traceback in every new error
 function errors.set_debug_mode(enabled) debug_mode = enabled == true end
 
 --- Returns whether tracebacks are captured on error creation.
+--- Complexity: time O(1), space O(1)
 ---@return boolean enabled  `true` when debug mode is on
 function errors.is_debug_mode() return debug_mode end
 

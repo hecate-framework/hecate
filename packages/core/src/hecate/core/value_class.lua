@@ -86,6 +86,8 @@ end
 --- `core.class`; the class must be finalised.
 ---
 --- Raises `hecate.core.ArgumentError` if `superclass` is not a value class.
+--- Complexity: time O(n), space O(n)
+--- n number of entries of `options`: traits (with their excluded and aliased names), interfaces and fallback names
 ---@param name string  class name, used in messages
 ---@param superclass? table  a value class
 ---@param options? hecate.core.ClassOptions  traits, interfaces and fallback of the class

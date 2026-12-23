@@ -116,6 +116,9 @@ end
 ---@overload fun(items: any[]): hecate.query.NodeList
 local NodeList = core.value_class("NodeList")
 
+--- Copies `items` into an immutable list.
+--- Complexity: time O(n), space O(n)
+--- n number of items
 ---@param items any[]  copied, never adopted
 function NodeList:init(items)
   local count = 0
@@ -202,10 +205,16 @@ local function initialise(self, fields)
   self.depth = deepest + 1
 end
 
+--- Sets the fields of the node and computes its `depth` and `weight`.
+--- Complexity: time O(f + n), space O(f)
+--- f number of fields given
+--- n number of items in the lists those fields hold
 ---@param fields table  the fields of the node, validated by the builder that calls this constructor
 function Node:init(fields) initialise(self, fields) end
 
 --- Returns the nodes held by the fields of this node, in the order of the documented fields (lists are flattened).
+--- Complexity: time O(n), space O(n)
+--- n number of children
 ---@return hecate.query.Node[] children
 function Node:children()
   local children = {}
@@ -227,6 +236,7 @@ end
 --- Calls the handler that `visitor` has for the kind of this node, `visitor[kind](visitor, node)`, and returns its result.
 ---
 --- Raises `hecate.query.UnsupportedNodeError` when `visitor` has no function for the kind.
+--- Complexity: time O(1), space O(1)
 ---@param visitor table<string, fun(visitor: table, node: hecate.query.Node): any>  a table with one function per kind
 ---@return any result  what the handler returns
 function Node:accept(visitor)
@@ -281,6 +291,9 @@ end
 --- quoted on one line. It is a debugging aid, not SQL; it is deterministic. With `options.values` the values of the
 --- `parameter` and `constant` nodes are shown, which is for tests only: by default a value is shown as its type
 --- (`parameter(<string>)`), because a bound value can be a secret or personal data and `tostring` ends in logs and messages.
+--- Complexity: time O(n * d), space O(n)
+--- n number of characters of the text returned
+--- d depth of the tree
 ---@param options? { values?: boolean }  `values`: show the bound values (tests only)
 ---@return string text
 function Node:describe(options)

@@ -12,6 +12,8 @@ compat.lua_version = _VERSION:match("%d+%.%d+") or _VERSION
 
 --- Creates an empty table, pre-sized when the interpreter supports it.
 --- Lua 5.5 provides `table.create`; the 5.4 lowering returns a plain table.
+--- Complexity: time O(n), space O(n)
+--- n sum of `array_size` and `hash_size`, 0 when omitted
 ---@param array_size? integer  expected number of sequence elements
 ---@param hash_size? integer  expected number of other fields
 ---@return table

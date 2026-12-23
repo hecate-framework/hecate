@@ -106,6 +106,8 @@ local ARITY <const> = {
 --- Returns the number of attributes of the result of this query when it can be known from the tree, else `nil`: a projection
 --- counts its items, a relation its declared attributes, a join the sum of its inputs; a grouping is unknown until it is
 --- projected. A set operator, `in_query` and `scalar` use it to refuse queries of different arity.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the query
 ---@return integer? arity
 function QueryExpression:arity()
   local rule = ARITY[self.kind]
@@ -117,6 +119,8 @@ local function is_count(value) return math.type(value) == "integer" and value >=
 --- Returns `self` restricted to the tuples that satisfy `predicate` (relational algebra selection, σ; SQL `WHERE`).
 ---
 --- Raises `hecate.query.InvalidExpressionError` when `predicate` is not a predicate.
+--- Complexity: time O(m), space O(1)
+--- m number of nodes of `predicate`, a shared node counted at each use
 ---@param predicate hecate.query.Expression|boolean  a comparison, a connective, `is_null`, `between`, `in_list`, `like`, a boolean attribute or a raw fragment
 ---@return hecate.query.Selection selection  a `selection` node
 function QueryExpression:selection(predicate)
@@ -133,6 +137,8 @@ end
 --- projection, a translator selects every attribute. An item can be renamed with `rename`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` when there is no item or an item is not a value expression.
+--- Complexity: time O(n^2), space O(n)
+--- n number of items
 ---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
 ---@return hecate.query.Projection projection  a `projection` node
 function QueryExpression:projection(...)
@@ -147,6 +153,8 @@ end
 --- directly on an ordering is refused (`ordering_of_ordering`): give all the keys to one `ordering(...)` call.
 ---
 --- Raises `hecate.query.InvalidExpressionError` when there is no key or `self` is an ordering.
+--- Complexity: time O(n^2), space O(n)
+--- n number of items
 ---@param ... hecate.query.Expression  order keys (`ascending`, `descending`) or expressions; at least one
 ---@return hecate.query.Ordering ordering  an `ordering` node
 function QueryExpression:ordering(...)
@@ -165,6 +173,7 @@ end
 --- Returns `self` cut to its first `count` tuples (SQL `LIMIT`, `FETCH FIRST`, `TOP`).
 ---
 --- Raises `hecate.query.InvalidExpressionError` unless `count` is a non-negative integer.
+--- Complexity: time O(1), space O(1)
 ---@param count integer
 ---@return hecate.query.Limit limit  a `limit` node
 function QueryExpression:limit(count)
@@ -178,6 +187,7 @@ end
 --- (`offset_of_limit`): write `offset(m):limit(n)`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` unless `count` is a non-negative integer, or when `self` is a limit.
+--- Complexity: time O(1), space O(1)
 ---@param count integer
 ---@return hecate.query.Offset offset  an `offset` node
 function QueryExpression:offset(count)
@@ -192,6 +202,7 @@ function QueryExpression:offset(count)
 end
 
 --- Returns `self` without duplicate tuples (SQL `DISTINCT`).
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Distinct distinct  a `distinct` node
 function QueryExpression:distinct() return Distinct({ input = self }) end
 
@@ -237,30 +248,44 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_query`, `unnamed_input`, `not_a_predicate`, `unknown_qualifier`,
 --- `aggregate_misplaced`) or `hecate.query.InvalidNameError` (`ambiguous_qualifier`).
+--- Complexity: time O(k^2 + m), space O(1)
+--- k number of relations the two inputs name
+--- m number of nodes of `on`, a shared node counted at each use
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression  a relation namespace or a join
 ---@param on hecate.query.Expression|boolean  the join predicate
 ---@return hecate.query.Join join  a `join` node, `join_type` `inner`
 function QueryExpression:join(other, on) return join(self, other, "inner", on, "query.QueryExpression.join") end
 
 --- Returns the left outer join (SQL `LEFT JOIN ... ON`); same rules as `join`.
+--- Complexity: time O(k^2 + m), space O(1)
+--- k number of relations the two inputs name
+--- m number of nodes of `on`, a shared node counted at each use
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@param on hecate.query.Expression|boolean
 ---@return hecate.query.Join join  a `join` node, `join_type` `left`
 function QueryExpression:left_join(other, on) return join(self, other, "left", on, "query.QueryExpression.left_join") end
 
 --- Returns the right outer join (SQL `RIGHT JOIN ... ON`); same rules as `join`.
+--- Complexity: time O(k^2 + m), space O(1)
+--- k number of relations the two inputs name
+--- m number of nodes of `on`, a shared node counted at each use
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@param on hecate.query.Expression|boolean
 ---@return hecate.query.Join join  a `join` node, `join_type` `right`
 function QueryExpression:right_join(other, on) return join(self, other, "right", on, "query.QueryExpression.right_join") end
 
 --- Returns the full outer join (SQL `FULL JOIN ... ON`); same rules as `join`.
+--- Complexity: time O(k^2 + m), space O(1)
+--- k number of relations the two inputs name
+--- m number of nodes of `on`, a shared node counted at each use
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@param on hecate.query.Expression|boolean
 ---@return hecate.query.Join join  a `join` node, `join_type` `full`
 function QueryExpression:full_join(other, on) return join(self, other, "full", on, "query.QueryExpression.full_join") end
 
 --- Returns the Cartesian product of `self` and `other` (SQL `CROSS JOIN`); no predicate; same rules as `join` for the inputs.
+--- Complexity: time O(k^2), space O(1)
+--- k number of relations the two inputs name
 ---@param other hecate.query.QueryExpression
 ---@return hecate.query.Join join  a `join` node, `join_type` `cross`, without `on`
 function QueryExpression:cross_join(other) return join(self, other, "cross", nil, "query.QueryExpression.cross_join") end
@@ -277,16 +302,22 @@ end
 
 --- Returns the union of `self` and `other`, duplicates removed (relational algebra union, ∪; SQL `UNION`). The two queries
 --- must have the same arity when both are known (`arity_mismatch`); a translator or the database checks the rest.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the two queries
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression union  a `union` node, `all` false
 function QueryExpression:union(other) return set_operator(Union, self, other, false, "query.QueryExpression.union") end
 
 --- Returns the union that keeps duplicates (SQL `UNION ALL`).
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the two queries
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression union  a `union` node, `all` true
 function QueryExpression:union_all(other) return set_operator(Union, self, other, true, "query.QueryExpression.union_all") end
 
 --- Returns the tuples of both `self` and `other` (relational algebra intersection, ∩; SQL `INTERSECT`).
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the two queries
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression intersection  an `intersection` node, `all` false
 function QueryExpression:intersection(other)
@@ -294,6 +325,8 @@ function QueryExpression:intersection(other)
 end
 
 --- Returns the intersection that keeps duplicates (SQL `INTERSECT ALL`).
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the two queries
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression intersection  an `intersection` node, `all` true
 function QueryExpression:intersection_all(other)
@@ -301,6 +334,8 @@ function QueryExpression:intersection_all(other)
 end
 
 --- Returns the tuples of `self` that are not in `other` (relational algebra difference, −; SQL `EXCEPT`; Oracle `MINUS`).
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the two queries
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression difference  a `difference` node, `all` false
 function QueryExpression:difference(other)
@@ -308,6 +343,8 @@ function QueryExpression:difference(other)
 end
 
 --- Returns the difference that keeps duplicates (SQL `EXCEPT ALL`).
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the two queries
 ---@param other hecate.query.RelationNamespace|hecate.query.QueryExpression
 ---@return hecate.query.QueryExpression difference  a `difference` node, `all` true
 function QueryExpression:difference_all(other)
@@ -318,6 +355,9 @@ end
 --- groups with `having`. A key is a value expression and holds no aggregate.
 ---
 --- Raises `hecate.query.InvalidExpressionError` when there is no key or a key holds an aggregate (`aggregate_misplaced`).
+--- Complexity: time O(n^2 + m), space O(n)
+--- n number of keys
+--- m number of nodes of the keys, a shared node counted at each use
 ---@param ... hecate.query.Expression|boolean|number|string  the grouping keys; at least one
 ---@return hecate.query.Grouping grouping  a `grouping` node
 function QueryExpression:grouping(...)
@@ -332,6 +372,7 @@ end
 
 --- Returns `self` restricted to the groups that satisfy `predicate` (SQL `HAVING`); `predicate` may hold aggregates.
 --- `self` must be a `grouping` or a `having` (`not_grouped`).
+--- Complexity: time O(1), space O(1)
 ---@param predicate hecate.query.Expression|boolean
 ---@return hecate.query.Having having  a `having` node
 function QueryExpression:having(predicate)
@@ -344,6 +385,8 @@ end
 
 --- Returns this query as a value expression, a scalar sub-query: it must give one attribute and at most one tuple, which
 --- the database checks. Raises `arity_mismatch` when the known arity is not 1.
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of the query
 ---@return hecate.query.Expression scalar  a `scalar_query` node
 function QueryExpression:scalar()
   local arity = self:arity()
@@ -355,6 +398,7 @@ function QueryExpression:scalar()
 end
 
 --- Returns the predicate `EXISTS (self)`; `negation()` gives `NOT EXISTS`.
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Expression exists  an `exists` node
 function QueryExpression:exists() return Exists({ query = self }) end
 
@@ -537,6 +581,8 @@ end
 ---
 --- Raises `hecate.query.InvalidNameError` for a name that is not valid or a duplicated attribute name, and
 --- `hecate.query.InvalidExpressionError` (`unknown_option`, `invalid_operand`, `empty_list`, `not_a_query`, `unnamed_input`).
+--- Complexity: time O(n), space O(n)
+--- n number of declared attribute names
 ---@param subject string|hecate.query.QueryExpression  the name of the relation, or a query (a derived table)
 ---@param options? hecate.query.RelationOptions
 ---@return hecate.query.RelationNamespace namespace
@@ -575,6 +621,7 @@ end
 --- a query, to which the operators `selection`, `projection`, `join`, ... apply. A namespace has no operator itself.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`) for anything else.
+--- Complexity: time O(1), space O(1)
 ---@param namespace hecate.query.RelationNamespace
 ---@return hecate.query.QueryExpression query  a `relation` node, or a `renamed_query` node for a derived table
 function public.from(namespace)
@@ -602,6 +649,8 @@ local CommonTable = define("CommonTable", Node, "common_table", { "name", "defin
 --- Returns the attribute namespace of the relation that refers to this common table by name: closed over its declared
 --- attributes, open when it declares none. Its node is a plain `relation`: a translator knows from `with` that the name is a
 --- common table.
+--- Complexity: time O(n), space O(n)
+--- n number of attribute names
 ---@return hecate.query.RelationNamespace relation
 function CommonTable:relation()
   local names = {}
@@ -622,6 +671,9 @@ core.finalise(CommonTable)
 ---
 --- Raises `hecate.query.InvalidNameError` for a bad name, `hecate.query.InvalidExpressionError` with `not_a_query`,
 --- `missing_attribute_names`, `invalid_recursion` or `arity_mismatch`.
+--- Complexity: time O(n + m), space O(n)
+--- n number of attribute names
+--- m number of nodes of the definition
 ---@param name string
 ---@param definition hecate.query.QueryExpression|hecate.query.RelationNamespace|fun(self_reference: hecate.query.RelationNamespace): hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@param options? hecate.query.CommonTableOptions
@@ -671,6 +723,8 @@ core.finalise(With)
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_query`) or
 --- `hecate.query.InvalidNameError` (`duplicate_name`).
+--- Complexity: time O(n), space O(n)
+--- n number of definitions
 ---@param definitions hecate.query.CommonTable[]  at least one
 ---@param body hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@return hecate.query.With with  a `with` node
