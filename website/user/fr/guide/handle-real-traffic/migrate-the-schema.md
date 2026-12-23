@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 12
-source_hash: 70c780f557ecffc5
+source_hash: 7fc8170145d5e828
 ---
 
 # Migrer le schéma
@@ -84,6 +84,7 @@ Le lanceur s’arrête avec une `MigrationError` dont `context.reason` dit pourq
 - `missing_migration`: une migration appliquée n’a plus de fichier.
 - `out_of_order`: une migration en attente est plus ancienne qu’une migration déjà appliquée.
 - `irreversible`: une annulation a atteint une migration sans `down`.
+- `failed`: une migration a levé une erreur. Là où le dialecte n’a pas de DDL transactionnel (MySQL, MariaDB), ce qui s’est exécuté avant l’échec reste dans la base et la migration n’est pas enregistrée : `context.applied_statements` liste les instructions déjà appliquées.
 
 La lecture du répertoire `migrations/` et les commandes `hecate migrate` relèvent de la ligne de commande (`hecate.cli`),
 pas de ce paquet : `hecate.migration` s’exécute sur la connexion qu’on lui donne.

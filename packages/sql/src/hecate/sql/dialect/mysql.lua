@@ -14,12 +14,15 @@ local refuse <const> = translator.refuse
 local MySql = core.class("MySqlTranslator", Base)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 MySql.name = "mysql"
+--- `DECIMAL(M, D)`: M up to 65 and D up to 30; `VARCHAR` is bounded (the limit of `utf8mb4`, the charset the driver must set: a `latin1` column could hold more, which is refused conservatively) by the row size of 65,535 bytes, 16,383 characters in
+--- `utf8mb4` (MySQL reference manual, "Fixed-Point Types" and "Limits on Table Column Count and Row Size").
+MySql.limits = { decimal_precision = 65, decimal_scale = 30, varchar_length = 16383 }
+--- MySQL commits implicitly at each definition statement: a schema change is not transactional.
+MySql.transactional_ddl = false
 --- Placeholders are positional (`?`): values are bound in the order of the placeholders in the text.
 MySql.positional = true
 --- There is no `NULLS FIRST`/`NULLS LAST`: the ordering of nulls is emulated.
 MySql.native_nulls_ordering = false
---- There is no `CREATE INDEX IF NOT EXISTS`.
-MySql.index_if_not_exists = false
 --- There is no `DROP INDEX IF EXISTS`.
 MySql.index_if_exists = false
 
@@ -86,10 +89,19 @@ end
 ---@return boolean
 function MySql:allows_returning(kind) return false end
 
+--- No `FULL JOIN`: combine a `LEFT JOIN` and a `RIGHT JOIN` with a union.
+---@param kind string
+---@param feature string
+---@return boolean
+function MySql:supports_feature(kind, feature)
+  if kind == "join" and feature == "full" then return false end
+  return Base.supports_feature(self, kind, feature)
+end
+
 ---@param join_type string
 ---@return string
 function MySql:join_keyword(join_type)
-  if join_type == "full" then
+  if not self:supports_feature("join", join_type) then
     refuse(self, "unsupported_feature", self.name .. " has no FULL JOIN: combine a LEFT JOIN and a RIGHT JOIN with a union",
       { feature = "full_join" })
   end
@@ -142,7 +154,7 @@ end
 ---@param node any
 ---@return string
 function MySql:drop_index(node)
-  if node.if_exists and not self.index_if_exists then
+  if node.if_exists and not self:supports_feature("drop_index", "if_exists") then
     refuse(self, "unsupported_feature", self.name .. " has no DROP INDEX IF EXISTS", { feature = "index_if_exists" })
   end
   return "DROP INDEX " .. (node.if_exists and "IF EXISTS " or "") .. self:identifier(node.name) .. " ON "

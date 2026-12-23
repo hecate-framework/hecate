@@ -1,7 +1,7 @@
 ---
 description: Parler à une base SQL avec hecate.sql - se connecter depuis une URL, partager un pool entre les requêtes, exécuter une transaction avec points de sauvegarde, passer les paramètres sans risque, savoir quelle erreur est survenue, et tester sans laisser de lignes derrière soi.
 order: 11
-source_hash: e8d4e374c1a4e6a4
+source_hash: f735067b79645ce0
 ---
 
 # Utiliser SQL
@@ -34,8 +34,9 @@ print(sql.redact_url(url))
 
 ## Passer des paramètres, ne jamais construire du texte
 
-Écrivez `$1`, `$2` (par position) ou `:title` (par nom) dans une instruction, et donnez les valeurs à part. On emploie un
-seul style par instruction, jamais les deux. Le pilote traduit les paramètres vers son propre style et envoie les valeurs
+Écrivez `?` (par position, comme dans `query.raw`) ou `:title` (par nom) dans une instruction, et donnez les valeurs à
+part. On emploie un seul style par instruction, jamais les deux. Pour répéter une valeur avec `?`, passez-la une fois par
+`?` ; `??` est un `?` littéral (écrivez `??|` pour l'opérateur JSONB `?|` de PostgreSQL). Le pilote traduit les paramètres vers son propre style et envoie les valeurs
 séparément du texte : une valeur ne peut donc jamais devenir du SQL. Le `NULL` de SQL est `sql.NULL`, car le `nil` de Lua ne
 peut pas figurer dans une liste.
 
@@ -65,9 +66,9 @@ local sql = require("hecate.sql")
 local connection = sql.FakeDriver():connect("fake://")
 
 sql.transaction(connection, function(tx)
-  connection:execute("INSERT INTO books (title) VALUES ($1)", { "Dune" })
+  connection:execute("INSERT INTO books (title) VALUES (?)", { "Dune" })
   local ok = pcall(sql.transaction, connection, function()
-    connection:execute("INSERT INTO books (title) VALUES ($1)", { "Dune" })
+    connection:execute("INSERT INTO books (title) VALUES (?)", { "Dune" })
     error("duplicate title", 0)
   end)
   print(ok)
@@ -78,9 +79,9 @@ local sent = {}
 for _, statement in ipairs(connection.statements) do sent[#sent + 1] = statement.text end
 print(table.concat(sent, "\n"))
 -- Prints: BEGIN
--- INSERT INTO books (title) VALUES ($1)
+-- INSERT INTO books (title) VALUES (?)
 -- SAVEPOINT hecate_sp_2
--- INSERT INTO books (title) VALUES ($1)
+-- INSERT INTO books (title) VALUES (?)
 -- ROLLBACK TO SAVEPOINT hecate_sp_2
 -- RELEASE SAVEPOINT hecate_sp_2
 -- COMMIT
@@ -125,8 +126,8 @@ d’une définition de table sont échappées.
 local query = require("hecate.query")
 local sql = require("hecate.sql")
 
-local books = query.relation("books", { "id", "title" })
-local find = books:selection(books.title:equals("Dune")):projection(books.id)
+local books = query.relation("books")
+local find = query.from(books):selection(books.title:equals("Dune")):projection(books.id)
 
 local function translate(dialect, tree)
   return sql.dialect.translate({ dialect = dialect }, tree)[1]
@@ -158,3 +159,10 @@ serveur : MariaDB 10.5 et suivants, SQLite 3.35 et suivants et PostgreSQL l’on
 pas. Quand la version rapportée par le pilote est trop ancienne, ou inconnue, la raison est `unsupported_capability`. SQL
 Server pagine avec `OFFSET ... FETCH`, qui exige un `ORDER BY` : un `limit` sans `ordering` est refusé
 (`ordering_required`).
+
+Chaque dialecte connaît aussi les limites de sa base. Un `decimal` au-delà des chiffres que la base stocke, ou un
+`varchar` plus long qu’elle ne le permet, est refusé (`type_limit`) au lieu d’être envoyé. Le descripteur d’un pilote
+rapporte les mêmes faits (`sql.dialect.describe`) : `capabilities.type_limits`, et `capabilities.transactional_ddl`, qui
+dit si un changement de schéma est annulé avec sa transaction (PostgreSQL, SQLite et SQL Server) ou validé aussitôt
+(MySQL et MariaDB). Les traducteurs implémentent aussi `hecate.query.Evaluator` : `sql.evaluator(descripteur):compile(arbre)`
+renvoie un plan avec les instructions et les paramètres, sans rien envoyer.

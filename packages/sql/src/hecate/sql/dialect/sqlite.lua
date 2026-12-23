@@ -16,6 +16,7 @@ local refuse <const> = translator.refuse
 local Sqlite = core.class("SqliteTranslator", Base)
 --- The dialect name, as reported by `driver:descriptor().dialect`.
 Sqlite.name = "sqlite"
+-- SQLite enforces no limit on a declared type: the names carry an affinity only, and `limits` is empty.
 
 --- ISO/IEC 9075-2, 5.4 (delimited identifier): `"` delimits, `""` stands for one `"`.
 ---@param name string
@@ -70,6 +71,18 @@ function Sqlite:identity_clause()
   return ""
 end
 
+--- No `DEFAULT` in `VALUES`, no `INTERSECT ALL` and no `EXCEPT ALL`; `RIGHT JOIN` and `FULL JOIN` from 3.39 (an unknown
+--- version is not enough); `RETURNING` as `allows_returning`.
+---@param kind string
+---@param feature string
+---@return boolean
+function Sqlite:supports_feature(kind, feature)
+  if kind == "insert" and feature == "default" then return false end
+  if (kind == "intersection" or kind == "difference") and feature == "all" then return false end
+  if kind == "join" and (feature == "right" or feature == "full") then return self:version_at_least(3, 39) end
+  return Base.supports_feature(self, kind, feature)
+end
+
 --- `DEFAULT` in a `VALUES` tuple does not exist in SQLite.
 ---@return string
 function Sqlite:default_keyword()
@@ -92,7 +105,7 @@ end
 ---@param join_type string
 ---@return string
 function Sqlite:join_keyword(join_type)
-  if (join_type == "right" or join_type == "full") and not self:version_at_least(3, 39) then
+  if not self:supports_feature("join", join_type) then
     refuse(self, "unsupported_feature",
       ("sqlite has no %s JOIN before 3.39 (version %s)"):format(join_type:upper(), tostring(self.descriptor.version)),
       { feature = join_type .. "_join" })
@@ -104,7 +117,7 @@ end
 ---@param node any
 ---@return string
 function Sqlite:set_operator(node)
-  if node.all and node.kind ~= "union" then
+  if node.all and not self:supports_feature(node.kind, "all") then
     refuse(self, "unsupported_feature", "sqlite has only UNION ALL, not INTERSECT ALL or EXCEPT ALL", { feature = "set_all" })
   end
   return Base.set_operator(self, node)
@@ -121,7 +134,7 @@ function Sqlite:compound_member(operand, left)
   local layers, base = self:layers(operand)
   for _, layer in ipairs(layers) do
     if layer.kind == "ordering" or layer.kind == "offset" or layer.kind == "limit" then
-      refuse(self, "unsupported_shape", "sqlite takes no ORDER BY, LIMIT or OFFSET inside a member of a set operation: rename the member",
+      refuse(self, "unsupported_shape", "sqlite takes no ORDER BY, LIMIT or OFFSET inside a member of a set operation: make the member a derived table",
         { kind = layer.kind })
     end
   end
@@ -224,7 +237,7 @@ function Sqlite:create_index(node)
   for index, key in ipairs(node.keys) do
     keys[index] = self:identifier(key.name) .. (key.direction == "descending" and " DESC" or "")
   end
-  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX " .. (node.if_not_exists and "IF NOT EXISTS " or "")
+  return "CREATE " .. (node.unique and "UNIQUE " or "") .. "INDEX "
     .. self:qualified(node.name, node.database_schema) .. " ON " .. self:identifier(node.relation_name) .. " ("
     .. table.concat(keys, ", ") .. ")"
 end

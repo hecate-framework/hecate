@@ -19,6 +19,7 @@ local Context = core.class("Context")
 ---@param connection table
 function Context:init(connection)
   self.connection = connection
+  self.statements = {} -- the text of each statement sent, in order (reported when a run without transaction fails)
   self.dialect = connection:descriptor().dialect
 end
 
@@ -26,7 +27,11 @@ end
 ---@param statement string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
-function Context:execute(statement, parameters) return self.connection:execute(statement, parameters) end
+function Context:execute(statement, parameters)
+  local result = self.connection:execute(statement, parameters)
+  self.statements[#self.statements + 1] = type(statement) == "string" and statement or "<expression>"
+  return result
+end
 
 --- Runs a query and returns its result set.
 ---@param statement string|hecate.query.Node
@@ -82,7 +87,7 @@ function Migrator:init(options)
   end)
   self._connection, self._migrations, self._by_id = options.connection, ordered, seen
   local name = options.table_name or "hecate_migrations"
-  self._relation = query.relation(name, { "id", "migration_name", "checksum", "applied_at" })
+  self._relation = query.relation(name, { attribute_names = { "id", "migration_name", "checksum", "applied_at" } })
   self._now = options.now or function() return tostring(os.date("!%Y-%m-%dT%H:%M:%SZ")) end
   local dialect = options.connection:descriptor().dialect
   if options.transactional_ddl ~= nil then self._transactional = options.transactional_ddl == true
@@ -91,22 +96,23 @@ end
 
 function Migrator:_ensure_relation()
   local relation = self._relation
-  local ok = pcall(function() return self._connection:query(relation:projection(relation.id):limit(1)) end)
+  local ok = pcall(function() return self._connection:query(query.from(relation):projection(relation.id):limit(1)) end)
   if ok then return end
-  local types = query.types
-  self._connection:execute(query.create_relation(relation,
-    query.attribute_definition("id", types.varchar(32), { not_null = true }),
-    query.attribute_definition("migration_name", types.varchar(255), { not_null = true }),
-    query.attribute_definition("checksum", types.varchar(64), { not_null = true }),
-    query.attribute_definition("applied_at", types.varchar(32), { not_null = true }),
-    query.primary_key({ "id" })))
+  local definition = query.definition
+  local types = definition.types
+  self._connection:execute(definition.create_relation(relation,
+    definition.attribute_definition("id", types.varchar(32), { not_null = true }),
+    definition.attribute_definition("migration_name", types.varchar(255), { not_null = true }),
+    definition.attribute_definition("checksum", types.varchar(64), { not_null = true }),
+    definition.attribute_definition("applied_at", types.varchar(32), { not_null = true }),
+    definition.primary_key({ "id" })))
 end
 
 ---@return { id: string, name: string, checksum: string, applied_at: string }[]
 function Migrator:_applied()
   self:_ensure_relation()
   local relation = self._relation
-  local result = self._connection:query(relation:projection(relation.id, relation:attribute("migration_name"), relation.checksum,
+  local result = self._connection:query(query.from(relation):projection(relation.id, relation.migration_name, relation.checksum,
     relation.applied_at):ordering(relation.id:ascending()))
   local rows = {}
   for row in result:rows() do rows[#rows + 1] = { id = row[1], name = row[2], checksum = row[3], applied_at = row[4] } end
@@ -162,8 +168,9 @@ end
 
 function Migrator:_run(migration, direction)
   local connection, relation = self._connection, self._relation
+  local context = Context(connection)
   local function body()
-    migration[direction](Context(connection))
+    migration[direction](context)
     if direction == "up" then
       local applied_at = tostring(self._now())
       connection:execute(query.insert(relation, { "id", "migration_name", "checksum", "applied_at" })
@@ -176,9 +183,12 @@ function Migrator:_run(migration, direction)
   if self._transactional then ok, failure = pcall(connection.transaction, connection, body)
   else ok, failure = pcall(body) end
   if not ok then
+    local details = { reason = "failed", id = migration.id, name = migration.name, direction = direction }
+    -- Without transactional DDL, what ran before the failure stays in the database and the migration is not
+    -- recorded: say which statements were applied.
+    if not self._transactional then details.applied_statements = context.statements end
     error(MigrationError("migration: " .. migration.id .. " (" .. migration.name .. ") failed on " .. direction,
-      { context = { reason = "failed", id = migration.id, name = migration.name, direction = direction },
-        cause = failure }), 0)
+      { context = details, cause = failure }), 0)
   end
 end
 

@@ -35,6 +35,9 @@ local types = require("hecate.sql.types")
 ---@field Uuid hecate.sql.Uuid
 ---@field TypeMap hecate.sql.TypeMap
 ---@field fixture hecate.sql.fixture
+---@field SqlEvaluator hecate.sql.SqlEvaluator  the translator of a dialect as a `hecate.query.Evaluator` (ADR 0036)
+---@field SqlPlan hecate.sql.SqlPlan
+---@field evaluator fun(descriptor: { dialect: string, [string]: any }): hecate.sql.SqlEvaluator
 ---@field FakeDriver hecate.sql.FakeDriver
 ---@field FakeConnection hecate.sql.FakeConnection
 ---@field conformance { add: fun(case: table, options: hecate.sql.ConformanceOptions) }
@@ -63,6 +66,13 @@ local M = {
 for name, class in pairs(errors) do M[name] = class end
 local fake = require("hecate.sql.fake")
 M.FakeDriver, M.FakeConnection = fake.FakeDriver, fake.FakeConnection
+local evaluator = require("hecate.sql.evaluator")
+M.SqlEvaluator, M.SqlPlan = evaluator.SqlEvaluator --[[@as any]], evaluator.SqlPlan --[[@as any]]
+
+--- The translator of a dialect as a `hecate.query.Evaluator` (ADR 0036): `compile(tree)` returns a `SqlPlan`.
+---@param descriptor { dialect: string, [string]: any }
+---@return hecate.sql.SqlEvaluator
+function M.evaluator(descriptor) return evaluator.SqlEvaluator(descriptor) end
 for name, class in pairs(types) do M[name] = class end
 for name, interface in pairs(interfaces) do M[name] = interface end
 

@@ -31,8 +31,9 @@ print(sql.redact_url(url))
 
 ## Pass parameters, never build text
 
-Write `$1`, `$2` (by position) or `:title` (by name) in a statement, and give the values separately. You use one style in
-a statement, never both. The driver translates the placeholders to its own style and sends the values apart from the text,
+Write `?` (by position, as in `query.raw`) or `:title` (by name) in a statement, and give the values separately. You use
+one style in a statement, never both. To repeat a value with `?`, pass it once per `?`; `??` is a literal `?` (write
+`??|` for the PostgreSQL JSONB operator `?|`). The driver translates the placeholders to its own style and sends the values apart from the text,
 so a value can never become SQL. SQL `NULL` is `sql.NULL`, because Lua's `nil` cannot sit in a list.
 
 ## Share connections with a pool
@@ -60,9 +61,9 @@ local sql = require("hecate.sql")
 local connection = sql.FakeDriver():connect("fake://")
 
 sql.transaction(connection, function(tx)
-  connection:execute("INSERT INTO books (title) VALUES ($1)", { "Dune" })
+  connection:execute("INSERT INTO books (title) VALUES (?)", { "Dune" })
   local ok = pcall(sql.transaction, connection, function()
-    connection:execute("INSERT INTO books (title) VALUES ($1)", { "Dune" })
+    connection:execute("INSERT INTO books (title) VALUES (?)", { "Dune" })
     error("duplicate title", 0)
   end)
   print(ok)
@@ -73,9 +74,9 @@ local sent = {}
 for _, statement in ipairs(connection.statements) do sent[#sent + 1] = statement.text end
 print(table.concat(sent, "\n"))
 -- Prints: BEGIN
--- INSERT INTO books (title) VALUES ($1)
+-- INSERT INTO books (title) VALUES (?)
 -- SAVEPOINT hecate_sp_2
--- INSERT INTO books (title) VALUES ($1)
+-- INSERT INTO books (title) VALUES (?)
 -- ROLLBACK TO SAVEPOINT hecate_sp_2
 -- RELEASE SAVEPOINT hecate_sp_2
 -- COMMIT
@@ -117,8 +118,8 @@ character doubled; the values are never written into the text; the constants of 
 local query = require("hecate.query")
 local sql = require("hecate.sql")
 
-local books = query.relation("books", { "id", "title" })
-local find = books:selection(books.title:equals("Dune")):projection(books.id)
+local books = query.relation("books")
+local find = query.from(books):selection(books.title:equals("Dune")):projection(books.id)
 
 local function translate(dialect, tree)
   return sql.dialect.translate({ dialect = dialect }, tree)[1]
@@ -149,3 +150,10 @@ Dialects differ, and the translator says so instead of guessing. A construct the
 server: MariaDB 10.5 and later, SQLite 3.35 and later, and PostgreSQL have it; SQL Server writes it as `OUTPUT`; MySQL has
 none. When the version the driver reported is too old, or unknown, the reason is `unsupported_capability`. SQL Server pages
 with `OFFSET ... FETCH`, which needs an `ORDER BY`: a `limit` without `ordering` is refused (`ordering_required`).
+
+Each dialect also holds the limits of its database. A `decimal` beyond the digits the database stores, or a `varchar`
+longer than it allows, is refused (`type_limit`) instead of being sent. The descriptor of a driver reports the same
+facts (`sql.dialect.describe`): `capabilities.type_limits`, and `capabilities.transactional_ddl`, which says whether a
+schema change is rolled back with its transaction (PostgreSQL, SQLite and SQL Server) or commits at once (MySQL and
+MariaDB). The translators also implement `hecate.query.Evaluator`: `sql.evaluator(descriptor):compile(tree)` returns a
+plan with the statements and the parameters, without sending anything.

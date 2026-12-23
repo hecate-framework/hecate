@@ -38,7 +38,7 @@
 
 - `migration.from_source(file_name, source)`: a `Migration` from the text of `<id>_<name>.lua`, a file that returns `{ up = function(context) end, down = function(context) end }`.
 - `migration.Migration{ id, name, source, up, down? }`: the checksum is the SHA-256 of `source`.
-- `migration.Migrator{ connection, migrations, table_name?, transactional_ddl? }`: `status()`, `apply{ to? }`, `rollback{ steps? }`. Each migration runs in a transaction with its record when the dialect has transactional DDL (not MySQL and MariaDB); it refuses an edited applied migration (`checksum_mismatch`), a vanished one (`missing_migration`), an older pending one (`out_of_order`) and a rollback without `down` (`irreversible`).
+- `migration.Migrator{ connection, migrations, table_name?, transactional_ddl? }`: `status()`, `apply{ to? }`, `rollback{ steps? }`. Each migration runs in a transaction with its record when the dialect has transactional DDL (not MySQL and MariaDB); it refuses an edited applied migration (`checksum_mismatch`), a vanished one (`missing_migration`), an older pending one (`out_of_order`) and a rollback without `down` (`irreversible`). Without transactional DDL, a failed migration is not recorded and its `MigrationError` (`reason = "failed"`) lists the statements already applied in `context.applied_statements`.
 - `migration.Context`: `execute`, `query`, `dialect`, `connection`, given to `up` and `down`; statements are expression trees of `hecate.query` or text.
 - `migration.MigrationError` (`context.reason`, `context.id`).
 

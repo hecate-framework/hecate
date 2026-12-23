@@ -95,6 +95,17 @@ function T:test_a_failing_migration_stops_the_run_and_names_it()
   self:assert_true(joined(connection):find("ROLLBACK", 1, true) ~= nil)
 end
 
+function T:test_a_failure_without_transactional_ddl_reports_what_was_applied_and_records_nothing()
+  local _, connection = setup("mysql")
+  local bad = migration.from_source("1_bad.lua",
+    "return { up = function(m) m:execute('STEP ONE'); m:execute('STEP TWO'); error('boom') end }")
+  local migrator = migration.Migrator({ connection = connection, migrations = { bad } })
+  local err = self:assert_error(function() migrator:apply() end)
+  self:assert_equal("failed", err.context.reason)
+  self:assert_equal({ "STEP ONE", "STEP TWO" }, err.context.applied_statements)
+  self:assert_true(joined(connection):find("INSERT INTO", 1, true) == nil)
+end
+
 function T:test_rollback_runs_down_newest_first_and_forgets_the_record()
   local one, two = m("1", "first", "A"), m("2", "second", "B")
   local _, connection = setup("postgresql", { { "1", "first", one.checksum, "T" }, { "2", "second", two.checksum, "T" } })

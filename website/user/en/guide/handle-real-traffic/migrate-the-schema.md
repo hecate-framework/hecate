@@ -81,6 +81,7 @@ The runner stops with a `MigrationError` whose `context.reason` says why, instea
 - `missing_migration`: an applied migration has no file any more.
 - `out_of_order`: a pending migration is older than one already applied.
 - `irreversible`: a rollback reached a migration without `down`.
+- `failed`: a migration raised. Where the dialect has no transactional DDL (MySQL, MariaDB), what ran before the failure stays in the database and the migration is not recorded: `context.applied_statements` lists the statements already applied.
 
 Reading the `migrations/` directory and the `hecate migrate` commands belong to the command line (`hecate.cli`), not to this
 package: `hecate.migration` runs on the connection it is given.
