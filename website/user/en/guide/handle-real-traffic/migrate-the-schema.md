@@ -97,7 +97,12 @@ The runner stops with a `MigrationError` whose `context.reason` says why, instea
 - `failed`: a migration raised. Where the dialect has no transactional DDL (MySQL, MariaDB), what ran before the failure stays in the database and the migration is not recorded: `context.applied_statements` lists the statements already applied.
 
 Reading the `migrations/` directory and the `hecate migrate` commands belong to the command line (`hecate.cli`), not to this
-package: `hecate.migration` runs on the connection it is given.
+package: `hecate.migration` runs on the connection it is given. From a project, `hecate migrate new <name>` creates a file,
+`hecate migrate` applies the pending ones, `hecate migrate status` shows where each stands and `hecate migrate rollback`
+undoes the latest; they are listed in [The `hecate` command](../../reference/cli.md#database-migrations). When a migration
+fails, the command exits with `1` and tells what it applied and why it stopped, for example `applied 1, 2; 3 failed: ...`,
+with the advice that fits the `reason` above. `hecate migrate rollback` asks for no confirmation: it prints the database it
+acts on, with the password masked, and then runs.
 
 A pending migration older than one already applied happens when two developers add migrations in parallel. It is applied, in
 order, and the runner logs a warning (`logger` option, default `log.default()`): refusing it would break the second developer's

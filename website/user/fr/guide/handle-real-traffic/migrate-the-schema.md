@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 12
-source_hash: d5c02d029a12b182
+source_hash: aecd6f3694bba796
 ---
 
 # Migrer le schéma
@@ -100,7 +100,13 @@ Le lanceur s’arrête avec une `MigrationError` dont `context.reason` dit pourq
 - `failed`: une migration a levé une erreur. Là où le dialecte n’a pas de DDL transactionnel (MySQL, MariaDB), ce qui s’est exécuté avant l’échec reste dans la base et la migration n’est pas enregistrée : `context.applied_statements` liste les instructions déjà appliquées.
 
 La lecture du répertoire `migrations/` et les commandes `hecate migrate` relèvent de la ligne de commande (`hecate.cli`),
-pas de ce paquet : `hecate.migration` s’exécute sur la connexion qu’on lui donne.
+pas de ce paquet : `hecate.migration` s’exécute sur la connexion qu’on lui donne. Depuis un projet, `hecate migrate new <nom>`
+crée un fichier, `hecate migrate` applique les migrations en attente, `hecate migrate status` montre où en est chacune et
+`hecate migrate rollback` annule la dernière ; elles sont listées dans
+[La commande `hecate`](../../reference/cli.md#migrations-de-base-de-données). Quand une migration échoue, la commande sort avec `1` et dit ce
+qu’elle a appliqué et pourquoi elle s’est arrêtée, par exemple `applied 1, 2; 3 failed: ...`, avec la piste qui convient à la
+`reason` ci-dessus. `hecate migrate rollback` ne demande aucune confirmation : elle affiche la base visée, mot de passe masqué,
+puis s’exécute.
 
 Une migration en attente plus ancienne qu’une migration déjà appliquée arrive quand deux développeurs ajoutent des migrations en
 parallèle. Elle est appliquée, dans l’ordre, et le lanceur journalise un avertissement (option `logger`, par défaut

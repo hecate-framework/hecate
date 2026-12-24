@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 100f78fae58a2687
+source_hash: b16021c198a831e8
 ---
 
 # La commande `hecate`
@@ -124,6 +124,35 @@ luarocks.org.
   schémas du contrat, `meta/<module>.schemas.lua` par défaut. Listez `meta` dans `workspace.library` de `.luarc.json`.
   `--force` écrase un fichier de sortie existant après avoir affiché le diff unifié du contenu existant et du nouveau
   (`unchanged`, et aucune réécriture, quand ils sont égaux ; avec `--json`, le diff est le champ `diff`).
+
+## Migrations de base de données
+
+Les commandes lisent le répertoire `migrations/` du projet (fichiers nommés `<horodatage>_<nom>.lua`) et exécutent le lanceur de
+`hecate.migration` dans l’interpréteur du projet : le projet a donc besoin de `hecate install` et du rock de son pilote de base
+(`hecate-postgresql`, `hecate-mysql` ou `hecate-sqlite`). L’URL de connexion vient de `--database=<url>` ou, à défaut, de la
+variable `HECATE_DATABASE_URL` : préférez la variable, car une option se voit dans la liste des processus. Le schéma de l’URL
+choisit le pilote : `postgresql` (ou `postgres`), `mysql` (ou `mariadb`), `sqlite`. `--directory=<chemin>` désigne un autre
+répertoire de migrations.
+
+- **`hecate migrate [--to=<id>]`** applique les migrations en attente dans l’ordre, et s’arrête après `--to` s’il est donné.
+  Tout autre mot après `migrate` est refusé (`unknown subcommand`).
+- **`hecate migrate status`** liste chaque migration comme `applied`, `pending`, `changed` (le fichier a été modifié après son
+  application) ou `missing` (appliquée, mais son fichier a disparu). Elle sort avec `1` quand l’une est `changed` ou `missing`.
+- **`hecate migrate rollback [--steps=<n>]`** annule les dernières migrations appliquées, une par défaut, la plus récente
+  d’abord. Elle affiche l’URL cible, mot de passe masqué, avant de s’exécuter, et le dit quand aucune migration n’est
+  appliquée. Une migration sans `down` l’arrête avant que rien ne soit annulé. Elle ne demande aucune confirmation.
+- **`hecate migrate new <nom>`** écrit `migrations/<horodatage UTC>_<nom>.lua` à partir d’un modèle dont `up` et `down` sont
+  vides. Le nom emploie des minuscules, des chiffres et des tirets bas. Elle n’a pas besoin de base.
+
+Le schéma de l’URL est vérifié avant toute exécution (sortie `2` s’il n’est aucun des quatre ci-dessus ; l’URL n’est jamais
+affichée). Quand une migration échoue, la commande sort avec `1` et dit ce qui a été fait et pourquoi elle s’est arrêtée, par
+exemple `applied 1, 2; 3 failed: ...`, avec une piste pour les raisons que nomme l’exécuteur : `checksum_mismatch` (écrire une
+nouvelle migration plutôt que modifier une migration appliquée), `irreversible` (la migration nommée n’a pas de `down`) et
+`unknown_target` (voir `hecate migrate status`). Sous `--json`, la réponse porte `ok: false`, `reason`, `message`, `id`,
+`name` et les identifiants `applied` (ou `rolled_back`). Le mot de passe n’apparaît jamais dans un message. Quand le rock du
+pilote n’est pas une dépendance du projet, l’erreur dit d’ajouter `hecate-<pilote>` aux dépendances du manifeste puis
+d’exécuter `hecate install`. La variable `HECATE_DATABASE_URL` n’est lue que par la ligne de commande : ce n’est pas la clé de
+configuration `database.url` de l’application.
 
 ## Livraison
 
