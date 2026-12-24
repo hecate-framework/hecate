@@ -41,7 +41,10 @@ local function run(args, deps)
     commands = commands, runtime = runtime,
     write = function(text) out[#out + 1] = text end,
     write_error = function(text) err[#err + 1] = text end,
-    encode_json = function(value) return "json:" .. tostring(value.ok) end,
+    encode_json = function(value)
+      deps.last_json = value
+      return "json:" .. tostring(value.ok)
+    end,
   })
   return code, table.concat(out, "\n"), table.concat(err, "\n")
 end
@@ -124,7 +127,7 @@ function T:test_apply_reports_what_it_applied()
   self:assert_equal("apply", deps.calls[1].env.HECATE_CLI_ACTION)
   self:assert_equal("20261222000001", deps.calls[1].env.HECATE_CLI_TO)
   self:assert_true(out:find("applied 20261221000001", 1, true) ~= nil, out)
-  self:assert_true(out:find("2 migration(s) applied", 1, true) ~= nil, out)
+  self:assert_true(out:find("2 migrations applied", 1, true) ~= nil, out)
 end
 
 function T:test_apply_with_nothing_pending_says_so()
@@ -175,6 +178,7 @@ function T:test_new_writes_a_timestamped_file_from_the_template()
   self:assert_true(deps.written[path]:find("function CreateUsers:up(context)", 1, true) ~= nil)
   self:assert_true(deps.written[path]:find("function CreateUsers:down(context)", 1, true) ~= nil)
   self:assert_true(out:find("migrations/20261224000000_create_users.lua", 1, true) ~= nil, out)
+  self:assert_true(out:find("edit it, then run `hecate migrate`", 1, true) ~= nil, out)
 end
 
 function T:test_the_file_of_a_new_migration_loads_as_a_migration()
@@ -199,6 +203,149 @@ function T:test_new_refuses_a_bad_name_and_an_existing_file()
   local failed, _, err = run({ "migrate", "new", "x" }, existing)
   self:assert_equal(1, failed)
   self:assert_true(err:find("already exists", 1, true) ~= nil, err)
+end
+
+function T:test_the_password_does_not_reach_the_error_message()
+  local url = "postgresql://app:p%40ss%2Fw0rd@db.example/app?sslmode=require&password=q9"
+  local stderr = "connect failed for " .. url .. " (password p@ss/w0rd, also p%40ss%2Fw0rd and q9)\n"
+  local deps = dependencies({ environment = { HECATE_DATABASE_URL = url }, code = 1, stderr = stderr })
+  local code, _, err = run({ "migrate" }, deps)
+  self:assert_equal(1, code)
+  self:assert_true(err:find("connect failed", 1, true) ~= nil, err)
+  for _, secret in ipairs({ "p%40ss", "%2Fw0rd", "p@ss", "w0rd", "q9" }) do
+    self:assert_true(err:find(secret, 1, true) == nil, secret .. " leaked: " .. err)
+  end
+  self:assert_true(err:find("db.example", 1, true) ~= nil, "the host stays: " .. err)
+end
+
+function T:test_steps_and_names_have_a_length_limit()
+  local deps = dependencies({ environment = { HECATE_DATABASE_URL = URL } })
+  local code = run({ "migrate", "rollback", "--steps=99999999999999999999" }, deps)
+  self:assert_equal(2, code)
+  self:assert_equal(0, #deps.calls)
+  local long = dependencies()
+  local failed, _, err = run({ "migrate", "new", ("a"):rep(65) }, long)
+  self:assert_equal(2, failed)
+  self:assert_true(err:find("64", 1, true) ~= nil, err)
+end
+
+local function failing(failure, extra)
+  local options = { environment = { HECATE_DATABASE_URL = URL }, decode = function() return { failure = failure } end }
+  for key, value in pairs(extra or {}) do options[key] = value end
+  return dependencies(options)
+end
+
+function T:test_a_failed_run_says_what_was_applied_and_which_migration_failed()
+  local deps = failing({ message = "migration: 3 (add_email) failed on up", reason = "failed", id = "3", name = "add_email", done = { "1", "2" } })
+  local code, out, err = run({ "migrate" }, deps)
+  self:assert_equal(1, code)
+  self:assert_equal("", out)
+  self:assert_true(err:find("applied 1, 2; 3 failed: migration: 3 (add_email) failed on up", 1, true) ~= nil, err)
+end
+
+function T:test_a_failed_run_with_nothing_applied_does_not_claim_otherwise()
+  local deps = failing({ message = "boom", reason = "failed", id = "3", name = "c", done = {} })
+  local _, _, err = run({ "migrate" }, deps)
+  self:assert_true(err:find("3 failed: boom", 1, true) ~= nil, err)
+  self:assert_true(err:find("applied", 1, true) == nil, err)
+end
+
+function T:test_a_failed_rollback_says_what_was_rolled_back()
+  local deps = failing({ message = "boom", reason = "failed", id = "2", name = "b", done = { "3" } })
+  local code, _, err = run({ "migrate", "rollback", "--steps=2" }, deps)
+  self:assert_equal(1, code)
+  self:assert_true(err:find("rolled back 3; 2 failed: boom", 1, true) ~= nil, err)
+end
+
+function T:test_each_reason_has_a_hint()
+  local cases = {
+    { { reason = "checksum_mismatch", id = "1", name = "a" }, "write a new migration instead of editing an applied one" },
+    { { reason = "irreversible", id = "7", name = "drop_users" }, "drop_users" },
+    { { reason = "unknown_target", id = "9" }, "`hecate migrate status`" },
+  }
+  for _, case in ipairs(cases) do
+    local failure = case[1]
+    failure.message = "m"
+    failure.done = {}
+    local _, _, err = run({ "migrate" }, failing(failure))
+    self:assert_true(err:find(case[2], 1, true) ~= nil, failure.reason .. ": " .. err)
+  end
+  local _, _, err = run({ "migrate", "rollback" }, failing({ message = "m", reason = "irreversible", id = "7", name = "drop_users", done = {} }))
+  self:assert_true(err:find("has no `down`", 1, true) ~= nil, err)
+end
+
+function T:test_a_failure_keeps_the_password_out_and_json_carries_the_reason()
+  local url = "postgresql://app:p%40ss@db.example/app"
+  local failure = { message = "cannot connect to " .. url .. " (p@ss)", reason = "failed", id = "3", name = "c", done = { "1" }, applied_statements = { "CREATE TABLE t (p@ss)" } }
+  local deps = failing(failure, { environment = { HECATE_DATABASE_URL = url } })
+  local _, _, err = run({ "migrate" }, deps)
+  self:assert_true(err:find("p@ss", 1, true) == nil and err:find("p%40ss", 1, true) == nil, err)
+  local again = failing({ message = "x p@ss", reason = "checksum_mismatch", id = "3", name = "c", done = { "1" } }, { environment = { HECATE_DATABASE_URL = url } })
+  local code, out = run({ "migrate", "--json" }, again)
+  self:assert_equal(1, code)
+  self:assert_equal("json:false", out)
+  self:assert_equal(false, again.last_json.ok)
+  self:assert_equal("checksum_mismatch", again.last_json.reason)
+  self:assert_equal("1", again.last_json.applied[1])
+  self:assert_true(again.last_json.message:find("p@ss", 1, true) == nil, again.last_json.message)
+end
+
+function T:test_the_scheme_is_checked_before_the_child_starts()
+  for _, url in ipairs({ "localhost/app", "oracle://admin:hunter2@host/app", "admin:hunter2@host" }) do
+    local deps = dependencies({ environment = { HECATE_DATABASE_URL = url } })
+    local code, _, err = run({ "migrate", "status" }, deps)
+    self:assert_equal(2, code, url)
+    self:assert_equal(0, #deps.calls)
+    self:assert_true(err:find("the URL has no known scheme; expected postgresql://, mysql://, mariadb:// or sqlite://", 1, true) ~= nil, err)
+    self:assert_true(err:find("hunter2", 1, true) == nil and err:find("admin", 1, true) == nil, "no userinfo: " .. err)
+  end
+  for _, url in ipairs({ "POSTGRES://u@h/d", "mariadb://u@h/d", "sqlite:///x.db" }) do
+    local deps = dependencies({ environment = { HECATE_DATABASE_URL = url }, decode = function() return { migrations = {} } end })
+    self:assert_equal(0, (run({ "migrate", "status" }, deps)), url)
+  end
+end
+
+function T:test_a_missing_driver_module_names_the_rock_to_add()
+  local deps = dependencies({
+    environment = { HECATE_DATABASE_URL = "mariadb://u:hunter2@h/d" }, code = 1,
+    stderr = "lua: module 'hecate.mysql' not found:\n\tno field package.preload['hecate.mysql']\n",
+  })
+  local code, _, err = run({ "migrate" }, deps)
+  self:assert_equal(1, code)
+  self:assert_true(err:find("add `hecate-mysql` to the dependencies of the manifest, then run `hecate install`", 1, true) ~= nil, err)
+  self:assert_true(err:find("hunter2", 1, true) == nil, err)
+end
+
+function T:test_a_mistyped_subcommand_is_named()
+  local deps = dependencies({ environment = { HECATE_DATABASE_URL = URL } })
+  local code, _, err = run({ "migrate", "statsu" }, deps)
+  self:assert_equal(2, code)
+  self:assert_equal(0, #deps.calls)
+  self:assert_true(err:find("unknown subcommand 'statsu' (status, rollback, new); `hecate migrate` takes no argument", 1, true) ~= nil, err)
+end
+
+function T:test_rollback_with_nothing_applied_says_so()
+  local deps = dependencies({ environment = { HECATE_DATABASE_URL = URL }, decode = function() return { rolled_back = {} } end })
+  local code, out = run({ "migrate", "rollback" }, deps)
+  self:assert_equal(0, code)
+  self:assert_true(out:find("Nothing to roll back: no migration is applied.", 1, true) ~= nil, out)
+  self:assert_true(out:find("0 migration", 1, true) == nil, out)
+end
+
+function T:test_rollback_shows_the_target_without_the_password_and_counts_in_the_singular()
+  local deps = dependencies({ environment = { HECATE_DATABASE_URL = URL }, decode = function() return { rolled_back = { "2" } } end })
+  local code, out = run({ "migrate", "rollback" }, deps)
+  self:assert_equal(0, code)
+  self:assert_true(out:find("postgresql://user:***@localhost/app", 1, true) ~= nil, out)
+  self:assert_true(out:find("secret", 1, true) == nil, out)
+  self:assert_true(out:find("1 migration rolled back", 1, true) ~= nil, out)
+  local single = dependencies({ environment = { HECATE_DATABASE_URL = URL }, decode = function() return { applied = { "1" } } end })
+  local _, applied = run({ "migrate" }, single)
+  self:assert_true(applied:find("1 migration applied", 1, true) ~= nil, applied)
+end
+
+function T:test_the_child_program_is_valid_lua()
+  self:assert_true(load(migrate.CHILD_PROGRAM, "=child") ~= nil)
 end
 
 return T

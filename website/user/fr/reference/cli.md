@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: a8e2d77af3e6d5ae
+source_hash: b16021c198a831e8
 ---
 
 # La commande `hecate`
@@ -134,13 +134,25 @@ variable `HECATE_DATABASE_URL` : préférez la variable, car une option se voit 
 choisit le pilote : `postgresql` (ou `postgres`), `mysql` (ou `mariadb`), `sqlite`. `--directory=<chemin>` désigne un autre
 répertoire de migrations.
 
-- **`hecate migrate [--to <id>]`** applique les migrations en attente dans l’ordre, et s’arrête après `--to` s’il est donné.
+- **`hecate migrate [--to=<id>]`** applique les migrations en attente dans l’ordre, et s’arrête après `--to` s’il est donné.
+  Tout autre mot après `migrate` est refusé (`unknown subcommand`).
 - **`hecate migrate status`** liste chaque migration comme `applied`, `pending`, `changed` (le fichier a été modifié après son
   application) ou `missing` (appliquée, mais son fichier a disparu). Elle sort avec `1` quand l’une est `changed` ou `missing`.
-- **`hecate migrate rollback [--steps <n>]`** annule les dernières migrations appliquées, une par défaut, la plus récente
-  d’abord. Une migration sans `down` l’arrête avant que rien ne soit annulé.
+- **`hecate migrate rollback [--steps=<n>]`** annule les dernières migrations appliquées, une par défaut, la plus récente
+  d’abord. Elle affiche l’URL cible, mot de passe masqué, avant de s’exécuter, et le dit quand aucune migration n’est
+  appliquée. Une migration sans `down` l’arrête avant que rien ne soit annulé. Elle ne demande aucune confirmation.
 - **`hecate migrate new <nom>`** écrit `migrations/<horodatage UTC>_<nom>.lua` à partir d’un modèle dont `up` et `down` sont
   vides. Le nom emploie des minuscules, des chiffres et des tirets bas. Elle n’a pas besoin de base.
+
+Le schéma de l’URL est vérifié avant toute exécution (sortie `2` s’il n’est aucun des quatre ci-dessus ; l’URL n’est jamais
+affichée). Quand une migration échoue, la commande sort avec `1` et dit ce qui a été fait et pourquoi elle s’est arrêtée, par
+exemple `applied 1, 2; 3 failed: ...`, avec une piste pour les raisons que nomme l’exécuteur : `checksum_mismatch` (écrire une
+nouvelle migration plutôt que modifier une migration appliquée), `irreversible` (la migration nommée n’a pas de `down`) et
+`unknown_target` (voir `hecate migrate status`). Sous `--json`, la réponse porte `ok: false`, `reason`, `message`, `id`,
+`name` et les identifiants `applied` (ou `rolled_back`). Le mot de passe n’apparaît jamais dans un message. Quand le rock du
+pilote n’est pas une dépendance du projet, l’erreur dit d’ajouter `hecate-<pilote>` aux dépendances du manifeste puis
+d’exécuter `hecate install`. La variable `HECATE_DATABASE_URL` n’est lue que par la ligne de commande : ce n’est pas la clé de
+configuration `database.url` de l’application.
 
 ## Livraison
 
