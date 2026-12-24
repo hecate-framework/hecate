@@ -5,7 +5,7 @@
 - status: waiting-ci               <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-24T14:30:00Z
-- last_update: 2026-12-24T12:50:00Z
+- last_update: 2026-12-24T15:50:00Z
 
 ## Done
 
@@ -34,6 +34,8 @@
 - Step 11 (2026-12-23, resumed 21:40Z): CI of 363b9f7: every job green except the macOS `ci` and `release` jobs, cancelled again after ~15 min with no runner assigned (runner loss, no failing step). Re-ran the failed jobs of both runs. Check the new runs; if macOS is cancelled a third time, tell the owner (GitHub runner issue, not code).
 
 - Step 12 (2026-12-24, resumed): PR `dirty` again after the orm merge; merged `origin/main` (CHANGELOG conflict: kept both sides). gen-catalogue, changelog, adr-index, versions, typecheck ok. OQ-173 appears twice on `main` already (query and orm, #351): not mine to renumber. Check the new CI runs.
+
+- Step 13 (2026-12-24 15:45Z, resumed): CI of 09094c1: everything green except the macOS `ci` and `release` jobs, cancelled after ~15 min with no failing step (third time: runner loss, not code). Re-ran the failed jobs of both runs. If macOS is cancelled again, it is a GitHub runner issue for the owner.
 
 ## Next steps
 
