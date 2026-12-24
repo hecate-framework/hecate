@@ -4,7 +4,24 @@ global <const> require, type, error, pairs, ipairs, next, math, table, tostring
 local core = require("hecate.core")
 local query = require("hecate.query")
 local schema = require("hecate.schema")
-local node = require("hecate.query.node")
+
+--- Shows a name in an error message, bounded (OQ-111): a string is quoted, cut at 32 bytes and its control characters
+--- escaped; a number or a boolean is written with `tostring`; anything else is shown as its type, never through the
+--- `__tostring` of a caller's object.
+---@param value any
+---@return string
+local function show(value)
+  local kind = type(value)
+  if kind == "string" then
+    local cut = #value > 32
+    local text = (cut and value:sub(1, 32) or value):gsub('[%c\127"\\\\]', function(char)
+      return ("\\x%02X"):format(char:byte())
+    end)
+    return '"' .. text .. (cut and "..." or "") .. '"'
+  end
+  if kind == "number" or kind == "boolean" or kind == "nil" then return tostring(value) end
+  return kind
+end
 
 ---@type fun(class: table): hecate.orm.Metadata
 local M_of -- `of`, defined below, used to resolve the targets of the associations
@@ -195,7 +212,7 @@ end
 ---@return hecate.query.Expression
 function Metadata:attribute(name)
   if self.schemas[name] == nil then
-    local shown = node.show(name)
+    local shown = show(name)
     refuse(("%s has no attribute %s"):format(core.name(self.class), shown), { attribute = shown })
   end
   return self.relation[name]
@@ -225,7 +242,7 @@ function Metadata:association(name)
   if resolved then return resolved end
   local declared = self._associations[name]
   if declared == nil then
-    local shown = node.show(name)
+    local shown = show(name)
     error(core.ArgumentError(("orm: %s has no association %s"):format(core.name(self.class), shown),
       { context = { association = shown } }), 0)
   end

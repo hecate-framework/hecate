@@ -26,7 +26,7 @@ Object-relational mapper: data mapper with unit of work, identity map, associati
 ## Invariants (must hold after every change)
 
 - entities never reference the database
-- a unit of work is bound to one reactor scope
+- a unit of work is meant for one task tree (documented, not enforced: OQ-190)
 
 ## Test strategy
 
