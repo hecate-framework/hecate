@@ -29,7 +29,7 @@ agent in `.claude/agents/pkg-<name>.md`.
 | [`migration`](migration) | `hecate-migration` | Data | 4 | in progress | Versioned, reversible database schema migrations with checksums and CLI integration. |
 | [`mysql`](mysql) | `hecate-mysql` | Data | 4 | specified | MySQL and MariaDB driver implementing the client/server protocol in Lua, reporting a descriptor of its dialect, version and capabilities. |
 | [`orm`](orm) | `hecate-orm` | Data | 4 | in progress | Object-relational mapper: data mapper with unit of work, identity map, associations and repositories. |
-| [`postgresql`](postgresql) | `hecate-postgresql` | Data | 4 | specified | PostgreSQL driver implementing the frontend/backend protocol v3 in Lua. |
+| [`postgresql`](postgresql) | `hecate-postgresql` | Data | 4 | in progress | PostgreSQL driver implementing the frontend/backend protocol v3 in Lua. |
 | [`query`](query) | `hecate-query` | Data | 4 | in progress | Query builder using relational-algebra vocabulary (projection, selection, join, rename, union) and the database-schema definition API, independent of any dialect. |
 | [`redis`](redis) | `hecate-redis` | Data | 4 | alpha | Redis client (RESP3 with RESP2 fallback), compatible with Valkey and KeyDB. |
 | [`sql`](sql) | `hecate-sql` | Data | 4 | in progress | Driver-agnostic SQL interfaces (drivers, connections, prepared statements, transactions and savepoints, connection pool, type mapping, instrumentation) and the translators from the query expression tree to each SQL dialect. |

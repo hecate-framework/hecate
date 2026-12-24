@@ -40,6 +40,7 @@ theme.
 
 | Rock | Required by | Constraint |
 |---|---|---|
+| `luasodium` | `hecate-postgresql` | any |
 | `luv` | `hecate-reactor` | `>= 1.53.0, < 1.54` |
 
 ## Vendored C libraries
