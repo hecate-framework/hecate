@@ -46,6 +46,7 @@ theme.
 
 | Library | Version | Licence | Upstream |
 |---|---|---|---|
+| SQLite | 3.55.0 | public | <https://sqlite.org/> |
 | llhttp | 9.4.3 | MIT | <https://github.com/nodejs/llhttp> |
 | yyjson | 0.10.0 | MIT | <https://github.com/ibireme/yyjson> |
 

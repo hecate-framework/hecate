@@ -31,6 +31,7 @@ jobs:
       http_native: ${{ steps.affected.outputs.http_native }}
       doc_native: ${{ steps.affected.outputs.doc_native }}
       net_native: ${{ steps.affected.outputs.net_native }}
+      sqlite_native: ${{ steps.affected.outputs.sqlite_native }}
       code_changed: ${{ steps.changes.outputs.code_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -88,6 +89,11 @@ jobs:
           net_native=$(lua tools/run.lua needs net $packages | head -n 1)
           echo "TLS native module needed: $net_native"
           echo "net_native=$net_native" >> "$GITHUB_OUTPUT"
+          # hecate.sqlite binds the vendored SQLite amalgamation (C, no fallback): built whenever sqlite, or a package
+          # that depends on it, is affected.
+          sqlite_native=$(lua tools/run.lua needs sqlite $packages | head -n 1)
+          echo "sqlite native module needed: $sqlite_native"
+          echo "sqlite_native=$sqlite_native" >> "$GITHUB_OUTPUT"
 
       # `false` when the files changed by this push (the commits since the previous head of the branch, or of
       # the pull request) are all documentation (`lua tools/run.lua code-changed`, lib/changes.lua). Any doubt
@@ -392,6 +398,11 @@ jobs:
           # shipped module no longer exports (ADR 0022): it is built apart and never installed.
           lua tools/run.lua build-native doc --spec
 
+      # C binding of `sqlite` (vendored amalgamation, built in a minute or so: no cache of its own).
+      - name: Build the SQLite native module (POSIX)
+        if: runner.os != 'Windows' && needs.plan.outputs.sqlite_native == 'true'
+        run: lua tools/run.lua build-native sqlite
+
       # The `hecate` executable is built here, once, before the tests: `cli_bundle_test` and `cli_e2e_test` build it too and
       # find it ready. A failure of its third-party build (the libuv configure of CMake, the clones) then fails this step
       # with its own log, instead of failing two tests that ran it at the same moment. The sources and the build trees
@@ -509,6 +520,16 @@ jobs:
           lua tools/run.lua build-native doc
           lua tools/run.lua build-native doc --spec
 
+      - name: Build the SQLite native module (Windows)
+        if: runner.os == 'Windows' && needs.plan.outputs.sqlite_native == 'true'
+        shell: pwsh
+        run: |
+          $tc = (Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain') -replace '\\', '/'
+          $env:LUA_LIB_NAME = 'lua55'
+          $env:LUA_LIB = "$tc/lib"
+          $env:LUA_INC = "$tc/include"
+          lua tools/run.lua build-native sqlite
+
       # Runs on a cache hit as on a build: every module this run needs must exist, whatever restored it.
       - name: Verify the native modules
         id: verify_native
@@ -517,6 +538,7 @@ jobs:
           NEED_NET: ${{ needs.plan.outputs.net_native }}
           NEED_JSON: ${{ needs.plan.outputs.json_native }}
           NEED_HTTP: ${{ needs.plan.outputs.http_native }}
+          NEED_SQLITE: ${{ needs.plan.outputs.sqlite_native }}
           NEED_DOC: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') }}
         run: |
           ext=so
@@ -527,6 +549,7 @@ jobs:
           if [ "$NEED_NET" = true ]; then check "$dir/net/tls_native.$ext"; fi
           if [ "$NEED_JSON" = true ]; then check "$dir/json/native.$ext"; check "$dir/json/encoder_native.$ext"; fi
           if [ "$NEED_HTTP" = true ]; then check "$dir/http/native.$ext"; fi
+          if [ "$NEED_SQLITE" = true ]; then check "$dir/sqlite/native.$ext"; fi
           if [ "$NEED_DOC" = true ]; then
             check "$dir/doc/native.$ext"
             if ! compgen -G "packages/doc/native/target/spec/release/*hecate_doc_native.*" > /dev/null; then

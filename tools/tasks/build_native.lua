@@ -30,6 +30,16 @@ local c_modules = {
     target = "hecate/http/native",
     hidden = true, -- -fvisibility=hidden: only luaopen_* is exported (the llhttp symbols stay private)
   },
+  -- sqlite: the amalgamation of SQLite (public domain), compile-time options in `defines` (OQ-228): serialized threading
+  -- (https://sqlite.org/threadsafe.html), no extension loading (non-goal of the package), double-quoted string literals
+  -- refused (https://sqlite.org/quirks.html, section 8). `libs`: link flags added on Linux (pthread, for the mutexes).
+  sqlite = {
+    sources = { "csrc/native.c", "csrc/vendor/sqlite3.c" },
+    target = "hecate/sqlite/native",
+    hidden = true,
+    defines = { "SQLITE_THREADSAFE=1", "SQLITE_OMIT_LOAD_EXTENSION", "SQLITE_DQS=0", "SQLITE_DEFAULT_FOREIGN_KEYS=0" },
+    libs = "-lpthread",
+  },
 }
 
 local function lua_include_dir(ctx)
@@ -72,6 +82,7 @@ local function build_c_windows(ctx, name, m)
     local own = not source:find("/vendor/", 1, true)
     local object = ("%s/%d.obj"):format(build_dir, index):gsub("/", "\\")
     local flags = own and "/O2 /std:c11 /W4 /WX" or "/O2 /std:c11 /w"
+    for _, define in ipairs(m.defines or {}) do flags = flags .. " /D" .. define end
     local out, ok = util.capture(('cl /nologo /c %s /DLUA_BUILD_AS_DLL /I"%s" /Fo"%s" "%s" 2>&1'):format(
       flags, include:gsub("/", "\\"), object, (package_dir .. "/" .. source):gsub("/", "\\")))
     if not ok then return { ok = false, problems = { "compile failed for " .. source .. ":\n" .. out } } end
@@ -104,6 +115,7 @@ local function build_c(ctx, name, m)
     local object = ("%s/%d.o"):format(build_dir, index)
     local flags = own and "-std=c11 -O2 -Wall -Wextra -Werror" or "-O2 -w"
     if m.hidden then flags = flags .. " -fvisibility=hidden" end
+    for _, define in ipairs(m.defines or {}) do flags = flags .. " -D" .. define end
     if sanitized then flags = flags .. " " .. sanitize.cflags() end
     local out, ok = util.capture(("%s -c -fPIC %s -I%s %s -o %s 2>&1"):format(
       cc, flags, util.quote(include), util.quote(package_dir .. "/" .. source), util.quote(object)))
@@ -112,7 +124,8 @@ local function build_c(ctx, name, m)
   end
   local link = macos and "-bundle -undefined dynamic_lookup" or "-shared"
   if sanitized then link = link .. " -fsanitize=address,undefined" end
-  local out, ok = util.capture(("%s %s -o %s %s -lm 2>&1"):format(cc, link, util.quote(dest), table.concat(objects, " ")))
+  local libs = "-lm" .. ((m.libs and not macos) and (" " .. m.libs) or "")
+  local out, ok = util.capture(("%s %s -o %s %s %s 2>&1"):format(cc, link, util.quote(dest), table.concat(objects, " "), libs))
   if not ok then return { ok = false, problems = { "link failed:\n" .. out } } end
   return { ok = true, problems = {}, output = "installed " .. dest }
 end
