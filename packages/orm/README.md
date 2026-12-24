@@ -24,7 +24,7 @@
 - unit of work: change tracking, ordered flush, single transaction
 - identity map per unit of work
 - repositories
-- loading: eager loading is explicit and recommended; lazy loading suspends transparently, and the ORM warns in development when it detects N+1 queries (extra queries caused by accessing a relation that the first query did not load)
+- loading: explicit (`with`, `UnitOfWork:load`), an unloaded association is `nil`; the ORM warns in development when it detects N+1 queries (`load` called for one entity at a time); no transparent lazy loading in 0.1 (OQ-189)
 - integration with `schema` for representations
 
 ## Non-goals
@@ -59,7 +59,7 @@ Known limits:
 - Eager loading sends the keys of the whole list in one `IN` list, not chunked: a list larger than the parameter limit of the driver fails. Load large lists in slices.
 - `Repository:all()` without `limit` reads every row into the identity map of the unit of work; pass `limit` and `offset` for large relations.
 
-Not decided yet: transparent lazy loading and the default of the detector (OQ-189).
+No transparent lazy loading: a class-level `__index` fallback of `hecate.core` does not receive the instance (OQ-189, decided by the owner).
 
 ## Layout
 

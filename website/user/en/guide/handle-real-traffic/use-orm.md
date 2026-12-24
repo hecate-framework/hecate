@@ -215,8 +215,8 @@ entity, per class and association. At the threshold (10 by default) it logs the 
 entity, the association and a hint. Set the threshold, or the logger, with the option `n_plus_one` of the unit of work, or
 turn the detector off with `n_plus_one = false`. Loading a whole list in one call never counts.
 
-Whether an association should also load transparently when you read it, suspending the coroutine, is not decided yet
-(open question OQ-189). Until it is, nothing loads behind your back.
+An association is never loaded transparently when you read it: reading one that was not loaded gives `nil`, and nothing
+loads behind your back. Load what you need with `with` or `UnitOfWork:load`.
 
 ## Show an entity to a client
 

@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
 order: 12
-source_hash: 262c318f134e6273
+source_hash: edbf3354e27fab47
 ---
 
 # Utiliser l’ORM
@@ -224,8 +224,8 @@ l’avertissement `orm.n_plus_one` une seule fois, avec l’entité, l’associa
 journal, avec l’option `n_plus_one` de l’unité de travail, ou éteignez le détecteur avec `n_plus_one = false`. Charger
 toute une liste en un seul appel ne compte jamais.
 
-Savoir si une association doit aussi se charger de façon transparente quand vous la lisez, en suspendant la coroutine,
-n’est pas encore décidé (question ouverte OQ-189). D’ici là, rien ne se charge dans votre dos.
+Une association ne se charge jamais de façon transparente quand vous la lisez : lire une association non chargée donne
+`nil`, et rien ne se charge dans votre dos. Chargez ce qu’il vous faut avec `with` ou `UnitOfWork:load`.
 
 ## Montrer une entité à un client
 
