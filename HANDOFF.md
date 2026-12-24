@@ -3,8 +3,8 @@
 
 - roadmap_item: `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY, LISTEN/NOTIFY.
 - status: waiting-ci
-- lock_until: 2026-12-21T20:30:00Z
-- last_update: 2026-12-21T18:55:00Z
+- lock_until: 2026-12-24T11:24:30Z
+- last_update: 2026-12-24T09:54:30Z
 
 ## Done
 
@@ -50,6 +50,8 @@
 - `Connection:close()` never suspends and sends no `Terminate` (a detached goodbye leaks a coroutine in `--leaks` tests); `Connection:terminate()` is the polite async close.
 
 - Step 10 (2026-12-21, resumed): #331 merged; merged `origin/main` (CHANGELOG and open-questions conflicts resolved, OQ-181 kept), added the `luasodium` row to the French third-party page and stamped it (docs-checks failure of fbad6d7). typecheck, lint, links, translations ok. Check the new CI runs.
+
+- Step 11b (2026-12-24, resumed): PR was `dirty` after #359 (orm) merged; merged `origin/main`, `packages/README.md` regenerated (`gen-catalogue`; orm in progress, postgresql in progress). typecheck, adr-index, changelog, versions, links ok. Check the new CI runs.
 
 ## Doubts and questions for the owner
 
