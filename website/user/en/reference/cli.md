@@ -116,6 +116,23 @@ or `--output=<dir>`).
   `--force` overwrites an existing output file after printing the unified diff of the existing and the new content
   (`unchanged`, and no rewrite, when they are equal; with `--json` the diff is the `diff` field).
 
+## Database migrations
+
+The commands read the `migrations/` directory of the project (files named `<timestamp>_<name>.lua`) and run the runner of
+`hecate.migration` in the interpreter of the project, so the project needs `hecate install` and the rock of its database
+driver (`hecate-postgresql`, `hecate-mysql` or `hecate-sqlite`). The connection URL comes from `--database=<url>` or, when the
+option is absent, from the variable `HECATE_DATABASE_URL`: prefer the variable, since an option shows in the process list.
+The scheme picks the driver: `postgresql` (or `postgres`), `mysql` (or `mariadb`), `sqlite`. `--directory=<path>` names
+another migrations directory.
+
+- **`hecate migrate [--to <id>]`** applies the pending migrations in order, and stops after `--to` when it is given.
+- **`hecate migrate status`** lists every migration as `applied`, `pending`, `changed` (the file was edited after it was
+  applied) or `missing` (applied, but its file is gone). It exits with `1` when one is `changed` or `missing`.
+- **`hecate migrate rollback [--steps <n>]`** undoes the latest applied migrations, one by default, newest first. A migration
+  without `down` stops it before anything is undone.
+- **`hecate migrate new <name>`** writes `migrations/<UTC timestamp>_<name>.lua` from a template with an empty `up` and `down`.
+  The name uses lower case letters, digits and underscores. It needs no database.
+
 ## Delivery
 
 - **`hecate package [--output <file>]`** writes the release archive of the project and its `.sha256`: the manifest, the

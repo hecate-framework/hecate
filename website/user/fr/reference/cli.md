@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 100f78fae58a2687
+source_hash: a8e2d77af3e6d5ae
 ---
 
 # La commande `hecate`
@@ -124,6 +124,23 @@ luarocks.org.
   schémas du contrat, `meta/<module>.schemas.lua` par défaut. Listez `meta` dans `workspace.library` de `.luarc.json`.
   `--force` écrase un fichier de sortie existant après avoir affiché le diff unifié du contenu existant et du nouveau
   (`unchanged`, et aucune réécriture, quand ils sont égaux ; avec `--json`, le diff est le champ `diff`).
+
+## Migrations de base de données
+
+Les commandes lisent le répertoire `migrations/` du projet (fichiers nommés `<horodatage>_<nom>.lua`) et exécutent le lanceur de
+`hecate.migration` dans l’interpréteur du projet : le projet a donc besoin de `hecate install` et du rock de son pilote de base
+(`hecate-postgresql`, `hecate-mysql` ou `hecate-sqlite`). L’URL de connexion vient de `--database=<url>` ou, à défaut, de la
+variable `HECATE_DATABASE_URL` : préférez la variable, car une option se voit dans la liste des processus. Le schéma de l’URL
+choisit le pilote : `postgresql` (ou `postgres`), `mysql` (ou `mariadb`), `sqlite`. `--directory=<chemin>` désigne un autre
+répertoire de migrations.
+
+- **`hecate migrate [--to <id>]`** applique les migrations en attente dans l’ordre, et s’arrête après `--to` s’il est donné.
+- **`hecate migrate status`** liste chaque migration comme `applied`, `pending`, `changed` (le fichier a été modifié après son
+  application) ou `missing` (appliquée, mais son fichier a disparu). Elle sort avec `1` quand l’une est `changed` ou `missing`.
+- **`hecate migrate rollback [--steps <n>]`** annule les dernières migrations appliquées, une par défaut, la plus récente
+  d’abord. Une migration sans `down` l’arrête avant que rien ne soit annulé.
+- **`hecate migrate new <nom>`** écrit `migrations/<horodatage UTC>_<nom>.lua` à partir d’un modèle dont `up` et `down` sont
+  vides. Le nom emploie des minuscules, des chiffres et des tirets bas. Elle n’a pas besoin de base.
 
 ## Livraison
 

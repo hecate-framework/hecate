@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(cli): `hecate migrate` (apply, `--to`), `hecate migrate status`, `hecate migrate rollback [--steps]` and `hecate migrate new <name>`: the commands read the `migrations/` directory and run the `Migrator` of `hecate.migration` in the interpreter of the project, with the driver of the scheme of `--database` or `HECATE_DATABASE_URL`
 - feat(redis): the Redis client `hecate.redis` (Redis, Valkey, KeyDB): RESP3 with a RESP2 fallback, commands, pipelining, `MULTI`/`EXEC` transactions, publish/subscribe (a cancelled wait loses nothing), TLS and ACL login, bounded replies; an exchange that is cancelled or fails closes the connection so replies never mismatch. Guide page `Use Redis` (English and French). Lua scripts, a connection pool, cluster and sentinel are not included.
 - feat(migration): the runner of `hecate.migration`: `Migration` and `from_source` (checksum SHA-256 of the file), `Migrator` (`status`, `apply`, `rollback`; applied-migration relation `hecate_migrations`; one transaction per migration when the dialect has transactional DDL), `Context`, `MigrationError`.
 - feat(migration)!: a migration is a class that extends `hecate.migration.Migration` and overrides `up` (and `down`; by default it raises `irreversible`, `is_reversible()` tells); a file returns the class and `from_source` instantiates it with the identifier, name and checksum; `Migrator` takes instances (it was a file returning a table of functions; owner decision on OQ-191)
