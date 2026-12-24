@@ -73,9 +73,10 @@ jobs:
           json_native=true
           echo "json native modules needed: $json_native"
           echo "json_native=$json_native" >> "$GITHUB_OUTPUT"
-          # hecate.http parses with the llhttp binding (ADR 0019, no Lua parser): built whenever http, or a package that
-          # depends on it, is affected.
-          http_native=$(lua tools/run.lua needs http $packages | head -n 1)
+          # hecate.http parses with the llhttp binding (ADR 0019, no Lua parser): built on every run, because `tools/tests`
+          # always runs and its end-to-end tests of `hecate` serve a project over HTTP, whatever packages are affected
+          # (a run affecting only `orm` failed there with `hecate.http.native` not found).
+          http_native=true
           echo "http native module needed: $http_native"
           echo "http_native=$http_native" >> "$GITHUB_OUTPUT"
           # The documentation native module (ADR 0022) is built when `doc`, a package that depends on it, or `cli` (its

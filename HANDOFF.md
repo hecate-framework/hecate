@@ -4,8 +4,8 @@
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
 - status: waiting-ci               <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
-- lock_until: 2026-12-23T23:30:00Z
-- last_update: 2026-12-23T21:55:00Z
+- lock_until: 2026-12-24T14:30:00Z
+- last_update: 2026-12-24T12:50:00Z
 
 ## Done
 
@@ -32,6 +32,8 @@
 - Step 10 (2026-12-23, resumed): CI of 76bfd71: ubuntu and windows green; the macOS jobs (`ci`, `native` sanitize, `release` build) were cancelled after ~15 min with no failing step (runner loss). Re-ran the failed jobs. Check the new runs.
 
 - Step 11 (2026-12-23, resumed 21:40Z): CI of 363b9f7: every job green except the macOS `ci` and `release` jobs, cancelled again after ~15 min with no runner assigned (runner loss, no failing step). Re-ran the failed jobs of both runs. Check the new runs; if macOS is cancelled a third time, tell the owner (GitHub runner issue, not code).
+
+- Step 12 (2026-12-24, resumed): PR `dirty` again after the orm merge; merged `origin/main` (CHANGELOG conflict: kept both sides). gen-catalogue, changelog, adr-index, versions, typecheck ok. OQ-173 appears twice on `main` already (query and orm, #351): not mine to renumber. Check the new CI runs.
 
 ## Next steps
 
