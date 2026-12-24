@@ -757,7 +757,10 @@ in under five minutes; tutorial reproducible verbatim.
 - [ ] `cli`: `hecate migrate` (status, apply, rollback, new): reads the `migrations/` directory of the project and runs the `Migrator` of `hecate.migration` in the project's interpreter (`cli` does not depend on `migration`, owner decision of 2026-11-14). `migration` has no reactor dependency: the command opens the connection.
 - [x] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors, the mapping is read with `orm.of(Class)`, and `orm.relation(Class)` returns the closed, typed attribute references for queries, built with `query.relation`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
 - [ ] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
-      (service containers).
+      (service containers). **Also (from the `orm` review):** wire `sql.Instrumentation`
+      into the connections the drivers hand out (today nothing calls `Instrumentation:measure`, so no statement is logged:
+      `sql.query` at debug severity, parameters never logged), so that `logging.severity = debug` shows every statement of
+      the ORM and the N+1 queries a developer did not expect; add a test that a repository query emits `sql.query`.
 - [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
