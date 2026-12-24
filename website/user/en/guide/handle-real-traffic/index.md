@@ -43,6 +43,10 @@ you have. The order below is the order in which the questions usually come.
   unknown, too slow, broken, moved, gone.
 - [Use the container](use-the-container.md): the lookup needs a client, a URL and a timeout. Let the container build them
   once, give each request its own audit, and refuse a wrong wiring at boot.
+- [Use Redis](use-redis.md): a cache and a notification when a book changes. Commands, pipelines, transactions and
+  subscriptions, and what a cancelled call does to the connection.
+- [Use the ORM](use-orm.md): the bookshelf gets authors and books. Map classes to relations without teaching them about the database, write
+  the changes of a business transaction at once, and load an association with one query instead of one per book.
 - [Document your project](document-your-project.md): build a documentation site for the people who call the API and one for the
   team, with the tool that builds this one.
 
