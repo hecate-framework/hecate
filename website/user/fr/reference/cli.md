@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 90f65a1d9ff09e8b
+source_hash: 973f27e994970fab
 ---
 
 # La commande `hecate`
@@ -56,7 +56,8 @@ Ces commandes créent un projet et vérifient la machine sur laquelle il s’ex�
 
 Les dépendances d’un projet sont des rocks, listés dans `hecate.project.lua` et verrouillés dans `hecate.lock`
 (versionnez-le). `rocks_servers` dans le manifeste liste des serveurs LuaRocks supplémentaires, consultés avant
-luarocks.org.
+luarocks.org. `database_file` désigne le fichier (relatif au projet, non versionné) qui contient l’URL de connexion de
+`hecate migrate`.
 
 - **`hecate install [--frozen]`** installe les dépendances dans `lua_modules` et écrit `hecate.lock`.
   - Avec `--frozen`, elle installe exactement ce que dit le verrou. Elle échoue lorsque le manifeste et le verrou
@@ -129,8 +130,10 @@ luarocks.org.
 
 Les commandes lisent le répertoire `migrations/` du projet (fichiers nommés `<horodatage>_<nom>.lua`) et exécutent le lanceur de
 `hecate.migration` dans l’interpréteur du projet : le projet a donc besoin de `hecate install` et du rock de son pilote de base
-(`hecate-postgresql`, `hecate-mysql` ou `hecate-sqlite`). L’URL de connexion vient de `--database=<url>` ou, à défaut, de la
-variable `HECATE_DATABASE_URL` : préférez la variable, car une option se voit dans la liste des processus. Le schéma de l’URL
+(`hecate-postgresql`, `hecate-mysql` ou `hecate-sqlite`). L’URL de connexion vient, dans cet ordre, de `--database=<url>`
+(elle l’emporte sur le reste, mais une option se voit dans la liste des processus), du fichier désigné par `database_file`
+dans `hecate.project.lua` (un fichier Lua du projet qui retourne `{ url = "postgresql://user:secret@host/app" }`, non
+versionné : ajoutez-le à `.gitignore`), puis de la variable `HECATE_DATABASE_URL`. Le schéma de l’URL
 choisit le pilote : `postgresql` (ou `postgres`), `mysql` (ou `mariadb`), `sqlite`. `--directory=<chemin>` désigne un autre
 répertoire de migrations.
 

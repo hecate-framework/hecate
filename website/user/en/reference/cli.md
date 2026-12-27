@@ -53,6 +53,7 @@ These commands create a project and check the machine it runs on.
 
 The dependencies of a project are rocks, listed in `hecate.project.lua` and locked in `hecate.lock` (commit it).
 `rocks_servers` in the manifest lists extra LuaRocks servers, consulted before luarocks.org.
+`database_file` names the file (relative to the project, not committed) that holds the connection URL of `hecate migrate`.
 
 - **`hecate install [--frozen]`** installs the dependencies into `lua_modules` and writes `hecate.lock`.
   - With `--frozen` it installs exactly what the lock says. It fails when the manifest and the lock differ, or when an
@@ -120,8 +121,10 @@ or `--output=<dir>`).
 
 The commands read the `migrations/` directory of the project (files named `<timestamp>_<name>.lua`) and run the runner of
 `hecate.migration` in the interpreter of the project, so the project needs `hecate install` and the rock of its database
-driver (`hecate-postgresql`, `hecate-mysql` or `hecate-sqlite`). The connection URL comes from `--database=<url>` or, when the
-option is absent, from the variable `HECATE_DATABASE_URL`: prefer the variable, since an option shows in the process list.
+driver (`hecate-postgresql`, `hecate-mysql` or `hecate-sqlite`). The connection URL comes, in this order, from `--database=<url>`
+(it overrides the rest, but an option shows in the process list), from the file named by `database_file` in
+`hecate.project.lua` (a Lua file of the project that returns `{ url = "postgresql://user:secret@host/app" }`, not committed:
+add it to `.gitignore`), and from the variable `HECATE_DATABASE_URL`.
 The scheme picks the driver: `postgresql` (or `postgres`), `mysql` (or `mariadb`), `sqlite`. `--directory=<path>` names
 another migrations directory.
 

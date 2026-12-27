@@ -1,10 +1,12 @@
 -- `hecate migrate [status|rollback|new]`: the database migrations of the project. `status`, apply and `rollback` run the
 -- `Migrator` of `hecate.migration` in the interpreter of the project (a child process, OQ-132: the CLI does not depend on
 -- `migration` nor on the drivers); `new` writes a file and needs neither the database nor the child.
-global <const> require, error, ipairs, pairs, os, string, table, tonumber, tostring, type, math, pcall
+global <const> require, error, ipairs, pairs, os, string, table, tonumber, tostring, type, math, pcall, load
 
 local core = require("hecate.core")
 local project_process = require("hecate.cli.internal.project_process")
+local manifest_module = require("hecate.cli.manifest")
+local sandbox = require("hecate.core.sandbox")
 
 --- The commands of the migrations.
 ---@class hecate.cli.commands.migrate
@@ -104,9 +106,54 @@ end
 ---@field exists async fun(path: string): boolean
 ---@field make_directory async fun(path: string)  creates the directory when it does not exist
 ---@field write async fun(path: string, text: string)
+---@field read async fun(path: string): string?  the text of a file, nil when it does not exist
 
 local function project_directory(context)
   return (context.runtime.project_dir or "."):gsub("/+$", "")
+end
+
+--- Reads the database file named by `database_file` in the manifest: a Lua file that returns `{ url = "<URL>" }`,
+--- evaluated in an empty environment. The text is never quoted in an error (it holds a secret).
+---@param source string
+---@param name string  the name of the file, for the messages
+---@return string url
+function M.parse_database_file(source, name)
+  local chunk = load(source, "=" .. name, "t", {})
+  if not chunk then error(core.ConfigurationError({ message = name .. ": the file is not valid Lua" }), 0) end
+  local ok, result = sandbox.run(chunk)
+  if not ok then error(core.ConfigurationError({ message = name .. ": the file raised an error" }), 0) end
+  if type(result) ~= "table" or type(result.url) ~= "string" or result.url == "" then
+    error(core.ConfigurationError({ message = name .. ": the file must return { url = \"<connection URL>\" }" }), 0)
+  end
+  for key in pairs(result) do
+    if key ~= "url" then error(core.ConfigurationError({ message = name .. ": unknown key '" .. tostring(key) .. "', only `url` is read" }), 0) end
+  end
+  return result.url
+end
+
+--- The connection URL, by precedence: `--database`, then the file named by `database_file` in `hecate.project.lua`, then the
+--- variable `HECATE_DATABASE_URL`. Returns nil when there is none; raises `ConfigurationError` when the manifest or the
+--- file is unusable.
+---@param context hecate.cli.Context
+---@param dependencies hecate.cli.MigrateDependencies
+---@return string? url
+function M.database_url(context, dependencies)
+  local given = context.arguments.options.database --[[@as string?]]
+  if given ~= nil and given ~= "" then return given end
+  local base = project_directory(context)
+  local from_file = dependencies.run(function()
+    local text = dependencies.read(base .. "/hecate.project.lua")
+    if text == nil then return nil end
+    local file = manifest_module.parse(text).database_file
+    if file == nil then return nil end
+    local body = dependencies.read(file:match("^/") and file or (base .. "/" .. file))
+    if body == nil then
+      error(core.ConfigurationError({ message = "hecate.project.lua: database_file '" .. file .. "' does not exist" }), 0)
+    end
+    return M.parse_database_file(body, file)
+  end)
+  if from_file ~= nil then return from_file end
+  return dependencies.getenv(M.DATABASE_VARIABLE)
 end
 
 --- The parts of a connection URL that must not be shown: the password (raw and percent-decoded) and a `password` query
@@ -207,9 +254,13 @@ local function through_child(name, action, context, dependencies, extra)
     context.print_error("hecate " .. name .. ": takes no argument")
     return nil, 2
   end
-  local database = (options.database --[[@as string?]]) or dependencies.getenv(M.DATABASE_VARIABLE)
+  local found, database = pcall(M.database_url, context, dependencies)
+  if not found then
+    context.print_error("hecate " .. name .. ": " .. (type(database) == "table" and database.message or tostring(database)))
+    return nil, 1
+  end
   if database == nil or database == "" then
-    context.print_error("hecate " .. name .. ": no database: set " .. M.DATABASE_VARIABLE .. " or pass --database=<url> (for example postgresql://user@localhost/app)")
+    context.print_error("hecate " .. name .. ": no database: pass --database=<url>, name a file with `database_file` in hecate.project.lua, or set " .. M.DATABASE_VARIABLE .. " (for example postgresql://user@localhost/app)")
     return nil, 1
   end
   local scheme = (database:match("^([%a][%w+.-]*)://") or ""):lower()
@@ -297,8 +348,8 @@ function M.rollback(context, dependencies)
     return 2
   end
   if not context.json then
-    local target = (context.arguments.options.database --[[@as string?]]) or dependencies.getenv(M.DATABASE_VARIABLE)
-    if target and target ~= "" and SCHEMES[(target:match("^([%a][%w+.-]*)://") or ""):lower()] then
+    local resolved, target = pcall(M.database_url, context, dependencies)
+    if resolved and target and target ~= "" and SCHEMES[(target:match("^([%a][%w+.-]*)://") or ""):lower()] then
       context.print("rolling back on " .. redact(target, target))
     end
   end
@@ -408,10 +459,14 @@ function M.real_dependencies(context)
       end
     end,
     write = function(path, text) reactor.fs.write_file(path, text) end,
+    read = function(path)
+      if not reactor.fs.stat(path) then return nil end
+      return reactor.fs.read_file(path)
+    end,
   }
 end
 
-local DATABASE = { name = "database", takes_value = true, value = "url", summary = "Connection URL (default: the variable " .. M.DATABASE_VARIABLE .. "; an option shows in the process list, prefer the variable)" }
+local DATABASE = { name = "database", takes_value = true, value = "url", summary = "Connection URL (default: the file named by `database_file` in hecate.project.lua, else the variable " .. M.DATABASE_VARIABLE .. "; an option shows in the process list)" }
 local DIRECTORY = { name = "directory", takes_value = true, value = "path", summary = "The migrations directory of the project (default: migrations)" }
 
 --- The commands, as `hecate.cli.Command` values.

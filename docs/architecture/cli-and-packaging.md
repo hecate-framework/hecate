@@ -88,6 +88,7 @@ return {
   },
 
   rocks_servers = { },               -- extra LuaRocks servers (https or file only), optional
+  database_file = "secrets/database.lua", -- not committed; returns { url = "..." }; read by `hecate migrate`, optional
 
   test = {                           -- the defaults of `hecate test`; flags override them
     paths = { "tests" }, jobs = 4, timeout = 30, leaks = true,

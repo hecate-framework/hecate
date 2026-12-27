@@ -108,6 +108,56 @@ function T:test_the_option_database_wins_over_the_environment()
   self:assert_equal("sqlite:///x.db", deps.calls[1].env.HECATE_CLI_DATABASE)
 end
 
+local MANIFEST = 'return { name = "app", database_file = "secrets/database.lua" }'
+local FILE_URL = "postgresql://app@db.example/from_file"
+
+local function database_of(deps) return deps.calls[1].env.HECATE_CLI_DATABASE end
+
+function T:test_the_database_file_of_the_manifest_beats_the_variable()
+  local deps = dependencies({
+    environment = { HECATE_DATABASE_URL = URL },
+    files = { ["/project/hecate.project.lua"] = MANIFEST, ["/project/secrets/database.lua"] = 'return { url = "' .. FILE_URL .. '" }' },
+    decode = function() return { migrations = {} } end,
+  })
+  self:assert_equal(0, (run({ "migrate", "status" }, deps)))
+  self:assert_equal(FILE_URL, database_of(deps))
+end
+
+function T:test_the_database_option_beats_the_database_file()
+  local deps = dependencies({
+    environment = { HECATE_DATABASE_URL = URL },
+    files = { ["/project/hecate.project.lua"] = MANIFEST, ["/project/secrets/database.lua"] = 'return { url = "' .. FILE_URL .. '" }' },
+    decode = function() return { migrations = {} } end,
+  })
+  self:assert_equal(0, (run({ "migrate", "status", "--database=sqlite://option.db" }, deps)))
+  self:assert_equal("sqlite://option.db", database_of(deps))
+end
+
+function T:test_a_manifest_without_database_file_falls_back_to_the_variable()
+  local deps = dependencies({
+    environment = { HECATE_DATABASE_URL = URL },
+    files = { ["/project/hecate.project.lua"] = 'return { name = "app" }' },
+    decode = function() return { migrations = {} } end,
+  })
+  self:assert_equal(0, (run({ "migrate", "status" }, deps)))
+  self:assert_equal(URL, database_of(deps))
+end
+
+function T:test_a_missing_or_bad_database_file_stops_before_the_child_and_never_quotes_the_file()
+  local missing = dependencies({ files = { ["/project/hecate.project.lua"] = MANIFEST } })
+  local code, _, err = run({ "migrate", "status" }, missing)
+  self:assert_equal(1, code)
+  self:assert_equal(0, #missing.calls)
+  self:assert_true(err:find("database_file 'secrets/database.lua' does not exist", 1, true) ~= nil, err)
+  for _, body in ipairs({ "return 3", "return { url = 4 }", 'return { url = "x", extra = 1 }', 'error("s3cret")', "return {" }) do
+    local deps = dependencies({ files = { ["/project/hecate.project.lua"] = MANIFEST, ["/project/secrets/database.lua"] = body } })
+    local failed, _, message = run({ "migrate", "status" }, deps)
+    self:assert_equal(1, failed, body)
+    self:assert_equal(0, #deps.calls, body)
+    self:assert_true(message:find("s3cret", 1, true) == nil, message)
+  end
+end
+
 function T:test_without_a_database_url_nothing_runs_and_the_message_says_where_to_put_it()
   local deps = dependencies()
   local code, _, err = run({ "migrate", "status" }, deps)
