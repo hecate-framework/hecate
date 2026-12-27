@@ -748,7 +748,7 @@ in under five minutes; tutorial reproducible verbatim.
       reports transactional DDL. The branches of this phase built on the first version of `query` (`sql`,
       `postgresql`, `sqlite`) are updated by their runs to `query.relation`/`query.from` and `query.definition`.
 - [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements, the database-schema definition API and the evaluator interface are delivered (OQ-183 and OQ-174 to OQ-177 resolved by the owner on 2026-12-20).
-- [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
+- [x] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
       LISTEN/NOTIFY.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
 - [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
