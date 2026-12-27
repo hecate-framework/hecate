@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: b16021c198a831e8
+source_hash: 90f65a1d9ff09e8b
 ---
 
 # La commande `hecate`
@@ -141,7 +141,7 @@ répertoire de migrations.
 - **`hecate migrate rollback [--steps=<n>]`** annule les dernières migrations appliquées, une par défaut, la plus récente
   d’abord. Elle affiche l’URL cible, mot de passe masqué, avant de s’exécuter, et le dit quand aucune migration n’est
   appliquée. Une migration sans `down` l’arrête avant que rien ne soit annulé. Elle ne demande aucune confirmation.
-- **`hecate migrate new <nom>`** écrit `migrations/<horodatage UTC>_<nom>.lua` à partir d’un modèle dont `up` et `down` sont
+- **`hecate migrate new [<nom>]`** écrit `migrations/<horodatage UTC>_<nom>.lua` (`<horodatage UTC>.lua` sans nom) à partir d’un modèle dont `up` et `down` sont
   vides. Le nom emploie des minuscules, des chiffres et des tirets bas. Elle n’a pas besoin de base.
 
 Le schéma de l’URL est vérifié avant toute exécution (sortie `2` s’il n’est aucun des quatre ci-dessus ; l’URL n’est jamais

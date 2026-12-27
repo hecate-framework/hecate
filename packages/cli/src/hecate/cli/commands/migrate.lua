@@ -338,29 +338,32 @@ return core.finalise(%s)
 ]], ".migration", class_name, class_name, class_name, class_name, class_name)
 end
 
---- `hecate migrate new <name>`: writes `migrations/<UTC timestamp>_<name>.lua`.
+--- `hecate migrate new [<name>]`: writes `migrations/<UTC timestamp>_<name>.lua`, or `<UTC timestamp>.lua` without a name.
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
 ---@return integer exit_code
 function M.new(context, dependencies)
   local positionals = context.arguments.positionals
-  if #positionals ~= 1 then
-    context.print_error("hecate migrate new: name the migration, for example `hecate migrate new create_users`")
+  if #positionals > 1 then
+    context.print_error("hecate migrate new: takes at most one name, for example `hecate migrate new create_users`")
     return 2
   end
   local name = positionals[1]
-  if not name:match("^[a-z][a-z0-9_]*$") then
+  if name ~= nil and not name:match("^[a-z][a-z0-9_]*$") then
     context.print_error("hecate migrate new: '" .. name .. "' is not a name: use lower case letters, digits and underscores, starting with a letter")
     return 2
   end
-  if #name > 64 then
+  if name ~= nil and #name > 64 then
     context.print_error("hecate migrate new: the name is at most 64 characters long (got " .. #name .. ")")
     return 2
   end
   local directory = (context.arguments.options.directory --[[@as string?]]) or "migrations"
-  local relative = directory .. "/" .. os.date("!%Y%m%d%H%M%S", dependencies.now()) .. "_" .. name .. ".lua"
+  local identifier = os.date("!%Y%m%d%H%M%S", dependencies.now())
+  local relative = directory .. "/" .. identifier .. (name and ("_" .. name) or "") .. ".lua"
   local base = directory:match("^/") and "" or (project_directory(context) .. "/")
-  local class_name = name:gsub("_?(%l)([%l%d]*)", function(first, rest) return first:upper() .. rest end)
+  -- Without a name the class is called after the identifier (`Migration20261224000000`).
+  local class_name = name and name:gsub("_?(%l)([%l%d]*)", function(first, rest) return first:upper() .. rest end)
+    or ("Migration" .. identifier)
   dependencies.run(function()
     if dependencies.exists(base .. relative) then
       error(core.ConfigurationError({ message = relative .. " already exists" }), 0)
@@ -435,7 +438,7 @@ M.commands = {
   {
     name = "migrate new",
     summary = "Create an empty migration file",
-    usage = "<name>",
+    usage = "[<name>]",
     options = { DIRECTORY },
     run = function(context) return M.new(context, M.real_dependencies(context)) end,
   },

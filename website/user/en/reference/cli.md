@@ -132,7 +132,7 @@ another migrations directory.
 - **`hecate migrate rollback [--steps=<n>]`** undoes the latest applied migrations, one by default, newest first. It prints
   the target URL, password masked, before it runs, and says so when no migration is applied. A migration without `down`
   stops it before anything is undone. It asks for no confirmation.
-- **`hecate migrate new <name>`** writes `migrations/<UTC timestamp>_<name>.lua` from a template with an empty `up` and `down`.
+- **`hecate migrate new [<name>]`** writes `migrations/<UTC timestamp>_<name>.lua` (`<UTC timestamp>.lua` when the name is left out) from a template with an empty `up` and `down`.
   The name uses lower case letters, digits and underscores. It needs no database.
 
 The scheme of the URL is checked before anything runs (exit `2` when it is none of the four above; the URL is never

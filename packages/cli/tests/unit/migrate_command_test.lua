@@ -190,6 +190,20 @@ function T:test_the_file_of_a_new_migration_loads_as_a_migration()
   self:assert_equal("add_email_to_users", loaded.name)
 end
 
+function T:test_new_without_a_name_writes_a_file_named_by_its_identifier_only()
+  local deps = dependencies()
+  local code, out = run({ "migrate", "new" }, deps)
+  self:assert_equal(0, code)
+  local path = "/project/migrations/20261224000000.lua"
+  local text = deps.written[path]
+  self:assert_true(type(text) == "string", "the file is written")
+  self:assert_true(text:find('core.class("Migration20261224000000", migration.Migration)', 1, true) ~= nil, text)
+  self:assert_true(out:find("migrations/20261224000000.lua", 1, true) ~= nil, out)
+  local loaded = require("hecate.migration").from_source("20261224000000.lua", text)
+  self:assert_equal("20261224000000", loaded.id)
+  self:assert_equal("", loaded.name)
+end
+
 function T:test_new_refuses_a_bad_name_and_an_existing_file()
   local deps = dependencies()
   for _, name in ipairs({ "Create", "1abc", "a-b", "a b", "../x" }) do
@@ -197,7 +211,7 @@ function T:test_new_refuses_a_bad_name_and_an_existing_file()
     self:assert_equal(2, code, name)
     self:assert_true(err:find("lower case", 1, true) ~= nil, err)
   end
-  local code = run({ "migrate", "new" }, deps)
+  local code = run({ "migrate", "new", "a", "b" }, deps)
   self:assert_equal(2, code)
   local existing = dependencies({ files = { ["/project/migrations/20261224000000_x.lua"] = "old" } })
   local failed, _, err = run({ "migrate", "new", "x" }, existing)

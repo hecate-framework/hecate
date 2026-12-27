@@ -151,7 +151,7 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
 - Applied migrations are recorded in a dedicated relation; checksums detect edited
   migrations.
 - CLI: `hecate migrate`, `hecate migrate rollback`, `hecate migrate status`,
-  `hecate migrate new <name>`.
+  `hecate migrate new [<name>]` (the name is optional).
 - Later: generation of a migration from the difference between ORM metadata and the
   current database schema.
 
