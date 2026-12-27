@@ -16,7 +16,7 @@ Object-relational mapper: data mapper with unit of work, identity map, associati
 
 ## Boundaries
 
-- Allowed dependencies: `hecate.core`, `hecate.reactor`, `hecate.sql`, `hecate.query`, `hecate.schema`.
+- Allowed dependencies: `hecate.core`, `hecate.reactor`, `hecate.sql`, `hecate.query`, `hecate.schema`, `hecate.log`.
   Anything else requires an ADR; `check-boundaries` fails otherwise.
 - Native code: none.
 - Out of scope: Active Record API.
@@ -26,7 +26,7 @@ Object-relational mapper: data mapper with unit of work, identity map, associati
 ## Invariants (must hold after every change)
 
 - entities never reference the database
-- a unit of work is bound to one reactor scope
+- a unit of work is meant for one task tree (documented, not enforced: OQ-190)
 
 ## Test strategy
 

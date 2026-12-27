@@ -1,7 +1,7 @@
 ---
 description: Que se passe-t-il quand de vrais clients l’utilisent ?
 order: 4
-source_hash: ba750498ae5af2a3
+source_hash: 62e313c7cd3ff45a
 ---
 
 # Encaisser le trafic réel
@@ -33,6 +33,7 @@ Cette partie n’est pas faite pour être lue d’une traite. Chaque page répon
 - [Utiliser le client HTTP](use-the-http-client.md) : interroger un autre service sur un ISBN, et nommer chacune des façons dont il peut échouer : inconnu, trop lent, cassé, déplacé, disparu.
 - [Utiliser le conteneur](use-the-container.md) : la recherche a besoin d’un client, d’une URL et d’un délai. Laissez le conteneur les construire une seule fois, donnez à chaque requête son propre audit, et refusez un mauvais câblage au démarrage.
 - [Utiliser Redis](use-redis.md) : un cache et une notification quand un livre change. Commandes, pipelines, transactions et abonnements, et ce qu’un appel annulé fait à la connexion.
+- [Utiliser l’ORM](use-orm.md) : la bibliothèque a des auteurs et des livres. Faire correspondre des classes à des relations sans leur apprendre l’existence de la base, écrire d’un coup les changements d’une transaction métier, et charger une association avec une requête au lieu d’une par livre.
 - [Documenter votre projet](document-your-project.md) : construire un site de documentation pour les personnes qui appellent l’API et un pour l’équipe, avec l’outil qui construit celui-ci.
 
 Quand votre application rencontre le trafic réel, continuez avec [La mise en service](../ship-it/index.md) : limites, TLS, conteneurs et

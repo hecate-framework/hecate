@@ -19,9 +19,16 @@ dependencies = {
   "hecate-sql",
   "hecate-query",
   "hecate-schema",
+  "hecate-log",
 }
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.orm"] = "src/hecate/orm/init.lua",
+    ["hecate.orm.unit_of_work"] = "src/hecate/orm/unit_of_work.lua",
+    ["hecate.orm.loading"] = "src/hecate/orm/loading.lua",
+    ["hecate.orm.repository"] = "src/hecate/orm/repository.lua",
+    ["hecate.orm.metadata"] = "src/hecate/orm/metadata.lua",
+  },
 }

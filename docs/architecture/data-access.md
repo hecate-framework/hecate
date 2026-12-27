@@ -1,7 +1,7 @@
 # Data access
 
 Packages: `sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`, `orm`,
-later `mongodb`, `sqlserver`. Status: specification (Phase 4, not started: the ORM spike OQ-18 is done; no package of this page has code yet).
+later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `postgresql`, `mysql`, `sqlite`, `migration` and `orm` have code; see the package READMEs).
 
 ## Driver coverage
 
@@ -128,11 +128,13 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
 - **Mapping metadata** declared next to the entity class (`relation`, `attribute`,
   associations: `belongs_to`, `has_one`, `has_many`, `many_to_many`), validated at boot
   against the database schema produced by migrations where possible.
-- **Loading**: explicit eager loading (`with { "orders" }`) is the default
-  recommendation; lazy loading suspends transparently (accessing a relation that the
-  first query did not load runs one more query), and the ORM warns in development when it
-  detects an N+1 pattern (one extra query per loaded tuple). There is no promise of
-  freedom from N+1 by default.
+- **Loading**: loading is explicit (`with { "orders" }` on a repository, `UnitOfWork:load`), one
+  query per association and level; an association that was not loaded is `nil`. There is no
+  transparent lazy loading in 0.1: a field read that suspends would hide I/O, and the class
+  fallback of `hecate.core` does not receive the instance (OQ-189). The ORM warns when it
+  detects an N+1 pattern (`load` called for one entity at a time, again and again), and the
+  statements are visible in the debug log once `sql.Instrumentation` is wired to the
+  connections. There is no promise of freedom from N+1 by default.
 - **Repositories**: generic repository with typed finders; custom repositories derive
   from it.
 - Entities can expose their representation schema for HTTP use, but the ORM never
