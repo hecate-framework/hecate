@@ -31,6 +31,7 @@ local constraint = require("hecate.cli.constraint")
 ---@field scripts? table<string, string>  script name to a path inside the project
 ---@field contract? hecate.cli.ManifestContract
 ---@field rocks_servers? string[]
+---@field database_file? string  a file of the project (not committed) that returns `{ url = "<connection URL>" }`: the database of `hecate migrate`
 ---@field doc? hecate.cli.ManifestDoc
 ---@field test? hecate.cli.ManifestTest
 
@@ -72,6 +73,7 @@ M.schema = schema.object({
     servers = schema.optional(schema.array(text)),
   })),
   rocks_servers = schema.optional(schema.array(text)),
+  database_file = schema.optional(text),
   test = schema.optional(schema.object({
     paths = schema.optional(schema.array(text)),
     module_path = schema.optional(schema.array(text)),

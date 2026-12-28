@@ -55,6 +55,14 @@ function T:test_a_migration_is_an_instance_of_a_subclass_of_migration()
   self:assert_equal("irreversible", err.context.reason)
 end
 
+function T:test_a_file_named_by_its_identifier_only_has_an_empty_name()
+  local loaded = migration.from_source("20261220000002.lua", class_source("function C:up(context) end"))
+  self:assert_equal("20261220000002", loaded.id)
+  self:assert_equal("", loaded.name)
+  local err = self:assert_error(function() migration.from_source("20261220000002_.lua", "return {}") end)
+  self:assert_equal("invalid_file_name", err.context.reason)
+end
+
 function T:test_a_class_without_up_is_refused()
   local err = self:assert_error(function() migration.from_source("1_x.lua", class_source("")) end)
   self:assert_equal("invalid_migration", err.context.reason)
