@@ -63,6 +63,12 @@ local Migrator = core.class("Migrator")
 
 local TRANSACTIONAL = { postgresql = true, sqlite = true, sqlserver = true }
 
+--- `<id> (<name>)`, or the identifier alone for a migration without a name.
+local function label(id, name)
+  if name == nil or name == "" then return id end
+  return id .. " (" .. name .. ")"
+end
+
 local function refuse(reason, message, context)
   context = context or {}
   context.reason = reason
@@ -153,10 +159,10 @@ function Migrator:_check_consistent(report)
   local latest
   for _, line in ipairs(report) do
     if line.state == "changed" then
-      refuse("checksum_mismatch", "migration " .. line.id .. " (" .. line.name .. ") was edited after it was applied",
+      refuse("checksum_mismatch", "migration " .. label(line.id, line.name) .. " was edited after it was applied",
         { id = line.id, name = line.name })
     elseif line.state == "missing" then
-      refuse("missing_migration", "migration " .. line.id .. " (" .. line.name .. ") is applied but its file is gone",
+      refuse("missing_migration", "migration " .. label(line.id, line.name) .. " is applied but its file is gone",
         { id = line.id, name = line.name })
     end
     if line.state == "applied" then latest = line.id end
@@ -169,7 +175,7 @@ end
 function Migrator:_warn_out_of_order(line, latest)
   local logger = self._logger or log.default()
   pcall(logger.log, logger, "warning",
-    "migration " .. line.id .. " (" .. line.name .. ") is older than the latest applied migration " .. latest .. "; applied anyway",
+    "migration " .. label(line.id, line.name) .. " is older than the latest applied migration " .. latest .. "; applied anyway",
     { id = line.id, name = line.name, latest_applied = latest })
 end
 
@@ -194,7 +200,7 @@ function Migrator:_run(migration, direction)
     -- Without transactional DDL, what ran before the failure stays in the database and the migration is not
     -- recorded: say which statements were applied.
     if not self._transactional then details.applied_statements = context.statements end
-    error(MigrationError("migration: " .. migration.id .. " (" .. migration.name .. ") failed on " .. direction,
+    error(MigrationError("migration: " .. label(migration.id, migration.name) .. " failed on " .. direction,
       { context = details, cause = failure }), 0)
   end
 end
@@ -242,7 +248,7 @@ function Migrator:rollback(options)
   end
   for _, migration in ipairs(chosen) do
     if not migration:is_reversible() then
-      refuse("irreversible", "migration " .. migration.id .. " (" .. migration.name .. ") has no down",
+      refuse("irreversible", "migration " .. label(migration.id, migration.name) .. " has no down",
         { id = migration.id, name = migration.name })
     end
   end
