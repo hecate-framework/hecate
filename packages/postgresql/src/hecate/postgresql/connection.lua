@@ -14,6 +14,7 @@ local errors = require("hecate.postgresql.errors")
 local scram = require("hecate.postgresql.scram")
 local codecs = require("hecate.postgresql.codecs")
 local Input = require("hecate.postgresql.input")
+local Notification = require("hecate.postgresql.events").Notification
 local log = require("hecate.log")
 local transactions = sql.transaction
 
@@ -59,7 +60,9 @@ function Connection:init(stream, options)
   self._notifications, self._dropped = {}, 0
   self._secure = options.secure == true
   self._cache, self._tick, self._to_close, self._counter = {}, 0, {}, 0
-  self._cache_size = options.statement_cache_size or 64
+  -- The limits of pgJDBC (`preparedStatementCacheQueries`, `preparedStatementCacheSizeMiB`): a number and a size.
+  self._cache_size = options.statement_cache_size or 256
+  self._cache_bytes = options.statement_cache_bytes or 5 * 1024 * 1024
 end
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -90,7 +93,7 @@ end
 ---@param message { pid: integer, channel: string, payload: string }
 ---@private
 function Connection:_notified(message)
-  local notification = { pid = message.pid, channel = message.channel, payload = message.payload }
+  local notification = Notification(message.pid, message.channel, message.payload)
   if self._on_notification then
     self._on_notification(notification)
   else
@@ -284,7 +287,8 @@ function Connection.establish(stream, options)
       max_message_size = options.max_message_size, max_rows = options.max_rows, on_notice = options.on_notice,
       on_notification = options.on_notification, host = options.host, port = options.port, tls = options.tls,
       opener = options.opener, tls_upgrade = options.tls_upgrade, logger = options.logger,
-      max_queued_notifications = options.max_queued_notifications, statement_cache_size = options.statement_cache_size })
+      max_queued_notifications = options.max_queued_notifications, statement_cache_size = options.statement_cache_size,
+      statement_cache_bytes = options.statement_cache_bytes })
     stream = secured
     local started, failure = pcall(connection._startup, connection)
     if not started then
@@ -584,7 +588,7 @@ function Connection:_parse(name, text)
 end
 
 --- The prepared statement of `text` from the cache of the session (prepared on first use; the least recently used is
---- forgotten beyond `statement_cache_size`).
+--- forgotten beyond `statement_cache_size` statements or `statement_cache_bytes` bytes).
 ---@async
 ---@param text string
 ---@return table entry
@@ -601,21 +605,31 @@ function Connection:_cached(text)
   return entry
 end
 
---- Puts a prepared statement in the cache and forgets the least recently used beyond the limit.
+-- An estimate of what a cached statement holds on the client: its text, the names of its attributes and a fixed cost for
+-- each attribute and parameter.
+local function footprint(text, entry)
+  local bytes = #text + 16 * #entry.oids
+  for _, field in ipairs(entry.fields or {}) do bytes = bytes + #field.name + 64 end
+  return bytes
+end
+
+--- Puts a prepared statement in the cache and forgets the least recently used while the cache holds more than
+--- `statement_cache_size` statements or `statement_cache_bytes` bytes. The statement just added stays, whatever its size:
+--- it is about to be run.
 ---@param text string
 ---@param entry table
 ---@private
 function Connection:_remember(text, entry)
   self._tick = self._tick + 1
-  entry.used = self._tick
+  entry.used, entry.bytes = self._tick, footprint(text, entry)
   self._cache[text] = entry
-  local count = 0
-  local oldest, oldest_text
-  for key, candidate in pairs(self._cache) do
-    count = count + 1
-    if not oldest or candidate.used < oldest.used then oldest, oldest_text = candidate, key end
-  end
-  if count > self._cache_size and oldest ~= entry then
+  while true do
+    local count, bytes, oldest, oldest_text = 0, 0, nil, nil
+    for key, candidate in pairs(self._cache) do
+      count, bytes = count + 1, bytes + candidate.bytes
+      if candidate ~= entry and (not oldest or candidate.used < oldest.used) then oldest, oldest_text = candidate, key end
+    end
+    if not oldest or not oldest_text or (count <= self._cache_size and bytes <= self._cache_bytes) then return end
     self._cache[oldest_text] = nil
     self._to_close[#self._to_close + 1] = oldest.name
   end
@@ -1014,7 +1028,7 @@ end
 --- A queued notification is returned at once. Cancelling the wait (for example with `reactor.deadline`) loses nothing and keeps the
 --- connection usable.
 ---@async
----@return { pid: integer, channel: string, payload: string }|nil
+---@return hecate.postgresql.Notification|nil
 function Connection:next_notification()
   local queue = self._notifications
   if #queue > 0 then return table.remove(queue, 1) end
@@ -1033,7 +1047,7 @@ function Connection:next_notification()
       error(failure, 0)
     end
     if tag == "A" then
-      return { pid = message.pid, channel = message.channel, payload = message.payload }
+      return Notification(message.pid, message.channel, message.payload)
     elseif tag == "S" then
       self._parameters[message.name] = message.value
     elseif tag == "N" then

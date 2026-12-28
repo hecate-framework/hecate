@@ -33,6 +33,7 @@ build = {
     ["hecate.postgresql.crypto"] = "src/hecate/postgresql/crypto.lua",
     ["hecate.postgresql.driver"] = "src/hecate/postgresql/driver.lua",
     ["hecate.postgresql.errors"] = "src/hecate/postgresql/errors.lua",
+    ["hecate.postgresql.events"] = "src/hecate/postgresql/events.lua",
     ["hecate.postgresql.input"] = "src/hecate/postgresql/input.lua",
     ["hecate.postgresql.messages"] = "src/hecate/postgresql/messages.lua",
     ["hecate.postgresql.scram"] = "src/hecate/postgresql/scram.lua",

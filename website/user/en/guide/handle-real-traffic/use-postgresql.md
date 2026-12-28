@@ -161,7 +161,8 @@ end)
 `connection:listen(channel)` subscribes the session; `connection:notify(channel, payload)` sends. Notifications that arrive
 while a statement runs are queued (or given to `on_notification`); `connection:next_notification()` waits for the next one
 and can be cancelled with a deadline without losing anything. Use a connection of its own for listening, because the wait
-holds the connection.
+holds the connection. A notification (`postgresql.Notification`) and a notice given to `on_notice` (`postgresql.Notice`)
+are read-only values.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.listen.lua -->
 ```lua
@@ -186,8 +187,8 @@ end)
 
 `connection:cancel()`, called from another computation, sends a cancellation request on a new connection (with TLS when the
 session uses it); the statement fails with SQLSTATE `57014` and the session stays usable. It is best effort: the server never
-answers a request. A deadline around a call (`reactor.deadline`) closes the connection when it expires, because the reply is
-left unread; call `cancel` first if you want to keep the session.
+answers a request. A call that is cancelled or whose deadline (`reactor.deadline`) expires sends the request by itself, then
+closes the connection, because its reply is left unread; call `cancel` yourself if you want to keep the session.
 
 ## What it does not do
 

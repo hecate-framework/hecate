@@ -6,6 +6,7 @@ local Connection = require("hecate.postgresql.connection")
 local connect = require("hecate.postgresql.connect")
 local Driver = require("hecate.postgresql.driver")
 local codecs = require("hecate.postgresql.codecs")
+local events = require("hecate.postgresql.events")
 
 --- The PostgreSQL driver.
 ---@class hecate.postgresql
@@ -15,6 +16,8 @@ local codecs = require("hecate.postgresql.codecs")
 ---@field codecs hecate.postgresql.codecs
 ---@field connect fun(target: string|hecate.postgresql.ConnectOptions, overrides?: hecate.postgresql.ConnectOptions, defaults?: hecate.postgresql.ConnectOptions): hecate.postgresql.Connection  `@async`, see `hecate.postgresql.connect`
 ---@field parse_url fun(url: string): hecate.postgresql.ConnectOptions
+---@field Notification hecate.postgresql.Notification
+---@field Notice hecate.postgresql.Notice
 ---@field Statement hecate.postgresql.Statement
 ---@field Pipeline hecate.postgresql.Pipeline
 ---@field AuthenticationError hecate.postgresql.AuthenticationError
@@ -24,6 +27,8 @@ local postgresql = {
   Connection = Connection,
   Driver = Driver,
   codecs = codecs,
+  Notification = events.Notification,
+  Notice = events.Notice,
   Statement = Connection.Statement,
   Pipeline = Connection.Pipeline,
   parse_url = connect.parse_url,

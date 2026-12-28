@@ -1,4 +1,4 @@
----@diagnostic disable: undefined-field  -- the errors of `pcall` are classes with `code` and `context`
+---@diagnostic disable: undefined-field, invisible  -- the errors of `pcall` are classes with `code` and `context`
 -- The query protocols on a connection, with the server played on a scripted stream.
 local test = require("hecate.test")
 local core = require("hecate.core")
@@ -338,6 +338,26 @@ function T:test_a_copy_statement_through_query_is_refused_and_the_session_recove
   self:assert_true(core.is_instance_of(err, core.ArgumentError))
   self:assert_equal(messages.copy_fail("COPY needs copy_from"), stream.writes[#stream.writes])
   self:assert_false(c:is_closed())
+end
+
+function T:test_the_statement_cache_is_also_bounded_in_bytes()
+  local c, stream = open({ statement_cache_bytes = 300 })
+  local function prepare(text)
+    stream:push(backend.parse_complete() .. backend.parameter_description({}) .. backend.row_description({ { "n", INT4 } })
+      .. backend.ready("I"))
+    c:_cached(text) -- the path of a query with parameters; `prepare` hands the statement to its caller
+  end
+  local first, second = "SELECT 1 AS n -- " .. ("a"):rep(150), "SELECT 2 AS n -- " .. ("b"):rep(150)
+  prepare(first)
+  self:assert_true(c._cache[first] ~= nil)
+  prepare(second)
+  self:assert_nil(c._cache[first])
+  self:assert_true(c._cache[second] ~= nil)
+  self:assert_equal(1, #c._to_close)
+  -- A statement larger than the whole cache is kept until the next one: it is about to be run.
+  local huge = "SELECT 3 AS n -- " .. ("c"):rep(1000)
+  prepare(huge)
+  self:assert_true(c._cache[huge] ~= nil)
 end
 
 -- Transactions, reset, ping --------------------------------------------------------------------------------------

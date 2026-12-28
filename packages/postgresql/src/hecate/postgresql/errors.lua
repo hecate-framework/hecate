@@ -3,6 +3,7 @@
 global <const> require, type, tostring, pairs, ipairs, math, tonumber
 
 local core = require("hecate.core")
+local Notice = require("hecate.postgresql.events").Notice
 local sql = require("hecate.sql")
 
 --- The login failed or cannot be attempted: the server refused the credentials (SQLSTATE class `28`), asked for a method this
@@ -80,13 +81,13 @@ end
 --- The safe view of a `NoticeResponse` for the `on_notice` callback: `severity`, `sqlstate`, `message` (as for errors, a data
 --- exception names its condition only) and `hint`; never the DETAIL or the CONTEXT.
 ---@param fields table<string, string>
----@return { severity?: string, sqlstate?: string, message: string, hint?: string }
+---@return hecate.postgresql.Notice
 local function notice_of(fields)
   local sqlstate = fields.sqlstate
   local data = sqlstate and sqlstate:sub(1, 2) == "22"
-  return { severity = fields.severity, sqlstate = sqlstate,
+  return Notice({ severity = fields.severity, sqlstate = sqlstate,
     message = data and ("data exception: " .. (DATA_EXCEPTIONS[sqlstate] or "see the SQLSTATE")) or clean(fields.message or ""),
-    hint = (not data) and fields.hint and clean(fields.hint) or nil }
+    hint = (not data) and fields.hint and clean(fields.hint) or nil })
 end
 
 return { clean = clean, notice_of = notice_of, AuthenticationError = AuthenticationError, ProtocolViolationError = ProtocolViolationError,

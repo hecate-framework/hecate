@@ -790,6 +790,9 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       (`PKGBUILD`), signed apt, yum and apk repositories (keys and hosting), the macOS
       `.pkg` (needs signing and notarisation, an Apple account), a Windows installer. **Not wanted (owner):** AppImage,
       Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks.
+- [ ] `postgresql`: SCRAM channel binding (`SCRAM-SHA-256-PLUS`, RFC 5929 `tls-server-end-point`, which needs the hash of the
+      server certificate from `hecate.net`) and the SASLprep normalisation (RFC 4013) of the password (owner, 2026-12-28:
+      postponed from OQ-181, to be done).
 - [ ] `security`: authentication (bearer tokens, JWT, sessions), authorisation
       policies, password hashing.
 - [ ] `mongodb`: OP_MSG protocol, BSON, document mapper.

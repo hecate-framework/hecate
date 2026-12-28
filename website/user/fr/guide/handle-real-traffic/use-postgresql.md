@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier avec SCRAM-SHA-256, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: 554cc876dce96e0e
+source_hash: 666ce65843ecb881
 ---
 
 # Utiliser PostgreSQL
@@ -169,7 +169,8 @@ end)
 `connection:listen(channel)` abonne la session à un canal ; `connection:notify(channel, payload)` envoie. Les notifications
 qui arrivent pendant qu’une instruction s’exécute sont mises en file (ou données à `on_notification`) ;
 `connection:next_notification()` attend la suivante et peut être annulé par une échéance sans rien perdre. Réservez une
-connexion à l’écoute, car l’attente occupe la connexion.
+connexion à l’écoute, car l’attente occupe la connexion. Une notification (`postgresql.Notification`) et un avis reçu par
+`on_notice` (`postgresql.Notice`) sont des valeurs en lecture seule.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.listen.lua -->
 ```lua
@@ -194,9 +195,9 @@ end)
 
 `connection:cancel()`, appelé depuis un autre calcul, envoie une demande d’annulation sur une nouvelle connexion (avec TLS
 quand la session l’utilise) ; l’instruction échoue avec le SQLSTATE `57014` et la session reste utilisable. L’annulation se
-fait au mieux, sans garantie : le serveur ne répond jamais à une demande. Une échéance autour d’un appel (`reactor.deadline`)
-ferme la connexion quand elle expire, car la réponse reste non lue ; appelez d’abord `cancel` si vous voulez conserver la
-session.
+fait au mieux, sans garantie : le serveur ne répond jamais à une demande. Un appel annulé, ou dont l’échéance
+(`reactor.deadline`) expire, envoie lui-même la demande puis ferme la connexion, car sa réponse reste non lue ; appelez
+`cancel` vous-même si vous voulez conserver la session.
 
 ## Ce qu’il ne fait pas
 

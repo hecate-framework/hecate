@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(postgresql): the statement cache holds 256 statements and 5 MiB (`statement_cache_size`, `statement_cache_bytes`), as pgJDBC; notifications and notices are the read-only classes `postgresql.Notification` and `postgresql.Notice`.
 - feat(postgresql): a call that is cancelled or whose deadline expires cancels its statement on the server; TLS is required by default for a host that is not local; `connect_timeout` defaults to 10 seconds; a notification dropped by the full queue is logged (`hecate.log`); `tls = "disable"` is gone (use `false`); a cancel request is never sent in clear text for an encrypted session (OQ-181).
 - perf(postgresql): the consecutive `DataRow` messages of a result are decoded in bulk from the bytes received (`hecate.postgresql.input`): in one cloud container about 4.5 times more rows per second on narrow rows and 1.5 to 3 times on mixed and wide ones; the comparison with a libpq wrapper is `docs/spikes/OQ-193.md`.
 - feat(postgresql): the benchmark `postgresql/bulk` measures large result sets (narrow, mixed and wide rows) and point queries against a real server, next to libpq (`psql`, `pgbench`); OQ-193 records the question it raises.

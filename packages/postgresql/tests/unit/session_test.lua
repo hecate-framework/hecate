@@ -7,6 +7,7 @@ local sql = require("hecate.sql")
 local Connection = require("hecate.postgresql.connection")
 local backend = require("hecate.postgresql.backend")
 local messages = require("hecate.postgresql.messages")
+local postgresql = require("hecate.postgresql")
 local ScriptedStream = require("hecate.postgresql.scripted")
 local T = test.Case("PostgresqlSessionTest")
 
@@ -271,6 +272,21 @@ function T:test_a_dropped_notification_is_logged_without_its_content()
   self:assert_equal("postgresql.notification_dropped", records[1][2])
   self:assert_equal(1, records[1][3].dropped)
   self:assert_equal("secret-3", c:next_notification().payload)
+end
+
+function T:test_notifications_and_notices_are_read_only_values()
+  local notices = {}
+  local c, stream = open({ on_notice = function(notice) notices[#notices + 1] = notice end })
+  stream:push(backend.notification(5, "jobs", "one") .. backend.notice({ severity = "WARNING", sqlstate = "01000",
+    message = "careful" }) .. backend.command_complete("SELECT") .. backend.ready("I"))
+  c:query("SELECT 1")
+  local notification = c:next_notification()
+  self:assert_true(core.is_instance_of(notification, postgresql.Notification))
+  self:assert_equal("jobs", notification.channel)
+  self:assert_false(pcall(function() notification.channel = "other" end))
+  self:assert_true(core.is_instance_of(notices[1], postgresql.Notice))
+  self:assert_equal("careful", notices[1].message)
+  self:assert_false(pcall(function() notices[1].message = "other" end))
 end
 
 function T:test_cancel_is_best_effort()
