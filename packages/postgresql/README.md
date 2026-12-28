@@ -8,7 +8,7 @@
 | Rock | `hecate-postgresql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: protocol v3 (framing, startup, TLS, trust, cleartext and SCRAM-SHA-256 login), simple and extended query protocols with a statement cache, type codecs, prepared statements, transactions, `ping`/`reset`, COPY in and out, LISTEN/NOTIFY, cancellation requests, pipelining, the `hecate.sql` driver and the conformance suite are written and tested against PostgreSQL 16; the integration matrix in CI (two major versions, three platforms) and the end-to-end benchmarks are not |
+| Status | in progress: protocol v3 (framing, startup, TLS, trust, cleartext and SCRAM-SHA-256 login), simple and extended query protocols with a statement cache, type codecs, prepared statements, transactions, `ping`/`reset`, COPY in and out, LISTEN/NOTIFY, cancellation requests, pipelining, the `hecate.sql` driver and the conformance suite are written and tested against PostgreSQL 16; the integration matrix in CI (two major versions, three platforms) and the `db-*` end-to-end scenarios are not |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql); the third-party rock `luasodium` ([ADR 0030](../../docs/adr/0030-luasodium-for-cryptography.md)) for SHA-256 and random bytes (SCRAM-SHA-256 only, loaded on first use) |
 | Used by | — |
