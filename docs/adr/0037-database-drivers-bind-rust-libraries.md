@@ -1,10 +1,10 @@
 # 0037 — Database drivers bind established Rust libraries
 
-- **Status:** Proposed
-- **Date:** 2026-12-28
+- **Status:** Accepted
+- **Date:** 2026-12-28 (accepted by the owner the same day)
 - **Deciders:** project owner
 - **Packages:** postgresql, mysql, sql, later sqlite, sqlserver
-- **Related:** would supersede [ADR 0014](0014-wire-protocol-drivers-in-lua.md) for the SQL drivers;
+- **Related:** supersedes [ADR 0014](0014-wire-protocol-drivers-in-lua.md) for PostgreSQL, MySQL and MariaDB;
   [ADR 0003](0003-transparent-structured-concurrency.md), [ADR 0021](0021-rust-native-modules.md),
   [spike OQ-193](../spikes/OQ-193.md), OQ-193
 
@@ -42,7 +42,7 @@ MariaDB's `ed25519` login was not found in `sqlx`. No library here covers SQL Se
 
 ## Decision
 
-Proposed: option 2.
+Option 2.
 
 - `hecate-postgresql` binds `tokio-postgres`; `hecate-mysql` binds `sqlx` with its MySQL feature only.
 - One package and one native crate per database. A crate shares no code with another driver's: the bridge to the reactor is

@@ -748,10 +748,12 @@ in under five minutes; tutorial reproducible verbatim.
       reports transactional DDL. The branches of this phase built on the first version of `query` (`sql`,
       `postgresql`, `sqlite`) are updated by their runs to `query.relation`/`query.from` and `query.definition`.
 - [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements, the database-schema definition API and the evaluator interface are delivered (OQ-183 and OQ-174 to OQ-177 resolved by the owner on 2026-12-20).
-- [x] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
-      LISTEN/NOTIFY.
+- [ ] `postgresql`: a binding of `tokio-postgres` in the package's own native crate
+      ([ADR 0037](adr/0037-database-drivers-bind-rust-libraries.md)): SCRAM-SHA-256 with channel binding, TLS, prepared
+      statements, COPY, LISTEN/NOTIFY, cancellation, implementing `hecate.sql`, keeping the behaviour decided in OQ-181. The
+      driver written in Lua in pull request #347 is the reference for behaviour and tests, and is replaced.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
-- [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
+- [ ] `mysql` (ADR 0037: a binding of `sqlx` in the package's own crate; the Lua driver of pull request #356 is replaced): MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [x] `redis`: RESP3, pipelining, publish/subscribe, transactions. Delivered; deferred (README "Not yet"): Lua scripts helper, connection pool, cluster and sentinel, client-side caching. CI runs it against a `HECATE_REDIS_URL` service container once the `Example: crud` item adds the service containers.
 - [x] `migration`: versioned, reversible migrations (the runner of `hecate.migration`: status, apply, rollback, checksums). The CLI integration is the next item. **Also (from the `query` item, OQ-176):** the migrations are written with `query.definition` (including `add_constraint` and `drop_constraint`); the order of the changes and their inverse (`down`) are this package's, and whether a migration runs in one transaction follows the transactional-DDL capability of the dialect descriptor (PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB commit at each statement: report which statements were applied and do not record the migration).
 - [x] `cli`: `hecate migrate` (status, apply, rollback, new): reads the `migrations/` directory of the project and runs the `Migrator` of `hecate.migration` in the project's interpreter (`cli` does not depend on `migration`, owner decision of 2026-11-14). `migration` has no reactor dependency: the command opens the connection. Delivered; the integration test of the child program against a real driver is deferred to the item "integration tests against every driver in CI" (`hecate-sqlite` is not on `main` yet, OQ-192 point 2).
@@ -790,9 +792,6 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       (`PKGBUILD`), signed apt, yum and apk repositories (keys and hosting), the macOS
       `.pkg` (needs signing and notarisation, an Apple account), a Windows installer. **Not wanted (owner):** AppImage,
       Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks.
-- [ ] `postgresql`: SCRAM channel binding (`SCRAM-SHA-256-PLUS`, RFC 5929 `tls-server-end-point`, which needs the hash of the
-      server certificate from `hecate.net`) and the SASLprep normalisation (RFC 4013) of the password (owner, 2026-12-28:
-      postponed from OQ-181, to be done).
 - [ ] `security`: authentication (bearer tokens, JWT, sessions), authorisation
       policies, password hashing.
 - [ ] `mongodb`: OP_MSG protocol, BSON, document mapper.

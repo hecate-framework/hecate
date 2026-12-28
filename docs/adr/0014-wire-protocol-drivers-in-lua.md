@@ -1,6 +1,6 @@
 # 0014 — Network database drivers implement wire protocols in Lua
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded by [0037](0037-database-drivers-bind-rust-libraries.md) for PostgreSQL, MySQL and MariaDB
 - **Date:** 2026-10-11
 - **Deciders:** project owner
 - **Packages:** postgresql, mysql, redis, mongodb, sqlserver
