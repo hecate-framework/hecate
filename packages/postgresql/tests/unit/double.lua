@@ -41,17 +41,27 @@ Double.HANG = {}
 function Double.new(respond)
   local module = { calls = {}, cancels = 0, closed = 0, queued = {} }
   local sockets, pending = {}, nil
+  -- The bytes written before a socket is connected: libuv on Windows refuses such a write instead of queueing it.
+  local connected, early = {}, { "", "" }
+
+  local function send(i, byte)
+    if connected[i] then sockets[i]:write(byte) else early[i] = early[i] .. byte end
+  end
 
   local function answer(value, failure)
     pending = { value, failure }
-    sockets[1]:write("x")
+    send(1, "x")
   end
 
   function module.open(config, port, constructors)
     module.config, module.constructors = config, constructors
     for i = 1, 2 do
       sockets[i] = uv.new_tcp()
-      sockets[i]:connect("127.0.0.1", port, function() end)
+      sockets[i]:connect("127.0.0.1", port, function(failure)
+        if failure or sockets[i]:is_closing() then return end
+        connected[i] = true
+        if early[i] ~= "" then sockets[i]:write(early[i]) end
+      end)
     end
     local handle = {}
     function handle:ports() return sockets[1]:getsockname().port, sockets[2]:getsockname().port end
@@ -102,7 +112,7 @@ function Double.new(respond)
 
   --- Sends events to the session, as the module does: one byte when the queue stops being empty.
   function module.emit(...)
-    if #module.queued == 0 then sockets[2]:write("e") end
+    if #module.queued == 0 then send(2, "e") end
     for _, event in ipairs({ ... }) do module.queued[#module.queued + 1] = event end
   end
 
