@@ -62,6 +62,10 @@ Proposed: option 2.
   replaced on Windows.
 - Pull requests #347 (PostgreSQL) and #356 (MySQL) are held: their Lua protocol code would be replaced.
 
+- Known limitation (owner, 2026-12-28): PostgreSQL `numeric` is converted with `rust_decimal`, which holds about 28 significant
+  digits, no `NaN` and no infinity (the Lua driver keeps the server's text, whatever its length). Such a value must fail with
+  an error, never be rounded; a test must show it.
+
 ## Verification
 
 The conformance suite of `hecate.sql` and the integration tests against real servers stay the contract of each driver;
