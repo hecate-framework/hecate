@@ -242,6 +242,34 @@ function M.decode(oid, format, raw)
   return raw -- an unknown type: its text
 end
 
+--- NULL, as decoded values hold it.
+M.NULL = NULL
+
+local INTEGERS = { [21] = { ">i2", 2 }, [23] = { ">i4", 4 }, [20] = { ">i8", 8 }, [26] = { ">I4", 4 } }
+local FLOATS = { [700] = { ">f", 4 }, [701] = { ">d", 8 } }
+local STRINGS = { [18] = true, [19] = true, [25] = true, [114] = true, [1042] = true, [1043] = true, [3802] = true }
+
+--- The decoder of the values of one attribute, read in place from the bytes of a `DataRow`: `decoder(data, position, length)`
+--- returns what `decode` returns for those bytes (NULL excepted, which the caller handles). Fixed-width binary numbers and
+--- strings are read without the intermediate copy and dispatch of `decode`.
+---@param oid integer
+---@param format integer  0 (text) or 1 (binary)
+---@return fun(data: string, position: integer, length: integer): any
+function M.decoder(oid, format)
+  if STRINGS[oid] then
+    return function(data, at, n) return data:sub(at, at + n - 1) end
+  end
+  local fixed = format == 1 and (INTEGERS[oid] or FLOATS[oid])
+  if fixed then
+    local pattern, size = fixed[1], fixed[2]
+    return function(data, at, n)
+      if n ~= size then error(core.ProtocolError("postgresql: a binary value has the wrong length"), 0) end
+      return (unpack(pattern, data, at))
+    end
+  end
+  return function(data, at, n) return M.decode(oid, format, data:sub(at, at + n - 1)) end
+end
+
 -- Parameters ------------------------------------------------------------------------------------------------------
 
 local function float_literal(value)

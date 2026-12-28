@@ -82,7 +82,7 @@ Guide: [Use PostgreSQL](../../website/user/en/guide/handle-real-traffic/use-post
   `HECATE_POSTGRESQL_CA_FILE` for TLS, `HECATE_REQUIRE_POSTGRESQL=1` to fail instead of skip); `tcp_test.lua` runs over a loopback socket.
 - `benchmarks/protocol.lua`: decoding, encoding and the key derivation (`lua tools/run.lua bench postgresql/protocol`).
 - `benchmarks/bulk.lua`: large result sets and point queries against a real server (`HECATE_POSTGRESQL_URL`), next to `psql` and `pgbench`
-  (libpq) when they are installed (`lua tools/run.lua bench postgresql/bulk`); the figures and the decision they raise are in OQ-193. The
+  (libpq) when they are installed (`lua tools/run.lua bench postgresql/bulk`); `psql` and `pgbench` build no Lua values; the comparison with a libpq wrapper is `docs/spikes/OQ-193.md` (OQ-193). The
   end-to-end `db-single`, `db-multiple` and `db-updates` scenarios wait for the ORM.
 
 ## Layout
@@ -92,6 +92,7 @@ src/hecate/postgresql/init.lua        public entry point
 src/hecate/postgresql/connect.lua     options, URL, connect
 src/hecate/postgresql/connection.lua  session: startup, exchanges, COPY, notifications, cancel, pipeline
 src/hecate/postgresql/messages.lua    protocol v3 codec
+src/hecate/postgresql/input.lua       received bytes, bulk decoding of DataRow
 src/hecate/postgresql/scram.lua       SCRAM-SHA-256 (RFC 5802, 7677)
 src/hecate/postgresql/crypto.lua      luasodium seam, PBKDF2
 src/hecate/postgresql/codecs.lua      type mapping

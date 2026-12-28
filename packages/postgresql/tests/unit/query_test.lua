@@ -127,6 +127,54 @@ function T:test_a_row_that_does_not_match_its_description_is_a_violation()
   self:assert_equal("hecate.postgresql.ProtocolViolationError", err.code)
 end
 
+function T:test_rows_split_across_reads_decode_as_whole_ones()
+  local long = ("x"):rep(200000)
+  for _, size in ipairs({ 1, 3, 7, 4096 }) do
+    local c, stream = open()
+    stream._chunk = size
+    local value = size < 7 and "short" or long
+    stream:push(backend.row_description({ { "n", INT4 }, { "t", TEXT }, { "z", TEXT } }) .. backend.data_row({ "1", value, false })
+      .. backend.data_row({ "2", "", "b" }) .. backend.command_complete("SELECT 2") .. backend.ready("I"))
+    local rs = c:query("SELECT 1")
+    self:assert_equal(2, rs:count(), tostring(size))
+    self:assert_equal(value, rs:first().t, tostring(size))
+    self:assert_true(rs:first().z == sql.NULL, tostring(size))
+    local rows = rs:rows()
+    rows()
+    local second = rows()
+    self:assert_equal(2, second.n, tostring(size))
+    self:assert_equal("", second.t, tostring(size))
+    self:assert_equal("b", second.z, tostring(size))
+  end
+end
+
+function T:test_a_malformed_data_row_is_a_violation()
+  local function raw(body) return string.pack(">c1I4", "D", #body + 4) .. body end
+  local cases = {
+    short = raw(string.pack(">I2i4", 1, 9) .. "12"),
+    trailing = raw(string.pack(">I2i4", 1, 1) .. "1zz"),
+    negative = raw(string.pack(">I2i4", 1, -2)),
+    length = string.pack(">c1I4", "D", 3),
+  }
+  for name, bytes in pairs(cases) do
+    local c, stream = open()
+    stream:push(backend.row_description({ { "a", INT4 } }) .. bytes .. backend.command_complete("SELECT 1") .. backend.ready("I"))
+    local ok, err = pcall(c.query, c, "SELECT 1")
+    self:assert_false(ok, name)
+    self:assert_equal("hecate.postgresql.ProtocolViolationError", err.code, name)
+    self:assert_true(c:is_closed(), name)
+  end
+end
+
+function T:test_a_stream_that_ends_inside_a_data_row_closes_the_connection()
+  local c, stream = open()
+  stream:push(backend.row_description({ { "a", TEXT } }) .. backend.data_row({ "hello" }):sub(1, 9))
+  local ok, err = pcall(c.query, c, "SELECT 1")
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.NetworkError))
+  self:assert_true(c:is_closed())
+end
+
 function T:test_parameter_status_and_notices_between_replies_are_handled()
   local seen = {}
   local c, stream = open({ on_notice = function(n) seen[#seen + 1] = n end })

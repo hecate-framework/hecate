@@ -1,10 +1,11 @@
 -- End to end against a real PostgreSQL server: large result sets (rows per second and CPU time of the client for narrow, mixed and
 -- wide rows) and the round trip of a point query (simple, prepared), each next to a libpq client of the same server (`psql`,
--- `pgbench`) when they are on the PATH. Answers "how much slower is a driver written in Lua than libpq?" (ADR 0014, OQ-193).
+-- `pgbench`) when they are on the PATH. Those two only move text and build no Lua values, so they are a floor for the server and
+-- the protocol, not a measure of what a libpq wrapper would cost Hecate: that comparison is in `docs/spikes/OQ-193.md`.
 -- Needs `HECATE_POSTGRESQL_URL` (for example `postgresql://postgres@127.0.0.1:5432/postgres`, trust or SCRAM); prints one line and
 -- stops without it. Option: `HECATE_BENCH_ROWS` (rows of a large result set, default 200000).
 -- Usage: HECATE_POSTGRESQL_URL=... lua packages/postgresql/benchmarks/bulk.lua   (from the repository root)
-global <const> package, os, string, print, require, table, ipairs, math, io, tonumber, assert
+global <const> package, os, string, print, require, table, ipairs, math, io, tonumber, assert, collectgarbage
 for _, name in ipairs({ "core", "reactor", "net", "sql", "query", "postgresql" }) do
   package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(name, name) .. package.path
 end
@@ -66,6 +67,7 @@ reactor.run(function()
     connection:query(text) -- warm up
     local wall, cpu = {}, {}
     for i = 1, ROUNDS do
+      collectgarbage()
       local started, cpu_started = reactor.now(), os.clock()
       local result = connection:query(text)
       cpu[i], wall[i] = os.clock() - cpu_started, reactor.now() - started

@@ -13,6 +13,7 @@ local messages = require("hecate.postgresql.messages")
 local errors = require("hecate.postgresql.errors")
 local scram = require("hecate.postgresql.scram")
 local codecs = require("hecate.postgresql.codecs")
+local Input = require("hecate.postgresql.input")
 local transactions = sql.transaction
 
 local AuthenticationError = errors.AuthenticationError
@@ -28,7 +29,7 @@ local STATUS = { I = "idle", T = "transaction", E = "failed" }
 --- A session. Concurrent computations may share one: each exchange holds it until its replies are read.
 ---@class hecate.postgresql.Connection
 ---@field private _stream hecate.net.Stream
----@field private _reader hecate.net.BufferedReader
+---@field private _reader hecate.postgresql.Input
 ---@field private _lock hecate.reactor.Mutex
 ---@field private _closed boolean
 ---@field private _parameters table<string, string>
@@ -45,7 +46,7 @@ local Connection = core.class("Connection", nil, { implements = { sql.Connection
 function Connection:init(stream, options)
   self._stream = stream
   self._options = options
-  self._reader = net.BufferedReader(stream)
+  self._reader = Input(net.BufferedReader(stream))
   self._lock = reactor.Mutex()
   self._closed = false
   self._parameters = {}
@@ -387,7 +388,10 @@ function Connection:_absorb(tag, message, state)
         violation("a result exceeds max_rows", { reason = "max_rows", max_rows = state.max_rows })
       end
     end
-    current.rows[#current.rows + 1] = message
+    if #message ~= #current.fields then violation("a DataRow does not match its RowDescription", { reason = "row_width" }) end
+    local row = {}
+    for i, field in ipairs(current.fields) do row[i] = codecs.decode(field.type_oid, current.formats[i] or 0, message[i]) end
+    current.rows[#current.rows + 1] = row
   elseif tag == "C" then
     local result = state.current or { rows = {} }
     result.tag = message.command_tag
@@ -421,6 +425,7 @@ end
 ---@private
 function Connection:_drain(state)
   while true do
+    if state.current then self._reader:read_rows(state.current, state, self._max_message) end
     local tag, message = self:_read()
     if self:_absorb(tag, message, state) then return state end
   end
@@ -479,22 +484,14 @@ local AFFECTING = { INSERT = true, UPDATE = true, DELETE = true, MERGE = true, C
 ---@return hecate.sql.ResultSet
 local function result_set(result)
   local fields = result.fields or {}
-  local columns, oids, formats = {}, {}, result.formats or {}
+  local columns = {}
   for i, field in ipairs(fields) do
     columns[i] = { name = field.name, type = codecs.type_name(field.type_oid) }
-    oids[i] = field.type_oid
-  end
-  local rows = {}
-  for r, raw in ipairs(result.rows) do
-    if #raw ~= #fields then violation("a DataRow does not match its RowDescription", { reason = "row_width" }) end
-    local row = {}
-    for i = 1, #fields do row[i] = codecs.decode(oids[i], formats[i] or 0, raw[i]) end
-    rows[r] = row
   end
   local affected = 0
   local verb, count = (result.tag or ""):match("^(%u+) .-(%d+)$")
   if verb and AFFECTING[verb] then affected = math.tointeger(tonumber(count)) or 0 end
-  return sql.ResultSet({ columns = columns, rows = rows, affected = affected })
+  return sql.ResultSet({ columns = columns, rows = result.rows, affected = affected })
 end
 
 ---@param state table
@@ -1094,6 +1091,7 @@ function Connection:_drain_batch(count, init)
   end
   local state = fresh()
   while #segments < count do
+    if state.current then self._reader:read_rows(state.current, state, self._max_message) end
     local tag, message = self:_read()
     if self:_absorb(tag, message, state) then
       segments[#segments + 1] = state

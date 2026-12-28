@@ -433,7 +433,7 @@ M.BODY_SHIELD = 30
 --- loses nothing (the reader keeps what it received); the body is then read under a shield, so that a cancellation never
 --- leaves the stream in the middle of a message. A body longer than `max_size` raises `ProtocolError` before it is read.
 ---@async
----@param reader hecate.net.BufferedReader
+---@param reader hecate.net.BufferedReader|hecate.postgresql.Input
 ---@param max_size? integer  default `DEFAULT_MAX_MESSAGE`
 ---@return string tag
 ---@return table message
