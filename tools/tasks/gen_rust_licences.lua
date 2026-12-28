@@ -6,7 +6,8 @@
 -- in the cargo registry (LICENSE*, COPYING*, NOTICE*, UNICODE*, ...), and for two-face the licence files of its
 -- embedded syntax definitions (the helper packages/doc/native/examples/acknowledgements.rs), and writes ONE
 -- deterministic page per module: packages/<name>/native/LICENSES-rust.md (the release artefacts of the native
--- modules ship it). `--check` writes nothing and fails when a page differs from the generated one, which is what a
+-- modules ship it). A crate that ships no licence file gets the standard text of the licence relied on (MIT or
+-- Apache-2.0). `--check` writes nothing and fails when a page differs from the generated one, which is what a
 -- change of a Cargo.lock requires. Needs cargo and crates.io (the sources are fetched into the cargo registry).
 local util = require("lib.util")
 local rust = require("lib.rust_licences")

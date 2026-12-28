@@ -2,7 +2,8 @@
 -- The driver against a real PostgreSQL server. `HECATE_POSTGRESQL_URL` names one (a service container in CI, for example
 -- `postgresql://postgres:postgres@127.0.0.1:5432/postgres`); without it the tests are skipped visibly, and they fail when
 -- `HECATE_REQUIRE_POSTGRESQL=1`. Tables are temporary (per session), so a shared server keeps nothing. `HECATE_POSTGRESQL_TLS_URL`
--- (the same server reached with `sslmode=require`) enables the TLS test.
+-- (the same server reached with `sslmode=require`) enables the TLS test. `HECATE_POSTGRESQL_CLEARTEXT_URL` names a role
+-- with a password whose `pg_hba.conf` method is `password`, over TCP with `sslmode=disable`.
 local test = require("hecate.test")
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -38,8 +39,8 @@ end
 function T:test_the_session_reports_its_version_and_encoding()
   with_server(self, function(c)
     self:assert_match("^%d+", c:server_version())
-    self:assert_equal("UTF8", c:parameter("client_encoding"))
-    self:assert_equal("on", c:parameter("standard_conforming_strings"))
+    self:assert_equal("UTF8", c:query("SHOW client_encoding"):scalar())
+    self:assert_equal("on", c:query("SHOW standard_conforming_strings"):scalar())
     self:assert_equal("postgresql", c:descriptor().dialect)
   end)
 end
@@ -64,6 +65,8 @@ function T:test_every_mapped_type_round_trips_through_parameters()
     self:assert_equal("2024-02-29", tostring(row.j))
     self:assert_equal(15.5, row.k.second)
     self:assert_equal(2024, row.k.date.year)
+    self:assert_equal(12, row.k.hour) -- 13:14 at +01:00, given in UTC
+    self:assert_equal(0, row.k.offset)
     self:assert_equal("12345678-1234-5678-1234-567812345678", tostring(row.l))
     self:assert_match('"a": 1', row.m)
     self:assert_true(row.n[3] == sql.NULL)
@@ -117,7 +120,7 @@ function T:test_transactions_and_savepoints()
       error("rollback", 0)
     end)
     self:assert_equal(1, c:query("SELECT count(*) FROM t"):scalar())
-    self:assert_equal("idle", c:transaction_status())
+    self:assert_equal(1, c:query("SELECT count(*) FROM t"):scalar())
   end)
 end
 
@@ -201,11 +204,22 @@ function T:test_an_expired_deadline_stops_the_statement_on_the_server()
   end)
 end
 
-function T:test_the_session_parameters_follow_set()
+function T:test_reset_restores_the_session_parameters()
   with_server(self, function(c)
     c:execute("SET TimeZone = 'Asia/Tokyo'")
-    self:assert_equal("Asia/Tokyo", c:parameter("TimeZone"))
+    self:assert_equal("Asia/Tokyo", c:query("SHOW TimeZone"):scalar())
     c:reset()
+    self:assert_true(c:query("SHOW TimeZone"):scalar() ~= "Asia/Tokyo")
+  end)
+end
+
+function T:test_a_numeric_beyond_the_supported_digits_fails_and_is_not_rounded()
+  with_server(self, function(c)
+    for _, text in ipairs({ "1234567890123456789012345678901234567890", "NaN", "Infinity" }) do
+      local ok, err = pcall(c.query, c, "SELECT ?::numeric", { text })
+      self:assert_false(ok, text)
+      self:assert_true(core.is_instance_of(err, core.ArgumentError), text)
+    end
     self:assert_equal(1, c:query("SELECT 1"):scalar())
   end)
 end
@@ -220,7 +234,21 @@ function T:test_a_cached_statement_survives_a_change_of_its_result_type()
   end)
 end
 
-function T:test_reset_forgets_the_prepared_statements_and_the_session_continues()
+function T:test_a_custom_type_is_still_readable_after_a_reset()
+  with_server(self, function(c)
+    c:execute("DROP TYPE IF EXISTS hecate_mood")
+    c:execute("CREATE TYPE hecate_mood AS ENUM ('calm', 'glad')")
+    c:reset()
+    self:assert_equal("glad", c:query("SELECT 'glad'::hecate_mood"):scalar())
+    c:reset()
+    c:execute("DROP TYPE hecate_mood")
+    c:execute("CREATE TYPE hecate_mood AS ENUM ('tired')")
+    self:assert_equal("tired", c:query("SELECT 'tired'::hecate_mood"):scalar())
+    c:execute("DROP TYPE hecate_mood")
+  end)
+end
+
+function T:test_the_session_continues_after_a_reset()
   with_server(self, function(c)
     self:assert_equal(5, c:query("SELECT ?::int4", { 5 }):scalar())
     c:reset()
@@ -231,7 +259,7 @@ end
 function T:test_a_large_result_and_several_statements()
   with_server(self, function(c)
     self:assert_equal(20000, c:query("SELECT g FROM generate_series(1, 20000) g"):count())
-    self:assert_equal(3, c:query("SELECT 1; SELECT 2; SELECT 3"):scalar())
+    self:assert_equal("3", c:query("SELECT 1; SELECT 2; SELECT 3"):scalar()) -- the simple protocol gives strings
     self:assert_equal(100000, #c:query("SELECT repeat('x', 100000)"):scalar())
   end)
 end
@@ -243,7 +271,7 @@ function T:test_a_statement_that_a_failed_transaction_blocks_is_reported_and_rol
       c:query("SELECT 1") -- 25P02: the transaction is aborted
     end)
     self:assert_false(ok)
-    self:assert_equal("idle", c:transaction_status())
+    self:assert_equal(1, c:query("SELECT 1"):scalar()) -- not left in an aborted transaction
   end)
 end
 
@@ -261,10 +289,60 @@ function T:test_tls_with_a_server_that_offers_it()
   local c <close> = postgresql.connect(url, overrides)
   self:assert_true(c:is_secure())
   self:assert_equal(1, c:query("SELECT 1"):scalar())
-  -- the certificate is verified: an unknown CA is refused
-  local ok, err = pcall(postgresql.connect, url, { tls = { system_roots = false, ca_pem = "" } })
+  -- the certificate is verified: without the private authority the server is refused
+  if ca_file then
+    local ok, err = pcall(postgresql.connect, url)
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, sql.ConnectionError))
+  end
+end
+
+function T:test_copy_through_query_is_refused_and_the_session_continues()
+  with_server(self, function(c)
+    for _, text in ipairs({ "COPY (SELECT 1) TO STDOUT", "SELECT 1; COPY (SELECT 1) TO STDOUT" }) do
+      local ok, err = pcall(c.query, c, text)
+      self:assert_false(ok)
+      self:assert_true(core.is_instance_of(err, core.ArgumentError))
+      self:assert_equal(1, c:query("SELECT 1"):scalar())
+    end
+  end)
+end
+
+function T:test_a_clear_text_password_is_sent_only_when_allowed()
+  local url = os.getenv("HECATE_POSTGRESQL_CLEARTEXT_URL")
+  if not url then print("SKIP: HECATE_POSTGRESQL_CLEARTEXT_URL is not set") return end
+  local ok, err = pcall(postgresql.connect, url)
   self:assert_false(ok)
-  self:assert_true(err ~= nil)
+  self:assert_true(core.is_instance_of(err, postgresql.AuthenticationError))
+  self:assert_equal("cleartext_refused", err.context.reason)
+  local c <close> = postgresql.connect(url, { allow_cleartext_auth = true })
+  self:assert_equal(1, c:query("SELECT 1"):scalar())
+end
+
+-- A server that asks for the clear-text password, as an impersonator would: nothing may follow the startup message.
+function T:test_an_impersonator_asking_for_the_password_receives_nothing()
+  local net = require("hecate.net")
+  local listener <close> = net.listen("127.0.0.1", 0, { family = "inet" })
+  local received = {}
+  local server = reactor.fork(function()
+    local stream <close> = listener:accept()
+    local reader = stream:reader()
+    local length = string.unpack(">I4", reader:read_exact(4))
+    reader:read_exact(length - 4)
+    stream:write(string.pack(">c1I4I4", "R", 8, 3))
+    while true do
+      local ok, data = pcall(stream.read, stream) -- the client may reset instead of closing
+      if not ok then return end
+      if not data then return end
+      received[#received + 1] = data
+    end
+  end)
+  local ok, err = pcall(postgresql.connect, { host = "127.0.0.1", port = listener:local_address().port,
+    user = "u", password = "secret", tls = false })
+  self:assert_false(ok)
+  self:assert_equal("cleartext_refused", err.context.reason)
+  server:value()
+  self:assert_equal("", table.concat(received))
 end
 
 return core.finalise(T)

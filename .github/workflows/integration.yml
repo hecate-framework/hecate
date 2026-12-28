@@ -1,7 +1,8 @@
 name: integration
 
 # The drivers against real servers (docs/architecture/automation.md). PostgreSQL only for now: its two latest major
-# versions, on Linux (the other platforms have no server containers; their CI runs the driver against a scripted server).
+# versions, on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
+# of the runner image).
 on:
   pull_request:
     paths:
@@ -51,19 +52,13 @@ jobs:
       - name: Add toolchain to PATH
         run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
 
-      - name: libsodium
-        run: sudo apt-get update && sudo apt-get install -y libsodium-dev
-
       - name: Rocks
-        run: |
-          set -e
-          luarocks --tree .hecate/rocks install luv 1.53.0-1
-          luarocks --tree .hecate/rocks install luasodium 2.4.1-2
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       - name: Native modules
         run: |
           set -e
-          for package in json net; do
+          for package in json net postgresql; do
             (cd "packages/$package/native" && rustup toolchain install)
             lua tools/run.lua build-native "$package"
           done

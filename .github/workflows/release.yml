@@ -663,8 +663,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '${{ needs.plan.outputs.version }}'
-          # Every package with a native module: Rust (`net`, `json`, `doc`) and C (`http`, llhttp), which has no Rust toolchain.
-          foreach ($package in 'net', 'json', 'doc', 'http') {
+          # Every package with a native module: Rust (`net`, `json`, `doc`, `postgresql`) and C (`http`, llhttp), which has no Rust toolchain.
+          foreach ($package in 'net', 'json', 'doc', 'http', 'postgresql') {
             if (Test-Path "packages/$package/native/rust-toolchain.toml") {
               Push-Location "packages/$package/native"
               rustup toolchain install

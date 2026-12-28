@@ -1,5 +1,5 @@
 ---
-description: Talk to PostgreSQL with hecate.postgresql - connect with a URL and TLS, log in with SCRAM-SHA-256, bind parameters, know how values are mapped, load data with COPY, listen for notifications, cancel a statement and recover from errors.
+description: Talk to PostgreSQL with hecate.postgresql - connect with a URL and TLS, log in, bind parameters, know how values are mapped, load data with COPY, listen for notifications, cancel a statement and recover from errors.
 order: 12
 ---
 
@@ -9,8 +9,9 @@ order: 12
 
 `hecate.postgresql` is the driver of PostgreSQL for [`hecate.sql`](use-sql.md): it implements the interfaces of that package
 (`Driver`, `Connection`, `Statement`) and passes its conformance suite, so the pool, the transactions and the error classes
-of `hecate.sql` work with it unchanged. It speaks the frontend/backend protocol version 3 itself, in Lua, over `hecate.net`:
-there is no `libpq` and nothing to compile. Every call *suspends* the running coroutine while it waits.
+of `hecate.sql` work with it unchanged. The protocol, the login, TLS and the decoding of values are those of the Rust library
+tokio-postgres (ADR 0037), in the native module `hecate.postgresql.native` (built by `lua tools/run.lua build-native postgresql`
+in a checkout). There is no `libpq`. Every call *suspends* the running coroutine while it waits.
 
 ## Connect
 
@@ -40,21 +41,18 @@ print(options.user, options.tls, options.application_name)
 - **Time limits.** Opening a session is limited to 10 seconds (`connect_timeout`). Bound a query with
   `reactor.deadline(seconds, connection.query, connection, text)`: when it expires, the server is asked to cancel the
   statement and the connection is closed (a pool replaces it).
-- **Login.** The driver supports `trust`, `scram-sha-256` (the default of PostgreSQL 14 and later) and `password` (the
-  password in clear text, refused unless the connection is encrypted or `allow_cleartext_auth = true`). It does **not**
-  support `md5` (it needs MD5, [OQ-45](../../../../../docs/open-questions.md)), Kerberos, GSSAPI or SSPI: the connection fails with
-  `AuthenticationError` and `context.reason = "unsupported_method"`. Change the role's password with
-  `password_encryption = 'scram-sha-256'` to log in. SCRAM-SHA-256 needs the `luasodium` rock (ADR 0030); the password is
-  never sent, and the driver checks that the server knows the verifier.
+- **Login.** `scram-sha-256` (the default of PostgreSQL 14 and later, with channel binding over TLS), `md5`, `password` and
+  `trust`. A server that asks for the password in clear text receives it, also over an unencrypted connection: keep TLS on
+  for any server you do not trust the network to. Kerberos, GSSAPI and SSPI are not supported
+  ([OQ-45](../../../../../docs/open-questions.md)).
 - **A pool.** `postgresql.Driver()` is a `hecate.sql.Driver`: `sql.Pool({ driver = postgresql.Driver(), url = url })`.
 
 ## Bind parameters
 
-Write `?` or `:name` and pass the values apart: they never become SQL. Without parameters the statement goes
-through the simple query protocol (and may hold several statements); with parameters the driver prepares it once per
-session, keeps it in a cache, and binds the values in the format of the type the server inferred. `connection:prepare(text)`
-gives a `Statement` you run many times. A value that does not fit its parameter (`70000` for a `smallint`) raises
-`ArgumentError` before anything is sent, and the message never quotes it.
+Write `?` or `:name` and pass the values apart: they never become SQL. The statement is prepared once per session, kept in a
+cache, and the values are converted to the type the server inferred. Without parameters the text may hold several
+statements; their result is the last one's, and its values are strings. `connection:prepare(text)` gives a `Statement` you
+run many times. A value that does not fit its parameter raises `ArgumentError`, and the message never quotes it.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.connect.lua -->
 ```lua
@@ -82,60 +80,58 @@ end)
 |---|---|
 | `smallint`, `integer`, `bigint`, `oid` | integer |
 | `real`, `double precision` | float (`NaN` and the infinities as Lua has them) |
-| `numeric` | `sql.Decimal` (exact, never a float; `NaN` and `Infinity` as text) |
+| `numeric` | `sql.Decimal` (exact, never a float; about 28 digits) |
 | `boolean` | boolean |
 | `text`, `varchar`, `char`, `name` | string |
 | `bytea` | string of bytes |
 | `date` | `sql.Date` |
-| `timestamp`, `timestamptz` | `sql.Timestamp` (the offset of the session's time zone; `timestamp` has offset 0) |
+| `timestamp`, `timestamptz` | `sql.Timestamp` with offset 0 (`timestamptz` is given in UTC) |
 | `uuid` | `sql.Uuid` |
 | `json`, `jsonb` | the JSON text (decode it with `hecate.json`) |
-| arrays | a list, nested for several dimensions; an element NULL is `sql.NULL` |
+| `time`, `timetz`, `interval` | the text PostgreSQL writes |
+| arrays of these, enums and domains of these | a list, nested for several dimensions; an element NULL is `sql.NULL` |
 | NULL | `sql.NULL` |
-| anything else (`interval`, `time`, ranges, ...) | the text the server sends |
 
-A date outside the years 1 to 9999, `infinity` and the like come back as text, because a `sql.Date` cannot hold them.
+A `numeric` with more digits than that, `NaN` or an infinity raises `ArgumentError`: it is never rounded. Cast it to `text`
+to read it. A value of any other type (a range, `inet`, a composite type, ...) raises `ArgumentError` naming the type: cast it
+with `::text`. A date outside the years 1 to 9999 and `infinity` come back as text, because a `sql.Date` cannot hold them.
+
+A list passed as a parameter is written as an array, a value class as its canonical text:
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.codecs.lua -->
 ```lua
--- The type mapping: values the server sends become Lua values (a
--- `numeric` is a `Decimal`, never a float; NULL is `sql.NULL`), and Lua
--- values are encoded for the type the server inferred.
+-- How a parameter travels: a list becomes a PostgreSQL array literal and a
+-- value class its canonical text; the server parses both.
 local sql = require("hecate.sql")
 local codecs = require("hecate.postgresql.codecs")
 
-local list = codecs.decode(1007, 0, "{1,2,NULL}") -- an int4[] in text format
-print(#list, list[2], list[3] == sql.NULL)
--- Prints: 3	2	true
-print(codecs.decode(1700, 0, "-12.50").text)
--- Prints: -12.50
-print(tostring(codecs.decode(1082, 0, "2024-02-29")))
--- Prints: 2024-02-29
 print(codecs.array_literal({ "a,b", 'say "hi"', sql.NULL }))
 -- Prints: {"a,b","say \"hi\"",NULL}
+print(codecs.encode(sql.Decimal("-12.50")), codecs.encode(sql.Date(2024, 2, 29)))
+-- Prints: -12.50	2024-02-29
 ```
 
 ## Know which error you got
 
 A server error becomes the class of `hecate.sql` that its SQLSTATE names (`IntegrityViolationError`, `SyntaxError`,
 `SerializationFailureError`, ...), with `context.sqlstate`, `severity` and, when the server gives them, `schema`, `table`,
-`column`, `datatype` and `constraint`. The message is the server's primary message; the DETAIL, the CONTEXT and the
+`column` and `constraint`. The message is the server's primary message; the DETAIL, the CONTEXT and the
 internal query of the server are dropped because they quote the row or the value that failed, and the message of a data
-exception (SQLSTATE class `22`) names the condition only. After an error the session is usable again: the driver reads on
-to the server's `ReadyForQuery` first. A failure of the transport, a protocol violation or a cancellation of the wait closes
-the connection instead, because the stream can no longer be matched to requests; the pool discards such a connection.
+exception (SQLSTATE class `22`) names the condition only. After a server error the session is usable again. A failure of the
+transport, a protocol violation or a cancellation of the wait closes the connection instead; the pool discards such a
+connection.
 
 ## Send many statements at once
 
-`connection:pipeline(function(p) p:query(...) ... end)` sends the statements in one write and returns the list of their
-results in order. An error stops its statement only (each has its own synchronisation point) and appears in the list as a
+`connection:pipeline(function(p) p:query(...) ... end)` sends the statements together and returns the list of their
+results in order. An error stops its statement only and appears in the list as a
 value; inside a transaction the following statements fail with SQLSTATE `25P02` until the rollback.
 
 ## Load and read data in bulk
 
 `connection:copy_from("COPY t FROM STDIN", source)` sends the chunks of a list or of a function and returns the row count;
 if the source raises, the load is cancelled on the server and the error is raised again. `connection:copy_to(statement,
-sink)` calls the sink for each chunk. The format (text, CSV, binary) is the one of the statement.
+sink)` calls the sink for each chunk and returns the number of chunks (one per row in the text and CSV formats). The format (text, CSV, binary) is the one of the statement.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua
@@ -185,12 +181,12 @@ end)
 
 ## Stop a running statement
 
-`connection:cancel()`, called from another computation, sends a cancellation request on a new connection (with TLS when the
-session uses it); the statement fails with SQLSTATE `57014` and the session stays usable. It is best effort: the server never
+`connection:cancel()`, called from another computation, sends a cancellation request on a new connection (encrypted when the
+session is); the statement fails with SQLSTATE `57014` and the session stays usable. It is best effort: the server never
 answers a request. A call that is cancelled or whose deadline (`reactor.deadline`) expires sends the request by itself, then
-closes the connection, because its reply is left unread; call `cancel` yourself if you want to keep the session.
+closes the connection; call `cancel` yourself if you want to keep the session.
 
 ## What it does not do
 
-Logical replication; `md5`, Kerberos, GSSAPI and SSPI logins; SCRAM channel binding (`SCRAM-SHA-256-PLUS`); the SASLprep
-normalisation of a non-ASCII password; the binary format of dates, `numeric` and arrays (they travel as text).
+Logical replication; Kerberos, GSSAPI and SSPI logins; `numeric` beyond about 28 digits; types without a mapping (cast them
+to `text`); settings read from `PG*` variables or `.pgpass`.

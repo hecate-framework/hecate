@@ -1,7 +1,7 @@
 ---
-description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier avec SCRAM-SHA-256, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
+description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: 666ce65843ecb881
+source_hash: 7d2ad362979938a0
 ---
 
 # Utiliser PostgreSQL
@@ -10,9 +10,10 @@ source_hash: 666ce65843ecb881
 
 `hecate.postgresql` est le pilote de PostgreSQL pour [`hecate.sql`](use-sql.md) : il implémente les interfaces de ce paquet
 (`Driver`, `Connection`, `Statement`) et réussit sa suite de conformité, de sorte que le pool, les transactions et les classes
-d’erreurs de `hecate.sql` fonctionnent avec lui sans changement. Il parle lui-même la version 3 du protocole
-frontend/backend, en Lua, au-dessus de `hecate.net` : il n’y a pas de `libpq` et rien à compiler. Chaque appel *suspend* la
-coroutine en cours pendant qu’il attend.
+d’erreurs de `hecate.sql` fonctionnent avec lui sans changement. Le protocole, l’authentification, TLS et le décodage des
+valeurs sont ceux de la bibliothèque Rust tokio-postgres (ADR 0037), dans le module natif `hecate.postgresql.native`
+(construit par `lua tools/run.lua build-native postgresql` dans une copie du dépôt). Il n’y a pas de `libpq`. Chaque appel
+*suspend* la coroutine en cours pendant qu’il attend.
 
 ## Se connecter
 
@@ -43,22 +44,19 @@ print(options.user, options.tls, options.application_name)
 - **Limites de temps.** L’ouverture d’une session est limitée à 10 secondes (`connect_timeout`). Bornez une requête avec
   `reactor.deadline(seconds, connection.query, connection, text)` : à l’expiration, il est demandé au serveur d’annuler
   l’instruction et la connexion est fermée (un pool la remplace).
-- **Authentification.** Le pilote prend en charge `trust`, `scram-sha-256` (la méthode par défaut depuis PostgreSQL 14) et
-  `password` (le mot de passe en clair, refusé sauf si la connexion est chiffrée ou si `allow_cleartext_auth = true`). Il ne
-  prend **pas** en charge `md5` (cette méthode exige MD5, [OQ-45](../../../../../docs/open-questions.md)), Kerberos, GSSAPI
-  ni SSPI : la connexion échoue avec `AuthenticationError` et `context.reason = "unsupported_method"`. Pour pouvoir vous
-  authentifier, changez le mot de passe du rôle avec `password_encryption = 'scram-sha-256'`. SCRAM-SHA-256 exige le rock
-  `luasodium` (ADR 0030) ; le mot de passe n’est jamais envoyé, et le pilote vérifie que le serveur connaît le vérificateur.
+- **Authentification.** `scram-sha-256` (la méthode par défaut depuis PostgreSQL 14, avec liaison de canal sur TLS), `md5`,
+  `password` et `trust`. Un serveur qui demande le mot de passe en clair le reçoit, même sur une connexion non chiffrée :
+  gardez TLS pour tout serveur dès que vous ne vous fiez pas au réseau. Kerberos, GSSAPI et SSPI ne sont pas pris en charge
+  ([OQ-45](../../../../../docs/open-questions.md)).
 - **Un pool.** `postgresql.Driver()` est un `hecate.sql.Driver` : `sql.Pool({ driver = postgresql.Driver(), url = url })`.
 
 ## Lier des paramètres
 
-Écrivez `?` ou `:name` et passez les valeurs à part : elles ne deviennent jamais du SQL. Sans paramètres, l’instruction
-passe par le protocole de requête simple (et peut contenir plusieurs instructions) ; avec des paramètres, le pilote la
-prépare une fois par session, la garde dans un cache, et lie les valeurs dans le format du type que le serveur a inféré.
+Écrivez `?` ou `:name` et passez les valeurs à part : elles ne deviennent jamais du SQL. L’instruction est préparée une fois
+par session, gardée dans un cache, et les valeurs sont converties dans le type que le serveur a inféré. Sans paramètres, le
+texte peut contenir plusieurs instructions ; leur résultat est celui de la dernière, et ses valeurs sont des chaînes.
 `connection:prepare(text)` donne une `Statement` que vous exécutez autant de fois que voulu. Une valeur qui ne convient pas à
-son paramètre (`70000` pour un `smallint`) lève `ArgumentError` avant que quoi que ce soit ne soit envoyé, et le message ne
-la cite jamais.
+son paramètre lève `ArgumentError`, et le message ne la cite jamais.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.connect.lua -->
 ```lua
@@ -86,55 +84,52 @@ end)
 |---|---|
 | `smallint`, `integer`, `bigint`, `oid` | entier |
 | `real`, `double precision` | flottant (`NaN` et les infinis tels que Lua les a) |
-| `numeric` | `sql.Decimal` (exact, jamais un flottant ; `NaN` et `Infinity` en texte) |
+| `numeric` | `sql.Decimal` (exact, jamais un flottant ; environ 28 chiffres) |
 | `boolean` | booléen |
 | `text`, `varchar`, `char`, `name` | chaîne |
 | `bytea` | chaîne d’octets |
 | `date` | `sql.Date` |
-| `timestamp`, `timestamptz` | `sql.Timestamp` (le décalage du fuseau horaire de la session ; `timestamp` a le décalage 0) |
+| `timestamp`, `timestamptz` | `sql.Timestamp` de décalage 0 (`timestamptz` est donné en UTC) |
 | `uuid` | `sql.Uuid` |
 | `json`, `jsonb` | le texte JSON (décodez-le avec `hecate.json`) |
-| tableaux | une liste, imbriquée pour plusieurs dimensions ; un élément NULL est `sql.NULL` |
+| `time`, `timetz`, `interval` | le texte que PostgreSQL écrit |
+| tableaux de ces types, énumérations et domaines de ces types | une liste, imbriquée pour plusieurs dimensions ; un élément NULL est `sql.NULL` |
 | NULL | `sql.NULL` |
-| tout le reste (`interval`, `time`, intervalles de valeurs, ...) | le texte que le serveur envoie |
 
-Une date hors des années 1 à 9999, `infinity` et les valeurs du même genre reviennent en texte, car une `sql.Date` ne peut
-pas les contenir.
+Un `numeric` ayant plus de chiffres, `NaN` ou un infini lève `ArgumentError` : il n’est jamais arrondi. Convertissez-le en
+`text` pour le lire. Une valeur de tout autre type (un intervalle de valeurs, `inet`, un type composite, ...) lève
+`ArgumentError` en nommant le type : convertissez-la avec `::text`. Une date hors des années 1 à 9999 et `infinity` reviennent
+en texte, car une `sql.Date` ne peut pas les contenir.
+
+Une liste passée en paramètre est écrite comme un tableau, une classe de valeur comme son texte canonique :
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.codecs.lua -->
 ```lua
--- The type mapping: values the server sends become Lua values (a
--- `numeric` is a `Decimal`, never a float; NULL is `sql.NULL`), and Lua
--- values are encoded for the type the server inferred.
+-- How a parameter travels: a list becomes a PostgreSQL array literal and a
+-- value class its canonical text; the server parses both.
 local sql = require("hecate.sql")
 local codecs = require("hecate.postgresql.codecs")
 
-local list = codecs.decode(1007, 0, "{1,2,NULL}") -- an int4[] in text format
-print(#list, list[2], list[3] == sql.NULL)
--- Prints: 3	2	true
-print(codecs.decode(1700, 0, "-12.50").text)
--- Prints: -12.50
-print(tostring(codecs.decode(1082, 0, "2024-02-29")))
--- Prints: 2024-02-29
 print(codecs.array_literal({ "a,b", 'say "hi"', sql.NULL }))
 -- Prints: {"a,b","say \"hi\"",NULL}
+print(codecs.encode(sql.Decimal("-12.50")), codecs.encode(sql.Date(2024, 2, 29)))
+-- Prints: -12.50	2024-02-29
 ```
 
 ## Savoir quelle erreur est survenue
 
 Une erreur du serveur devient la classe de `hecate.sql` que désigne son SQLSTATE (`IntegrityViolationError`, `SyntaxError`,
 `SerializationFailureError`, ...), avec `context.sqlstate`, `severity` et, quand le serveur les donne, `schema`, `table`,
-`column`, `datatype` et `constraint`. Le message est le message principal du serveur ; les champs DETAIL et CONTEXT ainsi que
+`column` et `constraint`. Le message est le message principal du serveur ; les champs DETAIL et CONTEXT ainsi que
 la requête interne du serveur sont abandonnés, car ils citent la ligne ou la valeur qui a échoué, et le message d’une
-exception de données (classe `22` de SQLSTATE) se contente de nommer la condition. Après une erreur, la session est de
-nouveau utilisable : le pilote lit d’abord jusqu’au `ReadyForQuery` du serveur. Un échec du transport, une violation du
-protocole ou une annulation de l’attente ferment au contraire la connexion, car le flux ne peut plus être rapproché des
-requêtes ; le pool écarte une telle connexion.
+exception de données (classe `22` de SQLSTATE) se contente de nommer la condition. Après une erreur du serveur, la session est
+de nouveau utilisable. Un échec du transport, une violation du protocole ou une annulation de l’attente ferment au contraire
+la connexion ; le pool écarte une telle connexion.
 
 ## Envoyer plusieurs instructions à la fois
 
-`connection:pipeline(function(p) p:query(...) ... end)` envoie les instructions en une seule écriture et rend la liste de
-leurs résultats dans l’ordre. Une erreur n’arrête que son instruction (chacune a son propre point de synchronisation) et
+`connection:pipeline(function(p) p:query(...) ... end)` envoie les instructions ensemble et rend la liste de
+leurs résultats dans l’ordre. Une erreur n’arrête que son instruction et
 apparaît dans la liste comme une valeur ; à l’intérieur d’une transaction, les instructions suivantes échouent avec le
 SQLSTATE `25P02` jusqu’à l’annulation de la transaction (`ROLLBACK`).
 
@@ -142,7 +137,8 @@ SQLSTATE `25P02` jusqu’à l’annulation de la transaction (`ROLLBACK`).
 
 `connection:copy_from("COPY t FROM STDIN", source)` envoie les fragments d’une liste ou d’une fonction et rend le nombre de
 lignes ; si la source lève une erreur, le chargement est annulé sur le serveur et l’erreur est relevée.
-`connection:copy_to(statement, sink)` appelle la destination (`sink`) pour chaque fragment. Le format (texte, CSV, binaire)
+`connection:copy_to(statement, sink)` appelle la destination (`sink`) pour chaque fragment et rend le nombre de fragments
+(un par ligne aux formats texte et CSV). Le format (texte, CSV, binaire)
 est celui de l’instruction.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
@@ -193,14 +189,12 @@ end)
 
 ## Arrêter une instruction en cours
 
-`connection:cancel()`, appelé depuis un autre calcul, envoie une demande d’annulation sur une nouvelle connexion (avec TLS
-quand la session l’utilise) ; l’instruction échoue avec le SQLSTATE `57014` et la session reste utilisable. L’annulation se
-fait au mieux, sans garantie : le serveur ne répond jamais à une demande. Un appel annulé, ou dont l’échéance
-(`reactor.deadline`) expire, envoie lui-même la demande puis ferme la connexion, car sa réponse reste non lue ; appelez
-`cancel` vous-même si vous voulez conserver la session.
+`connection:cancel()`, appelé depuis un autre calcul, envoie une demande d’annulation sur une nouvelle connexion (chiffrée
+quand la session l’est) ; l’instruction échoue avec le SQLSTATE `57014` et la session reste utilisable. L’annulation se fait
+au mieux, sans garantie : le serveur ne répond jamais à une demande. Un appel annulé, ou dont l’échéance (`reactor.deadline`)
+expire, envoie lui-même la demande puis ferme la connexion ; appelez `cancel` vous-même si vous voulez conserver la session.
 
 ## Ce qu’il ne fait pas
 
-La réplication logique ; les authentifications `md5`, Kerberos, GSSAPI et SSPI ; la liaison de canal de SCRAM
-(*channel binding*, `SCRAM-SHA-256-PLUS`) ; la normalisation SASLprep d’un mot de passe non ASCII ; le format binaire des
-dates, de `numeric` et des tableaux (ils voyagent en texte).
+La réplication logique ; les authentifications Kerberos, GSSAPI et SSPI ; `numeric` au-delà d’environ 28 chiffres ; les types
+sans correspondance (convertissez-les en `text`) ; les réglages lus dans les variables `PG*` ou dans `.pgpass`.

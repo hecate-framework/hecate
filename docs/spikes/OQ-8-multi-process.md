@@ -20,7 +20,7 @@ workers, a worker that took nothing included (infinite): 1.00 is perfect.
 
 | Mode | Who accepts |
 |---|---|
-| `reuseport` | each worker binds the port with `SO_REUSEPORT` (descriptor from the small C module [`rp.c`](OQ-8/rp.c), handed to `tcp:open`) |
+| `reuseport` | each worker binds the port with `SO_REUSEPORT` (descriptor from the small C module [`rp.c`](OQ-8/rp.c.txt), handed to `tcp:open`) |
 | `reuseport_luv` | the same through `tcp:bind(host, port, { reuseport = true })` on a patched luv ([patch](OQ-8/luv-tcp-reuseport.patch)); Linux only, run once locally |
 | `shared` | one listening socket, bound by the primary, passed to every worker (libuv IPC handle passing) |
 | `round_robin` | the primary accepts and passes each connection to the next worker |

@@ -1,11 +1,15 @@
 -- End to end against a real PostgreSQL server: large result sets (rows per second and CPU time of the client for narrow, mixed and
--- wide rows) and the round trip of a point query (simple, prepared), each next to a libpq client of the same server (`psql`,
+-- wide rows) and the round trip of a point query (cached, prepared), each next to a libpq client of the same server (`psql`,
 -- `pgbench`) when they are on the PATH. Those two only move text and build no Lua values, so they are a floor for the server and
 -- the protocol, not a measure of what a libpq wrapper would cost Hecate: that comparison is in `docs/spikes/OQ-193.md`.
--- Needs `HECATE_POSTGRESQL_URL` (for example `postgresql://postgres@127.0.0.1:5432/postgres`, trust or SCRAM); prints one line and
+-- Needs the native module (`lua tools/run.lua build-native postgresql`) and `HECATE_POSTGRESQL_URL` (for example `postgresql://postgres@127.0.0.1:5432/postgres`, trust or SCRAM); prints one line and
 -- stops without it. Option: `HECATE_BENCH_ROWS` (rows of a large result set, default 200000).
 -- Usage: HECATE_POSTGRESQL_URL=... lua packages/postgresql/benchmarks/bulk.lua   (from the repository root)
-global <const> package, os, string, print, require, table, ipairs, math, io, tonumber, assert, collectgarbage
+global <const> package, os, string, print, require, table, ipairs, math, io, tonumber, assert, collectgarbage, _VERSION
+do
+  local tree, version = ".hecate/rocks", _VERSION:match("%d+%.%d+")
+  package.cpath = tree .. "/lib/lua/" .. version .. "/?.so;" .. package.cpath
+end
 for _, name in ipairs({ "core", "reactor", "json", "log", "net", "sql", "query", "postgresql" }) do
   package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(name, name) .. package.path
 end
@@ -91,7 +95,7 @@ reactor.run(function()
     end
   end
 
-  -- Round trip of a point query on one connection: Hecate (simple, prepared) and pgbench (simple, prepared).
+  -- Round trip of a point query on one connection: Hecate (cached statement, prepared) and pgbench (simple, prepared).
   local function rate(step)
     step()
     local count, started = 0, reactor.now()
@@ -101,7 +105,7 @@ reactor.run(function()
     until reactor.now() - started >= POINT_SECONDS
     return count / (reactor.now() - started)
   end
-  print(("point hecate simple %.0f queries/s"):format(rate(function() connection:query("SELECT 1 + 1") end)))
+  print(("point hecate cached %.0f queries/s"):format(rate(function() connection:query("SELECT 1 + 1") end)))
   local statement = connection:prepare("SELECT ?::int4 + 1")
   print(("point hecate prepared %.0f queries/s"):format(rate(function() statement:query({ 41 }) end)))
   statement:close()

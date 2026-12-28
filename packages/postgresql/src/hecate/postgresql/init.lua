@@ -1,4 +1,4 @@
--- hecate.postgresql: a PostgreSQL driver written in Lua over the frontend/backend protocol v3 (ADR 0014).
+-- hecate.postgresql: the PostgreSQL driver, `hecate.sql` over the Rust library tokio-postgres (ADR 0037).
 global <const> require
 
 local errors = require("hecate.postgresql.errors")
