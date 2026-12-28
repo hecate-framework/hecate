@@ -4,7 +4,7 @@
 -- for a native accelerator. The end-to-end scenarios (`db-single`, `db-multiple`, `db-updates`) need the ORM and are not written yet.
 -- Usage: lua packages/postgresql/benchmarks/protocol.lua   (from the repository root)
 global <const> package, os, string, print, require, table, ipairs, math
-for _, name in ipairs({ "core", "reactor", "net", "sql", "query", "postgresql" }) do
+for _, name in ipairs({ "core", "reactor", "json", "log", "net", "sql", "query", "postgresql" }) do
   package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(name, name) .. package.path
 end
 

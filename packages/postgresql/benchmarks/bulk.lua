@@ -6,7 +6,7 @@
 -- stops without it. Option: `HECATE_BENCH_ROWS` (rows of a large result set, default 200000).
 -- Usage: HECATE_POSTGRESQL_URL=... lua packages/postgresql/benchmarks/bulk.lua   (from the repository root)
 global <const> package, os, string, print, require, table, ipairs, math, io, tonumber, assert, collectgarbage
-for _, name in ipairs({ "core", "reactor", "net", "sql", "query", "postgresql" }) do
+for _, name in ipairs({ "core", "reactor", "json", "log", "net", "sql", "query", "postgresql" }) do
   package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(name, name) .. package.path
 end
 

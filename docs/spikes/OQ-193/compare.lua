@@ -1,9 +1,13 @@
 -- OQ-193: the Lua driver against the libpq proof of concept and two existing rocks, pgmoon (pure Lua, run on `hecate.net`) and
--- LuaSQL-postgres (C binding of libpq, blocking), all yielding `sql.ResultSet`. The rocks are installed in the spike tree:
+-- LuaSQL-postgres (C binding of libpq, blocking), all yielding `sql.ResultSet`; also a libpq module that builds the finished
+-- tuples in C as pdo_pgsql does (`c_tuples`), and a Rust module over tokio-postgres (`rust`, built with
+-- `cargo build --release` in the `rust/` directory, then `cp rust/target/release/libpg_rs.so pg_rs.so`). The `_raw` sides
+-- build no date objects (the server's text, or an integer of microseconds in Rust). `HECATE_ROOT` measures another tree. The rocks are installed in the spike tree:
 --   luarocks install --tree spikes/OQ-193/third-party pgmoon 1.18.0-1
 --   luarocks install --tree spikes/OQ-193/third-party luasql-postgres 2.8.0-1 PGSQL_INCDIR=/usr/include/postgresql
 for _, n in ipairs({ "core", "reactor", "json", "log", "net", "sql", "query", "postgresql" }) do
-  package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(n, n) .. package.path
+  local tree = (os.getenv("HECATE_ROOT") or ".") .. "/packages/%s/src/"
+  package.path = (tree .. "?.lua;" .. tree .. "?/init.lua;"):format(n, n) .. package.path
 end
 local rocks = "spikes/OQ-193/third-party"
 package.path = rocks .. "/share/lua/5.5/?.lua;" .. rocks .. "/share/lua/5.5/?/init.lua;" .. package.path
@@ -18,7 +22,10 @@ local poc = require("libpq_poc")
 local ROWS, ROUNDS = 200000, 5
 local url = os.getenv("HECATE_POSTGRESQL_URL")
 
-local function decoder_of(oid) return codecs.decoder(oid, 0) end
+local function decoder_of(oid)
+  if codecs.decoder then return codecs.decoder(oid, 0) end -- absent from the unoptimised driver
+  return function(d) return codecs.decode(oid, 0, d) end
+end
 
 -- The wrapper a package would hold: one poll handle per connection, the calling coroutine suspended until the result is there.
 local function open()
@@ -36,7 +43,25 @@ local function open()
     for i = 1, #names do columns[i] = { name = names[i], type = codecs.type_name(oids[i]) } end
     return sql.ResultSet({ columns = columns, rows = rows })
   end
+  local TEXT = { [18] = true, [19] = true, [25] = true, [114] = true, [1042] = true, [1043] = true, [3802] = true }
+  local function tuples(decoders)
+    return function(text)
+      pg:send(text)
+      while not pg:ready() do
+        context.suspend(function(wake)
+          poll:start("r", function() poll:stop() wake() end)
+          return function() poll:stop() end
+        end, nil, "poc")
+      end
+      local names, oids, rows = pg:collect_tuples(sql.NULL, decoders)
+      local columns = {}
+      for i = 1, #names do columns[i] = { name = names[i], type = codecs.type_name(oids[i]) } end
+      return setmetatable({ _columns = columns, _tuples = rows, _affected = 0 }, sql.ResultSet)
+    end
+  end
   return {
+    tuples = tuples(function(oid) return not TEXT[oid] and decoder_of(oid) end),
+    tuples_raw = tuples(function() return false end),
     query = function(text) pg:send(text) return result() end,
     prepare = function(name, text) pg:prepare(name, text) end,
     prepared = function(name, value) pg:send_prepared(name, value) return result() end,
@@ -116,6 +141,29 @@ local function open_luasql()
   return { query = query, close = function() connection:close() environment:close() end }
 end
 
+-- tokio-postgres: the query runs on a Rust thread, which writes one byte when the rows are there.
+local pg_rs = require("pg_rs")
+local function open_rust()
+  local user, host, port, database = url:match("^postgresql://([^@]+)@([^:]+):(%d+)/(.+)$")
+  local pg = pg_rs.connect(("user=%s host=%s port=%s dbname=%s"):format(user, host, port, database))
+  local poll = uv.new_poll(pg:fd())
+  local function timestamp(y, m, d, h, mi, s) return sql.Timestamp(sql.Date(y, m, d), h, mi, s, 0) end
+  local function query(build)
+    return function(text, parameter)
+      pg:send(text, parameter)
+      context.suspend(function(wake)
+        poll:start("r", function() poll:stop() wake() end)
+        return function() poll:stop() end
+      end, nil, "rust")
+      local names, tuples = pg:collect(sql.NULL, build)
+      local columns = {}
+      for i = 1, #names do columns[i] = { name = names[i] } end
+      return setmetatable({ _columns = columns, _tuples = tuples, _affected = 0 }, sql.ResultSet)
+    end
+  end
+  return { query = query(timestamp), raw = query(false), close = function() poll:close() end }
+end
+
 local function median(t) table.sort(t) return t[(#t + 1) // 2] end
 local function wide()
   local p = {}
@@ -139,12 +187,18 @@ reactor.run(function()
     { "hecate", function(q) return lua:query(q) end },
     { "pgmoon", moon.query },
     { "luasql", luasql.query },
-    { "libpq_poc", native.query },
+    { "wrapper", native.query },
+    { "c_tuples", native.tuples },
+    { "rust", nil },
+    { "c_tuples_raw", native.tuples_raw, raw = true },
+    { "rust_raw", nil, raw = true },
   }
+  local rust = open_rust()
+  sides[6][2], sides[8][2] = rust.query, rust.raw
   for _, shape in ipairs(shapes) do
     local q = shape[2]:gsub(tostring(ROWS), "50")
     local expected = sides[1][2](q)
-    for s = 2, #sides do
+    for s = 2, 6 do
       local got = sides[s][2](q)
       assert(got:count() == expected:count(), sides[s][1])
       local next_row = got:rows()
@@ -178,14 +232,15 @@ reactor.run(function()
   local points = {
     { "point simple", {
       function() lua:query("SELECT 1 + 1") end, function() moon.query("SELECT 1 + 1") end,
-      function() luasql.query("SELECT 1 + 1") end, function() native.query("SELECT 1 + 1") end } },
+      function() luasql.query("SELECT 1 + 1") end, function() native.query("SELECT 1 + 1") end,
+      function() native.tuples("SELECT 1 + 1") end, function() rust.query("SELECT 1 + 1") end, false, false } },
     -- pgmoon and LuaSQL keep no prepared statement: pgmoon parses at each call, LuaSQL has no parameters at all.
     { "point param", {
       function() statement:query({ 41 }) end, function() moon.with_parameter(41) end, false,
-      function() native.prepared("p", "41") end } },
+      function() native.prepared("p", "41") end, false, function() rust.query("SELECT $1::int4 + 1", 41) end, false, false } },
   }
   for _, point in ipairs(points) do
-    local rates = { {}, {}, {}, {} }
+    local rates = { {}, {}, {}, {}, {}, {}, {}, {} }
     for round = 1, ROUNDS do
       for side = 1, #sides do
         local step = point[2][side]
@@ -203,6 +258,7 @@ reactor.run(function()
     print(table.concat(out, "  "))
   end
   moon.close()
+  rust.close()
   luasql.close()
   native.close()
 end)
