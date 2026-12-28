@@ -212,3 +212,5 @@ page (avec un lien vers le glossaire), puis le terme français seul.
 | manifest | manifeste | le fichier `hecate.project.lua` |
 | project template | gabarit de projet | les fichiers que `hecate new` écrit |
 | project script | script de projet | une commande déclarée dans le manifeste ou un fichier Lua du projet, lancé par `hecate run` |
+| driver (database) | pilote | `hecate.sql.Driver`, `postgresql.Driver()` en code |
+| channel binding (SCRAM) | liaison de canal (*channel binding*) | `SCRAM-SHA-256-PLUS` |
