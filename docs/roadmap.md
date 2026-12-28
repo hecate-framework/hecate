@@ -777,6 +777,17 @@ in under five minutes; tutorial reproducible verbatim.
 - [x] `tools`, `doc`, `query`, `core`: the complexity annotation ([ADR 0035](adr/0035-complexity-annotation.md), Accepted 2026-12-19, owner): the rule of `check-annotations` (grammar of the block, presence on every public function of the packages of its pilot table, first `query` and `core`), the "Complexity" row of the code reference extracted by `hecate.doc` from the description, the glossary rows, and the blocks of `query` and `core`. From the acceptance of the ADR every public function that is added or changed carries the block, in every package; the other packages are swept at the latest at their phase gate.
 - [x] `query`: the `hecate.query.Evaluator` interface, `Plan` and the conformance suite of [ADR 0036](adr/0036-query-evaluators.md) (ADR 0036, Accepted 2026-12-19, owner), with `capabilities()` and the golden cases of the reference semantics. The `sql` translators implement the interface and run the conformance suite in the `sql` item, not in this one.
 
+- [ ] `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28), written down as a rule in
+      `docs/architecture/automation.md` and `SECURITY.md`, with the workflows adjusted:
+      - on a pull request, a security tool fails the run, only for findings that the pull request introduces, so that its author
+        fixes them;
+      - on `main` and release branches, findings are reported to code scanning (visible to maintainers only), without failing
+        the run or printing details; alerts are notified;
+      - a release is blocked while a serious alert is open;
+      - a new tool or rule runs on `main` first, and its old findings are cleared privately, before it runs on pull requests;
+      - check what logs and artefacts publish (the input of a fuzzer crash in particular);
+      - ordinary tests, leak tests included, fail everywhere; a leak that an outsider can trigger is handled as a vulnerability.
+      Tools whose results code scanning can show are preferred (SARIF or CodeQL).
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
       construction of value objects (`core`: `Date`, `Timestamp`) and the row copy of `sql.ResultSet`, the two largest costs of a
       large result that every driver shares ([spike](spikes/OQ-193.md)), and fix or defer what they show.
