@@ -378,6 +378,7 @@ function Connection.establish(stream, options)
       user = options.user, auth_response = auth.scramble(options.password or "", handshake.nonce),
       database = options.database, plugin = auth.CACHING_SHA2 }))
     local done = authenticate(channel, settings, secure)
+    channel:read_ahead()
     channel:reset_sequence()
     return Connection(channel, handshake, { secure = secure, stream = current, capabilities = capabilities, status = done.status })
   end)

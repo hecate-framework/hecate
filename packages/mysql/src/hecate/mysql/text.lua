@@ -2,7 +2,7 @@
 -- result set (column count, column definitions, EOF, rows, EOF). The values of a row travel as text; they are decoded here by
 -- the type of their column (integers, floating-point numbers and exact decimals; the other types stay text until dates and timestamps
 -- like the binary rows do; `TIME` and a zero date stay text).
-global <const> require, error, math, tonumber, tostring, ipairs, pcall
+global <const> require, error, math, string, tonumber, ipairs, pairs, pcall
 
 local sql = require("hecate.sql")
 local packet = require("hecate.mysql.packet")
@@ -10,6 +10,8 @@ local messages = require("hecate.mysql.messages")
 local errors = require("hecate.mysql.errors")
 
 local ProtocolViolationError = errors.ProtocolViolationError
+local byte, sub, math_type = string.byte, string.sub, math.type
+local read_lenenc_int = packet.read_lenenc_int
 local STATUS = messages.STATUS
 
 --- The decoding of a text result set.
@@ -25,32 +27,76 @@ local function violation(reason, message)
   return ProtocolViolationError({ message = "mysql: " .. message, context = { reason = reason } })
 end
 
---- Decodes the text of one value by the type code of its column. An integer that does not fit 64 signed bits (`BIGINT UNSIGNED`)
---- is an exact `sql.Decimal`.
----@param text string
----@param type_code integer
----@return any
-function M.decode_value(text, type_code)
-  if INTEGER_TYPES[type_code] then
-    local number = tonumber(text)
-    local value = number and math.tointeger(number)
-    if value ~= nil and tostring(value) == text then return value end
-    return sql.Decimal(text)
-  elseif FLOAT_TYPES[type_code] then
-    return tonumber(text) or text
-  elseif DECIMAL_TYPES[type_code] then
-    return sql.Decimal(text)
-  elseif DATE_TYPES[type_code] then
+local function to_integer(text)
+  local value = tonumber(text)
+  if math_type(value) == "integer" then return value end
+  return sql.Decimal(text) -- does not fit 64 signed bits
+end
+
+local function to_float(text)
+  local value = tonumber(text)
+  if value == nil then return text end
+  return value + 0.0 -- the server writes a whole DOUBLE without a fraction
+end
+
+local function make_date(year, month, day) return sql.Date(year, month, day) end
+
+local function to_temporal(type_code)
+  return function(text)
     local year, month, day, rest = text:match("^(%d%d%d%d)-(%d%d)-(%d%d)(.*)$")
     if year == nil then return text end
-    local ok, date = pcall(function() return sql.Date(tonumber(year), tonumber(month), tonumber(day)) end)
+    local ok, date = pcall(make_date, tonumber(year), tonumber(month), tonumber(day))
     if not ok then return text end -- a zero or invalid date stays text
     if type_code == 10 then return date end
     local hour, minute, second = rest:match("^ (%d%d):(%d%d):(%d%d%.?%d*)$")
     if hour == nil then return text end
     return sql.Timestamp(date, tonumber(hour), tonumber(minute), tonumber(second), 0)
   end
+end
+
+local CONVERTERS = {}
+for code in pairs(INTEGER_TYPES) do CONVERTERS[code] = to_integer end
+for code in pairs(FLOAT_TYPES) do CONVERTERS[code] = to_float end
+for code in pairs(DECIMAL_TYPES) do CONVERTERS[code] = sql.Decimal end
+for code in pairs(DATE_TYPES) do CONVERTERS[code] = to_temporal(code) end
+
+--- Decodes the text of one value by the type code of its column. An integer that does not fit 64 signed bits (`BIGINT UNSIGNED`)
+--- is an exact `sql.Decimal`.
+---@param text string
+---@param type_code integer
+---@return any
+function M.decode_value(text, type_code)
+  local convert = CONVERTERS[type_code]
+  if convert then return convert(text) end
   return text
+end
+
+--- Returns the decoder of the rows of a text result with these columns: it reads the row that is `data` from `pos` to `last`.
+---@param definitions hecate.mysql.ColumnDefinition[]
+---@return fun(data: string, pos: integer, last: integer): any[]
+local function row_decoder(definitions)
+  local width, converters, null = #definitions, {}, sql.NULL
+  for i, definition in ipairs(definitions) do converters[i] = CONVERTERS[definition.type] or false end
+  return function(data, pos, last)
+    local row = {}
+    for i = 1, width do
+      if pos > last then error(violation("truncated", "a row ends before its value does"), 0) end
+      local length = byte(data, pos)
+      if length == 0xfb then
+        row[i], pos = null, pos + 1
+      else
+        if length < 251 then pos = pos + 1 else length, pos = read_lenenc_int(data, pos) end
+        local stop = pos + length - 1
+        if length < 0 or stop > last then error(violation("truncated", "a row ends before its value does"), 0) end
+        local value = sub(data, pos, stop)
+        local convert = converters[i]
+        if convert then row[i] = convert(value) else row[i] = value end
+        pos = stop + 1
+      end
+    end
+    if pos <= last then error(violation("unexpected_packet", "a row has bytes after its last value"), 0) end
+    return row
+  end
 end
 
 --- Whether `payload` ends a result set: an `EOF_Packet` (`0xfe`, fewer than 9 bytes).
@@ -86,23 +132,21 @@ function M.read_result(channel, binary)
   end
   local eof = channel:read_packet()
   if not is_eof(eof) then error(violation("unexpected_packet", "the column definitions are not followed by EOF"), 0) end
+  local decode
+  if binary then
+    decode = require("hecate.mysql.binary").row_decoder(definitions)
+  else
+    decode = row_decoder(definitions)
+  end
   local rows = {}
   while true do
-    local payload = channel:read_packet()
-    if payload:byte(1) == 0xff then error(errors.from_err(messages.parse_err(payload)), 0) end
-    if is_eof(payload) then
-      return sql.ResultSet({ columns = columns, rows = rows }), messages.parse_eof(payload).status
+    local data, start, last = channel:read_span()
+    local lead = byte(data, start)
+    if lead == 0xff then error(errors.from_err(messages.parse_err(sub(data, start, last))), 0) end
+    if lead == 0xfe and last - start + 1 < 9 then
+      return sql.ResultSet({ columns = columns, rows = rows }), messages.parse_eof(sub(data, start, last)).status
     end
-    if binary then
-      rows[#rows + 1] = require("hecate.mysql.binary").parse_row(payload, definitions)
-    else
-      local texts, row = messages.parse_text_row(payload, count), {}
-      for i, definition in ipairs(definitions) do
-        local text = texts[i]
-        row[i] = text == false and sql.NULL or M.decode_value(text --[[@as string]], definition.type)
-      end
-      rows[#rows + 1] = row
-    end
+    rows[#rows + 1] = decode(data, start, last)
   end
 end
 

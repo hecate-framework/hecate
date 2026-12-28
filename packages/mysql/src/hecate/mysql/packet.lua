@@ -19,6 +19,9 @@ M.MAX_PAYLOAD = 0xffffff
 --- The default limit on a reassembled payload, in bytes (64 MiB).
 M.DEFAULT_MAX_PACKET = 64 * 1024 * 1024
 
+-- The bytes asked of the stream at a time.
+local CHUNK = 64 * 1024
+
 local function violation(reason, message)
   return ProtocolViolationError({ message = "mysql: " .. message, context = { reason = reason } })
 end
@@ -137,7 +140,9 @@ end
 --- through the handshake, including the TLS request), reassembles the split ones and checks every header.
 ---@class hecate.mysql.Channel
 ---@field private _stream hecate.net.Stream
----@field private _buffer string
+---@field private _buffer string  received bytes, unread from `_pos` on
+---@field private _pos integer
+---@field private _ahead boolean  whether the stream is read in large chunks
 ---@field private _sequence integer
 ---@overload fun(stream: hecate.net.Stream, options?: hecate.mysql.ChannelOptions): hecate.mysql.Channel
 local Channel = core.class("Channel")
@@ -145,7 +150,7 @@ local Channel = core.class("Channel")
 ---@param stream hecate.net.Stream
 ---@param options? hecate.mysql.ChannelOptions
 function Channel:init(stream, options)
-  self._stream, self._buffer, self._sequence = stream, "", 0
+  self._stream, self._buffer, self._pos, self._sequence, self._ahead = stream, "", 1, 0, false
   self._max = options and options.max_packet_size or M.DEFAULT_MAX_PACKET
 end
 
@@ -160,31 +165,77 @@ function Channel:sequence() return self._sequence end
 --- would be bytes of the unprotected phase: they are refused.
 ---@param stream hecate.net.Stream
 function Channel:set_stream(stream)
-  if #self._buffer > 0 then
+  if #self._buffer >= self._pos then
     error(violation("plaintext_after_tls_request", "the server sent data after the TLS request that was not part of a packet"), 0)
   end
   self._stream = stream
 end
 
+--- From now on the stream is read in large chunks, so most packets need no read at all. Until then the channel never reads past
+--- the packet it was asked for: bytes received before a TLS upgrade must not be taken for protocol data. Call it once logged in.
+function Channel:read_ahead() self._ahead = true end
+
+--- Receives until `count` unread bytes are buffered.
 ---@async
+---@private
 ---@param count integer
----@return string
-function Channel:_read_exact(count)
-  local parts, have = {}, 0
-  if #self._buffer > 0 then
-    parts[1], have, self._buffer = self._buffer, #self._buffer, ""
-  end
+function Channel:_fill(count)
+  local have = #self._buffer - self._pos + 1
+  if have >= count then return end
+  local parts = { self._buffer:sub(self._pos) }
   while have < count do
-    local chunk = self._stream:read(count - have)
+    local chunk = self._stream:read(self._ahead and CHUNK or count - have)
     if chunk == nil or #chunk == 0 then
       error(sql.ConnectionError({ message = "mysql: the server closed the connection", context = { reason = "connection_closed" } }), 0)
     end
     parts[#parts + 1] = chunk
     have = have + #chunk
   end
-  local data = table.concat(parts)
-  if #data > count then self._buffer = data:sub(count + 1); data = data:sub(1, count) end
-  return data
+  self._buffer, self._pos = table.concat(parts), 1
+end
+
+---@async
+---@private
+---@param count integer
+---@return string
+function Channel:_read_exact(count)
+  self:_fill(count)
+  local pos = self._pos
+  self._pos = pos + count
+  return self._buffer:sub(pos, pos + count - 1)
+end
+
+--- Checks the header of a packet: its sequence id, and its size added to the `total` of the payload so far.
+---@private
+---@param length integer
+---@param sequence integer
+---@param total integer
+function Channel:_accept(length, sequence, total)
+  if sequence ~= self._sequence then
+    error(violation("bad_sequence", ("packet sequence id %d, expected %d"):format(sequence, self._sequence)), 0)
+  end
+  self._sequence = (self._sequence + 1) & 0xff
+  if total + length > self._max then error(violation("packet_too_large", "a packet exceeds max_packet_size"), 0) end
+end
+
+--- Reads the next payload without copying it out of the receive buffer (*suspends*): the payload is `data` from `first` to
+--- `last`. Used for the rows of a result, which are decoded in place.
+---@async
+---@return string data
+---@return integer first
+---@return integer last
+function Channel:read_span()
+  self:_fill(4)
+  local length, sequence = unpack("<I3B", self._buffer, self._pos)
+  if length >= M.MAX_PAYLOAD then
+    local payload = self:read_packet()
+    return payload, 1, #payload
+  end
+  self:_accept(length, sequence, 0)
+  self:_fill(4 + length)
+  local first = self._pos + 4
+  self._pos = first + length
+  return self._buffer, first, first + length - 1
 end
 
 --- Reads the next payload, reassembling split packets and checking the sequence ids (*suspends*).
@@ -195,12 +246,8 @@ function Channel:read_packet()
   while true do
     local header = self:_read_exact(4)
     local length, sequence = unpack("<I3B", header)
-    if sequence ~= self._sequence then
-      error(violation("bad_sequence", ("packet sequence id %d, expected %d"):format(sequence, self._sequence)), 0)
-    end
-    self._sequence = (self._sequence + 1) & 0xff
+    self:_accept(length, sequence, total)
     total = total + length
-    if total > self._max then error(violation("packet_too_large", "a packet exceeds max_packet_size"), 0) end
     parts[#parts + 1] = length > 0 and self:_read_exact(length) or ""
     if length < M.MAX_PAYLOAD then break end
   end

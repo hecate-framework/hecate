@@ -276,6 +276,8 @@ function T:test_json_and_blob_columns_stay_strings()
   local text = require("hecate.mysql.text")
   self:assert_equal('{"a":1}', text.decode_value('{"a":1}', 245)) -- JSON
   self:assert_equal("\0\1\255", text.decode_value("\0\1\255", 252)) -- BLOB
+  -- the server writes a whole DOUBLE without a fraction: it is still a float
+  self:assert_equal("float", math.type(text.decode_value("1", 5)))
 end
 
 return T

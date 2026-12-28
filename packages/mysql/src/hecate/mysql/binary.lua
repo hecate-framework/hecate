@@ -137,35 +137,33 @@ local function need(payload, pos, count)
   if pos + count - 1 > #payload then error(violation("unexpected_packet", "a binary row is truncated"), 0) end
 end
 
---- Decodes one value of the type `code` at `pos`. Returns the value and the next position.
----@param payload string
----@param pos integer
----@param code integer
----@param flags integer
----@return any, integer
-local function decode(payload, pos, code, flags)
-  local unsigned = flags & UNSIGNED_FLAG ~= 0
-  if code == TYPE.TINY then
-    need(payload, pos, 1)
-    return string.unpack(unsigned and "<I1" or "<i1", payload, pos)
-  elseif code == TYPE.SHORT or code == TYPE.YEAR then
-    need(payload, pos, 2)
-    return string.unpack(unsigned and "<I2" or "<i2", payload, pos)
-  elseif code == TYPE.LONG or code == TYPE.INT24 then
-    need(payload, pos, 4)
-    return string.unpack(unsigned and "<I4" or "<i4", payload, pos)
-  elseif code == TYPE.LONGLONG then
-    need(payload, pos, 8)
-    local value, next_pos = string.unpack("<i8", payload, pos)
-    if unsigned and value < 0 then return sql.Decimal(string.format("%u", value)), next_pos end
-    return value, next_pos
-  elseif code == TYPE.FLOAT then
-    need(payload, pos, 4)
-    return string.unpack("<f", payload, pos)
-  elseif code == TYPE.DOUBLE then
-    need(payload, pos, 8)
-    return string.unpack("<d", payload, pos)
-  elseif code == TYPE.DATE or code == TYPE.DATETIME or code == TYPE.TIMESTAMP then
+local function fixed(format, size)
+  return function(payload, pos)
+    need(payload, pos, size)
+    return string.unpack(format, payload, pos)
+  end
+end
+
+local function lenenc(payload, pos)
+  local value, next_pos = packet.read_lenenc_string(payload, pos)
+  if value == nil then error(violation("unexpected_packet", "a binary value is NULL outside the bitmap"), 0) end
+  return value, next_pos
+end
+
+local function decimal(payload, pos)
+  local value, next_pos = lenenc(payload, pos)
+  return sql.Decimal(value), next_pos
+end
+
+local function longlong_unsigned(payload, pos)
+  need(payload, pos, 8)
+  local value, next_pos = string.unpack("<i8", payload, pos)
+  if value < 0 then return sql.Decimal(string.format("%u", value)), next_pos end
+  return value, next_pos
+end
+
+local function temporal(code)
+  return function(payload, pos)
     need(payload, pos, 1)
     local length = payload:byte(pos)
     pos = pos + 1
@@ -180,46 +178,81 @@ local function decode(payload, pos, code, flags)
     local date = date_value(year, month, day)
     if type(date) == "string" then return datetime_text(year, month, day, hour, minute, second, micro), pos end
     return sql.Timestamp(date, hour, minute, micro ~= 0 and second + micro / 1000000 or second, 0), pos
-  elseif code == TYPE.TIME then
-    need(payload, pos, 1)
-    local length = payload:byte(pos)
-    pos = pos + 1
-    if length ~= 0 and length ~= 8 and length ~= 12 then error(violation("unexpected_packet", "bad time length"), 0) end
-    need(payload, pos, length)
-    if length == 0 then return "00:00:00", pos end
-    local negative, days, hour, minute, second = string.unpack("<BI4BBB", payload, pos)
-    local text = ("%s%02d:%02d:%02d"):format(negative == 1 and "-" or "", days * 24 + hour, minute, second)
-    if length == 12 then text = text .. ("%06d"):format((string.unpack("<I4", payload, pos + 8))) end
-    return text, pos + length
   end
-  local value, next_pos = packet.read_lenenc_string(payload, pos)
-  if value == nil then error(violation("unexpected_packet", "a binary value is NULL outside the bitmap"), 0) end
-  if code == TYPE.NEWDECIMAL or code == TYPE.DECIMAL then return sql.Decimal(value), next_pos end
-  return value, next_pos
 end
 
---- Decodes a row of a binary result set (`0x00`, the NULL bitmap shifted by two bits, the values of the columns that are not
---- NULL). Bytes after the last value are a protocol violation.
+local function time(payload, pos)
+  need(payload, pos, 1)
+  local length = payload:byte(pos)
+  pos = pos + 1
+  if length ~= 0 and length ~= 8 and length ~= 12 then error(violation("unexpected_packet", "bad time length"), 0) end
+  need(payload, pos, length)
+  if length == 0 then return "00:00:00", pos end
+  local negative, days, hour, minute, second = string.unpack("<BI4BBB", payload, pos)
+  local text = ("%s%02d:%02d:%02d"):format(negative == 1 and "-" or "", days * 24 + hour, minute, second)
+  if length == 12 then text = text .. ("%06d"):format((string.unpack("<I4", payload, pos + 8))) end
+  return text, pos + length
+end
+
+--- The decoder of one value of the type `code`: it returns the value at `pos` and the next position.
+---@param code integer
+---@param flags integer
+---@return fun(payload: string, pos: integer): any, integer
+local function value_decoder(code, flags)
+  local unsigned = flags & UNSIGNED_FLAG ~= 0
+  if code == TYPE.TINY then
+    return fixed(unsigned and "<I1" or "<i1", 1)
+  elseif code == TYPE.SHORT or code == TYPE.YEAR then
+    return fixed(unsigned and "<I2" or "<i2", 2)
+  elseif code == TYPE.LONG or code == TYPE.INT24 then
+    return fixed(unsigned and "<I4" or "<i4", 4)
+  elseif code == TYPE.LONGLONG then
+    return unsigned and longlong_unsigned or fixed("<i8", 8)
+  elseif code == TYPE.FLOAT then
+    return fixed("<f", 4)
+  elseif code == TYPE.DOUBLE then
+    return fixed("<d", 8)
+  elseif code == TYPE.DATE or code == TYPE.DATETIME or code == TYPE.TIMESTAMP then
+    return temporal(code)
+  elseif code == TYPE.TIME then
+    return time
+  elseif code == TYPE.NEWDECIMAL or code == TYPE.DECIMAL then
+    return decimal
+  end
+  return lenenc
+end
+
+--- Returns the decoder of the rows of a binary result with these columns: it reads the row that is `data` from `first` to
+--- `last` (`0x00`, the NULL bitmap shifted by two bits, the values of the columns that are not NULL). Bytes missing or left
+--- over are a protocol violation.
+---@param definitions hecate.mysql.ColumnDefinition[]
+---@return fun(data: string, first: integer, last: integer): any[]
+function M.row_decoder(definitions)
+  local count, decoders, null = #definitions, {}, sql.NULL
+  for i, definition in ipairs(definitions) do decoders[i] = value_decoder(definition.type, definition.flags) end
+  local bitmap_size = (count + 9) // 8
+  return function(data, first, last)
+    if data:byte(first) ~= 0 then error(violation("unexpected_packet", "a binary row does not start with 0x00"), 0) end
+    local pos, row = first + 1 + bitmap_size, {}
+    if pos - 1 > last then error(violation("unexpected_packet", "a binary row is truncated"), 0) end
+    for i = 1, count do
+      local bit = i + 1
+      if data:byte(first + 1 + bit // 8) & (1 << (bit % 8)) ~= 0 then
+        row[i] = null
+      else
+        row[i], pos = decoders[i](data, pos)
+      end
+    end
+    if pos <= last then error(violation("unexpected_packet", "a binary row has bytes after its last value"), 0) end
+    if pos > last + 1 then error(violation("unexpected_packet", "a binary row is truncated"), 0) end
+    return row
+  end
+end
+
+--- Decodes one row of a binary result set given as its own payload.
 ---@param payload string
 ---@param definitions hecate.mysql.ColumnDefinition[]
 ---@return any[] row  `sql.NULL` stands for NULL
-function M.parse_row(payload, definitions)
-  if payload:byte(1) ~= 0 then error(violation("unexpected_packet", "a binary row does not start with 0x00"), 0) end
-  local count = #definitions
-  local bitmap_size = (count + 9) // 8
-  need(payload, 2, bitmap_size)
-  local pos, row = 2 + bitmap_size, {}
-  for i, definition in ipairs(definitions) do
-    local bit = i + 1
-    local byte = payload:byte(2 + bit // 8)
-    if byte & (1 << (bit % 8)) ~= 0 then
-      row[i] = sql.NULL
-    else
-      row[i], pos = decode(payload, pos, definition.type, definition.flags)
-    end
-  end
-  if pos <= #payload then error(violation("unexpected_packet", "a binary row has bytes after its last value"), 0) end
-  return row
-end
+function M.parse_row(payload, definitions) return M.row_decoder(definitions)(payload, 1, #payload) end
 
 return M
