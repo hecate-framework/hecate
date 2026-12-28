@@ -80,8 +80,10 @@ Guide: [Use PostgreSQL](../../website/user/en/guide/handle-real-traffic/use-post
   suite of `hecate.sql` runs against it. The SCRAM and crypto tests need `luasodium` and skip visibly without it.
 - `tests/integration`: `server_test.lua` runs against a server named by `HECATE_POSTGRESQL_URL` (`HECATE_POSTGRESQL_TLS_URL` and
   `HECATE_POSTGRESQL_CA_FILE` for TLS, `HECATE_REQUIRE_POSTGRESQL=1` to fail instead of skip); `tcp_test.lua` runs over a loopback socket.
-- `benchmarks/protocol.lua`: decoding, encoding and the key derivation (`lua tools/run.lua bench postgresql/protocol`). The end-to-end
-  `db-single`, `db-multiple` and `db-updates` scenarios wait for the ORM.
+- `benchmarks/protocol.lua`: decoding, encoding and the key derivation (`lua tools/run.lua bench postgresql/protocol`).
+- `benchmarks/bulk.lua`: large result sets and point queries against a real server (`HECATE_POSTGRESQL_URL`), next to `psql` and `pgbench`
+  (libpq) when they are installed (`lua tools/run.lua bench postgresql/bulk`); the figures and the decision they raise are in OQ-193. The
+  end-to-end `db-single`, `db-multiple` and `db-updates` scenarios wait for the ORM.
 
 ## Layout
 
