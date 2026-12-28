@@ -40,7 +40,7 @@
 
 | Name | What it is |
 |---|---|
-| `postgresql.connect(target, overrides?)` | Opens a session from a URL (`postgresql://user:password@host:port/database?sslmode=&application_name=&connect_timeout=`) or an options table (`ConnectOptions`: `host`, `port`, `user`, `password`, `database`, `tls`, `application_name`, `parameters`, `connect_timeout`, `on_notice`, `on_notification`, `statement_cache_size`, `allow_cleartext_auth`, ...). Raises `sql.ConnectionError` when the server is unreachable, `AuthenticationError` when the login fails. |
+| `postgresql.connect(target, overrides?)` | Opens a session from a URL (`postgresql://user:password@host:port/database?sslmode=&application_name=&connect_timeout=`) or an options table (`ConnectOptions`: `host`, `port`, `user`, `password`, `database`, `tls`, `application_name`, `parameters`, `connect_timeout` (default 10 s), `on_notice`, `on_notification`, `logger`, `statement_cache_size`, `allow_cleartext_auth`, ...). `tls` defaults to required and verified for a host that is not local, `"prefer"` for `localhost` and the loopback addresses. Raises `sql.ConnectionError` when the server is unreachable, `AuthenticationError` when the login fails. |
 | `postgresql.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()` (`{ dialect = "postgresql", capabilities }`); what `sql.Pool` takes. |
 | `Connection:query(text, parameters?)`, `:execute(...)` | Run a statement or an expression tree of `hecate.query`; `$n` or `:name` placeholders, bound never interpolated; a `sql.ResultSet`. Without parameters the simple protocol, with them the extended protocol and the statement cache. |
 | `Connection:prepare(text)` | A `Statement` (`execute`, `query`, `close`) prepared on the server now. |
@@ -48,7 +48,7 @@
 | `Connection:pipeline(fn)` | Many statements in one write, one result or error per statement. |
 | `Connection:copy_from(statement, source)`, `:copy_to(statement, sink?)` | `COPY ... FROM STDIN` and `TO STDOUT`. |
 | `Connection:listen`, `:unlisten`, `:notify`, `:next_notification` | LISTEN/NOTIFY; `on_notification` or a bounded queue. |
-| `Connection:cancel()` | A `CancelRequest` on a new connection (TLS when the session uses it). |
+| `Connection:cancel()` | A `CancelRequest` on a new connection (TLS when the session uses it, never in clear text for an encrypted session). A call that is cancelled or whose deadline expires sends it by itself (at most 5 s), then closes the connection. |
 | `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK` then `DISCARD ALL`), dialect and server version, close without and with a `Terminate` message. |
 | `Connection:parameters()`, `:parameter(name)`, `:server_version()`, `:backend_pid()`, `:transaction_status()`, `:is_secure()` | The session state: `ParameterStatus` values kept current, the transaction status of the last `ReadyForQuery`. |
 | `postgresql.parse_url(url)` | The options of a URL. |

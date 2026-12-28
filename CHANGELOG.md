@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(postgresql): a call that is cancelled or whose deadline expires cancels its statement on the server; TLS is required by default for a host that is not local; `connect_timeout` defaults to 10 seconds; a notification dropped by the full queue is logged (`hecate.log`); `tls = "disable"` is gone (use `false`); a cancel request is never sent in clear text for an encrypted session (OQ-181).
 - perf(postgresql): the consecutive `DataRow` messages of a result are decoded in bulk from the bytes received (`hecate.postgresql.input`): in one cloud container about 4.5 times more rows per second on narrow rows and 1.5 to 3 times on mixed and wide ones; the comparison with a libpq wrapper is `docs/spikes/OQ-193.md`.
 - feat(postgresql): the benchmark `postgresql/bulk` measures large result sets (narrow, mixed and wide rows) and point queries against a real server, next to libpq (`psql`, `pgbench`); OQ-193 records the question it raises.
 - feat(tools, doc, query, core): the complexity annotation of [ADR 0035](docs/adr/0035-complexity-annotation.md): every exported function of `core` and `query` ends its description with `Complexity: time O(...), space O(...)` and one line per variable; `check-annotations` checks the grammar in the packages of its pilot table (`core`, `query`) and `hecate.doc` shows the block as a "Complexity" row of the code reference. Other packages are swept at their phase gate.

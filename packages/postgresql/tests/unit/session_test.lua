@@ -228,6 +228,51 @@ function T:test_cancel_uses_tls_when_the_connection_did()
   self:assert_equal(messages.cancel_request(77, "\9\8\7\6"), secured:written())
 end
 
+function T:test_an_expired_deadline_cancels_the_statement_on_the_server_and_closes()
+  local other = ScriptedStream()
+  local c = open({ opener = function() return other end }, { wait = true })
+  local ok, err = pcall(reactor.deadline, 0.02, c.query, c, "SELECT pg_sleep(10)")
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.DeadlineExceededError))
+  self:assert_equal(messages.cancel_request(77, "\9\8\7\6"), other:written())
+  self:assert_true(other.closed)
+  self:assert_true(c:is_closed())
+end
+
+function T:test_a_cancel_request_that_cannot_be_sent_still_ends_the_call_with_the_deadline()
+  local c = open({ opener = function() error(core.NetworkError("down"), 0) end }, { wait = true })
+  local ok, err = pcall(reactor.deadline, 0.02, c.query, c, "SELECT 1")
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.DeadlineExceededError))
+  self:assert_true(c:is_closed())
+end
+
+function T:test_an_encrypted_session_never_sends_its_cancel_key_in_clear_text()
+  local plain = ScriptedStream({ replies = { "N" } })
+  local session = ScriptedStream({ replies = { backend.auth_ok(), backend.parameter_status("client_encoding", "UTF8"),
+    backend.backend_key_data(77, "\9\8\7\6"), backend.ready("I") } })
+  local c = Connection.establish(ScriptedStream({ replies = { "S" } }), { user = "bob", host = "h", port = 5432, tls = "prefer",
+    opener = function() return plain end, tls_upgrade = function() return session end })
+  c._options.tls_upgrade = nil
+  self:assert_false(c:cancel())
+  self:assert_equal(messages.ssl_request(), plain:written())
+  self:assert_true(plain.closed)
+end
+
+function T:test_a_dropped_notification_is_logged_without_its_content()
+  local records = {}
+  local logger = { log = function(_, severity, message, fields) records[#records + 1] = { severity, message, fields } end }
+  local c, stream = open({ max_queued_notifications = 1, logger = logger })
+  stream:push(backend.notification(1, "secret-channel", "secret-1") .. backend.notification(1, "secret-channel", "secret-2")
+    .. backend.notification(1, "secret-channel", "secret-3") .. backend.command_complete("SELECT") .. backend.ready("I"))
+  c:query("SELECT 1")
+  self:assert_equal(1, #records) -- the first drop, not every one
+  self:assert_equal("warning", records[1][1])
+  self:assert_equal("postgresql.notification_dropped", records[1][2])
+  self:assert_equal(1, records[1][3].dropped)
+  self:assert_equal("secret-3", c:next_notification().payload)
+end
+
 function T:test_cancel_is_best_effort()
   local c = open()
   self:assert_false(c:cancel()) -- no way to open another connection

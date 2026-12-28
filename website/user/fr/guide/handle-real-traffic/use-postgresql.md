@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier avec SCRAM-SHA-256, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: a276f3f401c5cab0
+source_hash: 554cc876dce96e0e
 ---
 
 # Utiliser PostgreSQL
@@ -36,9 +36,13 @@ print(options.user, options.tls, options.application_name)
 
 - **TLS.** `sslmode=require` (ainsi que `verify-ca` et `verify-full`, qui ont ici le même sens) demande TLS et vérifie le
   certificat avec le magasin de confiance du système, complété par `tls = { ca_pem = ... }` pour une autorité de
-  certification privée ; la vérification ne peut pas être désactivée. `sslmode=prefer`, le choix par défaut sur TCP, utilise
-  TLS quand le serveur le propose et une connexion en clair sinon ; `sslmode=disable` ne l’utilise jamais. Un hôte qui
-  commence par `/` est le répertoire d’une socket Unix.
+  certification privée ; la vérification ne peut pas être désactivée. Sans `sslmode`, TLS est exigé pour tout hôte qui n’est
+  pas local. Pour `localhost` et les adresses de bouclage, le choix par défaut est `sslmode=prefer`, qui utilise TLS quand le
+  serveur le propose et une connexion en clair sinon ; `sslmode=disable` (`tls = false` dans une table d’options) ne
+  l’utilise jamais. Un hôte qui commence par `/` est le répertoire d’une socket Unix.
+- **Limites de temps.** L’ouverture d’une session est limitée à 10 secondes (`connect_timeout`). Bornez une requête avec
+  `reactor.deadline(seconds, connection.query, connection, text)` : à l’expiration, il est demandé au serveur d’annuler
+  l’instruction et la connexion est fermée (un pool la remplace).
 - **Authentification.** Le pilote prend en charge `trust`, `scram-sha-256` (la méthode par défaut depuis PostgreSQL 14) et
   `password` (le mot de passe en clair, refusé sauf si la connexion est chiffrée ou si `allow_cleartext_auth = true`). Il ne
   prend **pas** en charge `md5` (cette méthode exige MD5, [OQ-45](../../../../../docs/open-questions.md)), Kerberos, GSSAPI

@@ -33,8 +33,13 @@ print(options.user, options.tls, options.application_name)
 
 - **TLS.** `sslmode=require` (and `verify-ca`, `verify-full`, which mean the same here) asks for TLS and verifies the
   certificate against the system store, plus `tls = { ca_pem = ... }` for a private authority; verification cannot be
-  switched off. `sslmode=prefer`, the default on TCP, uses TLS when the server offers it and a plain connection otherwise;
-  `sslmode=disable` never uses it. A host that starts with `/` is the directory of a Unix-domain socket.
+  switched off. Without `sslmode`, TLS is required for any host that is not local. For `localhost` and the loopback
+  addresses the default is `sslmode=prefer`, which uses TLS when the server offers it and a plain connection otherwise;
+  `sslmode=disable` (`tls = false` in an options table) never uses it. A host that starts with `/` is the directory of a
+  Unix-domain socket.
+- **Time limits.** Opening a session is limited to 10 seconds (`connect_timeout`). Bound a query with
+  `reactor.deadline(seconds, connection.query, connection, text)`: when it expires, the server is asked to cancel the
+  statement and the connection is closed (a pool replaces it).
 - **Login.** The driver supports `trust`, `scram-sha-256` (the default of PostgreSQL 14 and later) and `password` (the
   password in clear text, refused unless the connection is encrypted or `allow_cleartext_auth = true`). It does **not**
   support `md5` (it needs MD5, [OQ-45](../../../../../docs/open-questions.md)), Kerberos, GSSAPI or SSPI: the connection fails with

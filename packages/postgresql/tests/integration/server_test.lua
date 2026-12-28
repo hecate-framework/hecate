@@ -184,6 +184,23 @@ function T:test_cancel_stops_a_running_statement_and_the_session_stays_usable()
   end)
 end
 
+function T:test_an_expired_deadline_stops_the_statement_on_the_server()
+  with_server(self, function(c)
+    local pid = c:backend_pid()
+    local ok, err = pcall(reactor.deadline, 0.3, c.query, c, "SELECT pg_sleep(30)")
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, core.DeadlineExceededError))
+    local observer <close> = postgresql.connect(URL)
+    local running = -1
+    for _ = 1, 50 do
+      running = observer:query("SELECT count(*) FROM pg_stat_activity WHERE pid = ? AND state = 'active'", { pid }):scalar()
+      if running == 0 then break end
+      reactor.sleep(0.1)
+    end
+    self:assert_equal(0, running)
+  end)
+end
+
 function T:test_the_session_parameters_follow_set()
   with_server(self, function(c)
     c:execute("SET TimeZone = 'Asia/Tokyo'")

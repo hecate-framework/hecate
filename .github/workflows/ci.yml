@@ -301,6 +301,49 @@ jobs:
         shell: pwsh
         run: luarocks --tree .hecate/rocks install digest 0.0.1-1
 
+      # luasodium (ADR 0030): the SCRAM login of `hecate.postgresql` and its tests need it, and it binds the system
+      # libsodium, which is installed on every run (the rock is cached, the library is not).
+      - name: libsodium (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsodium-dev
+
+      - name: libsodium (macOS)
+        if: runner.os == 'macOS'
+        run: brew list libsodium >/dev/null 2>&1 || brew install libsodium
+
+      # The rockspec links `sodium`, vcpkg names the import library `libsodium`: it is copied under the expected name.
+      - name: libsodium (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install libsodium:x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows'
+          Copy-Item (Join-Path $root 'lib/libsodium.lib') (Join-Path $root 'lib/sodium.lib') -Force
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $root 'bin')
+          Add-Content -Path $env:GITHUB_ENV -Value "SODIUM_DIR=$root"
+
+      - name: Install luasodium
+        if: steps.rocks.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: luarocks --tree .hecate/rocks install luasodium 2.4.1-2
+
+      - name: Install luasodium (macOS)
+        if: steps.rocks.outputs.cache-hit != 'true' && runner.os == 'macOS'
+        run: luarocks --tree .hecate/rocks install luasodium 2.4.1-2 SODIUM_DIR="$(brew --prefix libsodium)"
+
+      - name: Install luasodium (Windows)
+        if: steps.rocks.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        shell: pwsh
+        run: luarocks --tree .hecate/rocks install luasodium 2.4.1-2 "SODIUM_DIR=$env:SODIUM_DIR"
+
+      # Without this check a failed installation would only make the SCRAM tests skip.
+      - name: Check luasodium
+        shell: bash
+        run: |
+          lua -e "package.path='.hecate/rocks/share/lua/5.5/?.lua;.hecate/rocks/share/lua/5.5/?/init.lua;'..package.path
+          package.cpath='.hecate/rocks/lib/lua/5.5/?.so;.hecate/rocks/lib/lua/5.5/?.dll;'..package.cpath
+          assert(#require('luasodium').crypto_hash_sha256('abc') == 32)"
+
       # Built native modules, one cache per module (a run builds only the modules it needs, so one shared cache
       # would be saved with whatever subset the first run built and then hit by a run that needs more). Each key
       # is the hash of every input of the build: the sources of the module (C sources, vendored libraries, Rust

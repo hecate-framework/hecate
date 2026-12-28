@@ -16,10 +16,10 @@ local ArgumentError = core.ArgumentError
 ---@field user string  required
 ---@field password? string
 ---@field database? string  default: the user's (the server's rule)
----@field tls? boolean|"prefer"|"disable"|table  `true`: TLS required and the certificate verified (it cannot be disabled, ADR 0024); `"prefer"`: TLS when the server offers it, plain otherwise (the default on TCP); `false`: never; a table: required, with `ca_pem`, `system_roots`, `cert_pem`, `key_pem`, `server_name`, `tls_config`, `handshake_timeout` of `net.tls`
+---@field tls? boolean|"prefer"|table  `true`: TLS required and the certificate verified (it cannot be disabled, ADR 0024; the default for a host that is not local); `"prefer"`: TLS when the server offers it, plain otherwise (the default for `localhost` and the loopback addresses); `false`: never (the default for a Unix-domain socket); a table: required, with `ca_pem`, `system_roots`, `cert_pem`, `key_pem`, `server_name`, `tls_config`, `handshake_timeout` of `net.tls`
 ---@field application_name? string
 ---@field parameters? table<string, string>  further run-time parameters for the startup message
----@field connect_timeout? number  seconds allowed for the TCP connection, TLS and login
+---@field connect_timeout? number  seconds allowed for the TCP connection, TLS and login (default 10)
 ---@field on_notice? fun(notice: table)  called for each `NoticeResponse` (safe fields only)
 ---@field on_notification? fun(notification: { pid: integer, channel: string, payload: string })  called for each `NOTIFY` that arrives; without it they are queued for `next_notification`
 ---@field max_queued_notifications? integer  default 1024
@@ -28,6 +28,7 @@ local ArgumentError = core.ArgumentError
 ---@field allow_cleartext_auth? boolean  allow a password sent in clear text on an unencrypted connection (default false: refused)
 ---@field max_rows? integer  most rows one call may receive in total (default: unbounded); beyond it the connection fails with a protocol error
 ---@field max_scram_iterations? integer  most iterations a SCRAM server may ask for (default 100000)
+---@field logger? hecate.log.Logger  receives the warnings of the driver (default: `log.default()`)
 ---@field nodelay? boolean
 ---@field keepalive? boolean
 ---@field stream? hecate.net.Stream  a connected stream to use instead of opening one (tests, tunnels)
@@ -36,8 +37,17 @@ local ALLOWED = {
   host = true, port = true, user = true, password = true, database = true, tls = true, application_name = true,
   parameters = true, connect_timeout = true, on_notice = true, on_notification = true, max_queued_notifications = true,
   max_message_size = true, statement_cache_size = true, allow_cleartext_auth = true, max_scram_iterations = true, max_rows = true,
-  nodelay = true, keepalive = true, stream = true,
+  nodelay = true, keepalive = true, stream = true, logger = true,
 }
+
+--- Seconds allowed to open a session when `connect_timeout` is not given.
+local CONNECT_TIMEOUT = 10
+
+-- Whether the host is this machine by name or by a loopback address (127.0.0.0/8, ::1).
+local function is_local(host)
+  local name = host:lower()
+  return name == "localhost" or name == "::1" or name == "[::1]" or name:match("^127%.%d+%.%d+%.%d+$") ~= nil
+end
 
 local function bad(message) error(ArgumentError("postgresql.connect: " .. message), 0) end
 
@@ -85,8 +95,8 @@ local function validate(options)
     if options[key] ~= nil and type(options[key]) ~= "string" then bad(key .. " must be a string") end
   end
   local tls = options.tls
-  if tls ~= nil and tls ~= true and tls ~= false and tls ~= "prefer" and tls ~= "disable" and type(tls) ~= "table" then
-    bad("tls must be a boolean, \"prefer\", \"disable\" or a table")
+  if tls ~= nil and tls ~= true and tls ~= false and tls ~= "prefer" and type(tls) ~= "table" then
+    bad("tls must be a boolean, \"prefer\" or a table")
   end
   if options.connect_timeout ~= nil and (type(options.connect_timeout) ~= "number" or options.connect_timeout <= 0) then
     bad("connect_timeout must be a positive number")
@@ -134,8 +144,11 @@ local function connect(target, overrides, defaults)
   local unix = options.host ~= nil and options.host:sub(1, 1) == "/"
   options.host = options.host or "localhost"
   options.port = options.port or 5432
-  if options.tls == "disable" then options.tls = false end
-  if options.tls == nil then options.tls = (not unix and not options.stream) and "prefer" or false end
+  if options.tls == nil then
+    if unix or options.stream then options.tls = false
+    elseif is_local(options.host) then options.tls = "prefer"
+    else options.tls = true end
+  end
   if unix and options.tls then bad("a Unix-domain socket cannot use TLS") end
 
   --- Opens a transport stream to the server (also used by `Connection:cancel`, which needs a second one).
@@ -159,8 +172,7 @@ local function connect(target, overrides, defaults)
   local function open()
     return Connection.establish(options.stream or opener(), options)
   end
-  if options.connect_timeout then return reactor.deadline(options.connect_timeout, open) end
-  return open()
+  return reactor.deadline(options.connect_timeout or CONNECT_TIMEOUT, open)
 end
 
 return { connect = connect, parse_url = parse_url }

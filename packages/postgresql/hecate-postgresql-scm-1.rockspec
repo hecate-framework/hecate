@@ -18,6 +18,7 @@ dependencies = {
   "hecate-reactor",
   "hecate-net",
   "hecate-sql",
+  "hecate-log",
   "luasodium",
 }
 

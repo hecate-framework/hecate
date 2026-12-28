@@ -30,6 +30,28 @@ function T:test_a_url_gives_the_options()
   self:assert_nil(postgresql.parse_url("postgres://u@h/d").tls)
 end
 
+-- What `connect` decides for TLS when the caller says nothing: the first bytes it writes are an `SSLRequest` or not, and a
+-- server answering `N` is refused only when TLS is required.
+function T:test_tls_is_required_by_default_for_a_host_that_is_not_local()
+  local function tls_of(host)
+    local seen
+    local stream = ScriptedStream({ responder = backend.trivial_server() })
+    local original = net.connect
+    net.connect = function() return ScriptedStream({ replies = { "N" } }) end
+    local ok, err = pcall(postgresql.connect, { user = "u", host = host })
+    net.connect = original
+    seen = not ok and err.context and err.context.reason
+    stream:close()
+    return seen
+  end
+  for _, host in ipairs({ "db.example.org", "10.0.0.5", "192.168.1.1", "127.example.org" }) do
+    self:assert_equal("tls_unsupported", tls_of(host), host)
+  end
+  for _, host in ipairs({ "localhost", "LocalHost", "127.0.0.1", "127.1.2.3", "::1" }) do
+    self:assert_true(tls_of(host) ~= "tls_unsupported", host)
+  end
+end
+
 function T:test_a_bad_url_is_refused_without_echoing_the_password()
   self:assert_error(function() postgresql.parse_url("mysql://u@h/d") end, { class = core.ArgumentError })
   self:assert_error(function() postgresql.parse_url("postgres://u@h/d?sslmode=bogus") end, { class = core.ArgumentError })
@@ -51,6 +73,7 @@ function T:test_options_are_validated_before_anything_is_opened()
   refused({ user = "u", port = 0 })
   refused({ user = "u", bogus = 1 })
   refused({ user = "u", tls = 3 })
+  refused({ user = "u", tls = "disable" }) -- one way to say it: `false` (`sslmode=disable` in a URL)
   refused({ user = "u", connect_timeout = -1 })
   refused({ user = "u", statement_cache_size = 0 })
   refused({ user = "u", on_notice = "x" })

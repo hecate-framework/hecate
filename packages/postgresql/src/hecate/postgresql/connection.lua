@@ -14,6 +14,7 @@ local errors = require("hecate.postgresql.errors")
 local scram = require("hecate.postgresql.scram")
 local codecs = require("hecate.postgresql.codecs")
 local Input = require("hecate.postgresql.input")
+local log = require("hecate.log")
 local transactions = sql.transaction
 
 local AuthenticationError = errors.AuthenticationError
@@ -55,7 +56,7 @@ function Connection:init(stream, options)
   self._max_rows = options.max_rows
   self._on_notice = options.on_notice
   self._on_notification = options.on_notification
-  self._notifications = {}
+  self._notifications, self._dropped = {}, 0
   self._secure = options.secure == true
   self._cache, self._tick, self._to_close, self._counter = {}, 0, {}, 0
   self._cache_size = options.statement_cache_size or 64
@@ -94,9 +95,26 @@ function Connection:_notified(message)
     self._on_notification(notification)
   else
     local queue = self._notifications
-    if #queue >= (self._options.max_queued_notifications or 1024) then table.remove(queue, 1) end
+    if #queue >= (self._options.max_queued_notifications or 1024) then
+      table.remove(queue, 1)
+      self:_dropped_notification()
+    end
     queue[#queue + 1] = notification
   end
+end
+
+-- How many dropped notifications pass between two warnings, so that a flood of notifications is not a flood of log.
+local DROP_REPORT_EVERY = 1000
+
+--- Counts a notification the full queue dropped, and warns at the first and then every thousandth. Neither the channel
+--- nor the payload is logged (OQ-111). Logging never raises.
+---@private
+function Connection:_dropped_notification()
+  self._dropped = self._dropped + 1
+  if self._dropped % DROP_REPORT_EVERY ~= 1 then return end
+  local logger = self._options.logger or log.default()
+  pcall(logger.log, logger, "warning", "postgresql.notification_dropped",
+    { dropped = self._dropped, limit = self._options.max_queued_notifications or 1024 })
 end
 
 ---@param message string  the bytes to send
@@ -265,7 +283,7 @@ function Connection.establish(stream, options)
       allow_cleartext_auth = options.allow_cleartext_auth, max_scram_iterations = options.max_scram_iterations,
       max_message_size = options.max_message_size, max_rows = options.max_rows, on_notice = options.on_notice,
       on_notification = options.on_notification, host = options.host, port = options.port, tls = options.tls,
-      opener = options.opener, tls_upgrade = options.tls_upgrade,
+      opener = options.opener, tls_upgrade = options.tls_upgrade, logger = options.logger,
       max_queued_notifications = options.max_queued_notifications, statement_cache_size = options.statement_cache_size })
     stream = secured
     local started, failure = pcall(connection._startup, connection)
@@ -435,8 +453,27 @@ function Connection:_drain(state)
   end
 end
 
+-- Seconds allowed to tell the server to cancel the statement of a call that was cancelled.
+local CANCEL_TIMEOUT = 5
+
+local function interrupted(failure)
+  return core.is_instance_of(failure, core.CancellationError) or core.is_instance_of(failure, core.DeadlineExceededError)
+end
+
+--- Closes the connection after an exchange failed part way. When the caller was cancelled or its deadline expired, the
+--- server is first asked to cancel the statement, which would otherwise run to its end: under a shield, and for at most
+--- five seconds, after which the failure reaches the caller as before.
+---@async
+---@param failure any  what stopped the exchange
+---@private
+function Connection:_interrupt(failure)
+  if interrupted(failure) and not self._closed then pcall(reactor.shield, CANCEL_TIMEOUT, self.cancel, self) end
+  if not self._closed then self:_abandon() end
+end
+
 --- Sends `wire` and reads its replies, holding the connection. A failure of the transport, a cancellation or a
---- violation of the protocol closes the connection; a server error is raised after the exchange is drained.
+--- violation of the protocol closes the connection (a cancellation also cancels the statement on the server); a server
+--- error is raised after the exchange is drained.
 ---@async
 ---@param wire string
 ---@param state? table
@@ -454,7 +491,7 @@ function Connection:_exchange(wire, state)
     return self:_drain(state)
   end)
   if not ok then
-    self:_abandon()
+    self:_interrupt(failure)
     error(failure, 0)
   end
   self:_raise_pending(state)
@@ -824,7 +861,7 @@ function Connection:_guarded(body)
   self:_check_open()
   local ok, a, b = pcall(body)
   if not ok then
-    if not self._closed and not (core.is_instance_of(a, sql.DatabaseError) or core.is_instance_of(a, ArgumentError)) then self:_abandon() end
+    if not (core.is_instance_of(a, sql.DatabaseError) or core.is_instance_of(a, ArgumentError)) then self:_interrupt(a) end
     error(a, 0)
   end
   return a, b
@@ -1027,10 +1064,17 @@ function Connection:cancel()
   if self._closed or not self._pid or not options.opener then return false end
   local ok = pcall(function()
     local stream = options.opener()
-    local negotiated, secured = pcall(negotiate_tls, stream, options)
+    local negotiated, secured, encrypted = pcall(negotiate_tls, stream, options)
     if not negotiated then
       stream:close()
       error(secured, 0)
+    end
+    -- With `tls = "prefer"` the second connection may be refused TLS: the secret key never travels in clear text for a
+    -- session that is encrypted.
+    if self._secure and not encrypted then
+      secured:close()
+      error(sql.ConnectionError({ message = "postgresql: the cancel request could not be encrypted",
+        context = { reason = "tls_unsupported" } }), 0)
     end
     local sent, failure = pcall(function()
       secured:write(messages.cancel_request(self._pid, self._secret))
