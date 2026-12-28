@@ -390,7 +390,11 @@ function Connection:_absorb(tag, message, state)
     end
     if #message ~= #current.fields then violation("a DataRow does not match its RowDescription", { reason = "row_width" }) end
     local row = {}
-    for i, field in ipairs(current.fields) do row[i] = codecs.decode(field.type_oid, current.formats[i] or 0, message[i]) end
+    for i, field in ipairs(current.fields) do
+      local ok, value = pcall(codecs.decode, field.type_oid, current.formats[i] or 0, message[i])
+      if not ok then current.failure = current.failure or codecs.decode_failure(field.type_oid, value) end
+      row[i] = value
+    end
     current.rows[#current.rows + 1] = row
   elseif tag == "C" then
     local result = state.current or { rows = {} }
@@ -483,6 +487,7 @@ local AFFECTING = { INSERT = true, UPDATE = true, DELETE = true, MERGE = true, C
 ---@param result table
 ---@return hecate.sql.ResultSet
 local function result_set(result)
+  if result.failure then error(result.failure, 0) end
   local fields = result.fields or {}
   local columns = {}
   for i, field in ipairs(fields) do

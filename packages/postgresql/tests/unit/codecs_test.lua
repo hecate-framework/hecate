@@ -157,4 +157,11 @@ function T:test_arrays_are_encoded_as_text_literals_with_quoting()
   self:assert_equal("{}", (codecs.encode({}, 1007)))
 end
 
+function T:test_the_row_decoder_refuses_json_in_the_binary_format_as_decode_does()
+  for _, oid in ipairs({ 114, 3802 }) do
+    self:assert_false(pcall(codecs.decoder(oid, 1), "\1{}", 1, 3), tostring(oid))
+    self:assert_equal("{}", codecs.decoder(oid, 0)("{}", 1, 2), tostring(oid))
+  end
+end
+
 return core.finalise(T)

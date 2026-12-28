@@ -175,6 +175,29 @@ function T:test_a_stream_that_ends_inside_a_data_row_closes_the_connection()
   self:assert_true(c:is_closed())
 end
 
+function T:test_a_value_that_cannot_be_decoded_fails_the_call_and_keeps_the_session_in_step()
+  local c, stream = open()
+  local UUID_ARRAY = 2951
+  stream:push(backend.row_description({ { "u", UUID_ARRAY } }) .. backend.data_row({ "{secret-value}" })
+    .. backend.data_row({ "{other}" }) .. backend.command_complete("SELECT 2") .. backend.ready("I"))
+  local ok, err = pcall(c.query, c, "SELECT u")
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, core.ProtocolError))
+  self:assert_false(tostring(err):find("secret", 1, true) ~= nil)
+  self:assert_false(c:is_closed())
+  stream:push(backend.row_description({ { "n", INT4 } }) .. backend.data_row({ "7" }) .. backend.command_complete("SELECT 1")
+    .. backend.ready("I"))
+  self:assert_equal(7, c:query("SELECT 7 AS n"):first().n)
+end
+
+function T:test_a_value_of_an_earlier_statement_that_cannot_be_decoded_is_ignored()
+  local c, stream = open()
+  stream:push(backend.row_description({ { "u", 2951 } }) .. backend.data_row({ "{bad}" }) .. backend.command_complete("SELECT 1")
+    .. backend.row_description({ { "n", INT4 } }) .. backend.data_row({ "7" }) .. backend.command_complete("SELECT 1")
+    .. backend.ready("I"))
+  self:assert_equal(7, c:query("SELECT u; SELECT n"):first().n)
+end
+
 function T:test_parameter_status_and_notices_between_replies_are_handled()
   local seen = {}
   local c, stream = open({ on_notice = function(n) seen[#seen + 1] = n end })

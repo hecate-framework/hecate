@@ -2,7 +2,7 @@
 -- thousands of consecutive `DataRow` messages; reading each through `messages.read` costs two locked reads, a cursor and a list
 -- of values per row. `Input` keeps the received bytes itself, so that every complete row already in the buffer is decoded in one
 -- loop, straight into its values, by one decoder per attribute. It serves `messages.read` for every other message.
-global <const> require, error, string, ipairs, table
+global <const> require, error, string, ipairs, table, pcall
 
 local core = require("hecate.core")
 local net = require("hecate.net")
@@ -83,6 +83,10 @@ end
 
 --- Decodes the consecutive `DataRow` messages at the head of the stream into `current.rows` (*suspends*), and returns at the
 --- first message of another type, which it leaves unconsumed. `current.fields` and `current.formats` give the decoders.
+---
+--- A value its decoder refuses does not stop the reading, so that the session stays in step with the server: the first such
+--- error is kept in `current.failure`, to be raised once the reply is complete, and the later rows are not decoded. A
+--- malformed message raises at once.
 ---@async
 ---@param current table  the result being received
 ---@param state table  the state of the exchange (`max_rows`, `row_count`)
@@ -100,14 +104,14 @@ function Input:read_rows(current, state, max_size)
   local count = #rows
   local max_rows = state.max_rows
   local limit = max_size or 0x3fffffff
-  while true do
-    self:_require(5)
-    local data, pos = self._data, self._pos
-    local size = #data
-    -- Every complete row of the buffer, without suspending.
+  -- The row being decoded, read by the handler of a refused value: its last byte and the attribute in its decoder.
+  local stop, attribute = 0, nil
+  -- Decodes (or, after a refused value, skips) every complete row of the buffer, without suspending.
+  local function scan(data)
+    local pos, size = self._pos, #data
     while pos + 4 <= size and data:byte(pos) == DATA_ROW do
       local length = unpack(">I4", data, pos + 1)
-      local stop = pos + length
+      stop = pos + length
       if stop > size then break end
       if length < 6 or length - 4 > limit then violation("length", "a DataRow has an invalid length") end
       if unpack(">I2", data, pos + 5) ~= width then
@@ -127,21 +131,39 @@ function Input:read_rows(current, state, max_size)
           row[i] = codecs.NULL
         else
           if n < 0 or at + n - 1 > stop then violation("short", "a DataRow is shorter than its values") end
-          row[i] = decoders[i](data, at, n)
+          if not current.failure then
+            attribute = i
+            row[i] = decoders[i](data, at, n)
+            attribute = nil
+          end
           at = at + n
         end
       end
       if at ~= stop + 1 then violation("trailing", "a DataRow has trailing bytes") end
-      count = count + 1
-      rows[count] = row
+      if not current.failure then
+        count = count + 1
+        rows[count] = row
+      end
       pos = stop + 1
+      self._pos = pos
     end
-    self._pos = pos
-    if pos + 4 <= size then
-      if data:byte(pos) ~= DATA_ROW then return end
-      local length = unpack(">I4", data, pos + 1)
-      if length < 6 or length - 4 > limit then violation("length", "a DataRow has an invalid length") end
-      self:_require(length + 1)
+  end
+  while true do
+    self:_require(5)
+    local data = self._data
+    local ok, failure = pcall(scan, data)
+    if not ok then
+      if not attribute then error(failure, 0) end
+      current.failure = codecs.decode_failure(fields[attribute].type_oid, failure)
+      self._pos, attribute = stop + 1, nil
+    else
+      local pos, size = self._pos, #data
+      if pos + 4 <= size then
+        if data:byte(pos) ~= DATA_ROW then return end
+        local length = unpack(">I4", data, pos + 1)
+        if length < 6 or length - 4 > limit then violation("length", "a DataRow has an invalid length") end
+        self:_require(length + 1)
+      end
     end
   end
 end

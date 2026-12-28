@@ -219,6 +219,16 @@ local function parse_array(text, decode)
   return value
 end
 
+--- The error of a value a decoder refused, as the error to raise. A decoder's own `ProtocolError` has a fixed text; any
+--- other error may quote the value (OQ-111), so it is replaced.
+---@param oid integer
+---@param failure any
+---@return any
+function M.decode_failure(oid, failure)
+  if core.is_instance_of(failure, core.ProtocolError) then return failure end
+  return core.ProtocolError("postgresql: a value of type " .. M.type_name(oid) .. " could not be decoded")
+end
+
 --- Decodes a value received from the server.
 ---@param oid integer  the type OID of the attribute
 ---@param format integer  0 (text) or 1 (binary)
@@ -256,7 +266,8 @@ local STRINGS = { [18] = true, [19] = true, [25] = true, [114] = true, [1042] = 
 ---@param format integer  0 (text) or 1 (binary)
 ---@return fun(data: string, position: integer, length: integer): any
 function M.decoder(oid, format)
-  if STRINGS[oid] then
+  -- `json` and `jsonb` have no binary decoder: in the binary format they go through `decode`, which refuses them.
+  if STRINGS[oid] and (format == 0 or codecs[oid].decode_binary) then
     return function(data, at, n) return data:sub(at, at + n - 1) end
   end
   local fixed = format == 1 and (INTEGERS[oid] or FLOATS[oid])
