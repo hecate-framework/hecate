@@ -30,6 +30,8 @@ local interface_metatable = { -- hecate: raw-metatable opaque handle
 ---
 --- Raises `hecate.core.ArgumentError` if `name` is not a non-empty string or `methods` is not a list of names
 --- (a sequence of strings, with no other key).
+--- Complexity: time O(n), space O(n)
+--- n number of method names, counting those inherited from the extended interfaces
 ---@param name string  interface name, used in messages
 ---@param methods string[]  names of the required methods
 ---@param options? hecate.core.InterfaceOptions  extended interfaces

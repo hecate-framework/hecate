@@ -29,6 +29,7 @@ local REASONS <const> = {
 }
 
 --- Reports whether `code` is an integer in 100..599 (RFC 9110, section 15: three digits, first 1 to 5).
+--- Complexity: time O(1), space O(1)
 ---@param code any
 ---@return boolean
 function status.is_valid(code)
@@ -37,6 +38,7 @@ end
 
 --- Reports whether `code` is an integer in 400..599, a client or server error (RFC 9110, sections 15.5 and 15.6): the
 --- range of the status of a problem (`core.Problem`).
+--- Complexity: time O(1), space O(1)
 ---@param code any
 ---@return boolean
 function status.is_error(code)
@@ -44,6 +46,7 @@ function status.is_error(code)
 end
 
 --- Returns the reason phrase of a registered code, or nil.
+--- Complexity: time O(1), space O(1)
 ---@param code integer
 ---@return string?
 function status.reason(code)
@@ -52,6 +55,7 @@ end
 
 --- Returns the class of a valid code: "informational", "successful", "redirection",
 --- "client_error" or "server_error" (RFC 9110, section 15); nil for an invalid code.
+--- Complexity: time O(1), space O(1)
 ---@param code integer
 ---@return string?
 function status.class(code)
@@ -61,6 +65,7 @@ end
 
 --- Reports whether a response with this status never has content: 1xx, 204, 205 and 304
 --- (RFC 9110, sections 15.2, 15.3.5, 15.3.6, 15.4.5).
+--- Complexity: time O(1), space O(1)
 ---@param code integer
 ---@return boolean
 function status.forbids_content(code)

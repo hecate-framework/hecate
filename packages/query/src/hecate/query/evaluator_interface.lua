@@ -43,6 +43,9 @@ local Evaluator = core.interface("Evaluator", { "name", "capabilities", "support
 ---@field integer_overflow hecate.query.NodeList  `"error"`, `"wrap"` or `"database"`
 ---@overload fun(values: table): hecate.query.CapabilityValues
 local CapabilityValues = core.value_class("CapabilityValues")
+--- Copies each list of `values` into an immutable `NodeList`.
+--- Complexity: time O(n), space O(n)
+--- n number of values in all the lists
 ---@param values table<string, any[]>
 function CapabilityValues:init(values)
   for key, list in pairs(values) do self[key] = node.NodeList(list) end

@@ -51,8 +51,8 @@ commands marked below as implemented exist, the others are specifications); [ADR
 
 **Implemented in the `0.1.0` line** (`hecate --help` is the authority): `new`, `init`, `install`, `add`, `remove`, `update`, `outdated`,
 `serve`, `run`, `test`, `contract export|diff|lint`, `doc build`, `generate meta|compose|systemd|workflow`, `package`, `doctor`,
-`version`, `completion`. **Not implemented yet:** `audit`, `repl`, `check`, `format`, `routes`, `migrate`, `generate <kind> <name>`,
-`publish`, `toolchain`, `self update` (planned: Phase 4 for `migrate`, Phase 5 for the others; `toolchain` later, see below).
+`version`, `completion`. **Not implemented yet:** `audit`, `repl`, `check`, `format`, `routes`, `generate <kind> <name>`,
+`publish`, `toolchain`, `self update` (planned: Phase 5; `toolchain` later, see below).
 
 ## Manifest: `hecate.project.lua`
 
@@ -88,6 +88,7 @@ return {
   },
 
   rocks_servers = { },               -- extra LuaRocks servers (https or file only), optional
+  database_file = "secrets/database.lua", -- not committed; returns { url = "..." }; read by `hecate migrate`, optional
 
   test = {                           -- the defaults of `hecate test`; flags override them
     paths = { "tests" }, jobs = 4, timeout = 30, leaks = true,

@@ -25,6 +25,10 @@ local function invalid(message)
     { context = { reason = "invalid_operand", operation = "query.Plan" } }), 3)
 end
 
+--- Checks `fields` and stores them, `parameters` as an immutable list.
+--- Complexity: time O(n + f), space O(n + f)
+--- n number of parameters
+--- f number of other fields
 ---@param fields { parameters: any[], evaluator: string, [string]: any }  `parameters` is copied into an immutable list;
 --- the other fields (those that a subclass adds) are stored as given, not copied: the immutability of a plan is shallow, a
 --- table or a closure given as a field stays the caller's to keep unchanged

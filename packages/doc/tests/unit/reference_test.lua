@@ -51,6 +51,26 @@ local function assert_sections_in_order(self, content, path)
   end
 end
 
+function T:test_the_complexity_block_is_a_row_and_not_part_of_the_description()
+  local entries = json.decode(export_text)
+  local found
+  for _, entry in ipairs(entries) do
+    if entry.name == "hecate.demo" then
+      for _, field in ipairs(entry.fields) do
+        if field.name == "add" then found = field end
+      end
+    end
+  end
+  self:assert_not_nil(found, "the fixture export has hecate.demo.add")
+  found.rawdesc = found.rawdesc .. "\nComplexity: time O(n log m), space O(1) amortised\nn number of items\nm number of keys"
+  local page = generate({ { name = "demo", export = json.encode(entries) } }).pages["reference/demo/functions/add.md"]
+  self:assert_not_nil(page:find("**Complexity**: time `O(n log m)`, space `O(1) amortised`, where `n` is the number of items; "
+    .. "`m` is the number of keys.", 1, true), page)
+  self:assert_nil(page:find("\nn number of items", 1, true))
+  -- Without a block the page has no row.
+  self:assert_nil(generate().pages["reference/demo/functions/add.md"]:find("Complexity", 1, true))
+end
+
 function T:test_undocumented_bare_fields_are_skipped_without_renaming_the_members_that_are_kept()
   -- Regression: a skipped field used to overwrite the name of the member kept before it (or fail
   -- when it came first), depending on the iteration order of a table: many of them make it certain.

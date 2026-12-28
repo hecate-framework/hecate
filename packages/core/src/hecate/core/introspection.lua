@@ -14,6 +14,7 @@ local trait_module = require("hecate.core.trait")
 local introspection = {}
 
 --- Returns true when `value` is a class created with `core.class`.
+--- Complexity: time O(1), space O(1)
 ---@param value any  the value to test
 ---@return boolean result  `true` for a class
 function introspection.is_class(value)
@@ -22,6 +23,7 @@ end
 
 --- Returns true when `value` is a value class (declared with `core.value_class`, or a subclass of one):
 --- its instances are frozen and `core.instantiate_value` accepts it.
+--- Complexity: time O(1), space O(1)
 ---@param value any  the value to test
 ---@return boolean result  `true` for a value class
 function introspection.is_value_class(value)
@@ -30,6 +32,7 @@ function introspection.is_value_class(value)
 end
 
 --- Returns true when `value` is a trait created with `core.trait`.
+--- Complexity: time O(1), space O(1)
 ---@param value any  the value to test
 ---@return boolean result  `true` for a trait
 function introspection.is_trait(value)
@@ -37,6 +40,7 @@ function introspection.is_trait(value)
 end
 
 --- Returns true when `value` is an interface created with `core.interface`.
+--- Complexity: time O(1), space O(1)
 ---@param value any  the value to test
 ---@return boolean result  `true` for an interface
 function introspection.is_interface(value)
@@ -44,6 +48,7 @@ function introspection.is_interface(value)
 end
 
 --- Returns true when `value` is an enumeration created with `core.enumeration`.
+--- Complexity: time O(1), space O(1)
 ---@param value any  the value to test
 ---@return boolean result  `true` for an enumeration
 function introspection.is_enumeration(value)
@@ -53,6 +58,7 @@ end
 --- Returns true when the class has been finalised.
 ---
 --- Raises `hecate.core.ArgumentError` if `class` is not a class.
+--- Complexity: time O(1), space O(1)
 ---@param class any  a class created with `core.class`
 ---@return boolean result  `true` once `core.finalise` has run on the class
 function introspection.is_finalised(class)
@@ -63,6 +69,7 @@ function introspection.is_finalised(class)
 end
 
 --- Returns the class of an object, or nil when `value` is not an instance of a class.
+--- Complexity: time O(1), space O(1)
 ---@param value any  the object
 ---@return table? class  the class, or `nil` when `value` is not an instance
 function introspection.class_of(value)
@@ -76,6 +83,7 @@ end
 --- Returns the name of a class, trait, interface or enumeration, or of an instance's class.
 ---
 --- Raises `hecate.core.ArgumentError` for any other value.
+--- Complexity: time O(1), space O(1)
 ---@param value any  a class, trait, interface, enumeration or instance
 ---@return string name  the declared name
 function introspection.name(value)
@@ -93,6 +101,7 @@ end
 --- Returns the superclass of a class, or nil for a root class.
 ---
 --- Raises `hecate.core.ArgumentError` if `class` is not a class.
+--- Complexity: time O(1), space O(1)
 ---@param class any  a class created with `core.class`
 ---@return any? superclass  the superclass, or `nil` for a root class
 function introspection.superclass(class)
@@ -111,6 +120,9 @@ end
 --- Returns the traits composed directly into a class, in declaration order (a copy).
 ---
 --- Raises `hecate.core.ArgumentError` if `class` is not a class.
+--- Complexity: time O(t + e), space O(t)
+--- t number of traits composed directly into the class
+--- e number of excluded and aliased names in those compositions
 ---@param class any  a class created with `core.class`
 ---@return table[] traits  the traits, a new list
 function introspection.traits(class)
@@ -125,6 +137,8 @@ end
 --- Returns the interfaces a class declares directly, in declaration order (a copy).
 ---
 --- Raises `hecate.core.ArgumentError` if `class` is not a class.
+--- Complexity: time O(n), space O(n)
+--- n number of interfaces the class declares directly
 ---@param class any  a class created with `core.class`
 ---@return table[] interfaces  the interfaces, a new list
 function introspection.interfaces(class)
@@ -138,6 +152,8 @@ end
 --- any type is accepted and gives false when it is not such an instance.
 ---
 --- Raises `hecate.core.ArgumentError` if `class` is not a class.
+--- Complexity: time O(n), space O(1)
+--- n depth of the inheritance chain of the class of `value`
 ---@param value any  the object to test
 ---@param class any  a class created with `core.class`
 ---@return boolean result  `true` for an instance of `class` or of a subclass
@@ -156,6 +172,8 @@ end
 --- extended interfaces.
 ---
 --- Raises `hecate.core.ArgumentError` if `abstraction` is neither an interface nor a trait.
+--- Complexity: time O(n), space O(1)
+--- n interfaces or traits visited: those declared by the class and its superclasses and those reached by extension or composition (once per path), plus the excluded and aliased names of the trait uses
 ---@param subject any  a class or an instance
 ---@param abstraction any  an interface or a trait
 ---@return boolean result  `true` when `subject` implements or composes `abstraction`
@@ -184,6 +202,7 @@ end
 --- Returns where a member of a finalised class comes from ("class A", "trait T"), or nil.
 ---
 --- Raises `hecate.core.ArgumentError` if `class` is not a class.
+--- Complexity: time O(1), space O(1)
 ---@param class any  a finalised class
 ---@param member string  the member name
 ---@return string? origin  the origin, or `nil` when the class has no such member

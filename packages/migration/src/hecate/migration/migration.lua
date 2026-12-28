@@ -19,7 +19,7 @@ local MigrationError = errors.MigrationError
 --- ```
 ---@class hecate.migration.Migration
 ---@field id string  digits, sortable by time (`20261220175800`)
----@field name string  lowercase words joined by `_`
+---@field name string  lowercase words joined by `_`, or `""` for a migration whose file has no name
 ---@field checksum string  SHA-256 of the source text, as hexadecimal
 ---@overload fun(fields: { id: string, name: string, source: string }): hecate.migration.Migration
 local Migration = core.class("Migration")
@@ -39,8 +39,8 @@ function Migration:init(fields)
   if type(fields.id) ~= "string" or not fields.id:find("^%d+$") then
     refuse("invalid_migration", "the identifier must be digits, sortable by time", { id = tostring(fields.id) })
   end
-  if type(fields.name) ~= "string" or not fields.name:find("^[a-z][a-z0-9_]*$") then
-    refuse("invalid_migration", "the name must be lowercase words joined by '_'", { id = fields.id })
+  if type(fields.name) ~= "string" or (fields.name ~= "" and not fields.name:find("^[a-z][a-z0-9_]*$")) then
+    refuse("invalid_migration", "the name must be empty or lowercase words joined by '_'", { id = fields.id })
   end
   if type(fields.source) ~= "string" then refuse("invalid_migration", "source must be a string", { id = fields.id }) end
   if self.up == Migration.up then
@@ -58,7 +58,7 @@ function Migration:up(context) refuse("invalid_migration", "the class must overr
 --- (`irreversible`).
 ---@param context hecate.migration.Context
 function Migration:down(context)
-  refuse("irreversible", "migration " .. tostring(self.id) .. " (" .. tostring(self.name) .. ") has no down",
+  refuse("irreversible", "migration " .. tostring(self.id) .. (self.name ~= "" and (" (" .. tostring(self.name) .. ")") or "") .. " has no down",
     { id = self.id, name = self.name })
 end
 
@@ -76,17 +76,20 @@ local function extends_migration(class)
   return false
 end
 
---- Reads a migration from the text of its file `<id>_<name>.lua`. The file returns a class that extends
+--- Reads a migration from the text of its file `<id>_<name>.lua`, or `<id>.lua` (the name is optional, it is then empty). The file returns a class that extends
 --- `hecate.migration.Migration`; it is instantiated with the identifier and the name of the file name and the checksum of
 --- `source`.
----@param file_name string  the base name, `20261220175800_create_users.lua`
+---@param file_name string  the base name, `20261220175800_create_users.lua` or `20261220175800.lua`
 ---@param source string
 ---@return hecate.migration.Migration
 local function from_source(file_name, source)
   if type(file_name) ~= "string" then refuse("invalid_file_name", "file_name must be a string") end
   local id, name = file_name:match("^(%d+)_([a-z][a-z0-9_]*)%.lua$")
   if not id then
-    refuse("invalid_file_name", "'" .. file_name .. "' is not '<digits>_<name>.lua'", { file_name = file_name })
+    id, name = file_name:match("^(%d+)%.lua$"), ""
+  end
+  if not id then
+    refuse("invalid_file_name", "'" .. file_name .. "' is not '<digits>_<name>.lua' or '<digits>.lua'", { file_name = file_name })
   end
   local chunk, why = load(source, "@" .. file_name, "t")
   if not chunk then refuse("invalid_source", tostring(why), { id = id, name = name }) end

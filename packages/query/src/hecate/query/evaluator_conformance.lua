@@ -289,6 +289,9 @@ end
 --- `UnsupportedNodeError` instead, but one that supports it must call `check`); and, when `options.execute` is given, the golden cases of the reference semantics.
 ---
 --- Failures are assertions of `case`, whose message starts with the part of the contract it breaks.
+--- Complexity: time O(n * d), space O(1)
+--- n number of nodes of the trees checked (the corpus of the suite and `options.trees`)
+--- d depth of the deepest of those trees
 ---@param case table  the test case (`hecate.test.Case`) that receives the assertions
 ---@param evaluator hecate.query.Evaluator
 ---@param options? hecate.query.ConformanceOptions
