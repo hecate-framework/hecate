@@ -2,7 +2,7 @@
 -- LuaSQL-postgres (C binding of libpq, blocking), all yielding `sql.ResultSet`. The rocks are installed in the spike tree:
 --   luarocks install --tree spikes/OQ-193/third-party pgmoon 1.18.0-1
 --   luarocks install --tree spikes/OQ-193/third-party luasql-postgres 2.8.0-1 PGSQL_INCDIR=/usr/include/postgresql
-for _, n in ipairs({ "core", "reactor", "net", "sql", "query", "postgresql" }) do
+for _, n in ipairs({ "core", "reactor", "json", "log", "net", "sql", "query", "postgresql" }) do
   package.path = ("packages/%s/src/?.lua;packages/%s/src/?/init.lua;"):format(n, n) .. package.path
 end
 local rocks = "spikes/OQ-193/third-party"

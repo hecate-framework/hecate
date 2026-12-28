@@ -316,7 +316,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          vcpkg install libsodium:x64-windows
+          # The runner's own vcpkg: the one of the Visual Studio environment installs from a manifest only.
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install libsodium:x64-windows --vcpkg-root $env:VCPKG_INSTALLATION_ROOT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows'
           Copy-Item (Join-Path $root 'lib/libsodium.lib') (Join-Path $root 'lib/sodium.lib') -Force
