@@ -48,3 +48,4 @@ Use [`template.md`](template.md) or the `/new-adr` command.
 | [0034](0034-clusterfuzzlite-for-continuous-fuzzing.md) | ClusterFuzzLite runs the fuzz targets in CI and in a nightly batch | Accepted |
 | [0035](0035-complexity-annotation.md) | Complexity annotation of public functions | Accepted |
 | [0036](0036-query-evaluators.md) | Evaluators: the interface between the query expression tree and what runs it | Accepted |
+| [0037](0037-database-drivers-bind-rust-libraries.md) | Database drivers bind established Rust libraries | Proposed |
