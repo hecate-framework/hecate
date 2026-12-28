@@ -7,6 +7,7 @@
 #
 # `start` prints the variables of the tests (`NAME=value` lines, ready for $GITHUB_ENV) on stdout, everything else goes
 # to stderr. The server listens on localhost only, port 5433 (HECATE_POSTGRESQL_PORT). Not as root: PostgreSQL refuses.
+# The password is new at each start: the server is only as open as the printed URLs.
 # Run from anywhere in the checkout. Binaries: $PGBIN, else PATH, else the Debian or Homebrew locations; on macOS
 # without any, `brew install postgresql@17`.
 set -euo pipefail
@@ -50,7 +51,8 @@ fi
 [ "$action" = start ] || { echo "unknown action: $action" >&2; exit 2; }
 
 mkdir -p "$directory"
-echo "integration" > "$directory/password"
+password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+(umask 077; echo "$password" > "$directory/password")
 "$bin/initdb" -D "$data" -U postgres --pwfile="$directory/password" --auth=scram-sha-256 -E UTF8 --no-locale >&2
 
 cp "$root/packages/net/tests/fixtures/server.pem" "$root/packages/net/tests/fixtures/server.key" "$data/"
@@ -62,6 +64,7 @@ cat >> "$data/postgresql.conf" <<CONF
 listen_addresses = 'localhost'
 port = $port
 unix_socket_directories = '$sockets'
+unix_socket_permissions = 0700
 ssl = on
 ssl_cert_file = 'server.pem'
 ssl_key_file = 'server.key'
@@ -78,12 +81,14 @@ if ! "$bin/pg_ctl" -D "$data" -l "$directory/server.log" -w -t 60 start >/dev/nu
   exit 1
 fi
 "$bin/pg_ctl" --version >&2
-PGPASSWORD=integration "$bin/psql" -h 127.0.0.1 -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  -c "CREATE ROLE cleartext LOGIN PASSWORD 'integration'" >&2
+PGPASSWORD="$password" "$bin/psql" -h 127.0.0.1 -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  <<SQL >&2
+CREATE ROLE cleartext LOGIN PASSWORD '$password';
+SQL
 
-url="postgresql://postgres:integration@"
+url="postgresql://postgres:$password@"
 echo "HECATE_REQUIRE_POSTGRESQL=1"
 echo "HECATE_POSTGRESQL_URL=${url}127.0.0.1:$port/postgres?sslmode=disable"
 echo "HECATE_POSTGRESQL_TLS_URL=${url}localhost:$port/postgres?sslmode=require"
 echo "HECATE_POSTGRESQL_CA_FILE=packages/net/tests/fixtures/ca.pem"
-echo "HECATE_POSTGRESQL_CLEARTEXT_URL=postgresql://cleartext:integration@127.0.0.1:$port/postgres?sslmode=disable"
+echo "HECATE_POSTGRESQL_CLEARTEXT_URL=postgresql://cleartext:$password@127.0.0.1:$port/postgres?sslmode=disable"

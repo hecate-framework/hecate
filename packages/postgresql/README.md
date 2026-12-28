@@ -39,7 +39,7 @@
 | `Connection:transaction(fn, options?)` | `BEGIN`/`COMMIT`/`ROLLBACK`, savepoints when nested (`hecate.sql.transaction`). |
 | `Connection:pipeline(fn)` | Many statements at once, one result or error per statement. |
 | `Connection:copy_from(statement, source)`, `:copy_to(statement, sink?)` | `COPY ... FROM STDIN` and `TO STDOUT`. |
-| `Connection:listen`, `:unlisten`, `:notify`, `:next_notification` | LISTEN/NOTIFY; `on_notification` or a bounded queue (drops are logged). |
+| `Connection:listen`, `:unlisten`, `:notify`, `:next_notification` | LISTEN/NOTIFY; `on_notification` or a bounded queue (drops are logged). `on_notice` and `on_notification` cannot use their own connection (`StateError`): it is held while they run. |
 | `Connection:cancel()` | Cancels the running statement. A call that is cancelled or whose deadline expires does it by itself (at most 5 s), then closes the connection. |
 | `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK`, then everything `DISCARD ALL` does except dropping prepared statements), dialect and server version, close. |
 | `Connection:server_version()`, `:backend_pid()`, `:is_secure()`, `:is_closed()` | The session. |
@@ -65,7 +65,8 @@ Guide: [Use PostgreSQL](../../website/user/en/guide/handle-real-traffic/use-post
 - **Waking the reactor.** The module runs on its own thread and signals the Lua side through two loopback TCP connections
   ([`native/README.md`](native/README.md)). Nothing reads in the background: notifications and notices are handled after a
   call, or while `next_notification` waits.
-- **Safe content (OQ-111).** An error message and its context never hold a parameter value, row data or the password.
+- **Safe content (OQ-111).** An error message and its context never hold row data, the password or a parameter value, with
+  one exception: a name the server quotes (of a table, type or setting) is kept, even when it was passed as a parameter.
 
 ## Tests
 

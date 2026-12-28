@@ -39,6 +39,9 @@ impl Failure {
     pub fn server(db: &DbError) -> Self {
         let sqlstate = db.code().code().to_string();
         let data = sqlstate.starts_with("22");
+        // The parsers of text search values report a syntax error that quotes the value.
+        let quoted = sqlstate == "42601"
+            && (db.message().contains("tsquery") || db.message().contains("tsvector"));
         let (kind, reason) = if sqlstate.starts_with("28") {
             ("auth", Some("rejected"))
         } else {
@@ -46,7 +49,7 @@ impl Failure {
         };
         let fields = [
             ("severity", Some(db.severity())),
-            ("hint", db.hint().filter(|_| !data)),
+            ("hint", db.hint().filter(|_| !data && !quoted)),
             ("constraint", db.constraint()),
             ("table", db.table()),
             ("column", db.column()),
@@ -56,7 +59,9 @@ impl Failure {
             .into_iter()
             .filter_map(|(name, value)| Some((name, clean(value?))))
             .collect();
-        let message = if data {
+        let message = if quoted {
+            "syntax error in a tsquery or tsvector value".to_string()
+        } else if data {
             format!("data exception: {}", condition(&sqlstate))
         } else {
             clean(db.message())

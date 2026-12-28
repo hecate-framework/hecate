@@ -27,7 +27,7 @@ use tokio_postgres::config::SslMode;
 use tokio_postgres::{AsyncMessage, CancelToken, SimpleQueryMessage};
 
 use connect::{Options, Tls};
-use dial::{Address, Guard};
+use dial::{Address, Guard, Watch};
 use error::{clean, Failure};
 use session::{lock, Item, ResultData, Rows, Session};
 use value::{type_name, Constructors, DecodeError, Value};
@@ -38,6 +38,9 @@ const MAX_EVENTS: usize = 4096;
 /// The longest `close` waits for the Terminate message, then for the runtime.
 const CLOSE_WAIT: Duration = Duration::from_millis(100);
 
+/// The longest a `CancelRequest` may take to be sent.
+const CANCEL_WAIT: Duration = Duration::from_secs(5);
+
 enum Outcome {
     Connected {
         server_version: String,
@@ -45,7 +48,6 @@ enum Outcome {
         secure: bool,
     },
     Set(ResultData),
-    Prepared(u64, usize),
     Done,
     Count(u64),
     Chunk(Option<Bytes>),
@@ -94,10 +96,20 @@ impl Shared {
 
     /// A message the library did not expect leaves the session unusable.
     fn abandon(&self) {
-        if let Some(session) = lock(&self.session).take() {
-            session.driver.abort();
-            self.push(Event::Closed);
+        if lock(&self.session).take().is_some() {
+            if let Some(driver) = lock(&self.driver).as_ref() {
+                driver.abort();
+            }
         }
+    }
+}
+
+/// Held by the task that drives the connection: however it ends (lost, aborted, a panic), Lua hears of it.
+struct ClosedOnDrop(Arc<Shared>);
+
+impl Drop for ClosedOnDrop {
+    fn drop(&mut self) {
+        self.0.push(Event::Closed);
     }
 }
 
@@ -114,9 +126,12 @@ async fn establish(
     };
     let stream = options.address.dial().await.map_err(|e| unreachable(&e))?;
     let refused = Arc::new(AtomicBool::new(false));
-    let asks_tls = !matches!(options.config.get_ssl_mode(), SslMode::Disable);
-    let refuse = !options.allow_cleartext_auth;
-    let stream = Guard::new(stream, refuse, asks_tls, refused.clone());
+    let watch = match options.config.get_ssl_mode() {
+        _ if options.allow_cleartext_auth => Watch::Done,
+        SslMode::Disable => Watch::First([0; 9], 0),
+        _ => Watch::TlsAnswer { required: false },
+    };
+    let stream = Guard::new(stream, watch, refused.clone());
     let connector = tls.connector::<Guard>(&options.address.host)?;
     let connected = options.config.connect_raw(stream, connector).await;
     let (client, mut connection) = connected.map_err(|e| {
@@ -135,22 +150,20 @@ async fn establish(
         .parameter("server_version")
         .unwrap_or_default()
         .to_string();
-    let events = shared.clone();
+    let events = ClosedOnDrop(shared.clone());
     let driver = tokio::spawn(async move {
         while let Some(Ok(message)) = poll_fn(|cx| connection.poll_message(cx)).await {
             match message {
-                AsyncMessage::Notification(n) => events.push(Event::Notification {
+                AsyncMessage::Notification(n) => events.0.push(Event::Notification {
                     pid: n.process_id(),
                     channel: n.channel().to_string(),
                     payload: n.payload().to_string(),
                 }),
-                AsyncMessage::Notice(n) => events.push(Event::Notice(Failure::server(&n))),
+                AsyncMessage::Notice(n) => events.0.push(Event::Notice(Failure::server(&n))),
                 _ => {}
             }
         }
-        events.push(Event::Closed);
     });
-    let abort = driver.abort_handle();
     *lock(&shared.driver) = Some(driver);
     // The library keeps the BackendKeyData to itself.
     let backend_pid = client
@@ -165,7 +178,6 @@ async fn establish(
         });
     let session = Session::new(
         client,
-        abort,
         options.statement_cache_size,
         options.statement_cache_bytes,
         options.max_rows,
@@ -180,14 +192,22 @@ async fn establish(
 
 /// Sends a `CancelRequest` on a connection of its own. Best effort: the server does not say whether it cancelled.
 async fn cancel(token: CancelToken, address: Address, tls: Tls) {
-    let Ok(stream) = address.dial().await else {
-        return;
+    let send = async {
+        let Ok(stream) = address.dial().await else {
+            return;
+        };
+        // The request holds the key of the session: after TLS, an answer that refuses it ends the attempt.
+        let watch = if tls.used.load(Ordering::Relaxed) {
+            Watch::TlsAnswer { required: true }
+        } else {
+            Watch::Done
+        };
+        let stream = Guard::new(stream, watch, Arc::default());
+        if let Ok(connector) = tls.connector::<Guard>(&address.host) {
+            let _ = token.cancel_query_raw(stream, connector).await;
+        }
     };
-    // No password travels on this connection.
-    let stream = Guard::new(stream, false, false, Arc::default());
-    if let Ok(connector) = tls.connector::<Guard>(&address.host) {
-        let _ = token.cancel_query_raw(stream, connector).await;
-    }
+    let _ = tokio::time::timeout(CANCEL_WAIT, send).await;
 }
 
 struct Handle {
@@ -325,12 +345,6 @@ impl Handle {
                 LuaValue::Table(t)
             }
             Outcome::Set(data) => LuaValue::Table(self.result(lua, data)?),
-            Outcome::Prepared(id, parameters) => {
-                let t = lua.create_table()?;
-                t.set("id", id)?;
-                t.set("parameters", parameters)?;
-                LuaValue::Table(t)
-            }
             Outcome::Done => LuaValue::Boolean(true),
             Outcome::Count(n) => n.into_lua(lua)?,
             Outcome::Chunk(Some(chunk)) => LuaValue::String(lua.create_string(chunk)?),
@@ -357,9 +371,31 @@ impl Handle {
         let Some(runtime) = self.runtime.take() else {
             return;
         };
+        let running =
+            self.shared.busy.load(Ordering::SeqCst) && lock(&self.shared.outcome).is_none();
+        let session = lock(&self.shared.session).take();
+        let driver = lock(&self.shared.driver).take();
+        if running {
+            // Nothing is waited for: the connection is dropped, and the statement cancelled from a thread of its own,
+            // which outlives this call (the module is never unloaded, OQ-163).
+            if let Some(driver) = driver {
+                driver.abort();
+            }
+            match (session, self.server.take()) {
+                (Some(session), Some((address, tls))) => {
+                    let token = session.client.cancel_token();
+                    std::thread::spawn(move || {
+                        runtime.block_on(cancel(token, address, tls));
+                        runtime.shutdown_background();
+                    });
+                }
+                _ => runtime.shutdown_background(),
+            }
+            return;
+        }
         // Dropping the client makes the connection send Terminate and end.
-        lock(&self.shared.session).take();
-        if let Some(driver) = lock(&self.shared.driver).take() {
+        drop(session);
+        if let Some(driver) = driver {
             let _ = runtime.block_on(async { tokio::time::timeout(CLOSE_WAIT, driver).await });
         }
         // Not `shutdown_background`: waiting a little lets the threads end before the process can exit or unload them.
@@ -399,23 +435,7 @@ impl LuaUserData for Handle {
             },
         );
         methods.add_method("prepare", |_, this, sql: String| {
-            this.start(|s| async move {
-                let (id, parameters) = s.prepare(&sql).await?;
-                Ok(Outcome::Prepared(id, parameters))
-            })
-        });
-        methods.add_method(
-            "execute",
-            |_, this, (id, params, count): (u64, Option<LuaTable>, usize)| {
-                let params = this.values(params, count);
-                this.start(move |s| async move { Ok(Outcome::Set(s.execute(id, &params?).await?)) })
-            },
-        );
-        methods.add_method("close_statement", |_, this, id: u64| {
-            this.start(move |s| async move {
-                s.close_statement(id);
-                Ok(Outcome::Done)
-            })
+            this.start(|s| async move { s.prepare(&sql).await.map(Outcome::Count) })
         });
         methods.add_method("batch", |_, this, sql: String| {
             this.start(|s| async move { Ok(Outcome::Set(s.batch(&sql).await?)) })
@@ -430,7 +450,7 @@ impl LuaUserData for Handle {
         methods.add_method("copy_in_finish", |_, this, ()| {
             this.start(|s| async move { s.copy_in_finish().await.map(Outcome::Count) })
         });
-        methods.add_method("copy_in_abort", |_, this, _reason: LuaValue| {
+        methods.add_method("copy_in_abort", |_, this, ()| {
             this.start(|s| async move { s.copy_in_abort().map(|()| Outcome::Done) })
         });
         methods.add_method("copy_out_start", |_, this, sql: String| {

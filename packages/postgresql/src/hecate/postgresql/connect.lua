@@ -21,8 +21,8 @@ local ArgumentError = core.ArgumentError
 ---@field application_name? string
 ---@field parameters? table<string, string>  further run-time parameters of the session
 ---@field connect_timeout? number  seconds allowed for the TCP connection, TLS and login (default 10)
----@field on_notice? fun(notice: hecate.postgresql.Notice)  called for each notice of the server (safe fields only)
----@field on_notification? fun(notification: hecate.postgresql.Notification)  called for each `NOTIFY` that arrives; without it they are queued for `next_notification`
+---@field on_notice? fun(notice: hecate.postgresql.Notice)  called for each notice of the server (safe fields only); it cannot use its own connection (a `StateError`)
+---@field on_notification? fun(notification: hecate.postgresql.Notification)  called for each `NOTIFY` that arrives; without it they are queued for `next_notification`. It cannot use its own connection (a `StateError`)
 ---@field max_queued_notifications? integer  default 1024
 ---@field statement_cache_size? integer  most prepared statements kept per session (default 256)
 ---@field statement_cache_bytes? integer  most memory the cached statements may take on the client (default 5 MiB)

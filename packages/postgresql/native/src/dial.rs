@@ -42,15 +42,18 @@ impl Address {
 }
 
 /// What the next byte from the server is, as long as it is still in clear text and worth reading.
-enum Watch {
-    /// The one-byte answer to the request for TLS.
-    TlsAnswer,
+pub enum Watch {
+    /// The one-byte answer to the request for TLS; `required` when anything but `S` must fail.
+    TlsAnswer {
+        required: bool,
+    },
     /// The first message: type, length and, for an authentication request, its code.
     First([u8; 9], usize),
     Done,
 }
 
-/// Fails the read that would hand a request for a clear-text password to the library, before it can answer.
+/// Fails the read that would let the library answer in clear text something it must not: a request for the password, or
+/// a refusal of TLS where TLS was used before.
 pub struct Guard {
     inner: Stream,
     watch: Watch,
@@ -58,13 +61,7 @@ pub struct Guard {
 }
 
 impl Guard {
-    /// `refuse` is false when `allow_cleartext_auth` is set; `asks_tls` when the library will request TLS.
-    pub fn new(inner: Stream, refuse: bool, asks_tls: bool, refused: Arc<AtomicBool>) -> Self {
-        let watch = match (refuse, asks_tls) {
-            (false, _) => Watch::Done,
-            (true, true) => Watch::TlsAnswer,
-            (true, false) => Watch::First([0; 9], 0),
-        };
+    pub fn new(inner: Stream, watch: Watch, refused: Arc<AtomicBool>) -> Self {
         Guard {
             inner,
             watch,
@@ -72,13 +69,14 @@ impl Guard {
         }
     }
 
-    /// True when the bytes complete a request for a clear-text password.
-    fn sees_cleartext_request(&mut self, bytes: &[u8]) -> bool {
+    /// True when the bytes must not reach the library.
+    fn refuses(&mut self, bytes: &[u8]) -> bool {
         for &byte in bytes {
             match &mut self.watch {
                 // What follows `S` is encrypted: the password cannot be read on the wire.
-                Watch::TlsAnswer if byte == b'S' => self.watch = Watch::Done,
-                Watch::TlsAnswer => self.watch = Watch::First([0; 9], 0),
+                Watch::TlsAnswer { .. } if byte == b'S' => self.watch = Watch::Done,
+                Watch::TlsAnswer { required: true } => return true,
+                Watch::TlsAnswer { .. } => self.watch = Watch::First([0; 9], 0),
                 Watch::First(head, length) => {
                     head[*length] = byte;
                     *length += 1;
@@ -106,7 +104,7 @@ impl AsyncRead for Guard {
     ) -> Poll<io::Result<()>> {
         let before = buffer.filled().len();
         ready!(Pin::new(&mut self.inner).poll_read(cx, buffer))?;
-        if self.sees_cleartext_request(&buffer.filled()[before..]) {
+        if self.refuses(&buffer.filled()[before..]) {
             self.refused.store(true, Ordering::Relaxed);
             return Poll::Ready(Err(io::ErrorKind::PermissionDenied.into()));
         }
@@ -136,25 +134,31 @@ impl AsyncWrite for Guard {
 mod tests {
     use super::*;
 
-    fn guard(asks_tls: bool) -> Guard {
+    fn guard(watch: Watch) -> Guard {
         let (stream, _) = tokio::io::duplex(1);
-        Guard::new(Box::new(stream), true, asks_tls, Arc::default())
+        Guard::new(Box::new(stream), watch, Arc::default())
     }
 
     #[test]
     fn only_a_cleartext_request_in_clear_text_is_refused() {
         let cleartext = [b'R', 0, 0, 0, 8, 0, 0, 0, 3];
         let sasl = [b'R', 0, 0, 0, 23, 0, 0, 0, 10];
-        assert!(guard(false).sees_cleartext_request(&cleartext));
-        assert!(!guard(false).sees_cleartext_request(&sasl));
+        assert!(guard(Watch::First([0; 9], 0)).refuses(&cleartext));
+        assert!(!guard(Watch::First([0; 9], 0)).refuses(&sasl));
         // Split across reads, after the refusal of TLS.
-        let mut split = guard(true);
-        assert!(!split.sees_cleartext_request(b"N"));
-        assert!(!split.sees_cleartext_request(&cleartext[..6]));
-        assert!(split.sees_cleartext_request(&cleartext[6..]));
+        let mut split = guard(Watch::TlsAnswer { required: false });
+        assert!(!split.refuses(b"N"));
+        assert!(!split.refuses(&cleartext[..6]));
+        assert!(split.refuses(&cleartext[6..]));
         // Encrypted bytes that happen to look like the request.
-        let mut tls = guard(true);
-        assert!(!tls.sees_cleartext_request(b"S"));
-        assert!(!tls.sees_cleartext_request(&cleartext));
+        let mut tls = guard(Watch::TlsAnswer { required: false });
+        assert!(!tls.refuses(b"S"));
+        assert!(!tls.refuses(&cleartext));
+    }
+
+    #[test]
+    fn tls_cannot_be_refused_once_required() {
+        assert!(guard(Watch::TlsAnswer { required: true }).refuses(b"N"));
+        assert!(!guard(Watch::TlsAnswer { required: true }).refuses(b"S"));
     }
 }

@@ -42,11 +42,9 @@ except `pipeline`. The Lua layer holds its own lock.
 |---|---|
 | (after `open`) | `{ server_version, backend_pid?, secure }` |
 | `query(sql, params, count)` | a result (below). `count` is the number of parameters (`params` may hold holes: nil or `constructors.null` is SQL NULL). Statements are prepared and cached (least recently used, by number and bytes) |
-| `prepare(sql)` | `{ id, parameters = n }` (a statement outside the cache, kept until `close_statement`) |
-| `execute(id, params, count)` | a result |
-| `close_statement(id)` | `true` |
+| `prepare(sql)` | the number of parameters. The statement goes into the cache, so that its errors are reported now; it is run with `query` |
 | `batch(sql)` | a result: several `;`-separated statements without parameters (simple query protocol; values are strings or null); the result is the last statement's. `COPY ... STDIN/STDOUT` is an `"argument"` error |
-| `copy_in_start(sql)`, `copy_in_send(chunk)`, `copy_in_finish()`, `copy_in_abort(reason)` | `true`, `true`, the row count, `true` |
+| `copy_in_start(sql)`, `copy_in_send(chunk)`, `copy_in_finish()`, `copy_in_abort()` | `true`, `true`, the row count, `true` |
 | `copy_out_start(sql)`, `copy_out_read()` | `true`, a chunk (string) or `false` at the end |
 | `pipeline(items)` | `items` = list of `{ sql, params, count }`; a list, in order, of `{ result }` or `{ error }` |
 
@@ -58,14 +56,15 @@ MERGE and COPY, else 0.
 `take()` on failure returns `nil, err`: `{ kind, message, reason?, sqlstate?, severity?, hint?, constraint?, table?, column?, schema?,
 position? }`, `kind` one of `"server"`, `"connect"`, `"auth"`, `"tls"`, `"argument"`, `"protocol"`, `"closed"`. **Never** the DETAIL,
 CONTEXT, internal query, a parameter or row value, or the password; a data exception (class 22) keeps only the condition's name
-(OQ-111). `max_rows` exceeded is `"protocol"` with `reason = "max_rows"`.
+(OQ-111). A syntax error in a `tsquery` or `tsvector` value keeps no text either. Identifiers (names of tables, types, settings)
+that the server quotes in a message are kept, even when they arrived as a parameter (`$1::regclass`). `max_rows` exceeded is `"protocol"` with `reason = "max_rows"`.
 
 | Call | Meaning |
 |---|---|
 | `ports()` | the two local ports: completion, event |
 | `events()` | drains: a list of `{ kind = "notification", pid, channel, payload }`, `{ kind = "notice", severity, sqlstate, message, hint }`, `{ kind = "closed" }` |
-| `cancel()` | sends a CancelRequest for the running statement (best effort, never blocks Lua); returns whether one could be started. TLS as the session |
-| `close()` | drops the client and the runtime; idempotent, never blocks; also on garbage collection |
+| `cancel()` | sends a CancelRequest for the running statement (best effort, never blocks Lua); returns whether one could be started. TLS as the session: a session that used TLS never sends it in clear text |
+| `close()` | drops the client and the runtime; idempotent; also on garbage collection. While an operation runs it does not wait and sends a CancelRequest from a thread of its own; else it waits for the Terminate message (at most 200 ms) |
 
 ## Types
 

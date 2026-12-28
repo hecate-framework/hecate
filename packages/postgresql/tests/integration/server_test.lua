@@ -297,6 +297,32 @@ function T:test_tls_with_a_server_that_offers_it()
   end
 end
 
+function T:test_closing_during_a_statement_does_not_wait_and_cancels_it()
+  with_server(self, function(observer)
+    local c = postgresql.connect(URL)
+    local pid = c:backend_pid()
+    reactor.fork(function() pcall(c.query, c, "SELECT pg_sleep(20)") end)
+    reactor.sleep(0.2)
+    local started = reactor.now()
+    c:close()
+    self:assert_true(reactor.now() - started < 0.05)
+    reactor.sleep(0.5)
+    self:assert_equal(0, observer:query("SELECT count(*) FROM pg_stat_activity WHERE pid = ? AND state = 'active'",
+      { pid }):scalar())
+  end)
+end
+
+function T:test_an_error_does_not_echo_a_text_search_parameter()
+  with_server(self, function(c)
+    for _, text in ipairs({ "SELECT to_tsquery($1)", "SELECT $1::text::tsvector" }) do
+      local ok, err = pcall(c.query, c, text, { "'hunter2 SECRET" })
+      self:assert_false(ok)
+      self:assert_equal("42601", err.context.sqlstate)
+      self:assert_false(tostring(err):find("SECRET", 1, true) ~= nil)
+    end
+  end)
+end
+
 function T:test_copy_through_query_is_refused_and_the_session_continues()
   with_server(self, function(c)
     for _, text in ipairs({ "COPY (SELECT 1) TO STDOUT", "SELECT 1; COPY (SELECT 1) TO STDOUT" }) do

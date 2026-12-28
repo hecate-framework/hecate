@@ -2,7 +2,7 @@
 -- protocol on its own thread; each operation is started, its end announced by one byte on the completion stream, its
 -- result taken. One operation at a time (the lock of the connection). A call that is cancelled or whose deadline expires
 -- cancels the statement on the server and closes the connection.
-global <const> require, type, error, pcall, ipairs, table, next
+global <const> require, type, error, pcall, ipairs, table, next, coroutine
 
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -48,7 +48,7 @@ function Connection:init(handle, completion, wake, info, options)
   self._on_notice, self._on_notification = options.on_notice, options.on_notification
   self._limit = options.max_queued_notifications or 1024
   self._logger = options.logger
-  self._notifications, self._dropped, self._to_close = {}, 0, {}
+  self._notifications, self._dropped = {}, 0
 end
 
 -- State ------------------------------------------------------------------------------------------------------------
@@ -83,9 +83,20 @@ function Connection:terminate() self:close() end
 --- Closes the connection when a `<close>` variable goes out of scope.
 function Connection:__close() self:close() end
 
+-- A connection dropped without `close` would keep its two wake-up streams: libuv holds them until they are closed.
+function Connection:__gc() pcall(self.close, self) end
+
 ---@private
 function Connection:_check_open()
   if self._closed then error(core.StateError("postgresql: the connection is closed"), 0) end
+end
+
+-- The connection is held while `on_notice` and `on_notification` run: a call that waits for it would never return.
+---@private
+function Connection:_check_callback()
+  if self._callback and self._callback == coroutine.running() then
+    error(core.StateError("postgresql: on_notice and on_notification cannot use their own connection"), 0)
+  end
 end
 
 -- Events -----------------------------------------------------------------------------------------------------------
@@ -116,7 +127,9 @@ end
 function Connection:_drain_events(queue_all)
   local failure
   local function call(fn, value)
+    self._callback = coroutine.running()
     local ok, err = pcall(fn, value)
+    self._callback = nil
     if not ok and failure == nil then failure = err end
   end
   local list = self._handle:events()
@@ -192,14 +205,11 @@ end
 ---@return any
 ---@private
 function Connection:_guarded(body)
+  self:_check_callback()
   self:_check_open()
   local permit <close> = self._lock:lock()
   self:_check_open()
-  local ok, result = pcall(function()
-    local to_close = self._to_close
-    while #to_close > 0 do self:_call("close_statement", table.remove(to_close)) end
-    return body()
-  end)
+  local ok, result = pcall(body)
   if not ok and not (core.is_instance_of(result, sql.DatabaseError) or core.is_instance_of(result, ArgumentError)) then
     self:_interrupt(result)
     error(result, 0)
@@ -341,17 +351,18 @@ end
 
 -- Prepared statements ----------------------------------------------------------------------------------------------
 
---- A prepared statement of the session, reusable until closed.
+--- A prepared statement of the session, reusable until closed. It holds its text only: what is prepared lives in the
+--- bounded statement cache of the session, so a statement that is never closed costs nothing.
 ---@class hecate.postgresql.Statement
----@overload fun(connection: hecate.postgresql.Connection, id: any, order: (integer|string)[], highest: integer): hecate.postgresql.Statement
+---@overload fun(connection: hecate.postgresql.Connection, text: string, order: (integer|string)[], highest: integer): hecate.postgresql.Statement
 local Statement = core.class("Statement", nil, { implements = { sql.Statement } })
 
 ---@param connection hecate.postgresql.Connection
----@param id any
+---@param text string  with `$n` placeholders
 ---@param order (integer|string)[]
 ---@param highest integer
-function Statement:init(connection, id, order, highest)
-  self._connection, self._id, self._order, self._highest, self._closed = connection, id, order, highest, false
+function Statement:init(connection, text, order, highest)
+  self._connection, self._text, self._order, self._highest, self._closed = connection, text, order, highest, false
 end
 
 --- Executes the statement with `parameters` (*suspends*).
@@ -364,7 +375,7 @@ function Statement:execute(parameters)
   values = encode(values, count)
   local connection = self._connection
   ---@diagnostic disable-next-line: invisible  -- friend class
-  return connection:_guarded(function() return result_set(connection:_call("execute", self._id, values, count)) end)
+  return connection:_guarded(function() return result_set(connection:_call("query", self._text, values, count)) end)
 end
 
 --- As `execute`.
@@ -373,13 +384,8 @@ end
 ---@return hecate.sql.ResultSet
 function Statement:query(parameters) return self:execute(parameters) end
 
---- Closes the statement; the server forgets it before the next call of the connection (never suspends).
-function Statement:close()
-  if self._closed then return end
-  self._closed = true
-  local connection = self._connection
-  if not connection:is_closed() then connection._to_close[#connection._to_close + 1] = self._id end
-end
+--- Closes the statement: it cannot be executed afterwards.
+function Statement:close() self._closed = true end
 
 function Statement:__close() self:close() end
 
@@ -392,8 +398,8 @@ core.finalise(Statement)
 function Connection:prepare(text)
   if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
   local translated, order, highest = translate(text)
-  local prepared = self:_guarded(function() return self:_call("prepare", translated) end)
-  return Statement(self, prepared.id, order, highest)
+  self:_guarded(function() return self:_call("prepare", translated) end)
+  return Statement(self, translated, order, highest)
 end
 
 --- Runs `fn(tx)` in a transaction: `BEGIN`, then `COMMIT`, or `ROLLBACK` when `fn` raises; a nested call is a savepoint
@@ -491,7 +497,7 @@ function Connection:copy_from(statement, source)
       end
     end
     if failure ~= nil then
-      self:_call("copy_in_abort", "the source of the data failed")
+      self:_call("copy_in_abort")
       return { failure = failure }
     end
     flush()
@@ -580,6 +586,7 @@ function Connection:next_notification()
   local queue = self._notifications
   if #queue > 0 then return table.remove(queue, 1) end
   if self._closed then return nil end
+  self:_check_callback()
   local permit <close> = self._lock:lock()
   while true do
     if not self._closed then self:_drain_events(true) end

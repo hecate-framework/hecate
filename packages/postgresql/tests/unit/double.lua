@@ -18,8 +18,7 @@ end
 
 local DEFAULTS = {
   open = function() return { server_version = "16.2", backend_pid = 7, secure = false } end,
-  prepare = function() return { id = 1, parameters = 0 } end,
-  close_statement = function() return true end,
+  prepare = function() return 0 end,
   copy_in_start = function() return true end,
   copy_in_send = function() return true end,
   copy_in_abort = function() return true end,
@@ -27,7 +26,6 @@ local DEFAULTS = {
   copy_out_start = function() return true end,
   copy_out_read = function() return false end,
   query = function() return Double.result({}) end,
-  execute = function() return Double.result({}) end,
   batch = function() return Double.result({}) end,
   pipeline = function(items)
     local replies = {}

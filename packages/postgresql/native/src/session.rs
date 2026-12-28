@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use bytes::Bytes;
 use futures_util::future::join_all;
 use futures_util::{SinkExt, TryStreamExt};
-use tokio::task::AbortHandle;
 use tokio_postgres::types::Type;
 use tokio_postgres::{
     Client, CopyInSink, CopyOutStream, Row, SimpleQueryMessage, SimpleQueryRow, Statement,
@@ -90,21 +89,12 @@ impl Cache {
     }
 }
 
-/// The statements of `prepare`, by id, with their SQL so that they can be prepared again.
-#[derive(Default)]
-struct Prepared {
-    last_id: u64,
-    by_id: HashMap<u64, (String, Statement)>,
-}
-
 pub struct Session {
     pub client: Client,
-    pub driver: AbortHandle,
     pub cache_size: usize,
     pub cache_bytes: usize,
     pub max_rows: Option<usize>,
     cache: Mutex<Cache>,
-    prepared: Mutex<Prepared>,
     copy_in: Mutex<Option<Pin<Box<CopyInSink<Bytes>>>>>,
     copy_out: Mutex<Option<Pin<Box<CopyOutStream>>>>,
 }
@@ -171,29 +161,19 @@ fn too_many_rows() -> Failure {
 impl Session {
     pub fn new(
         client: Client,
-        driver: AbortHandle,
         cache_size: usize,
         cache_bytes: usize,
         max_rows: Option<usize>,
     ) -> Self {
         Session {
             client,
-            driver,
             cache_size,
             cache_bytes,
             max_rows,
             cache: Mutex::default(),
-            prepared: Mutex::default(),
             copy_in: Mutex::default(),
             copy_out: Mutex::default(),
         }
-    }
-
-    async fn new_statement(&self, sql: &str) -> Result<Statement, Failure> {
-        if is_copy_stream(sql, sql) {
-            return Err(copy_refused());
-        }
-        Ok(self.client.prepare(sql).await?)
     }
 
     /// The statement of `sql` from the cache, prepared on first use.
@@ -207,7 +187,10 @@ impl Session {
                 return Ok(cached.statement.clone());
             }
         }
-        let statement = self.new_statement(sql).await?;
+        if is_copy_stream(sql, sql) {
+            return Err(copy_refused());
+        }
+        let statement = self.client.prepare(sql).await?;
         lock(&self.cache).insert(sql, statement.clone(), self.cache_size, self.cache_bytes);
         Ok(statement)
     }
@@ -248,56 +231,22 @@ impl Session {
 
     /// Runs a statement, preparing it again once if the server's copy is stale. The failure happens before execution. In
     /// an aborted transaction preparing fails, and the first error is the one returned.
-    async fn retrying(
-        &self,
-        sql: &str,
-        mut statement: Statement,
-        params: &[Value],
-    ) -> Result<(Statement, ResultData), Failure> {
-        let first = match self.execute_statement(sql, &statement, params).await {
-            Ok(result) => return Ok((statement, result)),
-            Err(failure) if stale(&failure) => failure,
-            Err(failure) => return Err(failure),
-        };
-        lock(&self.cache).remove(sql);
-        statement = match self.statement(sql).await {
-            Ok(statement) => statement,
-            Err(_) => return Err(first),
-        };
-        let result = self.execute_statement(sql, &statement, params).await?;
-        Ok((statement, result))
-    }
-
     pub async fn query(&self, sql: &str, params: &[Value]) -> Result<ResultData, Failure> {
         let statement = self.statement(sql).await?;
-        Ok(self.retrying(sql, statement, params).await?.1)
-    }
-
-    pub async fn prepare(&self, sql: &str) -> Result<(u64, usize), Failure> {
-        // A statement of its own, outside the cache.
-        let statement = self.new_statement(sql).await?;
-        let parameters = statement.params().len();
-        let mut prepared = lock(&self.prepared);
-        prepared.last_id += 1;
-        let id = prepared.last_id;
-        prepared.by_id.insert(id, (sql.to_string(), statement));
-        Ok((id, parameters))
-    }
-
-    pub async fn execute(&self, id: u64, params: &[Value]) -> Result<ResultData, Failure> {
-        let found = lock(&self.prepared).by_id.get(&id).cloned();
-        let Some((sql, statement)) = found else {
-            return Err(Failure::new("argument", "the statement is closed"));
+        let first = match self.execute_statement(sql, &statement, params).await {
+            Err(failure) if stale(&failure) => failure,
+            result => return result,
         };
-        let (current, result) = self.retrying(&sql, statement, params).await?;
-        if let Some(entry) = lock(&self.prepared).by_id.get_mut(&id) {
-            entry.1 = current;
-        }
-        Ok(result)
+        lock(&self.cache).remove(sql);
+        let Ok(statement) = self.statement(sql).await else {
+            return Err(first);
+        };
+        self.execute_statement(sql, &statement, params).await
     }
 
-    pub fn close_statement(&self, id: u64) {
-        lock(&self.prepared).by_id.remove(&id);
+    /// Prepares `sql` into the cache, so that its errors are reported now; returns the number of its parameters.
+    pub async fn prepare(&self, sql: &str) -> Result<u64, Failure> {
+        Ok(self.statement(sql).await?.params().len() as u64)
     }
 
     /// Statements not in the cache are prepared first; the executions are then sent without waiting for each other.

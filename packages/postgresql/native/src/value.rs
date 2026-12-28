@@ -440,11 +440,7 @@ impl Constructors {
     /// Nested lists, one level per dimension. The server bounds nothing here that is trusted: no size is preallocated.
     fn array(&self, lua: &Lua, element: &Type, raw: &[u8]) -> Result<LuaValue, DecodeError> {
         let array = wire::array_from_sql(raw).map_err(|_| malformed())?;
-        let mut lengths = Vec::new();
-        let mut dimensions = array.dimensions();
-        while let Some(dimension) = next(&mut dimensions)? {
-            lengths.push(usize::try_from(dimension.len).map_err(|_| malformed())?);
-        }
+        let lengths = lengths(&array)?;
         let mut values = array.values();
         if lengths.is_empty() || lengths.contains(&0) {
             return Ok(LuaValue::Table(lua.create_table()?));
@@ -473,6 +469,20 @@ impl Constructors {
         }
         Ok(LuaValue::Table(list))
     }
+}
+
+/// The length of each dimension. Lists nest by recursion: more dimensions than a PostgreSQL array can have (`MAXDIM`)
+/// are refused, or a hostile server could exhaust the stack.
+fn lengths(array: &wire::Array<'_>) -> Result<Vec<usize>, Failure> {
+    let mut lengths = Vec::new();
+    let mut dimensions = array.dimensions();
+    while let Some(dimension) = next(&mut dimensions)? {
+        if lengths.len() == 6 {
+            return Err(malformed());
+        }
+        lengths.push(usize::try_from(dimension.len).map_err(|_| malformed())?);
+    }
+    Ok(lengths)
 }
 
 fn next<I: FallibleIterator>(iterator: &mut I) -> Result<Option<I::Item>, Failure> {
@@ -533,6 +543,23 @@ mod tests {
         );
         assert_eq!(interval(-3_600_000_000, 1, -1), "-1 mons +1 day -01:00:00");
         assert_eq!(interval(0, -2, 0), "-2 days");
+    }
+
+    #[test]
+    fn arrays_have_at_most_six_dimensions() {
+        let array = |dimensions: i32| {
+            let mut raw: Vec<u8> = [dimensions, 0, 23]
+                .iter()
+                .flat_map(|v| v.to_be_bytes())
+                .collect();
+            for _ in 0..dimensions {
+                raw.extend([1i32, 1].iter().flat_map(|v| v.to_be_bytes()));
+            }
+            lengths(&wire::array_from_sql(&raw).map_err(|_| malformed())?)
+        };
+        assert_eq!(array(6).map(|l| l.len()).ok(), Some(6));
+        assert!(array(7).is_err());
+        assert!(array(1_000_000).is_err());
     }
 
     #[test]

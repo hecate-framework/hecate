@@ -174,16 +174,15 @@ function T:test_parameters_are_translated_and_written_as_the_module_expects()
   c:close()
 end
 
-function T:test_a_statement_is_reused_and_closed_before_the_next_call()
-  local c, native = open(function(name) if name == "prepare" then return { id = 9, parameters = 1 } end end)
-  local statement = c:prepare("SELECT $1::int4")
+function T:test_a_statement_runs_its_text_until_it_is_closed()
+  local c, native = open()
+  local statement = c:prepare("SELECT ?::int4")
   statement:query({ 1 })
-  self:assert_equal(9, native.calls[#native.calls][2])
+  self:assert_equal("SELECT $1::int4", native.calls[#native.calls][2])
   statement:close()
   statement:close()
   self:assert_error(function() statement:execute({ 1 }) end, { class = core.StateError })
-  c:query("SELECT 1")
-  self:assert_equal("prepare execute close_statement query", calls(native))
+  self:assert_equal("prepare query", calls(native))
   c:close()
 end
 
@@ -315,6 +314,16 @@ function T:test_next_notification_waits_and_a_cancelled_wait_loses_nothing()
   self:assert_error(function() c:next_notification() end, { class = sql.ConnectionError })
   self:assert_true(c:is_closed())
   self:assert_nil(c:next_notification())
+end
+
+function T:test_a_callback_cannot_use_its_connection()
+  local c, native, failure
+  c, native = open(nil, { on_notification = function() failure = select(2, pcall(c.query, c, "SELECT 2")) end })
+  native.emit(notification("x"))
+  reactor.deadline(1, c.query, c, "SELECT 1")
+  self:assert_true(core.is_instance_of(failure, core.StateError))
+  c:query("SELECT 3")
+  c:close()
 end
 
 function T:test_callbacks_get_notifications_and_safe_notices()
