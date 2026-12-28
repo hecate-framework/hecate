@@ -51,6 +51,7 @@ local MAX_NAME <const> = 128
 --- 0x20, 0x7F: this includes NUL and the line breaks). Every name of the package goes through here. The message never echoes
 --- an over-long name. A translator still quotes every identifier it writes and doubles the quote character: this check
 --- keeps hostile bytes out of the tree, it does not make a name safe to paste into a statement.
+--- Complexity: time O(1), space O(1)
 ---@param operation string
 ---@param what string  what the name is, for the message
 ---@param value any
@@ -80,6 +81,9 @@ end
 
 --- Reads `options`: a table of the `known` keys only (a set); anything else is `unknown_option`, so that a misspelt option is
 --- not silently ignored.
+--- Complexity: time O(n + m log m), space O(1)
+--- n number of keys of `options`
+--- m number of keys of `known`
 ---@param operation string
 ---@param options any
 ---@param known table<string, true>
@@ -112,6 +116,8 @@ local MAX_TEXT <const> = 65536
 
 --- Checks the text of a raw fragment or of a raw definition: a non-empty string of valid UTF-8, without NUL, of at most 65536
 --- bytes (`invalid_text`). The text is the caller's responsibility; this keeps hostile bytes and a huge text out of the tree.
+--- Complexity: time O(n), space O(1)
+--- n number of bytes of `text`
 ---@param operation string
 ---@param text any
 function M.check_text(operation, text)
@@ -229,44 +235,53 @@ local function compare(self, name, other)
 end
 
 --- Returns `self = other` (SQL `=`). `other` is an expression or a literal, bound as a parameter. Compare with NULL through `is_null`.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression comparison  a `comparison` node, operator `equals`
 function Expression:equals(other) return compare(self, "equals", other) end
 
 --- Returns `self <> other`.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression comparison  a `comparison` node, operator `not_equals`
 function Expression:not_equals(other) return compare(self, "not_equals", other) end
 
 --- Returns `self < other`.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression comparison  a `comparison` node, operator `less_than`
 function Expression:less_than(other) return compare(self, "less_than", other) end
 
 --- Returns `self <= other`.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression comparison  a `comparison` node, operator `less_than_or_equal`
 function Expression:less_than_or_equal(other) return compare(self, "less_than_or_equal", other) end
 
 --- Returns `self > other`.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression comparison  a `comparison` node, operator `greater_than`
 function Expression:greater_than(other) return compare(self, "greater_than", other) end
 
 --- Returns `self >= other`.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression comparison  a `comparison` node, operator `greater_than_or_equal`
 function Expression:greater_than_or_equal(other) return compare(self, "greater_than_or_equal", other) end
 
 --- Returns `self IS NULL`.
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Expression is_null  an `is_null` node, `negated` false
 function Expression:is_null() return IsNull({ operand = self, negated = false }) end
 
 --- Returns `self IS NOT NULL`.
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Expression is_null  an `is_null` node, `negated` true
 function Expression:is_not_null() return IsNull({ operand = self, negated = true }) end
 
 --- Returns `self BETWEEN low AND high` (bounds included).
+--- Complexity: time O(1), space O(1)
 ---@param low hecate.query.Expression|boolean|number|string
 ---@param high hecate.query.Expression|boolean|number|string
 ---@return hecate.query.Expression between
@@ -277,6 +292,8 @@ function Expression:between(low, high)
 end
 
 --- Returns `self IN (items)`. `items` is a non-empty array, copied; each item is bound as a parameter.
+--- Complexity: time O(n^2), space O(n)
+--- n number of items
 ---@param items (hecate.query.Expression|boolean|number|string)[]
 ---@return hecate.query.Expression in_list
 function Expression:in_list(items)
@@ -293,6 +310,8 @@ end
 --- (SQL `IN (subquery)`; `negation()` gives `NOT IN`). `query` is a query, or a relation namespace (`query.relation(...)`)
 --- for the whole relation. Raises `hecate.query.InvalidExpressionError` when `query` is not a query (`not_a_query`) or has a
 --- known arity other than 1 (`arity_mismatch`).
+--- Complexity: time O(n), space O(1)
+--- n number of nodes of `query`
 ---@param query hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@return hecate.query.Expression in_query  an `in_query` node
 function Expression:in_query(query)
@@ -309,6 +328,7 @@ function Expression:in_query(query)
 end
 
 --- Returns `self LIKE pattern [ESCAPE escape]`. The pattern is bound as a parameter.
+--- Complexity: time O(1), space O(1)
 ---@param pattern hecate.query.Expression|string
 ---@param escape? string  the escape character of `%` and `_`: one ASCII character that is not a control character; a translator writes it inline, escaped
 ---@return hecate.query.Expression like
@@ -322,6 +342,8 @@ function Expression:like(pattern, escape)
 end
 
 --- Returns `self AND other ...`: a `conjunction` of this predicate and the others.
+--- Complexity: time O(n^2), space O(n)
+--- n number of further predicates
 ---@param ... hecate.query.Expression|boolean  further predicates
 ---@return hecate.query.Expression conjunction
 function Expression:conjunction(...)
@@ -330,6 +352,8 @@ function Expression:conjunction(...)
 end
 
 --- Returns `self OR other ...`: a `disjunction` of this predicate and the others.
+--- Complexity: time O(n^2), space O(n)
+--- n number of further predicates
 ---@param ... hecate.query.Expression|boolean  further predicates
 ---@return hecate.query.Expression disjunction
 function Expression:disjunction(...)
@@ -338,6 +362,7 @@ function Expression:disjunction(...)
 end
 
 --- Returns `NOT self`.
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Expression negation
 function Expression:negation()
   return Negation({ operand = coerce_predicate("query.Expression.negation", self, "operand") })
@@ -348,26 +373,31 @@ local function calculate(self, name, other)
 end
 
 --- Returns `self +` `other` (operator `plus`).
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|number|string
 ---@return hecate.query.Expression arithmetic
 function Expression:plus(other) return calculate(self, "plus", other) end
 
 --- Returns `self -` `other` (operator `minus`).
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|number|string
 ---@return hecate.query.Expression arithmetic
 function Expression:minus(other) return calculate(self, "minus", other) end
 
 --- Returns `self *` `other` (operator `times`).
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|number|string
 ---@return hecate.query.Expression arithmetic
 function Expression:times(other) return calculate(self, "times", other) end
 
 --- Returns `self / other` (operator `divided_by`); the rounding of the division of two integers belongs to the dialect.
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|number|string
 ---@return hecate.query.Expression arithmetic
 function Expression:divided_by(other) return calculate(self, "divided_by", other) end
 
 --- Returns `self %` `other` (operator `modulo`).
+--- Complexity: time O(1), space O(1)
 ---@param other hecate.query.Expression|number|string
 ---@return hecate.query.Expression arithmetic
 function Expression:modulo(other) return calculate(self, "modulo", other) end
@@ -381,16 +411,19 @@ local function sort(self, direction, nulls)
 end
 
 --- Returns an ascending order key. `nulls` is `"first"`, `"last"` or `nil` (the dialect's own placement).
+--- Complexity: time O(1), space O(1)
 ---@param nulls? "first"|"last"
 ---@return hecate.query.Expression order_key
 function Expression:ascending(nulls) return sort(self, "ascending", nulls) end
 
 --- Returns a descending order key. `nulls` is `"first"`, `"last"` or `nil` (the dialect's own placement).
+--- Complexity: time O(1), space O(1)
 ---@param nulls? "first"|"last"
 ---@return hecate.query.Expression order_key
 function Expression:descending(nulls) return sort(self, "descending", nulls) end
 
 --- Names the value of this expression in the output (relational algebra rename, ρ; SQL `AS`).
+--- Complexity: time O(1), space O(1)
 ---@param name string  the output attribute name
 ---@return hecate.query.Expression rename
 function Expression:rename(name)
@@ -546,6 +579,7 @@ public.null = M.null
 -- Public constructors ----------------------------------------------------------------------------------------------
 
 --- Returns a parameter node for a literal; an explicit form of what every builder does with a literal operand.
+--- Complexity: time O(1), space O(1)
 ---@param value boolean|number|string
 ---@return hecate.query.Expression parameter
 function public.parameter(value) return coerce("query.parameter", value, "value", false) end
@@ -564,6 +598,8 @@ end
 
 --- Returns the conjunction (AND) of a list of predicates, given as an array or as arguments; at least one. The method
 --- `a:conjunction(b)` joins two.
+--- Complexity: time O(n^2), space O(n)
+--- n number of predicates
 ---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression conjunction
 function public.conjunction(...)
@@ -572,6 +608,8 @@ end
 
 --- Returns the disjunction (OR) of a list of predicates, given as an array or as arguments; at least one. The method
 --- `a:disjunction(b)` joins two.
+--- Complexity: time O(n^2), space O(n)
+--- n number of predicates
 ---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression disjunction
 function public.disjunction(...)
@@ -585,6 +623,9 @@ end
 --- Raises `hecate.query.InvalidExpressionError` for an empty text, a text with a NUL, a text that is not valid UTF-8 or longer
 --- than 65536 bytes (`invalid_text`), a placeholder count that differs from the parameters, or a parameter that is not a
 --- boolean, a number or a string.
+--- Complexity: time O(n + m), space O(m)
+--- n number of bytes of `text`
+--- m number of parameters
 ---@param text string  the fragment, written for the dialect it will run on
 ---@param parameters? (boolean|number|string)[]  the values to bind, in order
 ---@return hecate.query.Expression raw
