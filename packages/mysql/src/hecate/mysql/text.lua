@@ -81,11 +81,17 @@ local function row_decoder(definitions)
     local row = {}
     for i = 1, width do
       if pos > last then error(violation("truncated", "a row ends before its value does"), 0) end
-      local length = byte(data, pos)
-      if length == 0xfb then
+      local lead = byte(data, pos)
+      if lead == 0xfb then
         row[i], pos = null, pos + 1
       else
-        if length < 251 then pos = pos + 1 else length, pos = read_lenenc_int(data, pos) end
+        local length = lead
+        if lead < 251 then
+          pos = pos + 1
+        else
+          local long, after = read_lenenc_int(data, pos)
+          length, pos = long --[[@as integer]], after -- only the NULL marker, handled above, gives nil
+        end
         local stop = pos + length - 1
         if length < 0 or stop > last then error(violation("truncated", "a row ends before its value does"), 0) end
         local value = sub(data, pos, stop)
