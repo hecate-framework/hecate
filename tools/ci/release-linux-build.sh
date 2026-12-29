@@ -114,7 +114,7 @@ if [ "$flavour" = natives-musl ]; then
   rm -rf "$natives"
   mkdir -p "$natives"
   luaver=$(lua -e 'io.write(_VERSION:match("%d+%.%d+"))')
-  for package in net json doc http; do
+  for package in net json doc http postgresql mysql; do
     echo "::group::build-native $package (musl)"
     if [ -f "packages/$package/native/rust-toolchain.toml" ]; then
       (cd "packages/$package/native" && rustup toolchain install)
@@ -135,7 +135,7 @@ if [ "$flavour" = natives-musl ]; then
   # sources of the checkout are on the path.
   lua_path=""
   for dir in "$root"/packages/*/src; do lua_path="$lua_path$dir/?.lua;$dir/?/init.lua;"; done
-  for module in hecate.net.tls_native hecate.json.native hecate.json.encoder_native hecate.doc.native hecate.http.native; do
+  for module in hecate.net.tls_native hecate.json.native hecate.json.encoder_native hecate.doc.native hecate.http.native hecate.postgresql.native hecate.mysql.native; do
     lua -e "package.path = '$lua_path' .. package.path; package.cpath = '$natives/?.so'; assert(require('$module'))"
     echo "loads: $module"
   done
@@ -143,7 +143,7 @@ if [ "$flavour" = natives-musl ]; then
 fi
 
 if [ "$flavour" = rocks-glibc ]; then
-  # Every package with a native module: Rust (`net`, `json`, `doc`; each pins its own toolchain) and C (`http`).
+  # Every package with a native module: Rust (`net`, `json`, `doc`, `postgresql`, `mysql`; each pins its own toolchain) and C (`http`).
   rocks="$root/.hecate/release/rocks"
   rm -rf "$rocks"
   # The musl builds (job `natives-musl`) go in the same rock; the release requires them, a developer may leave them out.
@@ -154,7 +154,7 @@ if [ "$flavour" = rocks-glibc ]; then
     echo "REQUIRE_MUSL is set and .hecate/release/natives-musl is missing" >&2
     exit 1
   fi
-  for package in net json doc http; do
+  for package in net json doc http postgresql mysql; do
     echo "::group::pack-rock $package"
     if [ -f "packages/$package/native/rust-toolchain.toml" ]; then
       (cd "packages/$package/native" && rustup toolchain install)

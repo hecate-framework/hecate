@@ -1,0 +1,42 @@
+[package]
+name = "hecate-postgresql-native"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "tokio-postgres bound to Lua 5.5 through mlua for hecate.postgresql (ADR 0037)"
+
+[lib]
+name = "hecate_postgresql_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bytes = "1"
+# The iterator trait of the arrays of postgres-protocol.
+fallible-iterator = "0.2"
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink", "std"] }
+mlua = { version = "0.12", features = ["lua55", "module"] }
+# Already a dependency of tokio-postgres: arrays of several dimensions and raw dates have no higher-level decoder.
+postgres-protocol = "0.6"
+rust_decimal = { version = "1", default-features = false, features = ["std", "db-postgres"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+# Keepalive on the sockets this crate opens (already a dependency of tokio-postgres).
+socket2 = "0.6"
+tokio = { version = "1", features = ["net", "rt-multi-thread", "time"] }
+tokio-postgres = "0.7"
+tokio-postgres-rustls = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = true
+overflow-checks = true
+strip = true
+codegen-units = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+warnings = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

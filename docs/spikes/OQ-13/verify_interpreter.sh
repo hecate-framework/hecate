@@ -19,7 +19,8 @@ case "$(uname -s)" in
   Darwin) extra="-Wl,-export_dynamic" ;;
   *) echo "unsupported system" >&2; exit 1 ;;
 esac
-cc -O2 -o "$WORK/host" "$HERE/lua_host.c" -I"$TC/include" "$TC/lib/liblua.a" -lm $extra
+cp "$HERE/lua_host.c.txt" "$WORK/lua_host.c"
+cc -O2 -o "$WORK/host" "$WORK/lua_host.c" -I"$TC/include" "$TC/lib/liblua.a" -lm $extra
 ls -l "$WORK/host"
 
 step "1. the host loads a native rock built by the standard toolchain"

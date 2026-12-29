@@ -26,6 +26,8 @@ local M = {}
 --- by a closed namespace, raises `hecate.query.InvalidNameError`). Reading a key that is not a string gives `nil`: an attribute
 --- name is always a string, and a debugger or a serialiser that probes an integer key must not fail. A write raises, and the
 --- metatable is not readable (`__metatable`).
+--- Complexity: time O(n), space O(n)
+--- n number of declared attribute names (0 for an open namespace)
 ---@param qualifier string
 ---@param tree hecate.query.Node
 ---@param declared string[]?

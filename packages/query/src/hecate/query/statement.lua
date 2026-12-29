@@ -33,6 +33,7 @@ Statement.is_statement = true
 --- `delete` has a `where` or declares `unrestricted()`. Otherwise it raises `hecate.query.InvalidExpressionError`
 --- (`incomplete_statement`). **Every translator of `hecate.sql` calls it first**, and the conformance suite of the translators
 --- verifies that. A definition is complete by construction: for it `check` returns the statement.
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Statement statement  `self`
 function Statement:check() return self end
 core.finalise(Statement)
@@ -175,6 +176,11 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `arity_mismatch` with
 --- `context.tuple`, `attribute_in_values`, `aggregate_misplaced`, `too_many_items`) or `hecate.query.QueryStateError`
 --- (`source_already_set`).
+--- Complexity: time O(n^2 + m + a + r), space O(n * a)
+--- n number of tuples
+--- a number of attribute names of the insert
+--- m number of nodes of the values, a shared node counted at each use
+--- r number of returning items of the insert
 ---@param ... (hecate.query.Expression|hecate.query.Default|boolean|number|string)[]  the tuples; at least one
 ---@return hecate.query.Insert insert  an `insert` node with `tuples`
 function Insert:values(...)
@@ -212,6 +218,10 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_query`, `arity_mismatch`) or `hecate.query.QueryStateError`
 --- (`source_already_set`).
+--- Complexity: time O(q + a + r), space O(1)
+--- q number of nodes of `source`
+--- a number of attribute names of the insert
+--- r number of returning items of the insert
 ---@param source hecate.query.QueryExpression|hecate.query.RelationNamespace
 ---@return hecate.query.Insert insert  an `insert` node with `query`
 function Insert:from(source)
@@ -234,6 +244,9 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `aliased_target`, `invalid_operand`, `empty_list`) or
 --- `hecate.query.InvalidNameError` (`invalid_name`, `duplicate_name`, `unknown_attribute` when `relation` is closed and a name
 --- is not one of its `attribute_names`).
+--- Complexity: time O(a + a * c), space O(a)
+--- a number of attribute names given
+--- c number of attribute names the relation declares (0 for an open relation)
 ---@param relation hecate.query.RelationNamespace  a relation without alias (`query.relation(name)`)
 ---@param attribute_names string[]  at least one, distinct
 ---@return hecate.query.Insert insert
@@ -331,11 +344,17 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_predicate`, `missing_operand`, `aggregate_misplaced`,
 --- `unknown_qualifier`, `constant_predicate` for a boolean literal: use `unrestricted()`) or `hecate.query.QueryStateError`
 --- (`where_already_set`, `conflicting_scope`).
+--- Complexity: time O(m + k), space O(1)
+--- m number of nodes of `predicate`, a shared node counted at each use
+--- k number of assignments and returning items of the update
 ---@param predicate hecate.query.Expression|boolean
 ---@return hecate.query.Update update  an `update` node with `predicate`
 function Update:where(predicate) return restrict(self, predicate) end
 
 --- Returns this deletion restricted to the tuples that satisfy `predicate` (SQL `WHERE`); same rules as `Update:where`.
+--- Complexity: time O(m + r), space O(1)
+--- m number of nodes of `predicate`, a shared node counted at each use
+--- r number of returning items of the deletion
 ---@param predicate hecate.query.Expression|boolean
 ---@return hecate.query.Delete delete  a `delete` node with `predicate`
 function Delete:where(predicate) return restrict(self, predicate) end
@@ -345,10 +364,14 @@ function Delete:where(predicate) return restrict(self, predicate) end
 --- Refused after `where`.
 ---
 --- Raises `hecate.query.QueryStateError` (`conflicting_scope`).
+--- Complexity: time O(k), space O(1)
+--- k number of assignments and returning items of the update
 ---@return hecate.query.Update update  an `update` node with `covers_all` true
 function Update:unrestricted() return unrestrict(self) end
 
 --- Returns this deletion declared to apply to every tuple of the target (no `WHERE`); same rules as `Update:unrestricted`.
+--- Complexity: time O(r), space O(1)
+--- r number of returning items of the deletion
 ---@return hecate.query.Delete delete  a `delete` node with `covers_all` true
 function Delete:unrestricted() return unrestrict(self) end
 
@@ -358,16 +381,27 @@ function Delete:unrestricted() return unrestrict(self) end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `aggregate_misplaced`,
 --- `unknown_qualifier`) or `hecate.query.QueryStateError` (`returning_already_set`).
+--- Complexity: time O(n^2 + m + k), space O(n)
+--- n number of items
+--- m number of nodes of the items, a shared node counted at each use
+--- k number of attribute names and tuples of the insert
 ---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
 ---@return hecate.query.Insert insert  an `insert` node with `returning_items`
 function Insert:returning(...) return give_back(self, ...) end
 
 --- Returns this update that gives back the given expressions for each tuple it changes; same rules as `Insert:returning`.
+--- Complexity: time O(n^2 + m + k), space O(n)
+--- n number of items
+--- m number of nodes of the items, a shared node counted at each use
+--- k number of assignments of the update
 ---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
 ---@return hecate.query.Update update  an `update` node with `returning_items`
 function Update:returning(...) return give_back(self, ...) end
 
 --- Returns this deletion that gives back the given expressions for each tuple it removes; same rules as `Insert:returning`.
+--- Complexity: time O(n^2 + m), space O(n)
+--- n number of items
+--- m number of nodes of the items, a shared node counted at each use
 ---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
 ---@return hecate.query.Delete delete  a `delete` node with `returning_items`
 function Delete:returning(...) return give_back(self, ...) end
@@ -375,6 +409,7 @@ function Delete:returning(...) return give_back(self, ...) end
 --- Checks that this insert has a source (`values` or `from`) and returns it; see `Statement:check`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`incomplete_statement`, `context.missing` is `source`).
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Insert insert  `self`
 function Insert:check()
   if self.tuples == nil and self.query == nil then
@@ -395,12 +430,14 @@ end
 --- Checks that this update has a `where` or `unrestricted()` and returns it; see `Statement:check`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`incomplete_statement`, `context.missing` is `where`).
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Update update  `self`
 function Update:check() return check_scope_declared(self) end
 
 --- Checks that this deletion has a `where` or `unrestricted()` and returns it; see `Statement:check`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`incomplete_statement`, `context.missing` is `where`).
+--- Complexity: time O(1), space O(1)
 ---@return hecate.query.Delete delete  `self`
 function Delete:check() return check_scope_declared(self) end
 
@@ -413,6 +450,10 @@ for _, class in ipairs({ Insert, Update, Delete }) do core.finalise(class) end
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`, `invalid_operand`, `empty_list`, `aggregate_misplaced`,
 --- `unknown_qualifier`) or `hecate.query.InvalidNameError` (`invalid_name`, `unknown_attribute` when `relation` is closed and a
 --- name is not one of its `attribute_names`).
+--- Complexity: time O(n log n + n * c + m), space O(n)
+--- n number of assignments
+--- c number of attribute names the relation declares (0 for an open relation)
+--- m number of nodes of the values, a shared node counted at each use
 ---@param relation hecate.query.RelationNamespace  a relation, possibly renamed (`query.relation(name, { alias = ... })`)
 ---@param assignments table<string, hecate.query.Expression|hecate.query.Default|boolean|number|string>  at least one
 ---@return hecate.query.Update update
@@ -444,6 +485,7 @@ end
 --- Returns the deletion from `relation` (SQL `DELETE FROM`). Restrict it with `where`, or declare `unrestricted()`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`not_a_relation`).
+--- Complexity: time O(1), space O(1)
 ---@param relation hecate.query.RelationNamespace  a relation, possibly renamed
 ---@return hecate.query.Delete delete
 function public.delete(relation)

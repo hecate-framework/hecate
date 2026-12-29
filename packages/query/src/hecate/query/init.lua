@@ -91,6 +91,9 @@ local core = require("hecate.core")
 ---@field VarcharType hecate.query.VarcharType
 ---@field With hecate.query.With
 local NodeClasses = core.value_class("NodeClasses")
+--- Copies the node classes into a read-only table.
+--- Complexity: time O(n), space O(n)
+--- n number of node classes
 ---@param classes table<string, table>
 function NodeClasses:init(classes)
   for name, class in pairs(classes) do self[name] = class end

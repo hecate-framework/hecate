@@ -78,11 +78,21 @@ jobs:
         working-directory: packages/doc/native
         run: cargo audit
 
+      - name: cargo audit (postgresql)
+        working-directory: packages/postgresql/native
+        run: cargo audit
+
+      - name: cargo audit (mysql)
+        working-directory: packages/mysql/native
+        run: cargo audit
+
       - name: cargo deny
         run: |
           cargo deny --manifest-path packages/net/native/Cargo.toml --config deny.toml check
           cargo deny --manifest-path packages/json/native/Cargo.toml --config deny.toml check
           cargo deny --manifest-path packages/doc/native/Cargo.toml --config deny.toml check
+          cargo deny --manifest-path packages/postgresql/native/Cargo.toml --config deny.toml check
+          cargo deny --manifest-path packages/mysql/native/Cargo.toml --config deny.toml check
 
   dependency-review:
     name: dependency review

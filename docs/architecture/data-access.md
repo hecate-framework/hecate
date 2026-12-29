@@ -7,16 +7,18 @@ later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `post
 
 | Database | Package | Phase | Implementation |
 |---|---|---|---|
-| PostgreSQL | `postgresql` | 4 | Lua, frontend/backend protocol v3 |
-| MySQL, MariaDB | `mysql` | 4 | Lua, client/server protocol (one package, dialect detection) |
+| PostgreSQL | `postgresql` | 4 | Rust binding of `tokio-postgres` |
+| MySQL, MariaDB | `mysql` | 4 | Rust binding of `sqlx` (one package, dialect detection) |
 | SQLite | `sqlite` | 4 | C binding (vendored amalgamation), thread pool |
 | Redis (and compatible: Valkey, KeyDB) | `redis` | 4 | Lua, RESP3 (RESP2 fallback) |
 | MongoDB | `mongodb` | 5 | Lua, OP_MSG + BSON codec |
 | Microsoft SQL Server | `sqlserver` | 5 | Lua, TDS |
 | Others (Cassandra/ScyllaDB, Oracle, ...) | — | later | by demand |
 
-Network drivers are written in Lua on top of `hecate.net`, so they suspend
-transparently and need no native build.
+The PostgreSQL, MySQL and MariaDB drivers bind a Rust library in a native module of
+their own package ([ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md));
+the other network drivers are written in Lua on top of `hecate.net` (ADR 0014).
+Callers suspend transparently in both cases.
 
 ## `hecate.sql` — interfaces
 
@@ -151,7 +153,7 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
 - Applied migrations are recorded in a dedicated relation; checksums detect edited
   migrations.
 - CLI: `hecate migrate`, `hecate migrate rollback`, `hecate migrate status`,
-  `hecate migrate new <name>`.
+  `hecate migrate new [<name>]` (the name is optional).
 - Later: generation of a migration from the difference between ORM metadata and the
   current database schema.
 

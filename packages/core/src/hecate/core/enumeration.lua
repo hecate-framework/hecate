@@ -44,6 +44,8 @@ class_module.finalise(EnumerationValue)
 --- Values are read as fields (`Status.active`); the enumeration itself is immutable.
 ---
 --- Raises `hecate.core.ArgumentError` if `name` is not a non-empty string or `names` is empty.
+--- Complexity: time O(n), space O(n)
+--- n number of value names
 ---@param name string  enumeration name, used in messages
 ---@param names string[]  value names, in declaration order
 ---@return table enumeration  the new enumeration

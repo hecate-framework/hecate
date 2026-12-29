@@ -26,7 +26,8 @@ $lib = Get-ChildItem -Path $Toolchain -Recurse -Filter lua55.lib | Select-Object
 $dll = Get-ChildItem -Path $Toolchain -Recurse -Filter lua55.dll | Select-Object -First 1
 if (-not $lib -or -not $dll) { throw 'lua55.lib or lua55.dll not found in the toolchain' }
 Push-Location $Work
-Run cl /nologo /MD /O2 "$here\lua_host.c" "/I$Toolchain\include" /Fe:host.exe /link $lib.FullName
+Copy-Item "$here\lua_host.c.txt" lua_host.c
+Run cl /nologo /MD /O2 lua_host.c "/I$Toolchain\include" /Fe:host.exe /link $lib.FullName
 Pop-Location
 Copy-Item $dll.FullName $Work
 Get-ChildItem $Work -Filter host.exe | Format-List Name, Length

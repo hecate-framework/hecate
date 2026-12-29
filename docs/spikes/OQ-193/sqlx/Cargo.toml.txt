@@ -1,0 +1,27 @@
+[package]
+name = "pg_sqlx"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "pg_sqlx"
+crate-type = ["cdylib"]
+
+[dependencies]
+mlua = { version = "0.12", features = ["lua55", "module"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "mysql", "chrono", "tls-rustls-ring-webpki"] }
+chrono = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+overflow-checks = true
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[workspace]
