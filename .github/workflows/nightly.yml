@@ -103,7 +103,7 @@ jobs:
         run: luarocks --tree .hecate/rocks install luv 1.53.0-1
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder),
-      # `doc` (Markdown) and `postgresql`, as in ci.yml, and the downloaded test data. The Rust build is cached.
+      # `doc` (Markdown), `postgresql` and `mysql`, as in ci.yml, and the downloaded test data. The Rust build is cached.
       - name: Cache native build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -113,12 +113,13 @@ jobs:
             packages/json/native/target
             packages/doc/native/target
             packages/postgresql/native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock') }}
+            packages/mysql/native/target
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock', 'packages/mysql/native/Cargo.lock') }}
 
       - name: Build the native modules
         run: |
           set -e
-          for package in net json doc postgresql; do
+          for package in net json doc postgresql mysql; do
             (cd "packages/$package/native" && rustup toolchain install)
             lua tools/run.lua build-native "$package"
             if [ "$package" = doc ]; then lua tools/run.lua build-native doc --spec; fi
@@ -178,7 +179,7 @@ jobs:
         run: luarocks --tree .hecate/rocks install digest 0.0.1-1
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder),
-      # `doc` (Markdown) and `postgresql`, as in ci.yml, and the downloaded test data. The Rust build is cached.
+      # `doc` (Markdown), `postgresql` and `mysql`, as in ci.yml, and the downloaded test data. The Rust build is cached.
       - name: Cache native build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -188,12 +189,13 @@ jobs:
             packages/json/native/target
             packages/doc/native/target
             packages/postgresql/native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock') }}
+            packages/mysql/native/target
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock', 'packages/mysql/native/Cargo.lock') }}
 
       - name: Build the native modules
         run: |
           set -e
-          for package in net json doc postgresql; do
+          for package in net json doc postgresql mysql; do
             (cd "packages/$package/native" && rustup toolchain install)
             lua tools/run.lua build-native "$package"
             if [ "$package" = doc ]; then lua tools/run.lua build-native doc --spec; fi
