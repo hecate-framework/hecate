@@ -1,6 +1,8 @@
 -- fuzz <target> [--seconds n] [--prebuilt <dir>]: runs one libFuzzer target for a bounded time. `fuzz --build <dir>` compiles every
 -- target into <dir> and runs nothing; `--prebuilt <dir>` runs a target from such a binary (CI builds once, then fuzzes in parallel
--- jobs). `fuzz --list` prints the targets. Linux only
+-- jobs). With `--prebuilt`, CI applies the rule for security findings (automation.md): `--base <dir>` (pull request) fails only
+-- on the inputs that the binaries of the base pass on; `--report <dir>` (main) writes a failure as a SARIF report for code
+-- scanning, and neither fails nor prints it. `fuzz --list` prints the targets. Linux only
 -- (libFuzzer with the sanitizers, and the cloud and CI images that have clang's runtime).
 -- Rust targets (cargo-fuzz, nightly toolchain) live in packages/<name>/native/fuzz/fuzz_targets/<target>.rs;
 -- C targets (clang with libFuzzer, ASan and UBSan; needs the Lua headers and liblua.a: LUA_INC and LUA_LIB, or next
@@ -83,8 +85,54 @@ local function build_one(ctx, target, binary)
   return { ok = true, problems = {} }
 end
 
+local function source_of(target)
+  local path = target.kind == "c" and "/csrc/fuzz/" .. target.name .. ".c" or "/native/fuzz/fuzz_targets/" .. target.name .. ".rs"
+  return "packages/" .. target.package .. path
+end
+
+local function read(path)
+  local f = assert(io.open(path, "rb"))
+  local s = f:read("a")
+  f:close()
+  return s
+end
+
+-- A failing run of a pull request: only the inputs that the base passes on fail it; the others are deleted unprinted, so that
+-- no artefact holds them. A target that the base does not have is new code: every input counts.
+local function judge(target, spec, inputs, out, base)
+  local base_binary = base .. "/" .. target.name
+  if util.exists(base_binary) then
+    os.execute("chmod +x " .. util.quote(base_binary))
+    local introduced = fuzz.introduced(inputs, function(name)
+      local _, passes = util.capture(fuzz.replay_command(base_binary, spec.artifacts .. "/" .. name) .. " 2>&1")
+      return passes
+    end)
+    local kept = {}
+    for _, name in ipairs(introduced) do kept[name] = true end
+    for _, name in ipairs(inputs) do
+      if not kept[name] then os.remove(spec.artifacts .. "/" .. name) end
+    end
+    if #introduced == 0 then return { ok = true, problems = {} } end
+  end
+  return fail(target, "fuzzing found a failure that the pull request introduces:", out)
+end
+
+-- A failing run of main: the failure goes to code scanning and nowhere else.
+local function report(target, spec, inputs, out, directory)
+  local found = {}
+  for _, name in ipairs(inputs) do
+    found[#found + 1] = { name = name, bytes = read(spec.artifacts .. "/" .. name) }
+    os.remove(spec.artifacts .. "/" .. name)
+  end
+  util.mkdir(directory)
+  local f = assert(io.open(directory .. "/" .. target.name .. ".sarif", "wb"))
+  f:write(util.json(fuzz.sarif({ target = target.name, source = source_of(target), log = out, inputs = found })), "\n")
+  f:close()
+  return { ok = true, problems = {}, output = "fuzz: a report was written for code scanning\n" }
+end
+
 -- Runs a binary that `--build` wrote, for a bounded time, with the corpus and the artifacts of the target.
-local function run_prebuilt(ctx, target, binary, seconds)
+local function run_prebuilt(ctx, target, binary, options)
   if not util.exists(binary) then
     return { ok = false, problems = { "no prebuilt binary for " .. target.name .. " at " .. binary .. ": run `fuzz --build <dir>` first" } }
   end
@@ -102,12 +150,17 @@ local function run_prebuilt(ctx, target, binary, seconds)
   util.mkdir(spec.corpus)
   util.mkdir(spec.artifacts)
   os.execute("chmod +x " .. util.quote(binary)) -- an artifact download drops the permission bits
-  local out, ok = util.capture(fuzz.run_command(spec, seconds) .. " 2>&1")
-  if not ok then return fail(target, "fuzzing found a failure or did not run:", out) end
-  return { ok = true, problems = {} }
+  local before = util.list_dir(spec.artifacts)
+  local out, ok = util.capture(fuzz.run_command(spec, options.seconds) .. " 2>&1")
+  if ok then return { ok = true, problems = {} } end
+  local inputs = fuzz.new_inputs(before, util.list_dir(spec.artifacts))
+  -- Without a failing input, the fuzzer did not run: that is no finding, and it fails everywhere.
+  if #inputs > 0 and options.report then return report(target, spec, inputs, out, options.report) end
+  if #inputs > 0 and options.base then return judge(target, spec, inputs, out, options.base) end
+  return fail(target, "fuzzing found a failure or did not run:", out)
 end
 
-local USAGE = "usage: fuzz <target> [--seconds n] [--prebuilt <dir>] | fuzz --build <dir> | fuzz --list"
+local USAGE = "usage: fuzz <target> [--seconds n] [--prebuilt <dir> [--base <dir> | --report <dir>]] | fuzz --build <dir> | fuzz --list"
 
 return {
   description = "run a libFuzzer target for a bounded time, or build them all (--list shows the targets)",
@@ -129,14 +182,14 @@ return {
     end
     local target = fuzz.find(all, options.target)
     if not target then return { ok = false, problems = { "unknown fuzz target: " .. options.target } } end
-    if options.prebuilt then return run_prebuilt(ctx, target, options.prebuilt .. "/" .. target.name, options.seconds) end
+    if options.prebuilt then return run_prebuilt(ctx, target, options.prebuilt .. "/" .. target.name, options) end
     if target.kind == "c" then
       -- Build, then run (the same two steps as `--build` and `--prebuilt`, with the work directory of the target).
       local work = ("%s/.hecate/fuzz/%s"):format(ctx.root, target.name)
       util.mkdir(work)
       local built = build_one(ctx, target, work .. "/fuzzer")
       if not built.ok then return built end
-      return run_prebuilt(ctx, target, work .. "/fuzzer", options.seconds)
+      return run_prebuilt(ctx, target, work .. "/fuzzer", options)
     end
     local out, ok = util.capture(fuzz.command(ctx.root .. "/packages/" .. target.package .. "/native", target.name,
       options.seconds) .. " 2>&1")

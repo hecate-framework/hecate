@@ -300,6 +300,9 @@ jobs:
     name: fuzz (long) ${{ matrix.target }}
     needs: fuzz-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -329,15 +332,13 @@ jobs:
           name: fuzz-long-bin
           path: fuzz-bin
 
+      # A failure goes to code scanning only: this repository is public, and so are its logs and artefacts.
       - name: Fuzz for ten minutes
-        run: lua tools/run.lua fuzz "${{ matrix.target }}" --prebuilt fuzz-bin --seconds 600
+        run: lua tools/run.lua fuzz "${{ matrix.target }}" --prebuilt fuzz-bin --seconds 600 --report fuzz-report
 
-      - name: Upload crashing inputs
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload the findings
+        if: hashFiles('fuzz-report/*.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          name: fuzz-long-artifacts-${{ matrix.target }}
-          path: |
-            packages/*/native/fuzz/artifacts/
-            packages/*/csrc/fuzz/artifacts/
-          if-no-files-found: ignore
+          sarif_file: fuzz-report
+          category: fuzz-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}

@@ -90,4 +90,56 @@ function T:test_tail_keeps_the_last_lines_and_says_how_many_were_omitted()
   self:assert_equal("a\nb", fuzz.tail("a\nb\n", 3))
 end
 
+function T:test_parse_reads_the_base_and_report_directories_of_a_prebuilt_run()
+  self:assert_equal("old", assert(fuzz.parse({ "feed", "--prebuilt", "bin", "--base", "old" })).base)
+  self:assert_equal("out", assert(fuzz.parse({ "feed", "--prebuilt", "bin", "--report", "out" })).report)
+  self:assert_nil(fuzz.parse({ "feed", "--base", "old" }))
+  self:assert_nil(fuzz.parse({ "feed", "--report", "out" }))
+  self:assert_nil(fuzz.parse({ "feed", "--prebuilt", "bin", "--base", "old", "--report", "out" }))
+end
+
+function T:test_new_inputs_are_those_the_run_wrote()
+  self:assert_equal("crash-b", table.concat(fuzz.new_inputs({ "crash-a" }, { "crash-a", "crash-b" }), ","))
+  self:assert_equal(0, #fuzz.new_inputs({ "crash-a" }, { "crash-a" }))
+end
+
+function T:test_an_input_that_the_base_fails_on_too_is_not_introduced()
+  local ran = {}
+  local introduced = fuzz.introduced({ "crash-a", "crash-b" }, function(name)
+    ran[#ran + 1] = name
+    return name == "crash-b" -- the base passes on crash-b only
+  end)
+  self:assert_equal("crash-b", table.concat(introduced, ","))
+  self:assert_equal(2, #ran)
+end
+
+function T:test_replay_command_runs_one_input()
+  local cmd = fuzz.replay_command("old/feed", "artifacts/crash-a")
+  self:assert_true(cmd:find("old/feed", 1, true) ~= nil and cmd:find("artifacts/crash-a", 1, true) ~= nil)
+end
+
+local function report(inputs)
+  return fuzz.sarif({ target = "feed", source = "packages/net/native/fuzz/fuzz_targets/feed.rs",
+    log = "noise\nSUMMARY: AddressSanitizer: heap-buffer-overflow", inputs = inputs })
+end
+
+function T:test_a_report_holds_the_input_the_log_and_one_error_per_input()
+  local run = report({ { name = "crash-a", bytes = "abc" }, { name = "crash-b", bytes = "" } }).runs[1]
+  self:assert_equal(2, #run.results)
+  local result = run.results[1]
+  self:assert_equal("error", result.level)
+  self:assert_equal("fuzz/feed", result.ruleId)
+  self:assert_equal("fuzz/feed", run.tool.driver.rules[1].id)
+  self:assert_equal("packages/net/native/fuzz/fuzz_targets/feed.rs", result.locations[1].physicalLocation.artifactLocation.uri)
+  self:assert_true(result.message.text:find("YWJj", 1, true) ~= nil)
+  self:assert_true(result.message.text:find("heap-buffer-overflow", 1, true) ~= nil)
+  self:assert_equal("feed crash-a", result.partialFingerprints.primaryLocationLineHash)
+end
+
+function T:test_an_input_over_the_limit_is_left_out_of_the_report()
+  local text = report({ { name = "crash-a", bytes = ("x"):rep(fuzz.INPUT_LIMIT + 1) } }).runs[1].results[1].message.text
+  self:assert_true(#text < fuzz.INPUT_LIMIT)
+  self:assert_true(text:find("too large", 1, true) ~= nil)
+end
+
 return require("hecate.core").finalise(T)
