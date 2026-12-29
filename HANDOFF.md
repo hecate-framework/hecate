@@ -17,15 +17,17 @@
 2. Fuzzing and sanitizers: same rule (`fuzz`, `sanitize` tasks, `native.yml`, `nightly.yml`); no crash input in artefacts or logs on `main`.
 3. ClusterFuzzLite and Trivy.
 4. Release gate on open serious alerts (`release-tag.yml`).
-5. Record the choices to confirm as OQ-198 (file and mirror issue): meaning of "serious", Dependabot alerts (the workflow token cannot read them), how a crash input reaches maintainers.
 
 ## Decisions taken (and where they are recorded)
 
-- "Serious" is `high` or `critical` severity, or level `error` without a severity (automation.md; to confirm, next step 5).
+- "Serious" is `high` or `critical` severity, or level `error` without a severity (automation.md; to confirm, OQ-198).
 - `cargo deny -f sarif` exits 0 with errors: the gate reads the results. A finding is identified by rule and crate version, so an update of a crate to another affected version counts as introduced.
 - OQ-195 to OQ-197 are used on the branch of #356: the next number is OQ-198.
 
 ## Doubts and questions for the owner
+
+- OQ-198 (issue #378): the three choices of the rule.
+- Repository settings the rule relies on, only the owner can set them: code scanning with notifications of new alerts, and the failure threshold of the CodeQL check on pull requests.
 
 ## Commands to re-run
 
