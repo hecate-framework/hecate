@@ -109,14 +109,26 @@ function T:test_an_input_that_the_base_fails_on_too_is_not_introduced()
   local introduced = fuzz.introduced({ "crash-a", "crash-b" }, function(name)
     ran[#ran + 1] = name
     return name == "crash-b" -- the base passes on crash-b only
-  end)
+  end, true)
   self:assert_equal("crash-b", table.concat(introduced, ","))
   self:assert_equal(2, #ran)
 end
 
 function T:test_replay_command_runs_one_input()
   local cmd = fuzz.replay_command("old/feed", "artifacts/crash-a")
-  self:assert_equal(util.quote("old/feed") .. " " .. util.quote("artifacts/crash-a"), cmd)
+  self:assert_true(cmd:find(util.quote("old/feed") .. " " .. util.quote("artifacts/crash-a"), 1, true) ~= nil)
+end
+
+function T:test_undefined_behaviour_stops_a_fuzzer_so_that_it_is_a_failure()
+  -- also for a binary of the base, whatever flags it was built with
+  local option = "UBSAN_OPTIONS=halt_on_error=1"
+  self:assert_equal(1, fuzz.replay_command("old/feed", "crash-a"):find(option, 1, true))
+  self:assert_equal(1, fuzz.run_command({ binary = "b", corpus = "c", artifacts = "a" }, 1):find(option, 1, true))
+end
+
+function T:test_a_base_fuzzer_that_cannot_run_at_all_excuses_no_input()
+  local introduced = fuzz.introduced({ "crash-a", "crash-b" }, function() return false end, false)
+  self:assert_equal("crash-a,crash-b", table.concat(introduced, ","))
 end
 
 local function report(inputs)

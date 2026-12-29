@@ -118,13 +118,16 @@ local function identity(finding)
   return finding.kind .. " " .. finding.symbol
 end
 
---- The findings of `head` that `base` does not have, one of each.
+--- The findings of `head` that `base` does not have, one of each. A finding without a function (no symboliser) cannot be
+--- told from another of its kind: it is never taken for one of the base.
 ---@param base hecate.tools.SanitizerFinding[]
 ---@param head hecate.tools.SanitizerFinding[]
 ---@return hecate.tools.SanitizerFinding[]
 function M.introduced(base, head)
   local seen = {}
-  for _, finding in ipairs(base) do seen[identity(finding)] = true end
+  for _, finding in ipairs(base) do
+    if finding.symbol ~= "?" then seen[identity(finding)] = true end
+  end
   local new = {}
   for _, finding in ipairs(head) do
     if not seen[identity(finding)] then

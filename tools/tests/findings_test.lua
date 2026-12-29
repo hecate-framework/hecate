@@ -57,6 +57,22 @@ function T:test_a_crate_of_the_workspace_is_the_same_in_both_checkouts()
   self:assert_equal(0, #findings.introduced(base, head))
 end
 
+local function advisory(id)
+  local found = result("a:vulnerability", "error", "hyper@0.14.0")
+  found.partialFingerprints["cargo-deny/advisory-id"] = id
+  return found
+end
+
+function T:test_two_advisories_on_one_crate_are_two_findings()
+  local head = sarif({ advisory("RUSTSEC-2021-0020"), advisory("RUSTSEC-2021-0078") })
+  local new = findings.introduced(sarif({ advisory("RUSTSEC-2021-0020") }), head)
+  self:assert_equal(1, #new)
+  self:assert_true(new[1]:find("RUSTSEC-2021-0078", 1, true) ~= nil, new[1])
+  local results = findings.merge({ { lockfile = "Cargo.lock", sarif = head } }).runs[1].results
+  self:assert_true(results[1].partialFingerprints.primaryLocationLineHash
+    ~= results[2].partialFingerprints.primaryLocationLineHash)
+end
+
 function T:test_without_a_base_every_error_is_introduced()
   self:assert_equal(1, #findings.introduced(nil, sarif({ result("l:rejected", "error", "a@1.0.0") })))
 end

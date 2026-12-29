@@ -97,6 +97,11 @@ local function read(path)
   return s
 end
 
+local function passes(command)
+  local _, ok = util.capture(command .. " 2>&1")
+  return ok
+end
+
 -- A failing run of a pull request: only the inputs that the base passes on fail it; the others are deleted unprinted, so that
 -- no artefact holds them. A target that the base does not have is new code: every input counts.
 local function judge(target, spec, inputs, out, base)
@@ -104,9 +109,8 @@ local function judge(target, spec, inputs, out, base)
   if util.exists(base_binary) then
     os.execute("chmod +x " .. util.quote(base_binary))
     local introduced = fuzz.introduced(inputs, function(name)
-      local _, passes = util.capture(fuzz.replay_command(base_binary, spec.artifacts .. "/" .. name) .. " 2>&1")
-      return passes
-    end)
+      return passes(fuzz.replay_command(base_binary, spec.artifacts .. "/" .. name))
+    end, passes(fuzz.probe_command(base_binary)))
     local kept = {}
     for _, name in ipairs(introduced) do kept[name] = true end
     for _, name in ipairs(inputs) do
@@ -154,8 +158,13 @@ local function run_prebuilt(ctx, target, binary, options)
   local out, ok = util.capture(fuzz.run_command(spec, options.seconds) .. " 2>&1")
   if ok then return { ok = true, problems = {} } end
   local inputs = fuzz.new_inputs(before, util.list_dir(spec.artifacts))
-  -- Without a failing input, the fuzzer did not run: that is no finding, and it fails everywhere.
   if #inputs > 0 and options.report then return report(target, spec, inputs, out, options.report) end
+  -- Without a failing input there is no finding to report, and it fails everywhere. Off pull requests the output is not
+  -- printed even so: a sanitizer can report without the fuzzer writing an input.
+  if options.report then
+    return { ok = false, problems = { "fuzzing " .. target.name .. " failed without a failing input, or did not run; the output "
+      .. "is not printed (automation.md, \"Security findings\"): run the fuzz task locally" } }
+  end
   if #inputs > 0 and options.base then return judge(target, spec, inputs, out, options.base) end
   return fail(target, "fuzzing found a failure or did not run:", out)
 end

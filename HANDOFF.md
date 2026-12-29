@@ -3,8 +3,8 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T20:11:16Z
-- last_update: 2026-12-29T18:41:16Z
+- lock_until: 2026-12-29T20:35:09Z
+- last_update: 2026-12-29T19:05:09Z
 
 ## Done
 
@@ -18,10 +18,11 @@
 - Step 6 (48e2c0e): Trivy (`docker.yml`) writes SARIF to code scanning and prints nothing. Runs only when a release is published or by hand: unverified.
 - Step 7 (cb09dad): ClusterFuzzLite: `cflite_build.yml` (unverified until `main` has a build). Batch and prune runs: OQ-199 (#379), owner.
 - CI of 86963ae: `ci-ok` green; `sanitize` green with GCC and Clang on Linux, `cflite (pr, address)` green. `sanitize (macos-latest, clang)` got no runner four times (capacity): the new code has never run on macOS.
+- Step 8 (2026-12-29): security review of the whole diff, six findings fixed, tests first: a base fuzzer that cannot run excuses nothing; no fuzzer output off pull requests; advisory ID in the identity of a `cargo deny` finding; no write token on disk in the `fuzz` jobs; a finding without a function is always introduced; UBSan stops the C fuzzers (`UBSAN_OPTIONS` at run time). `test tools`: only the two `cli_e2e_test` failures of this environment (`hecate.http.native` not built). Not verified: the UBSan halt with a real libFuzzer (no runtime in the cloud image).
 
 ## Next steps
 
-1. Re-run `sanitize (macos-latest, clang)` (run 52564509297, or the run of the latest head) and fix what it shows.
+1. Check the CI of the latest head, `sanitize (macos-latest, clang)` first (never got a runner so far), and fix what it shows.
 2. Owner: OQ-199 (#379, batch and prune runs on `main`). Once step 1 is green this is the only thing left before ticking the item: set `status: waiting-owner`.
 
 ## Decisions taken (and where they are recorded)

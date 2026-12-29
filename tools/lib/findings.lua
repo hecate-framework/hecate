@@ -27,14 +27,21 @@ local function subject(result)
   return name:match("#([^#]+)$") or name
 end
 
+-- The rule of a result, with the advisory where the rule does not name it (cargo-deny: `a:vulnerability`).
+local function rule_of(result)
+  local advisory = (result.partialFingerprints or {})["cargo-deny/advisory-id"]
+  local rule = result.ruleId or ""
+  return advisory and (rule .. " " .. advisory) or rule
+end
+
 local function identity(result)
   local name = subject(result)
-  return (result.ruleId or "") .. " " .. (name ~= "" and name or result.message.text)
+  return rule_of(result) .. " " .. (name ~= "" and name or result.message.text)
 end
 
 local function describe(result)
   local name = subject(result)
-  local rule = result.ruleId or "?"
+  local rule = result.ruleId and rule_of(result) or "?"
   if name == "" or name:find(rule, 1, true) then return rule .. ": " .. result.message.text end
   return ("%s %s: %s"):format(rule, name, result.message.text)
 end

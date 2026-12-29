@@ -221,11 +221,14 @@ A tool whose results code scanning can show (SARIF or CodeQL) is preferred. The 
 Sanitizers, how findings are told apart: a sanitizer writes its report to a file, so a test that fails without one is an
 ordinary failure (rule 6). Undefined behaviour traps, and AddressSanitizer reports the trap. Two findings are the same when
 they are of the same kind in the same function: a pull request that adds a second one of the same kind to a function that
-already has one is not caught. When there is a finding of the base, the test output of the sanitized run is not printed; an
+already has one is not caught. A finding whose function is unknown (no symboliser) always counts as introduced. When there is a finding of the base, the test output of the sanitized run is not printed; an
 ordinary failure hidden with it still shows in `ci`.
 
 Fuzzing, limits of the comparison: an input counts as old when the fuzzer of the base fails on it too, whatever the failure;
-libFuzzer stops at its first failure, so an old one shortens the run of a pull request. Code scanning closes no fuzzing alert
+a base fuzzer that cannot run even the empty input excuses nothing. The fuzzers run
+with `halt_on_error`, so that undefined behaviour in a C target is a failure. Off pull requests, a fuzzing run that fails
+without a failing input fails the job and prints no output: run the task locally to see it. libFuzzer stops at its first
+failure, so an old one shortens the run of a pull request. Code scanning closes no fuzzing alert
 by itself (a run that meets nothing proves nothing): a maintainer closes it once the fix is merged.
 
 ## 3. Repository settings (to configure on GitHub)

@@ -93,6 +93,11 @@ function T:test_only_the_findings_that_the_base_does_not_have_are_introduced()
   self:assert_equal("heap-buffer-overflow", new[1].kind)
 end
 
+function T:test_a_finding_without_a_function_is_never_taken_for_one_of_the_base()
+  local text = "==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1\n    #0 0x7f11  (/x/json.so+0x3f)\n"
+  self:assert_equal(1, #sanitize.introduced(sanitize.parse(text), sanitize.parse(text)))
+end
+
 function T:test_the_sarif_report_holds_one_error_per_distinct_finding()
   local found = sanitize.parse(LINUX .. LINUX)
   local sarif = sanitize.sarif(found)

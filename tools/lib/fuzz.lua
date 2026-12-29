@@ -74,6 +74,10 @@ function M.build_command(crate)
   return ("cd %s && cargo +nightly fuzz build"):format(util.quote(crate))
 end
 
+-- UndefinedBehaviorSanitizer prints and goes on by default, and the run would pass. Set when the fuzzer runs, not when it is
+-- built, so that a binary of the base of a pull request behaves like that of the pull request.
+local UBSAN = "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 "
+
 --- Command line that runs a fuzzer binary that was built beforehand, for a bounded time. `seeds` is an optional
 --- read-only corpus directory; findings grow `corpus`; a crash is written to `artifacts`.
 ---@param spec {binary: string, corpus: string, seeds?: string, artifacts: string}
@@ -81,7 +85,7 @@ end
 ---@return string
 function M.run_command(spec, seconds)
   local q = util.quote
-  return ("%s %s %s-artifact_prefix=%s/ -max_total_time=%d"):format(q(spec.binary), q(spec.corpus),
+  return (UBSAN .. "%s %s %s-artifact_prefix=%s/ -max_total_time=%d"):format(q(spec.binary), q(spec.corpus),
     spec.seeds and (q(spec.seeds) .. " ") or "", q(spec.artifacts), seconds)
 end
 
@@ -122,11 +126,14 @@ function M.new_inputs(before, after)
   return new
 end
 
---- The failing inputs that a pull request introduces: those on which the fuzzer of the base passes.
+--- The failing inputs that a pull request introduces: those on which the fuzzer of the base passes. A fuzzer of the base
+--- that cannot run at all says nothing about any input: every one counts.
 ---@param inputs string[]
 ---@param base_passes fun(name: string): boolean
+---@param base_runs boolean whether the fuzzer of the base passes on the empty input
 ---@return string[]
-function M.introduced(inputs, base_passes)
+function M.introduced(inputs, base_passes, base_runs)
+  if not base_runs then return { table.unpack(inputs) } end
   local introduced = {}
   for _, name in ipairs(inputs) do
     if base_passes(name) then introduced[#introduced + 1] = name end
@@ -139,7 +146,14 @@ end
 ---@param input string
 ---@return string
 function M.replay_command(binary, input)
-  return ("%s %s"):format(util.quote(binary), util.quote(input))
+  return (UBSAN .. "%s %s"):format(util.quote(binary), util.quote(input))
+end
+
+--- Command line that runs a fuzzer on the empty input only, which shows that the binary can run.
+---@param binary string
+---@return string
+function M.probe_command(binary)
+  return (UBSAN .. "%s -runs=0"):format(util.quote(binary))
 end
 
 --- The largest input that a report carries, in bytes.
