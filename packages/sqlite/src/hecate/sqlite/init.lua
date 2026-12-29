@@ -81,27 +81,17 @@ local function bind_all(statement, order, parameters)
 end
 
 --- Runs a prepared native statement to the end and builds the result.
-local function run(db, statement, text, order, parameters)
+local function run(db, statement, text, order, parameters, max_rows)
   statement:reset()
   statement:clear_bindings()
   bind_all(statement, order, parameters)
   local count = statement:column_count()
-  local columns, rows = {}, {}
+  local columns = {}
   for i = 1, count do columns[i] = { name = statement:column_name(i) } end
-  while true do
-    local more, message, code = statement:step()
-    if more == nil then
-      statement:reset()
-      raise(message, code)
-    end
-    if not more then break end
-    local row = {}
-    for i = 1, count do
-      local value = statement:column(i)
-      if value == nil then value = sql.NULL end
-      row[i] = value
-    end
-    rows[#rows + 1] = row
+  local rows, message, code = statement:rows(sql.NULL, max_rows)
+  if rows == nil then
+    statement:reset()
+    raise(message, code)
   end
   statement:reset()
   local fields = { columns = columns, rows = rows }
@@ -133,7 +123,7 @@ end
 ---@param parameters? table
 ---@return hecate.sql.ResultSet
 function Statement:execute(parameters)
-  return run(self._connection._db, open_statement(self), self._text, self._order, parameters)
+  return run(self._connection._db, open_statement(self), self._text, self._order, parameters, self._connection._max_rows)
 end
 
 --- Same as `execute`; the name tells the intent.
@@ -157,7 +147,8 @@ local Connection = core.class("Connection", nil, { implements = { sql.Connection
 
 ---@param driver hecate.sqlite.Driver
 ---@param db any  the native connection
-function Connection:init(driver, db) self._driver, self._db = driver, db end
+---@param max_rows? integer
+function Connection:init(driver, db, max_rows) self._driver, self._db, self._max_rows = driver, db, max_rows end
 
 local function open_db(self)
   if not self._db then error(core.StateError("sqlite.Connection: the connection is closed"), 3) end
@@ -170,7 +161,7 @@ local function send(self, text, parameters)
   local translated, order = sql.translate_placeholders(text --[[@as string]], "question")
   local statement, message, code = db:prepare(translated)
   if not statement then raise(message, code) end
-  local ok, result = pcall(run, db, statement, translated, order, parameters)
+  local ok, result = pcall(run, db, statement, translated, order, parameters, self._max_rows)
   statement:finalize()
   if not ok then error(result, 0) end
   return result
@@ -253,6 +244,7 @@ local Driver = core.class("Driver", nil, { implements = { sql.Driver } })
 ---@field path? string  file path or `:memory:` (default)
 ---@field readonly? boolean  open without write access, never create (default false)
 ---@field busy_timeout? integer  milliseconds to wait for a lock (default 5000)
+---@field max_rows? integer  most rows one call may receive (default: unbounded); beyond it the call fails
 ---@field foreign_keys? boolean  enforce foreign keys (default true; SQLite's own default is off)
 ---@field journal_mode? string  for a file database, e.g. `wal` (default `wal`; ignored for `:memory:`)
 
@@ -272,6 +264,7 @@ local function options_of(target)
     if o.readonly then options.readonly = o.readonly == "true" or o.readonly == "1" end
     if o.busy_timeout then options.busy_timeout = math.tointeger(tonumber(o.busy_timeout)) end
     if o.foreign_keys then options.foreign_keys = o.foreign_keys ~= "false" and o.foreign_keys ~= "0" end
+    if o.max_rows then options.max_rows = math.tointeger(tonumber(o.max_rows)) end
     options.journal_mode = o.journal_mode
     return options
   elseif type(target) == "table" then
@@ -293,7 +286,7 @@ function Driver:connect(target)
   if not db then
     error(sql.ConnectionError({ message = message, context = { native_code = code, sqlstate = "08001" } }), 0)
   end
-  local connection = Connection(self, db)
+  local connection = Connection(self, db, options.max_rows)
   local ok, failure = pcall(function()
     check(db:busy_timeout(options.busy_timeout or 5000))
     if options.foreign_keys ~= false then check(db:exec("PRAGMA foreign_keys = ON")) end

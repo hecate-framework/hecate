@@ -60,10 +60,21 @@ static statement *check_statement(lua_State *L, int index) {
   return s;
 }
 
+/* A string argument without an embedded NUL (SQLite reads up to the first one: what follows would be silently ignored). */
+static const char *check_cstring(lua_State *L, int arg, size_t *length) {
+  size_t len;
+  const char *text = luaL_checklstring(L, arg, &len);
+  luaL_argcheck(L, strlen(text) == len, arg, "must not contain a NUL byte");
+  if (length) *length = len;
+  return text;
+}
+
 /* native.open(path [, flags]) -> connection | nil, message, code. flags: SQLITE_OPEN_* (default read-write, create). */
 static int native_open(lua_State *L) {
-  const char *path = luaL_checkstring(L, 1);
-  int flags = (int)luaL_optinteger(L, 2, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+  const char *path = check_cstring(L, 1, NULL);
+  lua_Integer wanted = luaL_optinteger(L, 2, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+  luaL_argcheck(L, wanted >= 0 && wanted <= INT_MAX, 2, "flags out of range");
+  int flags = (int)wanted;
   connection *c = (connection *)lua_newuserdatauv(L, sizeof(connection), 0);
   c->db = NULL;
   luaL_setmetatable(L, CONNECTION_METATABLE);
@@ -95,7 +106,7 @@ static int connection_close(lua_State *L) {
 /* connection:exec(sql) -> true | nil, message, code. Runs every statement of `sql`, discarding rows. */
 static int connection_exec(lua_State *L) {
   connection *c = check_connection(L, 1);
-  const char *sql = luaL_checkstring(L, 2);
+  const char *sql = check_cstring(L, 2, NULL);
   int rc = sqlite3_exec(c->db, sql, NULL, NULL, NULL);
   if (rc != SQLITE_OK) return push_failure(L, c->db, rc);
   lua_pushboolean(L, 1);
@@ -106,7 +117,7 @@ static int connection_exec(lua_State *L) {
 static int connection_prepare(lua_State *L) {
   connection *c = check_connection(L, 1);
   size_t len;
-  const char *sql = luaL_checklstring(L, 2, &len);
+  const char *sql = check_cstring(L, 2, &len);
   if (len > INT_MAX) return luaL_error(L, "the SQL text is too long");
   statement *s = (statement *)lua_newuserdatauv(L, sizeof(statement), 1);
   s->stmt = NULL;
@@ -274,33 +285,76 @@ static int statement_column_type(lua_State *L) {
   return 1;
 }
 
-/* statement:column(i) -> value of the current row, 1-based (NULL is nil) */
-static int statement_column(lua_State *L) {
-  statement *s = check_statement(L, 1);
-  int i = column_index(L, s, 2);
-  switch (sqlite3_column_type(s->stmt, i)) {
+/* Pushes the value of column `i` (0-based) of the current row; `null` is the stack index of what stands for NULL (0: nil). */
+static void push_column(lua_State *L, sqlite3_stmt *stmt, int i, int null) {
+  switch (sqlite3_column_type(stmt, i)) {
     case SQLITE_INTEGER:
-      lua_pushinteger(L, (lua_Integer)sqlite3_column_int64(s->stmt, i));
+      lua_pushinteger(L, (lua_Integer)sqlite3_column_int64(stmt, i));
       break;
     case SQLITE_FLOAT:
-      lua_pushnumber(L, (lua_Number)sqlite3_column_double(s->stmt, i));
+      lua_pushnumber(L, (lua_Number)sqlite3_column_double(stmt, i));
       break;
     case SQLITE_TEXT: {
       /* The text first, then its size: the order the SQLite documentation requires (c3ref/column_blob.html). */
-      const unsigned char *text = sqlite3_column_text(s->stmt, i);
-      lua_pushlstring(L, (const char *)text, (size_t)sqlite3_column_bytes(s->stmt, i));
+      const unsigned char *text = sqlite3_column_text(stmt, i);
+      if (!text && sqlite3_errcode(sqlite3_db_handle(stmt)) == SQLITE_NOMEM) luaL_error(L, "out of memory in SQLite");
+      lua_pushlstring(L, (const char *)text, (size_t)sqlite3_column_bytes(stmt, i));
       break;
     }
     case SQLITE_BLOB: {
-      const void *bytes = sqlite3_column_blob(s->stmt, i);
-      lua_pushlstring(L, bytes ? (const char *)bytes : "", (size_t)sqlite3_column_bytes(s->stmt, i));
+      const void *bytes = sqlite3_column_blob(stmt, i);
+      if (!bytes && sqlite3_column_bytes(stmt, i) > 0) luaL_error(L, "out of memory in SQLite");
+      lua_pushlstring(L, bytes ? (const char *)bytes : "", (size_t)sqlite3_column_bytes(stmt, i));
       break;
     }
     default:
-      lua_pushnil(L);
+      if (null) lua_pushvalue(L, null);
+      else lua_pushnil(L);
       break;
   }
+}
+
+/* statement:column(i) -> value of the current row, 1-based (NULL is nil) */
+static int statement_column(lua_State *L) {
+  statement *s = check_statement(L, 1);
+  push_column(L, s->stmt, column_index(L, s, 2), 0);
   return 1;
+}
+
+/* statement:rows(null, max_rows) -> { { value, ... }, ... } | nil, message, code
+ * Steps the statement to its end and returns every row as a list (NULL is `null`, any value, nil if absent). `max_rows`
+ * (an integer, 0 or absent: no limit) bounds the rows kept: one more is an error (SQLITE_TOOBIG), so a result cannot
+ * exhaust memory. A step that fails gives its error; the statement is left to be reset by the caller. */
+static int statement_rows(lua_State *L) {
+  statement *s = check_statement(L, 1);
+  int null = lua_isnoneornil(L, 2) ? 0 : 2;
+  lua_Integer limit = luaL_optinteger(L, 3, 0);
+  luaL_argcheck(L, limit >= 0, 3, "max_rows must not be negative");
+  int count = sqlite3_column_count(s->stmt);
+  luaL_checkstack(L, 4, "not enough stack space");
+  lua_createtable(L, 0, 0);
+  lua_Integer n = 0;
+  for (;;) {
+    int rc = sqlite3_step(s->stmt);
+    if (rc == SQLITE_DONE) return 1;
+    if (rc != SQLITE_ROW) {
+      lua_pop(L, 1);
+      return push_failure(L, s->db, rc);
+    }
+    if (limit > 0 && n >= limit) {
+      lua_pop(L, 1);
+      lua_pushnil(L);
+      lua_pushliteral(L, "a result exceeds max_rows");
+      lua_pushinteger(L, SQLITE_TOOBIG);
+      return 3;
+    }
+    lua_createtable(L, count, 0);
+    for (int i = 0; i < count; i++) {
+      push_column(L, s->stmt, i, null);
+      lua_rawseti(L, -2, i + 1);
+    }
+    lua_rawseti(L, -2, ++n);
+  }
 }
 
 static int native_version(lua_State *L) {
@@ -355,6 +409,7 @@ HECATE_EXPORT int luaopen_hecate_sqlite_native(lua_State *L) {
                                                {"column_name", statement_column_name},
                                                {"column_type", statement_column_type},
                                                {"column", statement_column},
+                                               {"rows", statement_rows},
                                                {NULL, NULL}};
   static const luaL_Reg statement_meta[] = {{"__gc", statement_finalize}, {"__close", statement_finalize}, {NULL, NULL}};
   static const luaL_Reg functions[] = {{"open", native_open}, {"version", native_version}, {"threadsafe", native_threadsafe}, {NULL, NULL}};

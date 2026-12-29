@@ -35,14 +35,19 @@
 ## Public API
 
 - `sqlite.connect(target)`, `sqlite.driver()`: open a database from `sqlite://:memory:`, `sqlite:///path/to.db?readonly=true` or a table
-  (`path`, `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file)).
+  (`path`, `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file), `max_rows` (default unbounded: a call that would return more fails)).
 - `Connection`: `execute`, `query` (text with `$n` or `:name` placeholders, or an expression tree of `hecate.query`),
   `prepare`, `transaction` (savepoints when nested; only `serializable` isolation, no `read_only`), `reset`, `ping`, `close`.
-- `Statement`: `execute`, `query`, `close`. `hecate.sqlite.native`: the synchronous binding (internal).
+- `Statement`: `execute`, `query`, `close`. `hecate.sqlite.native`: the synchronous binding (internal); `statement:rows` builds a whole result in one call.
 - Errors follow `hecate.sql`: `IntegrityViolationError` (`unique`, `foreign_key`, `not_null`, `check`), `SyntaxError`,
   `SerializationFailureError` (busy or locked), `ConnectionError`.
 
 Calls block the calling thread until the thread-pool execution is built (OQ-182).
+
+## Benchmark
+
+`lua packages/sqlite/benchmarks/bulk.lua` (no server: an in-memory database) measures large results (narrow, mixed and wide
+rows) and point queries. Option: `HECATE_BENCH_ROWS`.
 
 ## Layout (once implemented)
 

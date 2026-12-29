@@ -33,7 +33,7 @@ local c_modules = {
     target = "hecate/http/native",
     hidden = true, -- -fvisibility=hidden: only luaopen_* is exported (the llhttp symbols stay private)
   },
-  -- sqlite: the amalgamation of SQLite (public domain), compile-time options in `defines` (OQ-228): serialized threading
+  -- sqlite: the amalgamation of SQLite (public domain), compile-time options in `defines` (OQ-182): serialized threading
   -- (https://sqlite.org/threadsafe.html), no extension loading (non-goal of the package), double-quoted string literals
   -- refused (https://sqlite.org/quirks.html, section 8). `libs`: link flags added on Linux (pthread, for the mutexes).
   sqlite = {

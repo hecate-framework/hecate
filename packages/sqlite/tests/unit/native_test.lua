@@ -234,4 +234,49 @@ function T:test_a_second_writer_gets_busy_on_a_shared_file()
   os.remove(path)
 end
 
+function T:test_rows_returns_every_row_with_the_null_marker()
+  local stmt = assert(self.db:prepare("SELECT 1, 'a', 1.5, NULL, x'00ff' UNION ALL SELECT 2, 'b', 2.5, NULL, x''"))
+  local marker = {}
+  local all = assert(stmt:rows(marker))
+  self:assert_equal(2, #all)
+  self:assert_equal(1, all[1][1])
+  self:assert_equal("a", all[1][2])
+  self:assert_equal(1.5, all[1][3])
+  self:assert_true(all[1][4] == marker)
+  self:assert_equal("\0\255", all[1][5])
+  self:assert_equal("", all[2][5])
+  stmt:finalize()
+end
+
+function T:test_rows_without_a_marker_leaves_nil_and_an_empty_result_is_an_empty_list()
+  local stmt = assert(self.db:prepare("SELECT NULL, 1"))
+  local all = assert(stmt:rows())
+  self:assert_equal(1, #all)
+  self:assert_equal(nil, all[1][1])
+  self:assert_equal(1, all[1][2])
+  local none = assert(self.db:prepare("SELECT 1 WHERE 0"))
+  self:assert_equal(0, #assert(none:rows()))
+end
+
+function T:test_rows_stops_beyond_max_rows_and_reports_a_failing_step()
+  local stmt = assert(self.db:prepare("WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 10) SELECT n FROM r"))
+  self:assert_equal(10, #assert(stmt:rows(nil, 10)))
+  stmt:reset()
+  local result, message = stmt:rows(nil, 9)
+  self:assert_equal(nil, result)
+  self:assert_equal("a result exceeds max_rows", message)
+  stmt:reset()
+  self:assert_error(function() stmt:rows(nil, -1) end, "must not be negative")
+  local failing = assert(self.db:prepare("SELECT abs(-9223372036854775807 - 1)"))
+  local _, failure = failing:rows()
+  self:assert_true(failure:find("overflow", 1, true) ~= nil)
+end
+
+function T:test_a_nul_byte_in_a_text_or_a_path_is_refused()
+  self:assert_error(function() self.db:exec("SELECT 1;\0SELECT 2") end, "NUL")
+  self:assert_error(function() self.db:prepare("SELECT 1\0") end, "NUL")
+  self:assert_error(function() native.open("a\0b") end, "NUL")
+  self:assert_error(function() native.open(":memory:", 1 << 40) end, "out of range")
+end
+
 return require("hecate.core").finalise(T)

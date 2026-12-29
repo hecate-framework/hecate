@@ -5,7 +5,7 @@
 - status: waiting-owner               <!-- in-progress | waiting-ci | waiting-owner -->
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-24T23:10:00Z
-- last_update: 2026-12-24T21:50:00Z
+- last_update: 2026-12-29T23:30:00Z
 
 ## Done
 
@@ -40,6 +40,8 @@
 - Step 14 (2026-12-24 18:45Z, resumed): CI of 20a03d3: all green except macOS `ci` and `sanitize`, cancelled again (runner loss). Re-ran the failed jobs of runs 51617069991 and 51617070015. If macOS is cancelled once more, it is a GitHub runner issue for the owner.
 
 - Step 15 (2026-12-24 21:50Z, resumed): CI of beeaec0: `ci-ok` and every required job green on the three platforms; only the macOS `sanitize` job (run 51645915359) was cancelled again after 15 min (fourth time, runner loss, no failing step). Not re-run again: owner to re-run it or accept it (GitHub runner issue, not code). Nothing else is left without the owner (OQ-182).
+
+- Step 16 (2026-12-29, owner request): merged `main` (postgresql and mysql now bind Rust libraries, ADR 0037; kept both sides in `ci.yml`, CHANGELOG, THIRD_PARTY_NOTICES, regenerated the third-party pages). Benchmark `packages/sqlite/benchmarks/bulk.lua`; `statement:rows` (a whole result in one call, +30 to 44 % rows/s) and the `max_rows` option; findings of the native-code review fixed (NUL in text or path refused, flags range, out-of-memory on text and blob raises). 49 tests, sanitize, typecheck, lint ok. OQ-182 points 6 (implementation against ADR 0037, with measurements) and 7 added.
 
 ## Next steps
 

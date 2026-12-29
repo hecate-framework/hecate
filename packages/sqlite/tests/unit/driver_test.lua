@@ -144,4 +144,13 @@ function T:test_expression_trees_are_translated_and_run()
   self:assert_equal(2, rs:scalar())
 end
 
+function T:test_max_rows_bounds_a_result()
+  local bounded = sqlite.connect({ path = ":memory:", max_rows = 3 })
+  local text = "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < %d) SELECT n FROM r"
+  self:assert_equal(3, bounded:query(text:format(3)):count())
+  self:assert_error(function() bounded:query(text:format(4)) end, "max_rows")
+  self:assert_equal(1, bounded:query("SELECT 1"):count()) -- the connection stays usable
+  bounded:close()
+end
+
 return T
