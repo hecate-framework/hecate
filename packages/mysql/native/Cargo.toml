@@ -13,8 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "std"] }
 mlua = { version = "0.12", features = ["lua55", "module"] }
-# The `rsa` feature stays off: the `rsa` crate has an open advisory (RUSTSEC-2023-0071), so a full
-# `caching_sha2_password` login needs TLS (OQ-186).
+# The `mysql-rsa` feature stays off, so a full `caching_sha2_password` login needs TLS (owner decision, OQ-186).
 sqlx = { version = "0.9", default-features = false, features = ["mysql", "runtime-tokio", "tls-rustls-ring-native-roots"] }
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 
