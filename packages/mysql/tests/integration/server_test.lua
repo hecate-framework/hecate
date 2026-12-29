@@ -1,37 +1,17 @@
 ---@diagnostic disable: undefined-field, invisible, missing-fields, param-type-mismatch
 -- The driver against a real MySQL or MariaDB server. `HECATE_MYSQL_URL` names one (a service container in CI, for example
 -- `mysql://root:secret@127.0.0.1:3306/test`); without it the tests are skipped visibly, and they fail when
--- `HECATE_REQUIRE_MYSQL=1`. `caching_sha2_password` needs TLS (OQ-186): use `?tls=true` and `HECATE_MYSQL_CA_FILE`. Tables are temporary (per session), so a shared server keeps nothing.
+-- `HECATE_REQUIRE_MYSQL=1`. `HECATE_MYSQL_TLS_URL` and `HECATE_MYSQL_CA_FILE` add the test of verified TLS. Tables are temporary (per session), so a shared server keeps nothing.
 local test = require("hecate.test")
+local core = require("hecate.core")
+local reactor = require("hecate.reactor")
 local sql = require("hecate.sql")
 local mysql = require("hecate.mysql")
 local T = test.Case("MysqlServerTest")
 
 local URL = os.getenv("HECATE_MYSQL_URL")
-local CA_FILE = os.getenv("HECATE_MYSQL_CA_FILE") -- optional: a CA file that signs the server certificate (TLS URLs)
 
--- What `connect` receives: the URL, or its options plus the trust anchor when `HECATE_MYSQL_CA_FILE` is set.
-local function target()
-  if not URL or not CA_FILE then return URL end
-  local url = sql.parse_url(URL)
-  local file <close> = assert(io.open(CA_FILE, "rb"))
-  return { user = url.user, password = url.password, database = url.database, host = url.host, port = url.port,
-    tls = { ca_pem = file:read("a"), server_name = url.host } }
-end
-
-sql.conformance.add(T, { make_driver = function() return mysql.Driver() end, target = target() or "mysql://invalid@127.0.0.1:1/none" })
-
--- Runs `fn(connection)` on a fresh session; returns false (and prints) when no server is configured.
-local function with_server(self, fn)
-  if not URL then
-    if os.getenv("HECATE_REQUIRE_MYSQL") == "1" then self:fail("no MySQL: set HECATE_MYSQL_URL") end
-    print("SKIP: no MySQL server (HECATE_MYSQL_URL)")
-    return false
-  end
-  local connection <close> = mysql.connect(target())
-  fn(connection)
-  return true
-end
+sql.conformance.add(T, { make_driver = function() return mysql.Driver() end, target = URL or "mysql://invalid@127.0.0.1:1/none" })
 
 -- Without a server the conformance tests above would try to connect: replace them by skips.
 if not URL then
@@ -42,31 +22,104 @@ if not URL then
   end
 end
 
+-- Runs `fn(connection)` on a fresh session.
+local function with_server(self, fn)
+  if not URL then
+    if os.getenv("HECATE_REQUIRE_MYSQL") == "1" then self:fail("no MySQL: set HECATE_MYSQL_URL") end
+    print("SKIP: no MySQL server (HECATE_MYSQL_URL)")
+    return
+  end
+  local connection <close> = mysql.connect(URL)
+  fn(connection)
+end
+
 function T:test_the_session_reports_its_version_and_dialect()
   with_server(self, function(c)
     self:assert_match("^%d+", c:server_version())
-    self:assert_equal("mysql", c:descriptor().dialect)
+    self:assert_true(c:connection_id() > 0)
+    self:assert_equal(c:is_mariadb() and "mariadb" or "mysql", c:descriptor().dialect)
   end)
 end
 
-function T:test_parameters_round_trip_in_the_binary_protocol()
+function T:test_values_come_back_typed()
   with_server(self, function(c)
-    local row = c:query("SELECT CAST(? AS SIGNED) a, ? b, CAST(? AS DOUBLE) c, ? d", { -7, "héllo ' \" \\", 2.5, true }):first()
+    local row = c:query([[SELECT 1 i, 1.5e0 d, CAST(1.50 AS DECIMAL(5,2)) n, TIMESTAMP('2024-02-29 13:14:15.25') t,
+      DATE('2024-01-02') day, TIME('-30:00:01') span, NULL nothing, CAST(18446744073709551615 AS UNSIGNED) big, 'é' s]]):first()
+    self:assert_equal("integer", math.type(row.i))
+    self:assert_equal("float", math.type(row.d))
+    self:assert_equal("1.50", tostring(row.n))
+    self:assert_equal("2024-02-29 13:14:15.250000Z", tostring(row.t))
+    self:assert_equal("2024-01-02", tostring(row.day))
+    self:assert_equal("-30:00:01", row.span)
+    self:assert_true(row.nothing == sql.NULL)
+    self:assert_equal("18446744073709551615", tostring(row.big))
+    self:assert_equal("é", row.s)
+  end)
+end
+
+function T:test_parameters_round_trip()
+  with_server(self, function(c)
+    local text, bytes = "héllo ' \" \\", "\0\1\255"
+    local row = c:query("SELECT ? a, ? b, ? c, ? d, ? e", { -7, text, 2.5, bytes, sql.NULL }):first()
     self:assert_equal(-7, row.a)
-    self:assert_equal("héllo ' \" \\", row.b)
+    self:assert_equal(text, row.b)
     self:assert_equal(2.5, row.c)
+    self:assert_equal(bytes, row.d)
+    self:assert_true(row.e == sql.NULL)
   end)
 end
 
-function T:test_a_temporary_table_takes_rows_and_a_rollback_undoes_them()
+function T:test_the_columns_of_a_table_and_a_zero_date()
   with_server(self, function(c)
-    c:query("CREATE TEMPORARY TABLE t (id INT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB")
-    c:query("INSERT INTO t VALUES (1, 'Ada')")
+    c:query("SET SESSION sql_mode = ''")
+    c:query("CREATE TEMPORARY TABLE t (id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT, at DATETIME(6), y YEAR, f FLOAT)")
+    local inserted = c:query("INSERT INTO t (at, y, f) VALUES (?, ?, ?)",
+      { sql.Timestamp(sql.Date(2024, 1, 1), 1, 2, 3.5), 2024, 1.5 })
+    self:assert_equal(1, inserted:affected())
+    self:assert_equal(1, inserted:last_insert_id())
+    c:query("INSERT INTO t (at) VALUES ('0000-00-00')")
+    local row = c:query("SELECT * FROM t WHERE id = ?", { 1 }):first()
+    self:assert_equal("2024-01-01 01:02:03.500000Z", tostring(row.at))
+    self:assert_equal(2024, row.y)
+    self:assert_equal(1.5, row.f)
+    self:assert_equal("0000-00-00 00:00:00", c:query("SELECT at FROM t WHERE id = 2"):scalar())
+    local none = c:query("SELECT * FROM t WHERE id = 99")
+    self:assert_equal(0, none:count())
+    self:assert_equal("at", none:columns()[2].name)
+    self:assert_equal(0, c:query("UPDATE t SET y = y WHERE id = 1"):affected()) -- changed rows, not matched rows
+  end)
+end
+
+function T:test_one_statement_per_call()
+  with_server(self, function(c)
+    local ok, err = pcall(c.query, c, "SELECT 1; SELECT 2")
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, sql.SyntaxError))
+    self:assert_equal(1, c:query("SELECT 1"):scalar())
+  end)
+end
+
+function T:test_the_sql_mode_of_the_server_is_kept()
+  with_server(self, function(c)
+    self:assert_equal(c:query("SELECT @@GLOBAL.sql_mode"):scalar(), c:query("SELECT @@SESSION.sql_mode"):scalar())
+  end)
+end
+
+function T:test_transactions_and_savepoints_roll_back()
+  with_server(self, function(c)
+    c:query("CREATE TEMPORARY TABLE t (id INT PRIMARY KEY) ENGINE=InnoDB")
+    c:transaction(function()
+      c:query("INSERT INTO t VALUES (1)")
+      pcall(c.transaction, c, function()
+        c:query("INSERT INTO t VALUES (2)")
+        error("undo", 0)
+      end)
+    end)
+    self:assert_equal(1, c:query("SELECT COUNT(*) FROM t"):scalar())
     c:query("BEGIN")
-    c:query("INSERT INTO t VALUES (2, 'Grace')")
-    c:query("ROLLBACK")
-    local rows = c:query("SELECT COUNT(*) n FROM t"):first()
-    self:assert_equal(1, tonumber(rows.n))
+    c:query("INSERT INTO t VALUES (3)")
+    c:reset()
+    self:assert_equal(1, c:query("SELECT COUNT(*) FROM t"):scalar())
   end)
 end
 
@@ -74,7 +127,49 @@ function T:test_a_server_error_carries_its_code()
   with_server(self, function(c)
     local ok, err = pcall(c.query, c, "SELECT * FROM no_such_table_hecate")
     self:assert_false(ok)
-    self:assert_not_nil(err)
+    self:assert_equal(1146, err.context.native_code or err.native_code)
+  end)
+end
+
+function T:test_an_expired_call_stops_the_statement_on_the_server()
+  with_server(self, function(c)
+    local ok, err = pcall(reactor.deadline, 0.5, function() return c:query("SELECT SLEEP(30) AS hecate_expired") end)
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, core.DeadlineExceededError))
+    local other <close> = mysql.connect(URL)
+    reactor.sleep(0.2)
+    self:assert_equal(0, other:query("SELECT COUNT(*) FROM information_schema.processlist WHERE info LIKE ? AND id <> ?",
+      { "%AS hecate_expired", other:connection_id() }):scalar())
+  end)
+end
+
+function T:test_verified_tls()
+  local url, ca = os.getenv("HECATE_MYSQL_TLS_URL"), os.getenv("HECATE_MYSQL_CA_FILE")
+  if not (url and ca) then
+    print("SKIP: no TLS server (HECATE_MYSQL_TLS_URL, HECATE_MYSQL_CA_FILE)")
+    return
+  end
+  local file <close> = assert(io.open(ca, "rb"))
+  local pem = file:read("a")
+  local c <close> = mysql.connect(url, { tls = { ca_pem = pem } })
+  self:assert_true(c:is_secure())
+  for reason, tls in pairs({ name_mismatch = { ca_pem = pem, server_name = "other.invalid" }, untrusted_issuer = true }) do
+    local ok, err = pcall(mysql.connect, url, { tls = tls })
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, sql.ConnectionError))
+    self:assert_equal(reason, err.context.reason)
+  end
+end
+
+function T:test_many_rows_and_a_limit_on_them()
+  with_server(self, function(c)
+    local limited <close> = mysql.connect(URL, { max_rows = 2 })
+    local ok, err = pcall(limited.query, limited, "SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3")
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, mysql.ProtocolViolationError))
+    self:assert_true(limited:is_closed())
+    self:assert_equal(5000, c:query([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
+      SELECT i, j FROM n CROSS JOIN (SELECT 1 j UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) m]]):count())
   end)
 end
 

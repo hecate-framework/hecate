@@ -32,6 +32,7 @@ jobs:
       doc_native: ${{ steps.affected.outputs.doc_native }}
       net_native: ${{ steps.affected.outputs.net_native }}
       postgresql_native: ${{ steps.affected.outputs.postgresql_native }}
+      mysql_native: ${{ steps.affected.outputs.mysql_native }}
       code_changed: ${{ steps.changes.outputs.code_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -94,6 +95,9 @@ jobs:
           postgresql_native=$(lua tools/run.lua needs postgresql $packages | head -n 1)
           echo "PostgreSQL native module needed: $postgresql_native"
           echo "postgresql_native=$postgresql_native" >> "$GITHUB_OUTPUT"
+          mysql_native=$(lua tools/run.lua needs mysql $packages | head -n 1)
+          echo "MySQL native module needed: $mysql_native"
+          echo "mysql_native=$mysql_native" >> "$GITHUB_OUTPUT"
 
       # `false` when the files changed by this push (the commits since the previous head of the branch, or of
       # the pull request) are all documentation (`lua tools/run.lua code-changed`, lib/changes.lua). Any doubt
@@ -362,10 +366,18 @@ jobs:
           path: .hecate/rocks/lib/lua/5.5/hecate/postgresql/native.*
           key: native-postgresql-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/postgresql/native/**', 'packages/postgresql/native/.cargo/**', '!**/target/**', 'tools/tasks/build_native.lua', 'tools/lib/util.lua', 'tools/lib/sanitize.lua', 'tools/bootstrap/**', '.github/workflows/ci.yml') }}
 
+      - name: Cache native module mysql
+        id: nc_mysql
+        if: needs.plan.outputs.mysql_native == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/rocks/lib/lua/5.5/hecate/mysql/native.*
+          key: native-mysql-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mysql/native/**', 'packages/mysql/native/.cargo/**', '!**/target/**', 'tools/tasks/build_native.lua', 'tools/lib/util.lua', 'tools/lib/sanitize.lua', 'tools/bootstrap/**', '.github/workflows/ci.yml') }}
+
       # Cargo registry and target directories: only worth restoring when a Rust module has to be built.
       - name: Cache native build
         id: cargo
-        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true') || (needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true')
+        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true') || (needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true') || (needs.plan.outputs.mysql_native == 'true' && steps.nc_mysql.outputs.cache-hit != 'true')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
@@ -374,7 +386,8 @@ jobs:
             packages/json/native/target
             packages/doc/native/target
             packages/postgresql/native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock') }}
+            packages/mysql/native/target
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock', 'packages/mysql/native/Cargo.lock') }}
 
       # Rust native module of `net` (TLS over rustls, ADR 0021). Only built when `net` or a
       # dependent package is affected and its cache missed; the TLS tests skip silently when it is missing,
@@ -391,6 +404,12 @@ jobs:
         run: |
           (cd packages/postgresql/native && rustup toolchain install)
           lua tools/run.lua build-native postgresql
+
+      - name: Build the MySQL native module (Linux, macOS)
+        if: runner.os != 'Windows' && needs.plan.outputs.mysql_native == 'true' && steps.nc_mysql.outputs.cache-hit != 'true'
+        run: |
+          (cd packages/mysql/native && rustup toolchain install)
+          lua tools/run.lua build-native mysql
 
       # Both modules are required at run time (no fallback backend, OQ-53): every package that depends on `json` needs them.
       - name: Build the JSON native modules (C decoder, Rust encoder; POSIX)
@@ -507,6 +526,19 @@ jobs:
           $env:LUA_INC = "$tc/include"
           lua tools/run.lua build-native postgresql
 
+      - name: Build the MySQL native module (Windows)
+        if: runner.os == 'Windows' && needs.plan.outputs.mysql_native == 'true' && steps.nc_mysql.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          Push-Location packages/mysql/native
+          rustup toolchain install
+          Pop-Location
+          $tc = (Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain') -replace '\\', '/'
+          $env:LUA_LIB_NAME = 'lua55'
+          $env:LUA_LIB = "$tc/lib"
+          $env:LUA_INC = "$tc/include"
+          lua tools/run.lua build-native mysql
+
       - name: Build the JSON native modules (Windows)
         if: runner.os == 'Windows' && needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true'
         shell: pwsh
@@ -554,6 +586,7 @@ jobs:
           NEED_HTTP: ${{ needs.plan.outputs.http_native }}
           NEED_DOC: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') }}
           NEED_POSTGRESQL: ${{ needs.plan.outputs.postgresql_native }}
+          NEED_MYSQL: ${{ needs.plan.outputs.mysql_native }}
         run: |
           ext=so
           if [ "$RUNNER_OS" = Windows ]; then ext=dll; fi
@@ -571,6 +604,7 @@ jobs:
             fi
           fi
           if [ "$NEED_POSTGRESQL" = true ]; then check "$dir/postgresql/native.$ext"; fi
+          if [ "$NEED_MYSQL" = true ]; then check "$dir/mysql/native.$ext"; fi
           exit $missing
 
       - name: Lint the documentation native module (Linux)
@@ -592,6 +626,14 @@ jobs:
       - name: Lint the PostgreSQL native module (Linux)
         if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' postgresql ')
         working-directory: packages/postgresql/native
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets
+          cargo test --locked
+
+      - name: Lint the MySQL native module (Linux)
+        if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' mysql ')
+        working-directory: packages/mysql/native
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets
@@ -640,6 +682,16 @@ jobs:
         if: contains(format(' {0} ', needs.plan.outputs.packages), ' postgresql ')
         shell: bash
         run: bash tools/ci/postgresql-server.sh start "$RUNNER_TEMP/postgresql" >> "$GITHUB_ENV"
+
+      # The MySQL that the Ubuntu runner image ships (user and password `root`). Other versions and MariaDB run in
+      # integration.yml.
+      - name: Start MySQL
+        if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' mysql ')
+        shell: bash
+        run: |
+          sudo systemctl start mysql
+          echo "HECATE_MYSQL_URL=mysql://root:root@127.0.0.1:3306/mysql" >> "$GITHUB_ENV"
+          echo "HECATE_REQUIRE_MYSQL=1" >> "$GITHUB_ENV"
 
       # The tests run with `hecate test`, the command a project uses in its own CI, started from the sources of this checkout
       # (`packages/cli/bin/hecate.lua`) with the project file at the root: the module path, the stages (the pure tests of
@@ -863,6 +915,14 @@ jobs:
           path: .hecate/rocks/lib/lua/5.5/hecate/postgresql/native.*
           key: ${{ steps.nc_postgresql.outputs.cache-primary-key }}
 
+      - name: Save cache native module mysql
+        if: always() && steps.nc_mysql.outputs.cache-hit != 'true' && steps.nc_mysql.outputs.cache-primary-key != '' && steps.verify_native.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/rocks/lib/lua/5.5/hecate/mysql/native.*
+          key: ${{ steps.nc_mysql.outputs.cache-primary-key }}
+
       - name: Save cache dependencies of the executable
         if: always() && steps.cli_deps.outputs.cache-hit != 'true' && steps.cli_deps.outputs.cache-primary-key != '' && steps.build_cli.outcome == 'success'
         continue-on-error: true
@@ -882,6 +942,7 @@ jobs:
             packages/json/native/target
             packages/doc/native/target
             packages/postgresql/native/target
+            packages/mysql/native/target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   # One check to require: green when the platform matrix passed or was skipped (documentation-only push), red
