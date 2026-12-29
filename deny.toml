@@ -27,6 +27,7 @@ allow = [
   "Unicode-3.0",
   "Unicode-DFS-2016", # finl_unicode, a dependency of comrak (OQ-59)
   "Unlicense",
+  "Zlib",           # foldhash, the hasher of hashbrown, a dependency of sqlx; owner decision 2026-12-29, OQ-196
 ]
 confidence-threshold = 0.93
 
