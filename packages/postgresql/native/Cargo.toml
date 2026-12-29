@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 bytes = "1"
 # The iterator trait of the arrays of postgres-protocol.
-fallible-iterator = "0.2"
+fallible-iterator = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink", "std"] }
 mlua = { version = "0.12", features = ["lua55", "module"] }
 # Already a dependency of tokio-postgres: arrays of several dimensions and raw dates have no higher-level decoder.
@@ -25,7 +25,7 @@ rustls-platform-verifier = "0.7"
 socket2 = "0.6"
 tokio = { version = "1", features = ["net", "rt-multi-thread", "time"] }
 tokio-postgres = "0.7"
-tokio-postgres-rustls = "0.13"
+tokio-postgres-rustls = "0.14"
 
 [profile.release]
 opt-level = 3
