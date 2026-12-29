@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T17:41:25Z
-- last_update: 2026-12-29T16:11:25Z
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-29T17:19:57Z
+- last_update: 2026-12-29T17:19:57Z
 
 ## Done
 
@@ -17,11 +17,12 @@
 - Step 5 (ad177fc): sanitizers (`sanitize --base`, `--report`, `native.yml`). Tried locally with GCC on a planted undefined behaviour (both modes, introduced and old). Clang, macOS and the SARIF upload are unverified locally (the upload runs only on `main`).
 - Step 6 (48e2c0e): Trivy (`docker.yml`) writes SARIF to code scanning and prints nothing. Runs only when a release is published or by hand: unverified.
 - Step 7 (cb09dad): ClusterFuzzLite: `cflite_build.yml` (unverified until `main` has a build). Batch and prune runs: OQ-199 (#379), owner.
+- CI of 86963ae: `ci-ok` green; `sanitize` green with GCC and Clang on Linux, `cflite (pr, address)` green. `sanitize (macos-latest, clang)` got no runner four times (capacity): the new code has never run on macOS.
 
 ## Next steps
 
-1. Check the CI of steps 5 to 7 (`sanitize` jobs on the three combinations, `cflite (pr, address)`).
-2. Owner: OQ-199 (the batch and prune runs on `main`), before the roadmap item can be ticked.
+1. Re-run `sanitize (macos-latest, clang)` (run 52564509297, or the run of the latest head) and fix what it shows.
+2. Owner: OQ-199 (#379, batch and prune runs on `main`). Once step 1 is green this is the only thing left before ticking the item: set `status: waiting-owner`.
 
 ## Decisions taken (and where they are recorded)
 
