@@ -224,6 +224,11 @@ A loaded association is never serialised implicitly. `orm.of(Class):representati
 mapped attributes, none of the associations, to use as the class-level `schema()` of an entity that implements
 `schema.Representable`. The schema then gives the plain values of the entity, and you choose what leaves your code.
 
+## A complete application
+
+The repository holds `examples/crud`: authors and books behind an HTTP API, with its migrations, its transactions and
+pagination. It runs unchanged on PostgreSQL, MySQL and MariaDB, chosen by the URL of the database.
+
 ## Test without a database
 
 Every call above works with `sql.FakeDriver`, as in the examples of this page: the driver answers the results you script

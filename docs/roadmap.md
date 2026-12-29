@@ -763,6 +763,8 @@ in under five minutes; tutorial reproducible verbatim.
       into the connections the drivers hand out (today nothing calls `Instrumentation:measure`, so no statement is logged:
       `sql.query` at debug severity, parameters never logged), so that `logging.severity = debug` shows every statement of
       the ORM and the N+1 queries a developer did not expect; add a test that a repository query emits `sql.query`.
+      Delivered except SQLite, which waits for the `sqlite` item: the wiring, `examples/crud`, and its tests and
+      `hecate migrate` against PostgreSQL, MySQL and MariaDB in `integration.yml`.
 - [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
