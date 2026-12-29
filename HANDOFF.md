@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
-- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T17:19:57Z
-- last_update: 2026-12-29T17:19:57Z
+- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-29T20:11:16Z
+- last_update: 2026-12-29T18:41:16Z
 
 ## Done
 
