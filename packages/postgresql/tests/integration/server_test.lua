@@ -248,6 +248,49 @@ function T:test_a_custom_type_is_still_readable_after_a_reset()
   end)
 end
 
+-- The server's own rendering (`::text`) is the reference.
+function T:test_ranges_and_network_addresses_come_back_as_the_server_writes_them()
+  with_server(self, function(c)
+    c:execute("SET TimeZone = 'UTC'")
+    local values = {
+      "int4range(1, 5)", "int4range(NULL, 5)", "int4range(3, NULL)", "'empty'::int4range", "int8range(-9, 9223372036854775000)",
+      "numrange(1.50, 2.25, '[]')", "numrange(NULL, NULL)", "daterange('2024-02-28', '2024-03-01')", "daterange('-infinity', 'infinity')",
+      "tsrange('2024-01-01 10:00:00', '2024-01-02 10:00:00.5')", "tstzrange('2024-01-01 10:00:00+00', NULL)",
+      "int4multirange(int4range(1, 2), int4range(5, 9))", "'{}'::int4multirange",
+      "'192.168.1.5'::inet", "'192.168.1.0/24'::inet", "'10.0.0.0/8'::cidr", "'192.168.1.5/32'::cidr", "'::1'::inet",
+      "'2001:db8::/32'::cidr", "'::ffff:10.1.2.3'::inet",
+    }
+    for _, value in ipairs(values) do
+      local row = c:query("SELECT " .. value .. " AS v, (" .. value .. ")::text AS t"):first()
+      -- `inet::text` writes the mask of a host address too; `inet_out`, which a client sees, leaves it out.
+      local expected = row.t
+      if value:find("::inet", 1, true) then expected = expected:gsub("/32$", ""):gsub("/128$", "") end
+      self:assert_equal(expected, row.v, value)
+    end
+    local list = c:query("SELECT ARRAY[int4range(1, 2), int4range(3, 4)] AS r, ARRAY['10.0.0.1'::inet] AS a"):first()
+    self:assert_equal("[3,4)", list.r[2])
+    self:assert_equal("10.0.0.1", list.a[1])
+  end)
+end
+
+function T:test_copy_to_returns_the_number_of_rows()
+  with_server(self, function(c)
+    local query = "(SELECT g, E'a\\nb' FROM generate_series(1, %d) g)"
+    local function copied(rows, options) return (c:copy_to("COPY " .. query:format(rows) .. " TO STDOUT" .. options, function() end)) end
+    for _, rows in ipairs({ 0, 3 }) do
+      self:assert_equal(rows, copied(rows, ""))
+      self:assert_equal(rows, copied(rows, " WITH (FORMAT csv)"))
+      self:assert_equal(rows, copied(rows, " WITH (FORMAT csv, HEADER)"))
+      self:assert_equal(rows, copied(rows, " (HEADER true, DELIMITER ';')"))
+      self:assert_equal(rows, copied(rows, " CSV HEADER"))
+      self:assert_equal(rows, copied(rows, " WITH (FORMAT csv, HEADER false)"))
+      self:assert_nil(copied(rows, " WITH (FORMAT binary)"))
+    end
+    -- The word in the copied query is not the option.
+    self:assert_equal(1, (c:copy_to("COPY (SELECT 'header', 'binary') TO STDOUT", function() end)))
+  end)
+end
+
 function T:test_the_session_continues_after_a_reset()
   with_server(self, function(c)
     self:assert_equal(5, c:query("SELECT ?::int4", { 5 }):scalar())

@@ -275,6 +275,97 @@ fn date_text(year: i64, month: i64, day: i64) -> (String, &'static str) {
     (format!("{year:04}-{month:02}-{day:02}"), era)
 }
 
+/// The text of one bound of a range, as the server writes it (timestamps with a time zone in UTC).
+fn bound(element: &Type, raw: &[u8]) -> Result<String, Failure> {
+    Ok(match *element {
+        Type::INT4 => i32::from_be_bytes(fixed(raw)?).to_string(),
+        Type::INT8 => i64::from_be_bytes(fixed(raw)?).to_string(),
+        Type::NUMERIC => numeric(raw)?,
+        Type::DATE => match i32::from_be_bytes(fixed(raw)?) {
+            i32::MAX => "infinity".into(),
+            i32::MIN => "-infinity".into(),
+            days => {
+                let (y, m, d) = civil(i64::from(days) + PG_EPOCH_DAYS);
+                let (date, era) = date_text(y, m, d);
+                format!("{date}{era}")
+            }
+        },
+        Type::TIMESTAMP | Type::TIMESTAMPTZ => match i64::from_be_bytes(fixed(raw)?) {
+            i64::MAX => "infinity".into(),
+            i64::MIN => "-infinity".into(),
+            micros => {
+                let (y, m, d) = civil(micros.div_euclid(DAY_MICROS) + PG_EPOCH_DAYS);
+                let (date, era) = date_text(y, m, d);
+                let time = clock(micros.rem_euclid(DAY_MICROS).unsigned_abs());
+                let zone = if *element == Type::TIMESTAMPTZ {
+                    "+00"
+                } else {
+                    ""
+                };
+                format!("{date} {time}{zone}{era}")
+            }
+        },
+        _ => {
+            let message = format!(
+                "ranges of {} are not supported: cast the column with ::text",
+                element.name()
+            );
+            return Err(Failure::new("argument", message));
+        }
+    })
+}
+
+/// `[1,5)`, `(,"2024-01-01 00:00:00")`, `empty`: a bound holding a space is quoted, as the server does.
+fn range(element: &Type, raw: &[u8]) -> Result<String, Failure> {
+    let side = |edge: wire::RangeBound<Option<&[u8]>>| -> Result<(bool, String), Failure> {
+        let (inclusive, value) = match edge {
+            wire::RangeBound::Inclusive(value) => (true, value),
+            wire::RangeBound::Exclusive(value) => (false, value),
+            wire::RangeBound::Unbounded => return Ok((false, String::new())),
+        };
+        let out = bound(element, value.ok_or_else(malformed)?)?;
+        Ok(if out.contains(' ') {
+            (inclusive, format!("\"{out}\""))
+        } else {
+            (inclusive, out)
+        })
+    };
+    match wire::range_from_sql(raw).map_err(|_| malformed())? {
+        wire::Range::Empty => Ok("empty".into()),
+        wire::Range::Nonempty(lower, upper) => {
+            let (from, lower) = side(lower)?;
+            let (to, upper) = side(upper)?;
+            let (open, close) = (if from { '[' } else { '(' }, if to { ']' } else { ')' });
+            Ok(format!("{open}{lower},{upper}{close}"))
+        }
+    }
+}
+
+/// A count, then each range preceded by its length.
+fn multirange(element: &Type, raw: &[u8]) -> Result<String, Failure> {
+    let mut rest = raw.get(4..).ok_or_else(malformed)?;
+    let mut ranges = Vec::new();
+    for _ in 0..u32::from_be_bytes(fixed(&raw[..4])?) {
+        let length = u32::from_be_bytes(fixed(rest.get(..4).ok_or_else(malformed)?)?) as usize;
+        let one = rest.get(4..4 + length).ok_or_else(malformed)?;
+        ranges.push(range(element, one)?);
+        rest = &rest[4 + length..];
+    }
+    Ok(format!("{{{}}}", ranges.join(",")))
+}
+
+/// An address, with its mask length unless it names one host (`cidr` always shows it).
+fn inet(cidr: bool, raw: &[u8]) -> Result<String, Failure> {
+    let value = wire::inet_from_sql(raw).map_err(|_| malformed())?;
+    let (address, mask) = (value.addr(), value.netmask());
+    let host = if address.is_ipv4() { 32 } else { 128 };
+    Ok(if cidr || mask != host {
+        format!("{address}/{mask}")
+    } else {
+        address.to_string()
+    })
+}
+
 fn text(lua: &Lua, bytes: &[u8]) -> LuaResult<LuaValue> {
     Ok(LuaValue::String(lua.create_string(bytes)?))
 }
@@ -323,6 +414,10 @@ impl Constructors {
             Kind::Domain(inner) => return self.decode(lua, inner, raw),
             Kind::Array(element) => return self.array(lua, element, raw),
             Kind::Enum(_) => return Ok(text(lua, raw)?),
+            Kind::Range(element) => return Ok(text(lua, range(element, raw)?.as_bytes())?),
+            Kind::Multirange(element) => {
+                return Ok(text(lua, multirange(element, raw)?.as_bytes())?)
+            }
             _ => {}
         }
         let value = match *ty {
@@ -389,6 +484,7 @@ impl Constructors {
                     format!("{}{}", clock(micros.unsigned_abs()), zone(west)).as_bytes(),
                 )?
             }
+            Type::INET | Type::CIDR => text(lua, inet(*ty == Type::CIDR, raw)?.as_bytes())?,
             Type::INTERVAL => {
                 let raw = fixed::<16>(raw)?;
                 let micros = i64::from_be_bytes(fixed(&raw[..8])?);

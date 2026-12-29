@@ -71,8 +71,8 @@ that the server quotes in a message are kept, even when they arrived as a parame
 Binary results are decoded in Rust. `bool`, integers, `oid`, floats, text types, `bytea` (binary string), `numeric` (through
 `rust_decimal`: about 28 digits; beyond, `NaN` or infinity is an `"argument"` error, never rounded; `constructors.decimal`),
 `date`, `timestamp`, `timestamptz` (offset 0, UTC; infinity and years outside 1..9999 come back as their text),
-`time`, `timetz`, `interval` (their PostgreSQL text), `uuid`, `json`, `jsonb` (text), arrays of these (nested lists), enums and
-domains of these. `void` (`pg_sleep`, `pg_notify`, the advisory locks) is `""`. Any other type is an `"argument"` error naming the type and suggesting a `::text` cast.
+`time`, `timetz`, `interval`, `inet`, `cidr` and the built-in ranges and multiranges (their PostgreSQL text, UTC), `uuid`,
+`json`, `jsonb` (text), arrays of these (nested lists), enums and domains of these. `void` (`pg_sleep`, `pg_notify`, the advisory locks) is `""`. Any other type is an `"argument"` error naming the type and suggesting a `::text` cast.
 
 Parameters are converted to the type the server inferred: `boolean`, integers (range checked), floats and `bytea` in binary; every
 other string or number is sent in the **text** format, so that the server parses it (dates, numeric, uuid, json, arrays written

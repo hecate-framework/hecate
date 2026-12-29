@@ -507,13 +507,26 @@ function Connection:copy_from(statement, source)
   return outcome.rows
 end
 
+-- Whether a `COPY ... TO STDOUT` writes a header line, and whether it is in the binary format. The options follow
+-- `STDOUT` (or, in the old syntax, `BINARY` follows `COPY`); the library does not give the server's row count.
+---@param statement string
+---@return boolean header
+---@return boolean binary
+local function copy_format(statement)
+  local lowered = statement:lower()
+  local options = (lowered:match(".*%f[%w_]stdout%f[^%w_](.*)$") or ""):gsub("'[^']*'", "''")
+  local header = options:match("%f[%w_]header%f[^%w_]%s*([%w_]*)")
+  local off = header == "false" or header == "off"
+  return header ~= nil and not off, options:find("%f[%w_]binary%f[^%w_]") ~= nil or lowered:find("^%s*copy%s+binary%s") ~= nil
+end
+
 --- Reads a table or a query with `COPY ... TO STDOUT` (*suspends*): `sink(chunk)` is called with each chunk the server
 --- sends (a chunk is one row in the text and CSV formats). Without a sink the chunks are returned in a list. Returns the
---- number of chunks received. If the sink raises, the rest of the stream is read and dropped, the session stays usable and the sink's error is raised.
+--- number of rows copied (the header line is not one), or `nil` in the binary format, whose chunks are not rows. If the sink raises, the rest of the stream is read and dropped, the session stays usable and the sink's error is raised.
 ---@async
 ---@param statement string  `COPY table TO STDOUT` or `COPY (SELECT ...) TO STDOUT`
 ---@param sink? fun(chunk: string)
----@return integer rows
+---@return integer|nil rows
 ---@return string[]|nil chunks  when no sink was given
 function Connection:copy_to(statement, sink)
   if type(statement) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
@@ -538,7 +551,9 @@ function Connection:copy_to(statement, sink)
     end
   end)
   if outcome.failure ~= nil then error(outcome.failure, 0) end
-  return outcome.rows, chunks
+  local header, binary = copy_format(statement)
+  if binary then return nil, chunks end
+  return outcome.rows - (header and 1 or 0), chunks
 end
 
 -- LISTEN / NOTIFY --------------------------------------------------------------------------------------------------

@@ -90,10 +90,11 @@ end)
 | `json`, `jsonb` | the JSON text (decode it with `hecate.json`) |
 | `time`, `timetz`, `interval` | the text PostgreSQL writes |
 | arrays of these, enums and domains of these | a list, nested for several dimensions; an element NULL is `sql.NULL` |
+| ranges, multiranges, `inet`, `cidr` | their PostgreSQL text (`[1,5)`, `192.168.1.0/24`), time zones in UTC; ranges of the built-in types |
 | NULL | `sql.NULL` |
 
 A `numeric` with more digits than that, `NaN` or an infinity raises `ArgumentError`: it is never rounded. Cast it to `text`
-to read it. A value of any other type (a range, `inet`, a composite type, ...) raises `ArgumentError` naming the type: cast it
+to read it. A value of any other type (`money`, a geometric or composite type, ...) raises `ArgumentError` naming the type: cast it
 with `::text`. A date outside the years 1 to 9999 and `infinity` come back as text, because a `sql.Date` cannot hold them.
 
 A list passed as a parameter is written as an array, a value class as its canonical text:
@@ -131,7 +132,8 @@ value; inside a transaction the following statements fail with SQLSTATE `25P02` 
 
 `connection:copy_from("COPY t FROM STDIN", source)` sends the chunks of a list or of a function and returns the row count;
 if the source raises, the load is cancelled on the server and the error is raised again. `connection:copy_to(statement,
-sink)` calls the sink for each chunk and returns the number of chunks (one per row in the text and CSV formats). The format (text, CSV, binary) is the one of the statement.
+sink)` calls the sink for each chunk and returns the number of rows (the header line is not one), or `nil` in the binary format.
+The format (text, CSV, binary) is the one of the statement.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua

@@ -58,7 +58,7 @@ Guide: [Use PostgreSQL](../../website/user/en/guide/handle-real-traffic/use-post
 - A type without a mapping is an error: cast it with `::text`.
 - A server that asks for the password in clear text on a connection without TLS is refused
   (`AuthenticationError`, reason `cleartext_refused`) unless `allow_cleartext_auth = true`.
-- `copy_to` returns the number of chunks received.
+- `copy_to` returns the number of rows, `nil` in the binary format.
 
 ## Behaviour worth knowing
 

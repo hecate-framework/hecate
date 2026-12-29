@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: 7d2ad362979938a0
+source_hash: 89700b4d502c8488
 ---
 
 # Utiliser PostgreSQL
@@ -94,10 +94,11 @@ end)
 | `json`, `jsonb` | le texte JSON (décodez-le avec `hecate.json`) |
 | `time`, `timetz`, `interval` | le texte que PostgreSQL écrit |
 | tableaux de ces types, énumérations et domaines de ces types | une liste, imbriquée pour plusieurs dimensions ; un élément NULL est `sql.NULL` |
+| intervalles de valeurs (simples et multiples), `inet`, `cidr` | leur texte PostgreSQL (`[1,5)`, `192.168.1.0/24`), fuseaux en UTC ; intervalles des types intégrés |
 | NULL | `sql.NULL` |
 
 Un `numeric` ayant plus de chiffres, `NaN` ou un infini lève `ArgumentError` : il n’est jamais arrondi. Convertissez-le en
-`text` pour le lire. Une valeur de tout autre type (un intervalle de valeurs, `inet`, un type composite, ...) lève
+`text` pour le lire. Une valeur de tout autre type (`money`, un type géométrique ou composite, ...) lève
 `ArgumentError` en nommant le type : convertissez-la avec `::text`. Une date hors des années 1 à 9999 et `infinity` reviennent
 en texte, car une `sql.Date` ne peut pas les contenir.
 
@@ -137,8 +138,8 @@ SQLSTATE `25P02` jusqu’à l’annulation de la transaction (`ROLLBACK`).
 
 `connection:copy_from("COPY t FROM STDIN", source)` envoie les fragments d’une liste ou d’une fonction et rend le nombre de
 lignes ; si la source lève une erreur, le chargement est annulé sur le serveur et l’erreur est relevée.
-`connection:copy_to(statement, sink)` appelle la destination (`sink`) pour chaque fragment et rend le nombre de fragments
-(un par ligne aux formats texte et CSV). Le format (texte, CSV, binaire)
+`connection:copy_to(statement, sink)` appelle la destination (`sink`) pour chaque fragment et rend le nombre de lignes
+(la ligne d’en-tête n’en est pas une), ou `nil` au format binaire. Le format (texte, CSV, binaire)
 est celui de l’instruction.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
