@@ -21,11 +21,13 @@ local ArgumentError = core.ArgumentError
 ---@field connect_timeout? number  seconds allowed for the TCP connection, TLS and login (default 10)
 ---@field statement_cache_size? integer  most prepared statements kept per session (default 100)
 ---@field max_rows? integer  most rows one call may receive (default: unbounded); beyond it the connection fails with a protocol error
+---@field logger? hecate.log.Logger  receives the records of the statements (default: `log.default()`)
+---@field instrumentation? hecate.sql.Instrumentation|false  measures and logs each statement (`sql.query` at debug severity, parameters never logged); default: one logging through `logger`; `false`: none
 ---@field native? table  the module to use instead of `hecate.mysql.native` (tests)
 
 local ALLOWED = {
   host = true, port = true, user = true, password = true, database = true, tls = true, connect_timeout = true,
-  statement_cache_size = true, max_rows = true, native = true,
+  statement_cache_size = true, max_rows = true, native = true, logger = true, instrumentation = true,
 }
 local TLS_KEYS = { ca_pem = true, cert_pem = true, key_pem = true, server_name = true }
 local URL_TLS = { ["true"] = true, ["false"] = false, prefer = "prefer" }
@@ -142,7 +144,7 @@ local function open(native, options)
     end
     local info, failure = handle:take()
     if info == nil then error(errors.of(failure, options), 0) end
-    return Connection(handle, completion, info)
+    return Connection(handle, completion, info, options.instrumentation or nil)
   end)
   if not ok then
     handle:close()
@@ -177,6 +179,7 @@ local function connect(target, overrides, defaults)
   for key, value in pairs(given) do options[key] = value end
   for key, value in pairs(overrides or {}) do options[key] = value end
   validate(options)
+  options.instrumentation = sql.Instrumentation.of_connection(options.instrumentation, options.logger) or false
   local unix = options.host ~= nil and options.host:sub(1, 1) == "/"
   options.host = options.host or "localhost"
   options.port = options.port or 3306

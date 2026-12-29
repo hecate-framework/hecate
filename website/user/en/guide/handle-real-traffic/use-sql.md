@@ -97,6 +97,11 @@ go up. An error message never contains a parameter value.
 `sql.Instrumentation` records each statement as a debug event, warns when one exceeds a threshold, keeps counters, and calls
 a hook you give it. It logs the text of a statement and its duration, **never the parameters**.
 
+The connections of PostgreSQL, MySQL and MariaDB have one already: set the severity to `debug` to see every statement in
+the log, the queries of the ORM included. A statement of one second or more is a warning. The option `instrumentation` of
+`connect` takes yours, or `false` for none. Since the text is logged, pass values as parameters and do not write secrets
+into a statement.
+
 ## Test without leaving rows behind
 
 `sql.fixture.transactional(case, { connect = ... })` opens a transaction before each test and rolls it back after it, so a

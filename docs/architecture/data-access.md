@@ -59,7 +59,7 @@ each ends with `Error` and its `code` is the full class name (`hecate.sql.Integr
 ### Instrumentation
 
 Every query emits a structured log event (debug severity) and timing metrics; slow-query
-threshold configurable.
+threshold configurable. The connections of the drivers carry one by default (option `instrumentation`).
 
 ### Translation to a dialect
 
@@ -135,8 +135,8 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
   transparent lazy loading in 0.1: a field read that suspends would hide I/O, and the class
   fallback of `hecate.core` does not receive the instance (OQ-189). The ORM warns when it
   detects an N+1 pattern (`load` called for one entity at a time, again and again), and the
-  statements are visible in the debug log once `sql.Instrumentation` is wired to the
-  connections. There is no promise of freedom from N+1 by default.
+  statements are visible in the debug log (`sql.Instrumentation`, carried by the
+  connections). There is no promise of freedom from N+1 by default.
 - **Repositories**: generic repository with typed finders; custom repositories derive
   from it.
 - Entities can expose their representation schema for HTTP use, but the ORM never
