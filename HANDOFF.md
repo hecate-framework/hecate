@@ -3,8 +3,8 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T17:11:40Z
-- last_update: 2026-12-29T15:41:40Z
+- lock_until: 2026-12-29T17:28:27Z
+- last_update: 2026-12-29T15:58:27Z
 
 ## Done
 
@@ -14,14 +14,12 @@
 - Step 3: release gate on open serious alerts (`check-findings --alerts`, `release.yml`). Runs only on a tag: unverified until a release.
 - Step 4 (aea69a3): fuzzing (`fuzz --base`, `--report`, `native.yml`, `nightly.yml`). Both modes tried locally with a fake fuzzer. The base build and comparison run on this pull request; the report and SARIF upload run only on `main`, so they are unverified until the merge.
 - CI of f73a682: green (the fuzz targets of the base were built and compared, about 3 more minutes in `fuzz (short) build`); only the macOS `sanitize` job was cancelled (runner loss).
+- Step 5 (ad177fc): sanitizers (`sanitize --base`, `--report`, `native.yml`). Tried locally with GCC on a planted undefined behaviour (both modes, introduced and old). Clang, macOS and the SARIF upload are unverified locally (the upload runs only on `main`).
 
 ## Next steps
 
-1. Check the CI of the last push.
-2. Sanitizers (`sanitize` task, `native.yml`): tell a sanitizer report from an ordinary test failure (rule 6), then apply
-   rules 1, 2 and 5. Idea, not tried: `log_path` in `ASAN_OPTIONS`, with `handle_sigill=1` so that the UBSan traps are
-   reported too (`lib/sanitize.environment`).
-3. ClusterFuzzLite and Trivy.
+1. Check the CI of step 5 (`sanitize` jobs on the three combinations).
+2. ClusterFuzzLite and Trivy.
 
 ## Decisions taken (and where they are recorded)
 
