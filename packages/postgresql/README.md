@@ -8,7 +8,7 @@
 | Rock | `hecate-postgresql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: written and tested against a double of the native module and against PostgreSQL 16 (TCP and TLS); the integration matrix in CI (two major versions, three platforms) and the `db-*` end-to-end scenarios are not done |
+| Status | in progress: written and tested against a double of the native module and against PostgreSQL 16 (TCP and TLS); the integration matrix in CI (two major versions, three platforms) is not done; the `db-*` end-to-end scenarios are in [`benchmarks/`](../../benchmarks/README.md) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql), [`log`](../log) |
 | Used by | — |

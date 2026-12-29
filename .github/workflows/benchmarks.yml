@@ -31,6 +31,18 @@ jobs:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'performance')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # For the database scenarios; a matrix job cannot start a service for some of its legs only.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: benchmark
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      HECATE_POSTGRESQL_URL: postgresql://postgres:benchmark@127.0.0.1:5432/postgres?sslmode=disable
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +58,15 @@ jobs:
           - scenario: kernel-json
             load: --connections=100 --rate=2000
             native: json http
+          - scenario: db-single
+            load: --connections=64 --rate=300
+            native: json http postgresql
+          - scenario: db-multiple
+            load: --connections=64 --rate=40
+            native: json http postgresql
+          - scenario: db-updates
+            load: --connections=64 --rate=20
+            native: json http postgresql
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

@@ -3,21 +3,28 @@
 
 - roadmap_item: Benchmarks: database scenarios (single query, multiple queries, updates), compared with reference clients of other ecosystems (ADR 0014 performance condition); also measure again the class-bound build of `schema` (P5).
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T23:11:40Z
-- last_update: 2026-12-29T21:41:40Z
+- lock_until: 2026-12-29T23:51:42Z
+- last_update: 2026-12-29T22:21:42Z
 
 ## Done
 
+- Scenarios `db-single`, `db-multiple`, `db-updates` (`benchmarks/lib/db_server.lua`), in `benchmarks.yml`.
+- Comparison with Go and `pgx` (5 rounds) and P5: `docs/reviews/phase-4-benchmarks.md`.
+- `benchmarks/README.md`, CHANGELOG, `postgresql` README; OQ-201 (#383), OQ-202 (#384).
+
 ## Next steps
 
-1. Scenarios `db-single`, `db-multiple`, `db-updates` under `benchmarks/scenarios/` (kernel + orm + pool + postgresql), tried against PostgreSQL 16.
-2. Reference client of another ecosystem on the same machine, and the report (`docs/reviews/phase-4-benchmarks.md`).
-3. P5 measurement (class-bound build of `schema`) on a scenario that builds many instances per request.
-4. READMEs, CHANGELOG, roadmap, CI (`benchmarks.yml`).
+1. Review of the diff (performance), then CI, including the `benchmarks` jobs (label `performance`).
+2. Tick the roadmap item, delete this file, mark the pull request ready.
 
 ## Decisions taken (and where they are recorded)
 
+- The reference client is not committed (new third-party dependency): its source is in the report.
+
 ## Doubts and questions for the owner
+
+- One reference ecosystem (Go), and PostgreSQL only: no MySQL or MariaDB scenario.
+- OQ-200 is taken by #380; OQ-198 and OQ-199 by #377.
 
 ## Commands to re-run
 

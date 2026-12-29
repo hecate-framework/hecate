@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- bench: the database scenarios `db-single`, `db-multiple` and `db-updates` (PostgreSQL, with and without the ORM), run by `benchmarks.yml`, and their comparison with Go and `pgx` in `docs/reviews/phase-4-benchmarks.md`.
 - feat(mysql): the driver of MySQL and MariaDB, a binding of the Rust library sqlx (ADR 0037), over which `hecate.mysql` implements `hecate.sql`: `mysql.connect` (URL or options; TLS required and verified by default for a host that is not local; `connect_timeout` 10 s), `mysql.Driver` (passes the conformance suite, works with `sql.Pool`), one statement per call with its parameters bound, `prepare`, `transaction`, `ping`, `reset`, cancellation with `KILL QUERY`, `max_rows`; the guide page `Use MySQL and MariaDB` (English and French), two tested examples and the benchmark `mysql/bulk`.
 - fix(postgresql): ranges, multiranges, `inet` and `cidr` come back as their PostgreSQL text again; `copy_to` returns the number of rows (`nil` in the binary format).
 - fix(postgresql): a dropped connection closes itself; `prepare` keeps no statement beyond the bounded cache; `close` never blocks and cancels a running statement; using the connection inside `on_notice` or `on_notification` raises `StateError`; arrays of more than 6 dimensions are refused; the cancel request of a TLS session is never sent in clear text; `tsquery` and `tsvector` syntax errors no longer quote their input.

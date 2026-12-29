@@ -13,7 +13,7 @@ Performance is a product requirement (vision.md). Benchmarks run in CI
 | `kernel-json` | serialisation + routing + kernel: a `kernel.Application` with one route whose result is represented and encoded as JSON (the TechEmpower "JSON" test; named `kernel-json` because `bench json` selects the micro-benchmarks of the `json` package) | 2 |
 | `validation` | coercion and validation of path, query and content (not written yet) | continuous (roadmap) |
 | `routing` | route tables of 10 / 100 / 1 000 routes (not written yet; `packages/router/benchmarks/match.lua` measures the match alone) | continuous (roadmap) |
-| `db-single`, `db-multiple`, `db-updates` | PostgreSQL driver + pool + ORM (TechEmpower-like) | 4 |
+| `db-single`, `db-multiple`, `db-updates` | PostgreSQL driver + pool + ORM behind the kernel (TechEmpower-like); [results](../docs/reviews/phase-4-benchmarks.md) | 4 |
 | micro | per package: dispatch cost (`core`), JSON codec, router match, schema validation | 1→ |
 
 ## Method
@@ -189,6 +189,24 @@ saturates before the Lua generator does (in a saturated `plaintext` run on a 4-v
 and the generator about a third of its two), so find the knee first (raise `--rate` until the throughput stops
 following it and the latency jumps) and compare commits below it; `benchmarks.yml` runs both scenarios at 2 000
 requests per second.
+
+### `db-single`, `db-multiple` and `db-updates`
+
+One row by its key (`GET /db`), 20 rows (`GET /queries?queries=20`), and 20 rows read, changed and written in one
+transaction (`GET /updates?queries=20`), through `hecate.postgresql`, `sql.Pool` and the ORM. The server argument
+`driver` runs the same statements without the ORM. They need `HECATE_POSTGRESQL_URL` (the server creates the table
+`hecate_bench_world`) and the native modules of `json`, `http` and `postgresql`; without them they report themselves
+skipped. `HECATE_BENCH_POOL_SIZE` sets the pool (default 16). For a local server with a self-signed certificate, add
+`?sslmode=disable` to the URL.
+
+```sh
+export HECATE_POSTGRESQL_URL='postgresql://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable'
+lua tools/run.lua bench db-single --rate=500
+lua tools/run.lua bench db-updates --server-args=driver --rate=40
+```
+
+A single process saturates on its CPU at a low rate (about 1 000, 150 and 70 requests per second on a cloud core):
+choose `--rate` below that to compare latencies.
 
 ### `accept-spread`
 
