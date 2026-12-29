@@ -36,12 +36,12 @@ function T:tear_down()
 end
 
 function T:test_the_options_become_the_configuration_of_the_module()
-  local c, native = open(nil, { password = "secret", tls = { ca_pem = "PEM" }, database = "app" })
+  local c, native = open(nil, { password = "secret", tls = { ca_pem = "-----BEGIN CERTIFICATE-----" }, database = "app" })
   local config = native.config
   self:assert_equal("localhost", config.host)
   self:assert_equal(3306, config.port)
   self:assert_equal("require", config.tls)
-  self:assert_equal("PEM", config.ca_pem)
+  self:assert_equal("-----BEGIN CERTIFICATE-----", config.ca_pem)
   self:assert_equal("app", config.database)
   self:assert_equal(100, config.statement_cache_size)
   self:assert_equal("8.4.3", c:server_version())
@@ -172,13 +172,61 @@ function T:test_an_isolation_level_is_set_before_the_transaction()
   c:close()
 end
 
-function T:test_reset_restores_the_session_in_one_call()
-  local c, native = open(nil, { database = "a`b" })
+function T:test_reset_rolls_back_and_releases_in_one_call()
+  local c, native = open()
+  c:query("SELECT 1")
+  c:query("  -- note\n (select 2)")
   c:reset()
-  self:assert_equal(1, #native.calls)
-  self:assert_equal("batch", native.calls[1][1])
-  self:assert_match("^ROLLBACK; UNLOCK TABLES;.*USE `a``b`$", native.calls[1][2])
+  self:assert_equal("batch", native.calls[#native.calls][1])
+  self:assert_equal("ROLLBACK; DO RELEASE_ALL_LOCKS()", native.calls[#native.calls][2])
+  self:assert_false(c:is_closed())
   c:close()
+end
+
+function T:test_a_session_whose_state_changed_is_given_up_at_reset()
+  for _, statement in ipairs({ "SET foreign_key_checks = 0", "/* x */ use other", "CALL p()", "SELECT @a := 1",
+    "SELECT 1 INTO @a", "CREATE TEMPORARY TABLE t (i INT)", "/*!40000 SET x = 1 */ SELECT 1" }) do
+    local c = open()
+    c:query(statement)
+    self:assert_error(function() c:reset() end, { class = core.StateError })
+    self:assert_true(c:is_closed(), statement)
+  end
+  local c = open()
+  c:transaction(function() end, { isolation = "serializable" })
+  c:reset()
+  self:assert_false(c:is_closed())
+  c:close()
+end
+
+function T:test_a_statement_without_parameters_is_sent_as_written()
+  local c, native = open()
+  c:query("SELECT 1 # why? :no")
+  self:assert_equal("SELECT 1 # why? :no", native.calls[#native.calls][2])
+  c:close()
+end
+
+function T:test_a_statement_that_is_not_utf8_is_refused_and_keeps_the_session()
+  local c, native = open()
+  self:assert_error(function() c:query("SELECT '\xe9'") end, { class = core.ArgumentError })
+  self:assert_equal(0, #native.calls)
+  self:assert_false(c:is_closed())
+  c:close()
+end
+
+function T:test_a_ca_without_a_certificate_is_refused()
+  self:assert_error(function() open(nil, { tls = { ca_pem = "not a pem" } }) end, { class = core.ArgumentError })
+end
+
+function T:test_messages_that_quote_a_value_name_the_condition_only()
+  for _, number in ipairs({ 1062, 1105, 1231, 1298, 1300, 1367, 1526, 1918 }) do
+    local c = open(function(name)
+      if name == "query" then return nil, { kind = "server", number = number, sqlstate = "HY000", message = "'4111111111111111'" } end
+    end)
+    local ok, err = pcall(c.query, c, "SELECT 1")
+    self:assert_false(ok)
+    self:assert_true(tostring(err):find("4111", 1, true) == nil, tostring(number))
+    c:close()
+  end
 end
 
 function T:test_the_descriptor_follows_the_server()

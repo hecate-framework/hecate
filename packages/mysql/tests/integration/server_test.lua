@@ -90,6 +90,26 @@ function T:test_the_columns_of_a_table_and_a_zero_date()
   end)
 end
 
+function T:test_the_parameters_are_counted_by_the_server()
+  with_server(self, function(c)
+    self:assert_error(function() c:query("SELECT ?") end, { class = core.ArgumentError })
+    self:assert_equal(1, c:query("SELECT 1 # why?"):scalar())
+    self:assert_equal('a " ? :x', c:query([[SELECT "a \" ? :x"]]):scalar())
+  end)
+end
+
+function T:test_the_types_the_library_names_loosely()
+  with_server(self, function(c)
+    c:query("CREATE TEMPORARY TABLE t (flag TINYINT(1) UNSIGNED, name VARCHAR(8) COLLATE utf8mb4_bin, raw VARBINARY(8))")
+    c:query("INSERT INTO t VALUES (200, 'a', 'b')")
+    local result = c:query("SELECT * FROM t WHERE flag = ?", { 200 })
+    self:assert_equal(200, result:first().flag)
+    local types = {}
+    for i, column in ipairs(result:columns()) do types[i] = column.type end
+    self:assert_equal("tinyint varchar varbinary", table.concat(types, " "))
+  end)
+end
+
 function T:test_one_statement_per_call()
   with_server(self, function(c)
     local ok, err = pcall(c.query, c, "SELECT 1; SELECT 2")
@@ -116,10 +136,19 @@ function T:test_transactions_and_savepoints_roll_back()
       end)
     end)
     self:assert_equal(1, c:query("SELECT COUNT(*) FROM t"):scalar())
+  end)
+end
+
+function T:test_reset_frees_a_clean_session_and_gives_up_a_changed_one()
+  with_server(self, function(c)
+    local other <close> = mysql.connect(URL)
     c:query("BEGIN")
-    c:query("INSERT INTO t VALUES (3)")
+    self:assert_equal(1, c:query("SELECT GET_LOCK('hecate_reset', 0)"):scalar())
     c:reset()
-    self:assert_equal(1, c:query("SELECT COUNT(*) FROM t"):scalar())
+    self:assert_equal(1, other:query("SELECT GET_LOCK('hecate_reset', 0)"):scalar())
+    c:query("SET @hecate = 1")
+    self:assert_error(function() c:reset() end, { class = core.StateError })
+    self:assert_true(c:is_closed())
   end)
 end
 

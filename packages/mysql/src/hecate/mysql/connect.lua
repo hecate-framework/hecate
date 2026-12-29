@@ -17,7 +17,7 @@ local ArgumentError = core.ArgumentError
 ---@field user string  required
 ---@field password? string
 ---@field database? string
----@field tls? boolean|"prefer"|table  `true`: TLS required and the certificate and name verified (the default for a host that is not local); `"prefer"`: TLS when the server offers it, not verified, for `localhost` and the loopback addresses only (their default); `false`: never (the default for a Unix-domain socket); a table: required and verified, with `ca_pem`, `cert_pem`, `key_pem`, `server_name`
+---@field tls? boolean|"prefer"|table  `true`: TLS required and the certificate and name verified (the default for a host that is not local); `"prefer"`: TLS when the server offers it, not verified, for `localhost` and the loopback addresses only (their default); `false`: never (the default for a Unix-domain socket); a table: required and verified, with `ca_pem` (an authority trusted **in addition to** the system's, OQ-197), `cert_pem`, `key_pem`, `server_name`
 ---@field connect_timeout? number  seconds allowed for the TCP connection, TLS and login (default 10)
 ---@field statement_cache_size? integer  most prepared statements kept per session (default 100)
 ---@field max_rows? integer  most rows one call may receive (default: unbounded); beyond it the connection fails with a protocol error
@@ -85,6 +85,9 @@ local function validate(options)
       if type(value) ~= "string" then bad("tls." .. key .. " must be a string") end
     end
   end
+  if type(tls) == "table" and tls.ca_pem and not tls.ca_pem:find("-----BEGIN CERTIFICATE-----", 1, true) then
+    bad("tls.ca_pem holds no certificate")
+  end
   if options.connect_timeout ~= nil and (type(options.connect_timeout) ~= "number" or options.connect_timeout <= 0) then
     bad("connect_timeout must be a positive number")
   end
@@ -139,7 +142,7 @@ local function open(native, options)
     end
     local info, failure = handle:take()
     if info == nil then error(errors.of(failure, options), 0) end
-    return Connection(handle, completion, info, options)
+    return Connection(handle, completion, info)
   end)
   if not ok then
     handle:close()

@@ -37,7 +37,8 @@ end)
 ```
 
 - **TLS.** For a host that is not local, TLS is required and the certificate and name are verified; a table of options
-  gives a private authority (`tls = { ca_pem = ... }`). For `localhost` and the loopback addresses the default is
+  adds a private authority (`tls = { ca_pem = ... }`) to those of the system, which stay trusted
+  ([OQ-197](../../../../../docs/open-questions.md)). For `localhost` and the loopback addresses the default is
   `prefer`: encrypted when the server offers it, **without verification**, which is why it is refused for any other
   host. `?tls=false` never encrypts.
 - **Login.** `caching_sha2_password`, the default of MySQL 8 and later, and `mysql_native_password`, which MariaDB uses.
@@ -110,9 +111,10 @@ usable again; a failure of the transport or a protocol violation closes the conn
 
 ## Know what a pool keeps
 
-When a connection goes back to a pool, a transaction left open is rolled back, locks are released, and `autocommit`, the
-SQL mode, the time zone, the character set and the database are restored. **User variables and temporary tables remain**:
-do not leave in them what the next request must not see.
+When a connection goes back to a pool, a transaction left open is rolled back and named locks are released. A connection
+that ran `SET`, `USE`, `CALL`, a temporary table, a user variable or anything else that stays in the session is closed
+instead, and the pool opens a new one: nothing reaches the next request, at the price of a new login. Set what every
+session needs on the server rather than at each use.
 
 ## What it does not do
 

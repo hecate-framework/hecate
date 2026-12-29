@@ -33,7 +33,7 @@ Each operation returns nothing at once; its result comes from `take()` after one
 | Call | `take()` result on success |
 |---|---|
 | (after `open`) | `{ server_version, connection_id, secure }` |
-| `query(sql, params, count)` | a result (below). `count` is the number of parameters (`params` may hold holes: nil or `constructors.null` is NULL). One statement, prepared and cached; a statement the server cannot prepare (error 1295) goes by the text protocol |
+| `query(sql, params, count)` | a result (below). `count` is the number of parameters (`params` may hold holes: nil or `constructors.null` is NULL). One statement, prepared and cached; a `count` that is not the statement's is `"argument"`; a statement the server cannot prepare (error 1295) goes by the text protocol |
 | `batch(sql)` | a result: `;`-separated statements in the text protocol, for constant statements of the Lua layer |
 | `prepare(sql)` | the number of parameters. The statement goes into the cache, so that its errors are reported now |
 

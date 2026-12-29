@@ -1,7 +1,7 @@
 ---
 description: Parler à MySQL et MariaDB avec hecate.mysql - se connecter avec une URL et TLS, s’authentifier avec caching_sha2_password, lier des paramètres, savoir comment les valeurs sont converties, exécuter des transactions et se remettre des erreurs.
 order: 14
-source_hash: 5dbb709f386b4e7a
+source_hash: 5bcd35967884c4da
 ---
 
 # Utiliser MySQL et MariaDB
@@ -38,7 +38,8 @@ end)
 ```
 
 - **TLS.** Pour un hôte qui n’est pas local, TLS est exigé et le certificat comme le nom sont vérifiés ; une table
-  d’options donne une autorité privée (`tls = { ca_pem = ... }`). Pour `localhost` et les adresses de bouclage, le défaut
+  d’options ajoute une autorité privée (`tls = { ca_pem = ... }`) à celles du système, qui restent de confiance
+  ([OQ-197](../../../../../docs/open-questions.md)). Pour `localhost` et les adresses de bouclage, le défaut
   est `prefer` : chiffré quand le serveur le propose, **sans vérification**, raison pour laquelle il est refusé pour tout
   autre hôte. `?tls=false` ne chiffre jamais.
 - **Authentification.** `caching_sha2_password`, le défaut de MySQL 8 et suivants, et `mysql_native_password`,
@@ -115,9 +116,10 @@ violation du protocole ferme la connexion, et le pool l’écarte.
 
 ## Savoir ce qu’un pool conserve
 
-Quand une connexion retourne dans un pool, une transaction restée ouverte est annulée, les verrous sont relâchés, et
-`autocommit`, le mode SQL, le fuseau horaire, le jeu de caractères et la base de données sont rétablis. **Les variables
-utilisateur et les tables temporaires restent** : n’y laissez rien que la requête suivante ne doive pas voir.
+Quand une connexion retourne dans un pool, une transaction restée ouverte est annulée et les verrous nommés sont
+relâchés. Une connexion qui a exécuté `SET`, `USE`, `CALL`, une table temporaire, une variable utilisateur ou toute autre
+chose qui reste dans la session est fermée, et le pool en ouvre une nouvelle : rien n’atteint la requête suivante, au prix
+d’une nouvelle authentification. Réglez sur le serveur ce dont chaque session a besoin, plutôt qu’à chaque usage.
 
 ## Ce qu’il ne fait pas
 

@@ -180,6 +180,14 @@ impl Handle {
             self.shared.busy.load(Ordering::SeqCst) && lock(&self.shared.outcome).is_none();
         let session = lock(&self.shared.session).take();
         let task = lock(&self.shared.running).take();
+        if running && *lock(&self.shared.id) == 0 {
+            // Still logging in: there is no statement to stop, the attempt is dropped.
+            if let Some(task) = task {
+                task.abort();
+            }
+            runtime.shutdown_background();
+            return;
+        }
         if running {
             // Nothing is waited for: the task is dropped, and the statement stopped from a thread of its own, which
             // outlives this call (the module is never unloaded, OQ-163).
@@ -278,7 +286,7 @@ fn open(_: &Lua, (config, port, constructors): (LuaTable, u16, LuaTable)) -> Lua
     });
     let task = shared.clone();
     let connect = options.connect.clone();
-    runtime.spawn(async move {
+    let login = runtime.spawn(async move {
         let max_rows = options.max_rows;
         let opened = AssertUnwindSafe(session::open(&options.connect, max_rows))
             .catch_unwind()
@@ -302,6 +310,7 @@ fn open(_: &Lua, (config, port, constructors): (LuaTable, u16, LuaTable)) -> Lua
         };
         task.complete(outcome);
     });
+    *lock(&shared.running) = Some(login);
     Ok(Handle {
         runtime: Some(runtime),
         shared,

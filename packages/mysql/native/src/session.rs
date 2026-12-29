@@ -84,12 +84,20 @@ impl Session {
 
     /// Runs one statement, prepared (and kept in the library's cache) unless the server cannot prepare it.
     pub async fn query(&mut self, sql: &str, params: &[Value]) -> Result<ResultData, Failure> {
-        let mut result = match self.read(sql, Some(params)).await {
+        // The number of parameters is the server's answer, not a reading of the text. Sending another number would leave
+        // the library waiting for an answer that never comes. A cached statement costs no round trip.
+        let expected = match self.prepare(sql).await {
             Err(failure) if failure.number == Some(NOT_PREPARABLE) && params.is_empty() => {
                 return self.read(sql, None).await;
             }
-            result => result?,
+            expected => expected?,
         };
+        if expected != params.len() as u64 {
+            let given = params.len();
+            let message = format!("the statement takes {expected} parameter(s), {given} given");
+            return Err(Failure::new("argument", message));
+        }
+        let mut result = self.read(sql, Some(params)).await?;
         // The library gives the columns with the rows: an empty result takes them from the statement.
         if result.rows.is_empty() {
             let statement = (&mut self.connection)

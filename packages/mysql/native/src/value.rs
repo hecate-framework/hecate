@@ -322,8 +322,26 @@ pub fn columns_of(row: &MySqlRow) -> Vec<(String, String)> {
 pub fn described(columns: &[sqlx::mysql::MySqlColumn]) -> Vec<(String, String)> {
     columns
         .iter()
-        .map(|c| (c.name().to_string(), c.type_info().name().to_string()))
+        .map(|c| (c.name().to_string(), corrected(c.type_info())))
         .collect()
+}
+
+/// The type name of a column, where the library's loses what matters: a `TINYINT(1) UNSIGNED` is named `BOOLEAN`, and a
+/// text column of a `_bin` collation is named as a binary one.
+fn corrected(info: &sqlx::mysql::MySqlTypeInfo) -> String {
+    let name = info.name();
+    let text = <&str as sqlx::Type<sqlx::MySql>>::compatible(info);
+    match name {
+        "BOOLEAN" if <u8 as sqlx::Type<sqlx::MySql>>::compatible(info) => "TINYINT UNSIGNED",
+        "BINARY" if text => "CHAR",
+        "VARBINARY" if text => "VARCHAR",
+        "TINYBLOB" if text => "TINYTEXT",
+        "BLOB" if text => "TEXT",
+        "MEDIUMBLOB" if text => "MEDIUMTEXT",
+        "LONGBLOB" if text => "LONGTEXT",
+        _ => name,
+    }
+    .to_string()
 }
 
 pub enum DecodeError {
