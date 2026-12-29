@@ -139,7 +139,9 @@ an error).
 
 ```sh
 # B: build and put it where the harness and the benchmark look first (spikes/rocks, git-ignored)
-cargo build --release --manifest-path docs/spikes/OQ-52/serde-encoder/Cargo.toml --target-dir spikes/OQ-52/target
+cp -r docs/spikes/OQ-52/serde-encoder docs/spikes/OQ-52/mlua-bridge spikes/OQ-52/
+find spikes/OQ-52 -name '*.txt' -exec sh -c 'mv "$1" "${1%.txt}"' _ {} \;
+cargo build --release --manifest-path spikes/OQ-52/serde-encoder/Cargo.toml --target-dir spikes/OQ-52/target
 mkdir -p spikes/rocks/lib/lua/5.5/hecate/json
 cp spikes/OQ-52/target/release/libhecate_json_encoder_native.so spikes/rocks/lib/lua/5.5/hecate/json/encoder_native.so
 lua tools/run.lua test json                       # the suites, differential and fuzz tests run against B
@@ -147,7 +149,7 @@ lua tools/run.lua bench json/codec --runs=5 --pin=2 --yes
 rm spikes/rocks/lib/lua/5.5/hecate/json/encoder_native.so   # back to A (lua tools/run.lua build-native json)
 lua tools/run.lua bench json/codec --runs=5 --pin=2 --yes
 # C and the float digits
-cargo build --release --manifest-path docs/spikes/OQ-52/mlua-bridge/Cargo.toml --target-dir spikes/OQ-52/target-bridge
+cargo build --release --manifest-path spikes/OQ-52/mlua-bridge/Cargo.toml --target-dir spikes/OQ-52/target-bridge
 mkdir -p spikes/OQ-52/bridge && cp spikes/OQ-52/target-bridge/release/libbridge.so spikes/OQ-52/bridge/bridge.so
 lua docs/spikes/OQ-52/bridge-cases.lua
 lua docs/spikes/OQ-52/float-digits.lua 300000

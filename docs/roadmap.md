@@ -748,10 +748,12 @@ in under five minutes; tutorial reproducible verbatim.
       reports transactional DDL. The branches of this phase built on the first version of `query` (`sql`,
       `postgresql`, `sqlite`) are updated by their runs to `query.relation`/`query.from` and `query.definition`.
 - [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements, the database-schema definition API and the evaluator interface are delivered (OQ-183 and OQ-174 to OQ-177 resolved by the owner on 2026-12-20).
-- [ ] `postgresql`: protocol v3, SCRAM-SHA-256 (PBKDF2 written in Lua over the HMAC-SHA-256 of `luasodium`, measured at 4096 iterations; `md5` login unsupported: OQ-45, resolved), TLS, prepared statements, COPY,
-      LISTEN/NOTIFY.
+- [x] `postgresql`: a binding of `tokio-postgres` in the package's own native crate
+      ([ADR 0037](adr/0037-database-drivers-bind-rust-libraries.md)): SCRAM-SHA-256 with channel binding, TLS, prepared
+      statements, COPY, LISTEN/NOTIFY, cancellation, implementing `hecate.sql`, keeping the behaviour decided in OQ-181. The
+      driver written in Lua in pull request #347 is the reference for behaviour and tests, and is replaced.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
-- [ ] `mysql`: MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
+- [ ] `mysql` (ADR 0037: a binding of `sqlx` in the package's own crate; the Lua driver of pull request #356 is replaced): MySQL and MariaDB protocol, `caching_sha2_password`, TLS (`mysql_native_password` unsupported: OQ-45, resolved).
 - [x] `redis`: RESP3, pipelining, publish/subscribe, transactions. Delivered; deferred (README "Not yet"): Lua scripts helper, connection pool, cluster and sentinel, client-side caching. CI runs it against a `HECATE_REDIS_URL` service container once the `Example: crud` item adds the service containers.
 - [x] `migration`: versioned, reversible migrations (the runner of `hecate.migration`: status, apply, rollback, checksums). The CLI integration is the next item. **Also (from the `query` item, OQ-176):** the migrations are written with `query.definition` (including `add_constraint` and `drop_constraint`); the order of the changes and their inverse (`down`) are this package's, and whether a migration runs in one transaction follows the transactional-DDL capability of the dialect descriptor (PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB commit at each statement: report which statements were applied and do not record the migration).
 - [x] `cli`: `hecate migrate` (status, apply, rollback, new): reads the `migrations/` directory of the project and runs the `Migrator` of `hecate.migration` in the project's interpreter (`cli` does not depend on `migration`, owner decision of 2026-11-14). `migration` has no reactor dependency: the command opens the connection. Delivered; the integration test of the child program against a real driver is deferred to the item "integration tests against every driver in CI" (`hecate-sqlite` is not on `main` yet, OQ-192 point 2).
@@ -775,7 +777,20 @@ in under five minutes; tutorial reproducible verbatim.
 - [x] `tools`, `doc`, `query`, `core`: the complexity annotation ([ADR 0035](adr/0035-complexity-annotation.md), Accepted 2026-12-19, owner): the rule of `check-annotations` (grammar of the block, presence on every public function of the packages of its pilot table, first `query` and `core`), the "Complexity" row of the code reference extracted by `hecate.doc` from the description, the glossary rows, and the blocks of `query` and `core`. From the acceptance of the ADR every public function that is added or changed carries the block, in every package; the other packages are swept at the latest at their phase gate.
 - [x] `query`: the `hecate.query.Evaluator` interface, `Plan` and the conformance suite of [ADR 0036](adr/0036-query-evaluators.md) (ADR 0036, Accepted 2026-12-19, owner), with `capabilities()` and the golden cases of the reference semantics. The `sql` translators implement the interface and run the conformance suite in the `sql` item, not in this one.
 
-- [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates).
+- [ ] `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28), written down as a rule in
+      `docs/architecture/automation.md` and `SECURITY.md`, with the workflows adjusted:
+      - on a pull request, a security tool fails the run, only for findings that the pull request introduces, so that its author
+        fixes them;
+      - on `main` and release branches, findings are reported to code scanning (visible to maintainers only), without failing
+        the run or printing details; alerts are notified;
+      - a release is blocked while a serious alert is open;
+      - a new tool or rule runs on `main` first, and its old findings are cleared privately, before it runs on pull requests;
+      - check what logs and artefacts publish (the input of a fuzzer crash in particular);
+      - ordinary tests, leak tests included, fail everywhere; a leak that an outsider can trigger is handled as a vulnerability.
+      Tools whose results code scanning can show are preferred (SARIF or CodeQL).
+- [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
+      construction of value objects (`core`: `Date`, `Timestamp`) and the row copy of `sql.ResultSet`, the two largest costs of a
+      large result that every driver shares ([spike](spikes/OQ-193.md)), and fix or defer what they show.
 
 Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 

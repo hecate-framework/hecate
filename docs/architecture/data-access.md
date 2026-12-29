@@ -15,8 +15,10 @@ later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `post
 | Microsoft SQL Server | `sqlserver` | 5 | Lua, TDS |
 | Others (Cassandra/ScyllaDB, Oracle, ...) | — | later | by demand |
 
-Network drivers are written in Lua on top of `hecate.net`, so they suspend
-transparently and need no native build.
+The PostgreSQL, MySQL and MariaDB drivers bind a Rust library in a native module of
+their own package ([ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md));
+the other network drivers are written in Lua on top of `hecate.net` (ADR 0014).
+Callers suspend transparently in both cases.
 
 ## `hecate.sql` — interfaces
 

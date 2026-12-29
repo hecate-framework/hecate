@@ -11,7 +11,8 @@ local core = require("hecate.core")
 --- What a driver gives to `ResultSet`.
 ---@class hecate.sql.ResultSetFields
 ---@field columns hecate.sql.Column[]
----@field rows any[][]  positional values, in the order of `columns`; absent values are `sql.NULL`
+---@field rows? any[][]  positional values, in the order of `columns`; absent values are `sql.NULL`
+---@field tuples? table[]  ready-made tuples, instead of `rows`: tables reachable by position and by attribute name, used as they are (not copied or checked)
 ---@field affected? integer  rows changed by `INSERT`, `UPDATE` or `DELETE` (default 0)
 ---@field last_insert_id? any  the identifier the database generated, when it reports one
 
@@ -27,8 +28,8 @@ local ResultSet = core.class("ResultSet")
 function ResultSet:init(fields)
   local columns, rows = fields.columns or {}, fields.rows or {}
   local width = #columns
-  local tuples = {}
-  for index, row in ipairs(rows) do
+  local tuples = fields.tuples or {}
+  for index, row in ipairs(fields.tuples and {} or rows) do
     if #row < width then
       error(core.ArgumentError(("sql.ResultSet: row %d has %d values for %d columns"):format(index, #row, width)), 2)
     end

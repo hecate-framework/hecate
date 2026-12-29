@@ -1,0 +1,95 @@
+name: integration
+
+# The drivers against real servers (docs/architecture/automation.md). PostgreSQL only for now: its two latest major
+# versions, on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
+# of the runner image).
+on:
+  pull_request:
+    paths:
+      - "packages/core/**"
+      - "packages/reactor/**"
+      - "packages/net/**"
+      - "packages/sql/**"
+      - "packages/query/**"
+      - "packages/postgresql/**"
+      - ".github/workflows/integration.yml"
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgresql:
+    name: postgresql ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [18, 19]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Rocks
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
+
+      - name: Native modules
+        run: |
+          set -e
+          for package in json net postgresql; do
+            (cd "packages/$package/native" && rustup toolchain install)
+            lua tools/run.lua build-native "$package"
+          done
+
+      # A plain `docker run` rather than a service container: TLS needs the certificate of the test fixtures, whose
+      # key must belong to the server's user (uid 999) before the server starts.
+      - name: Start PostgreSQL ${{ matrix.version }}
+        run: |
+          set -e
+          mkdir "$RUNNER_TEMP/tls"
+          cp packages/net/tests/fixtures/server.pem packages/net/tests/fixtures/server.key "$RUNNER_TEMP/tls/"
+          sudo chown -R 999:999 "$RUNNER_TEMP/tls"
+          sudo chmod 600 "$RUNNER_TEMP/tls/server.key"
+          docker run -d --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=integration \
+            -v "$RUNNER_TEMP/tls:/tls:ro" "postgres:${{ matrix.version }}" \
+            -c ssl=on -c ssl_cert_file=/tls/server.pem -c ssl_key_file=/tls/server.key
+          for _ in $(seq 1 60); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -U postgres; then exit 0; fi
+            sleep 2
+          done
+          docker logs postgres
+          exit 1
+
+      - name: Test
+        env:
+          HECATE_REQUIRE_POSTGRESQL: "1"
+          HECATE_POSTGRESQL_URL: postgresql://postgres:integration@127.0.0.1:5432/postgres?sslmode=disable
+          HECATE_POSTGRESQL_TLS_URL: postgresql://postgres:integration@localhost:5432/postgres?sslmode=require
+          HECATE_POSTGRESQL_CA_FILE: packages/net/tests/fixtures/ca.pem
+        run: lua tools/run.lua test postgresql
+
+      - name: Server log
+        if: failure()
+        run: docker logs postgres

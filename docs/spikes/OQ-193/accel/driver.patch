@@ -1,0 +1,66 @@
+diff --git a/packages/postgresql/src/hecate/postgresql/connection.lua b/spikes/OQ-193/accel/packages/postgresql/src/hecate/postgresql/connection.lua
+index 40fa6ef..dd8b699 100644
+--- a/packages/postgresql/src/hecate/postgresql/connection.lua
++++ b/spikes/OQ-193/accel/packages/postgresql/src/hecate/postgresql/connection.lua
+@@ -3,7 +3,7 @@
+ -- the replies always match the requests. A failure of the transport, a cancellation or a violation of the protocol
+ -- closes the connection, because the stream can no longer be matched to requests; a server error does not (the exchange
+ -- is drained to `ReadyForQuery` first).
+-global <const> require, type, error, pcall, ipairs, pairs, table, string, tostring, tonumber, math, next, select
++global <const> setmetatable, require, type, error, pcall, ipairs, pairs, table, string, tostring, tonumber, math, next, select
+ 
+ local core = require("hecate.core")
+ local reactor = require("hecate.reactor")
+@@ -533,6 +533,10 @@ local function result_set(result)
+   local affected = 0
+   local verb, count = (result.tag or ""):match("^(%u+) .-(%d+)$")
+   if verb and AFFECTING[verb] then affected = math.tointeger(tonumber(count)) or 0 end
++  -- PROOF OF CONCEPT: the rows are already the finished tuples.
++  if result.tuples then
++    return setmetatable({ _columns = columns, _tuples = result.rows, _affected = affected }, sql.ResultSet)
++  end
+   return sql.ResultSet({ columns = columns, rows = result.rows, affected = affected })
+ end
+ 
+diff --git a/packages/postgresql/src/hecate/postgresql/input.lua b/spikes/OQ-193/accel/packages/postgresql/src/hecate/postgresql/input.lua
+index a03ce04..3ab7564 100644
+--- a/packages/postgresql/src/hecate/postgresql/input.lua
++++ b/spikes/OQ-193/accel/packages/postgresql/src/hecate/postgresql/input.lua
+@@ -25,6 +25,9 @@ end
+ ---@overload fun(reader: hecate.net.BufferedReader): hecate.postgresql.Input
+ local Input = core.class("Input")
+ 
++-- PROOF OF CONCEPT: `codecs.accel` is nil (the Lua loop below), "rows" or "tuples" (decoded by the Rust module).
++local ok_rows, pg_rows = pcall(require, "pg_rows")
++
+ ---@param reader hecate.net.BufferedReader
+ function Input:init(reader)
+   -- `_data` from `_pos` holds the first unconsumed bytes, `_parts` (`_extra` bytes) those received after them.
+@@ -104,6 +107,27 @@ function Input:read_rows(current, state, max_size)
+   local count = #rows
+   local max_rows = state.max_rows
+   local limit = max_size or 0x3fffffff
++  if codecs.accel and ok_rows then
++    local decoder = current.native
++    if not decoder then
++      local oids, formats, names = {}, {}, {}
++      for k, field in ipairs(fields) do oids[k], formats[k], names[k] = field.type_oid, current.formats[k] or 0, field.name end
++      local tuples = codecs.accel == "tuples"
++      local decoder_of = codecs.accel_decoder_of or codecs.decoder
++      decoder = pg_rows.decoder(oids, formats, tuples and names or nil, codecs.NULL, decoder_of)
++      current.native, current.tuples = decoder, tuples
++    end
++    while true do
++      self:_require(5)
++      local data = self._data
++      self._pos, count = decoder:decode(data, self._pos, rows, count)
++      local pos, size = self._pos, #data
++      if pos + 4 <= size then
++        if data:byte(pos) ~= DATA_ROW then return end
++        self:_require(unpack(">I4", data, pos + 1) + 1)
++      end
++    end
++  end
+   -- The row being decoded, read by the handler of a refused value: its last byte and the attribute in its decoder.
+   local stop, attribute = 0, nil
+   -- Decodes (or, after a refused value, skips) every complete row of the buffer, without suspending.

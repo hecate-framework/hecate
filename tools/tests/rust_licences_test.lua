@@ -296,9 +296,10 @@ function T:test_parse_tree_skips_a_path_crate_of_a_windows_checkout_and_keeps_a_
   self:assert_equal("forked,other,plain", table.concat(names, ","), "path crates are the workspace, git crates are dependencies")
 end
 
-function T:test_fallback_text_exists_for_mit_only()
+function T:test_fallback_text_exists_for_mit_and_apache_only()
   self:assert_true(rust.fallback_text("MIT"):find("Permission is hereby granted", 1, true) ~= nil)
-  self:assert_nil(rust.fallback_text("Apache-2.0"))
+  self:assert_true(rust.fallback_text("Apache-2.0"):find("Version 2.0, January 2004", 1, true) ~= nil)
+  self:assert_nil(rust.fallback_text("BSD-3-Clause"))
 end
 
 function T:test_read_authors()

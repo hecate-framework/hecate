@@ -118,9 +118,10 @@ performance or system access:
 C code is C11, compiled with warnings as errors, tested under AddressSanitizer and
 UndefinedBehaviorSanitizer on Linux, and must build with MSVC on Windows.
 
-Database wire protocols (PostgreSQL, MySQL, Redis, MongoDB, TDS) are implemented in Lua
-on top of `hecate.net`: they then cooperate with the reactor transparently and need no
-per-platform builds.
+The wire protocols of Redis, MongoDB and TDS are implemented in Lua on top of `hecate.net`:
+they then cooperate with the reactor transparently and need no per-platform builds. The
+PostgreSQL, MySQL and MariaDB drivers bind established Rust libraries instead
+([ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md)).
 
 ## Request lifecycle
 
