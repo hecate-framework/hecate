@@ -2,7 +2,7 @@
 # Handoff
 
 - roadmap_item: Benchmarks: database scenarios (single query, multiple queries, updates), compared with reference clients of other ecosystems (ADR 0014 performance condition); also measure again the class-bound build of `schema` (P5).
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci            <!-- in-progress | waiting-ci | waiting-owner -->
 - lock_until: 2026-12-29T23:51:42Z
 - last_update: 2026-12-29T22:21:42Z
 
@@ -14,7 +14,7 @@
 
 ## Next steps
 
-1. Review of the diff (performance), then CI, including the `benchmarks` jobs (label `performance`).
+1. CI, including the `benchmarks` jobs (label `performance`); the performance review is done and its findings fixed.
 2. Tick the roadmap item, delete this file, mark the pull request ready.
 
 ## Decisions taken (and where they are recorded)

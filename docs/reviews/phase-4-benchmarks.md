@@ -7,11 +7,15 @@ do about the results is [OQ-202](../open-questions.md), the owner's decision.
 
 ## Summary
 
-- One Hecate process on one core serves 6 to 14 times fewer requests per second than a Go server (`net/http` and `pgx`)
-  that runs the same statements. Below saturation, the median latency is 1.6 to 2.0 times higher.
-- The limit is the CPU of the process. The ORM roughly doubles it when a request reads or writes 20 rows.
-- `sql.Pool` resets the session on every release: about 320 µs of CPU and two round trips, against about 140 µs for one
-  point query. `pgx` does no reset.
+- With the ORM, one Hecate process on one core serves at least 11 to 19 times fewer requests per second than a Go
+  server (`net/http` and `pgx`) that runs the same statements; without it, at least 6 to 14 times fewer. Below
+  saturation, the median latency is 1.8 to 3.4 times higher with the ORM and 1.6 to 2.0 times without.
+- The gap is that of the whole stack, not of the driver alone: the Go server has no routing, parameter validation or
+  response representation, which Hecate does in its kernel.
+- The limit of the Hecate process is its CPU. The ORM roughly doubles it when a request reads or writes 20 rows.
+- `sql.Pool` resets the session on every release, once per request here: about 320 µs of CPU and two round trips,
+  against about 140 µs for one point query. That is about a third of a `db-single` request, but under 10 % of a
+  `db-multiple` request and under 5 % of a `db-updates` one. `pgx` does no reset.
 - These scenarios cover PostgreSQL only. MySQL and MariaDB have their driver benchmark (`mysql/bulk`) but no scenario.
 
 ## Method
@@ -20,11 +24,15 @@ do about the results is [OQ-202](../open-questions.md), the owner's decision.
   (`GET /updates?queries=20`: 20 rows read by key, changed, written in one transaction), over a table of 10 000 rows.
   Server: `benchmarks/lib/db_server.lua`; load: `benchmarks/lib/http_load.lua`.
 - Candidates: `orm` (`hecate.orm` over `sql.Pool`), `driver` (the same statements on a pooled connection), `pgx` (the
-  appendix). Pool of 16 connections; TLS off (`sslmode=disable`, see OQ-201).
+  appendix, which needs the table that the Hecate server creates). Pool of 16 connections; TLS off (`sslmode=disable`, see OQ-201).
 - Host: a 4-vCPU cloud virtual machine (Intel Xeon 2.10 GHz), Lua 5.5.1, PostgreSQL 16 on the same machine, Go 1.27.5,
   `pgx` 5.14.1. Server pinned to one core (`GOMAXPROCS=1` for Go), load generator to another.
 - 5 rounds, the candidates alternating; 64 connections. Capacity: an arrival rate above what the server can serve.
-  Latency: a rate below it (500, 60 and 40 requests per second), warm-up 1 s, 5 s measured.
+  It was 2 000, 400 and 220 requests per second for the Hecate candidates and 20 000, 3 000 and 1 800 for `pgx`, with
+  a warm-up of 1 s and 3 s measured. Latency: a rate below capacity (500, 60 and 40 requests per second), 5 s
+  measured.
+- Server CPU per request: user and system time of the server process (`/proc/<pid>/stat`) over a run, divided by the
+  requests sent, warm-up included.
 - Figures of a shared virtual machine are **indicative**: read the ratios. The published absolute figures come from
   dedicated hardware ([benchmarks/README.md](../../benchmarks/README.md)).
 
@@ -38,8 +46,8 @@ Medians of 5 rounds; minimum and maximum in parentheses.
 | `driver` | 1 233 (1 045-1 335) | 289 (249-292) | 156 (149-172) |
 | `pgx` | 17 683 (17 448-19 752) | 1 688 (1 597-1 969) | 1 379 (1 195-1 603) |
 
-The `db-single` figure of `pgx` is a floor: its server used 39 µs of CPU per request, so the Lua load generator, not the
-server, was probably the limit.
+Two figures of `pgx` are floors, because its server did not fill its core: `db-single` (about 0.7 core; the Lua load
+generator was probably the limit) and `db-multiple` (about 0.7 core; the limit was not identified).
 
 | Server CPU per request, µs | `db-single` | `db-multiple` | `db-updates` |
 |---|---|---|---|
