@@ -3,8 +3,8 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T14:11:21Z
-- last_update: 2026-12-29T12:41:21Z
+- lock_until: 2026-12-29T14:25:03Z
+- last_update: 2026-12-29T12:55:03Z
 
 ## Done
 
@@ -12,11 +12,13 @@
 - Step 2: `check-findings` task (tests in `tools/tests/findings_test.lua`), `tools/ci/rust-findings.sh`, `security.yml` split into the pull request gate and the report job. Tried locally on the four crates; the report job and the SARIF upload run only on `main`, so they are unverified until the merge.
 - CI of step 2 on the pull request: the new `rust dependencies` gate ran and passed (four crates). The macOS `ci` job got no runner once (capacity) and was re-run.
 - Step 3: release gate on open serious alerts (`check-findings --alerts`, `release.yml`). Runs only on a tag: unverified until a release.
+- Step 4 (aea69a3): fuzzing (`fuzz --base`, `--report`, `native.yml`, `nightly.yml`). Both modes tried locally with a fake fuzzer. The base build and comparison run on this pull request; the report and SARIF upload run only on `main`, so they are unverified until the merge.
 
 ## Next steps
 
 1. Check the CI of the last push.
-2. Fuzzing and sanitizers: same rule (`fuzz`, `sanitize` tasks, `native.yml`, `nightly.yml`); no crash input in artefacts or logs on `main`.
+2. Sanitizers (`sanitize` task, `native.yml`): separate the sanitizer reports from ordinary test failures (rule 6), then
+   apply rules 1, 2 and 5.
 3. ClusterFuzzLite and Trivy.
 
 ## Decisions taken (and where they are recorded)
