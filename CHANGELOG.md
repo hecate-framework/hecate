@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- ci(tools): the Trivy scan of the images reports to code scanning instead of printing its findings; a serious one still stops the publication.
 - ci(tools): the sanitizers follow the rule for security findings (`sanitize --base`, `sanitize --report`): a pull request fails only on the findings it introduces; on `main` they go to code scanning and are not printed.
 - ci(tools): fuzzing follows the rule for security findings (`fuzz --base`, `fuzz --report`): a pull request fails only on the failing inputs it introduces; a failure on `main` goes to code scanning, never to a log or an artefact.
 - ci(tools): `release.yml` makes no release while a serious code scanning alert is open (`check-findings --alerts`).

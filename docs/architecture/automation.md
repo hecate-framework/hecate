@@ -214,7 +214,7 @@ A tool whose results code scanning can show (SARIF or CodeQL) is preferred. The 
 | sanitizers | `native.yml` | follows the rule: the base is built and tested when the sanitizers report something | follows the rule: the reports go into the alerts |
 | fuzzing (`fuzz` task) | `native.yml`, `nightly.yml` | follows the rule: a failing input is run again on the fuzzer of the base | follows the rule: the input and the log go into the alert |
 | ClusterFuzzLite | `cflite_pr.yml`, `cflite_batch.yml` | to check: what it reports for an old crash | to do |
-| Trivy | `docker.yml` (release, by hand) | not run | to do: it prints and uploads nothing |
+| Trivy | `docker.yml` (release, by hand) | not run | follows the rule, but a serious finding fails the job (nothing printed), so the image is not published |
 | releases | `release.yml` (the `plan` job, on a tag) | not applicable | follows the rule for code scanning alerts (Dependabot alerts: OQ-198) |
 
 Sanitizers, how findings are told apart: a sanitizer writes its report to a file, so a test that fails without one is an
