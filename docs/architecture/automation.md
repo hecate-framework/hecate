@@ -184,6 +184,38 @@ Rules:
   a finding is an alert and not a line in a log (owner, 2026-12-28; in particular for `unsafe` Rust, if any is ever allowed). A
   check without such output (a leak test) fails its job instead.
 
+### Security findings
+
+Where a finding of a security tool is shown, and what it blocks (owner, 2026-12-28). The repository is public: a log, a job
+summary, a pull request comment and a workflow artefact are readable by anybody; a code scanning alert only by the accounts
+with write access.
+
+1. **Pull request.** A security tool fails the run for the findings that the pull request introduces, and only for those: its
+   author fixes them. A finding that the base branch has too does not fail the run and is not printed.
+2. **`main` and release branches.** Findings are reported to code scanning. The run does not fail and prints no detail: at
+   most the name of the tool and whether the upload succeeded. A tool that could not run fails the job.
+3. **Releases.** No release is made while a serious alert is open. Serious: a security severity of `high` or `critical`; for a
+   tool that rates no severity, a result of level `error`.
+4. **New tool or rule.** It runs on `main` first, and its old findings are cleared privately, before it runs on pull requests.
+5. **Logs and artefacts.** Nothing that reproduces a finding of `main` is published: the input of a fuzzer crash goes to
+   maintainers in the alert, never in an artefact or a log.
+6. **Ordinary tests** (leak tests included) are not security tools: they fail everywhere. A leak that an outsider can trigger
+   is handled as a vulnerability (`SECURITY.md`).
+
+A tool whose results code scanning can show (SARIF or CodeQL) is preferred. The workflows do not follow every point yet:
+
+| Tool | Workflow | Pull request | `main` |
+|---|---|---|---|
+| CodeQL | default setup (repository settings) | follows the rule; the failure threshold is a repository setting | follows the rule |
+| dependency review | `security.yml` | follows the rule (it reads only the changes) | not run |
+| OpenSSF Scorecard | `security.yml` | not run | follows the rule |
+| `cargo audit`, `cargo deny` | `security.yml` | to do: they fail on old findings too | to do: they fail and print |
+| sanitizers | `native.yml` | to do: they fail on old findings too | to do: they fail and print |
+| fuzzing (`fuzz` task) | `native.yml`, `nightly.yml` | to do: old crashes fail; inputs are artefacts | to do: they fail, print and publish the inputs |
+| ClusterFuzzLite | `cflite_pr.yml`, `cflite_batch.yml` | to check: what it reports for an old crash | to do |
+| Trivy | `docker.yml` (release, by hand) | not run | to do: it prints and uploads nothing |
+| releases | `release-tag.yml`, `release.yml` | not applicable | to do: no alert is checked |
+
 ## 3. Repository settings (to configure on GitHub)
 
 - Branch protection on `main`: required checks, linear history, signed commits optional.
@@ -198,4 +230,6 @@ Rules:
   (preferred over deploy keys) with write access to the mirrors and the tap: `MIRROR_APP_CLIENT_ID`,
   `MIRROR_APP_PRIVATE_KEY` (it opens the release pull request, pushes the release tag, the mirrors and the formula).
 - Mirrors (`hecate-framework/hecate-<name>`, every package but the meta-rock `hecate`): created by `mirrors ensure`, never configured by hand, except pull requests, which the owner disables in each mirror (the closing workflow of the template stays as a safety net).
+- Code scanning enabled, CodeQL default setup on, and notifications of new alerts on for the maintainers (owner; alerts are
+  how a finding of `main` reaches them, see [Security findings](#security-findings)).
 - GitHub Pages for the website; Discussions for questions.
