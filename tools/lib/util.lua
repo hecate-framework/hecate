@@ -126,6 +126,19 @@ function M.walk(dir, suffix)
   return files
 end
 
+--- The JSON `null` of `decode_json`.
+M.null = setmetatable({}, { __name = "null" })
+
+local ARRAY = { __name = "array" }
+local OBJECT = { __name = "object" }
+
+--- Marks a table as a JSON array, so that `M.json` writes `[]` when it is empty.
+---@param list table
+---@return table
+function M.array(list)
+  return setmetatable(list, ARRAY)
+end
+
 --- Minimal JSON encoder for reports (arrays, objects with string keys, scalars).
 ---@param v any
 ---@return string
@@ -137,7 +150,9 @@ function M.json(v)
       return map[c] or ("\\u%04x"):format(c:byte())
     end) .. '"'
   elseif t == "table" then
-    if #v > 0 or next(v) == nil then
+    if v == M.null then return "null" end
+    local meta = getmetatable(v)
+    if meta ~= OBJECT and (#v > 0 or meta == ARRAY or next(v) == nil) then
       local parts = {}
       for i, x in ipairs(v) do parts[i] = M.json(x) end
       return "[" .. table.concat(parts, ",") .. "]"
@@ -150,6 +165,115 @@ function M.json(v)
     return "{" .. table.concat(parts, ",") .. "}"
   end
   return tostring(v)
+end
+
+local ESCAPES = { ['"'] = '"', ["\\"] = "\\", ["/"] = "/", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t" }
+local LITERALS = { ["true"] = true, ["false"] = false, ["null"] = M.null }
+
+--- Minimal strict JSON decoder, for the reports that tools read. `null` is `util.null`; arrays and objects are tables, and
+--- an array stays one when `M.json` writes it back (`util.array` marks it).
+---@param text string
+---@return any value nil when the text is not one JSON value
+---@return string? problem
+function M.decode_json(text)
+  local position = 1
+  local function fail(what)
+    error({ problem = ("%s at byte %d"):format(what, position) }, 0)
+  end
+  local function skip()
+    position = text:find("[^ \t\r\n]", position) or #text + 1
+  end
+  local function hex()
+    local digits = text:match("^\\u(%x%x%x%x)", position)
+    if not digits then fail("invalid escape") end
+    position = position + 6
+    return assert(math.tointeger(tonumber(digits, 16)))
+  end
+  local function string_value()
+    position = position + 1
+    local parts = {}
+    while true do
+      local stop = text:find('[%c"\\]', position)
+      if not stop then fail("unterminated string") end
+      parts[#parts + 1] = text:sub(position, stop - 1)
+      position = assert(stop)
+      local c = text:sub(position, position)
+      if c == '"' then
+        position = position + 1
+        return table.concat(parts)
+      end
+      if c ~= "\\" then fail("control character in a string") end
+      local letter = text:sub(position + 1, position + 1)
+      if ESCAPES[letter] then
+        parts[#parts + 1] = ESCAPES[letter]
+        position = position + 2
+      else
+        local code = hex()
+        if code >= 0xD800 and code <= 0xDBFF then code = 0x10000 + (code - 0xD800) * 0x400 + (hex() - 0xDC00) end
+        parts[#parts + 1] = utf8.char(code)
+      end
+    end
+  end
+  local value
+  local function collection(closing, depth, read_item)
+    position = position + 1
+    skip()
+    if text:sub(position, position) == closing then
+      position = position + 1
+      return
+    end
+    while true do
+      read_item(depth)
+      skip()
+      local c = text:sub(position, position)
+      position = position + 1
+      if c == closing then return end
+      if c ~= "," then fail("expected , or " .. closing) end
+      skip()
+    end
+  end
+  function value(depth)
+    if depth > 100 then fail("too deeply nested") end
+    skip()
+    local c = text:sub(position, position)
+    if c == '"' then return string_value() end
+    if c == "[" then
+      local list = M.array({})
+      collection("]", depth, function() list[#list + 1] = value(depth + 1) end)
+      return list
+    end
+    if c == "{" then
+      local object = setmetatable({}, OBJECT)
+      collection("}", depth, function()
+        if text:sub(position, position) ~= '"' then fail("expected a name") end
+        local name = string_value()
+        skip()
+        if text:sub(position, position) ~= ":" then fail("expected :") end
+        position = position + 1
+        object[name] = value(depth + 1)
+      end)
+      return object
+    end
+    local word = text:match("^%a+", position)
+    if word and LITERALS[word] ~= nil then
+      position = position + #word
+      return LITERALS[word]
+    end
+    local number = text:match("^-?%d+%.?%d*[eE]?[+-]?%d*", position)
+    if number and tonumber(number) and not number:find("^-?0%d") then
+      position = position + #number
+      return tonumber(number)
+    end
+    fail("unexpected character")
+  end
+  local ok, result = pcall(function()
+    local first = value(1)
+    skip()
+    if position <= #text then fail("text after the value") end
+    return first
+  end)
+  if ok then return result end
+  return nil, type(result) == "table" and result.problem or tostring(result)
 end
 
 return M

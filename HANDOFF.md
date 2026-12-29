@@ -3,16 +3,17 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T11:20:00Z
-- last_update: 2026-12-29T09:55:00Z
+- lock_until: 2026-12-29T11:57:03Z
+- last_update: 2026-12-29T10:27:03Z
 
 ## Done
 
 - Step 1: the rule written in `docs/architecture/automation.md` ("Security findings", with the state of each tool) and `SECURITY.md`.
+- Step 2: `check-findings` task (tests in `tools/tests/findings_test.lua`), `tools/ci/rust-findings.sh`, `security.yml` split into the pull request gate and the report job. Tried locally on the four crates; the report job and the SARIF upload run only on `main`, so they are unverified until the merge.
 
 ## Next steps
 
-1. Dependency findings: a tool task that compares the SARIF of `cargo audit` and `cargo deny` between base and head (tests first), then `security.yml` (pull request: fail on new ones only; `main`: upload to code scanning, never fail or print).
+1. Check the CI of step 2 on the pull request.
 2. Fuzzing and sanitizers: same rule (`fuzz`, `sanitize` tasks, `native.yml`, `nightly.yml`); no crash input in artefacts or logs on `main`.
 3. ClusterFuzzLite and Trivy.
 4. Release gate on open serious alerts (`release-tag.yml`).
@@ -21,6 +22,7 @@
 ## Decisions taken (and where they are recorded)
 
 - "Serious" is `high` or `critical` severity, or level `error` without a severity (automation.md; to confirm, next step 5).
+- `cargo deny -f sarif` exits 0 with errors: the gate reads the results. A finding is identified by rule and crate version, so an update of a crate to another affected version counts as introduced.
 - OQ-195 to OQ-197 are used on the branch of #356: the next number is OQ-198.
 
 ## Doubts and questions for the owner

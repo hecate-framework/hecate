@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- ci(tools): the `check-findings` task and `security.yml`: a pull request fails only on the `cargo audit` and `cargo deny` findings it introduces; runs on `main` and the weekly run report them to code scanning without failing on a finding or printing it.
 - docs(tools): the rule for security findings (where they are shown, what they block): `docs/architecture/automation.md`, "Security findings", and `SECURITY.md`; the workflows that do not follow it yet are listed there.
 - fix(postgresql): ranges, multiranges, `inet` and `cidr` come back as their PostgreSQL text again; `copy_to` returns the number of rows (`nil` in the binary format).
 - fix(postgresql): a dropped connection closes itself; `prepare` keeps no statement beyond the bounded cache; `close` never blocks and cancels a running statement; using the connection inside `on_notice` or `on_notification` raises `StateError`; arrays of more than 6 dimensions are refused; the cancel request of a TLS session is never sent in clear text; `tsquery` and `tsvector` syntax errors no longer quote their input.
