@@ -3,18 +3,18 @@
 
 - roadmap_item: Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T22:56:00Z
-- last_update: 2026-12-29T21:26:00Z
+- lock_until: 2026-12-29T23:09:46Z
+- last_update: 2026-12-29T21:39:46Z
 
 ## Done
 
 - Step 1: `sql.Instrumentation` wired into the `postgresql` and `mysql` connections (options `logger`, `instrumentation`).
+- Steps 2 and 3: `examples/crud`, its tests and `hecate migrate` in `integration.yml`; fixed `orm` limit with offset. Tried locally on PostgreSQL 18 and MariaDB 11.8.
+- Docs (en, fr), READMEs, CHANGELOG, roadmap note.
 
 ## Next steps
 
-2. `examples/crud` on PostgreSQL (ORM, migrations, transactions, pagination), with its tests.
-3. CI: the example and the drivers against every server; the `hecate migrate` child program against a real driver.
-4. Docs (en, fr), READMEs, CHANGELOG, review.
+1. Review of the diff, then CI of the three platforms and `integration.yml`.
 
 ## Decisions taken (and where they are recorded)
 
