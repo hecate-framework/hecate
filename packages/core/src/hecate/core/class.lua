@@ -71,6 +71,8 @@ end
 --- Declares a class. The class must be finalised with `finalise` before use.
 ---
 --- Raises `hecate.core.ArgumentError` if `name` is not a non-empty string.
+--- Complexity: time O(n), space O(n)
+--- n number of entries of `options`: traits (with their excluded and aliased names), interfaces and fallback names
 ---@param name string  class name, used in messages and by `core.name`
 ---@param superclass? any  superclass (finalised before this class is finalised)
 ---@param options? hecate.core.ClassOptions  traits, interfaces and fallback of the class
@@ -144,6 +146,8 @@ end
 ---
 --- Raises `hecate.core.ArgumentError` if `target` was not created with `core.class`, and
 --- `hecate.core.ConformanceError` if composition or conformance fails.
+--- Complexity: time O(n log n), space O(n)
+--- n number of members of the class, of its superclass and of its composed traits, counting aliases, required methods and interface methods
 ---@param target any  a class created with `core.class`
 ---@return any target  the same class, finalised
 function M.finalise(target)
@@ -264,6 +268,7 @@ end
 --- Raises `hecate.core.ArgumentError` if `class` is not a class created with `core.class` or if
 --- it is a value class (its instances are frozen after `init`; not supported), and
 --- `hecate.core.ConformanceError` if the class is not finalised (as `Class(...)` does).
+--- Complexity: time O(1), space O(1)
 ---@param class any  a finalised class created with `core.class`
 ---@return table instance  a new instance with no attribute
 function M.allocate(class)
@@ -290,6 +295,9 @@ end
 --- Raises `hecate.core.ArgumentError` if `class` is not a value class (an ordinary class, a
 --- trait, an interface or a non-class) or `fields` is not a table, and
 --- `hecate.core.ConformanceError` if the class is not finalised (as `Class(...)` does).
+--- Complexity: time O(n + m), space O(n + m)
+--- n number of attributes in `fields`
+--- m number of metamethods of the class, copied into the metatable of the instance
 ---@param class any  a finalised class created with `core.value_class`
 ---@param fields table  attributes of the instance, by name
 ---@return table instance  a new frozen instance

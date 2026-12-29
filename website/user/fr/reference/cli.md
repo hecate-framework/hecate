@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 100f78fae58a2687
+source_hash: 973f27e994970fab
 ---
 
 # La commande `hecate`
@@ -56,7 +56,8 @@ Ces commandes créent un projet et vérifient la machine sur laquelle il s’ex�
 
 Les dépendances d’un projet sont des rocks, listés dans `hecate.project.lua` et verrouillés dans `hecate.lock`
 (versionnez-le). `rocks_servers` dans le manifeste liste des serveurs LuaRocks supplémentaires, consultés avant
-luarocks.org.
+luarocks.org. `database_file` désigne le fichier (relatif au projet, non versionné) qui contient l’URL de connexion de
+`hecate migrate`.
 
 - **`hecate install [--frozen]`** installe les dépendances dans `lua_modules` et écrit `hecate.lock`.
   - Avec `--frozen`, elle installe exactement ce que dit le verrou. Elle échoue lorsque le manifeste et le verrou
@@ -124,6 +125,37 @@ luarocks.org.
   schémas du contrat, `meta/<module>.schemas.lua` par défaut. Listez `meta` dans `workspace.library` de `.luarc.json`.
   `--force` écrase un fichier de sortie existant après avoir affiché le diff unifié du contenu existant et du nouveau
   (`unchanged`, et aucune réécriture, quand ils sont égaux ; avec `--json`, le diff est le champ `diff`).
+
+## Migrations de base de données
+
+Les commandes lisent le répertoire `migrations/` du projet (fichiers nommés `<horodatage>_<nom>.lua`) et exécutent le lanceur de
+`hecate.migration` dans l’interpréteur du projet : le projet a donc besoin de `hecate install` et du rock de son pilote de base
+(`hecate-postgresql`, `hecate-mysql` ou `hecate-sqlite`). L’URL de connexion vient, dans cet ordre, de `--database=<url>`
+(elle l’emporte sur le reste, mais une option se voit dans la liste des processus), du fichier désigné par `database_file`
+dans `hecate.project.lua` (un fichier Lua du projet qui retourne `{ url = "postgresql://user:secret@host/app" }`, non
+versionné : ajoutez-le à `.gitignore`), puis de la variable `HECATE_DATABASE_URL`. Le schéma de l’URL
+choisit le pilote : `postgresql` (ou `postgres`), `mysql` (ou `mariadb`), `sqlite`. `--directory=<chemin>` désigne un autre
+répertoire de migrations.
+
+- **`hecate migrate [--to=<id>]`** applique les migrations en attente dans l’ordre, et s’arrête après `--to` s’il est donné.
+  Tout autre mot après `migrate` est refusé (`unknown subcommand`).
+- **`hecate migrate status`** liste chaque migration comme `applied`, `pending`, `changed` (le fichier a été modifié après son
+  application) ou `missing` (appliquée, mais son fichier a disparu). Elle sort avec `1` quand l’une est `changed` ou `missing`.
+- **`hecate migrate rollback [--steps=<n>]`** annule les dernières migrations appliquées, une par défaut, la plus récente
+  d’abord. Elle affiche l’URL cible, mot de passe masqué, avant de s’exécuter, et le dit quand aucune migration n’est
+  appliquée. Une migration sans `down` l’arrête avant que rien ne soit annulé. Elle ne demande aucune confirmation.
+- **`hecate migrate new [<nom>]`** écrit `migrations/<horodatage UTC>_<nom>.lua` (`<horodatage UTC>.lua` sans nom) à partir d’un modèle dont `up` et `down` sont
+  vides. Le nom emploie des minuscules, des chiffres et des tirets bas. Elle n’a pas besoin de base.
+
+Le schéma de l’URL est vérifié avant toute exécution (sortie `2` s’il n’est aucun des quatre ci-dessus ; l’URL n’est jamais
+affichée). Quand une migration échoue, la commande sort avec `1` et dit ce qui a été fait et pourquoi elle s’est arrêtée, par
+exemple `applied 1, 2; 3 failed: ...`, avec une piste pour les raisons que nomme l’exécuteur : `checksum_mismatch` (écrire une
+nouvelle migration plutôt que modifier une migration appliquée), `irreversible` (la migration nommée n’a pas de `down`) et
+`unknown_target` (voir `hecate migrate status`). Sous `--json`, la réponse porte `ok: false`, `reason`, `message`, `id`,
+`name` et les identifiants `applied` (ou `rolled_back`). Le mot de passe n’apparaît jamais dans un message. Quand le rock du
+pilote n’est pas une dépendance du projet, l’erreur dit d’ajouter `hecate-<pilote>` aux dépendances du manifeste puis
+d’exécuter `hecate install`. La variable `HECATE_DATABASE_URL` n’est lue que par la ligne de commande : ce n’est pas la clé de
+configuration `database.url` de l’application.
 
 ## Livraison
 

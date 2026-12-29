@@ -30,6 +30,7 @@ build = {
     ["hecate.cli.commands.add"] = "src/hecate/cli/commands/add.lua",
     ["hecate.cli.commands.completion"] = "src/hecate/cli/commands/completion.lua",
     ["hecate.cli.commands.contract"] = "src/hecate/cli/commands/contract.lua",
+    ["hecate.cli.commands.migrate"] = "src/hecate/cli/commands/migrate.lua",
     ["hecate.cli.commands.doc"] = "src/hecate/cli/commands/doc.lua",
     ["hecate.cli.commands.doctor"] = "src/hecate/cli/commands/doctor.lua",
     ["hecate.cli.commands.generate_compose"] = "src/hecate/cli/commands/generate_compose.lua",

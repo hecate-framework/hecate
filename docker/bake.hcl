@@ -10,7 +10,7 @@ variable "LUA_LINE" { default = "5.5" }
 variable "REGISTRY" { default = "hecateframework" }
 
 group "default" {
-  targets = ["runtime", "build"]
+  targets = ["runtime", "build", "dev"]
 }
 
 target "image" {
@@ -38,4 +38,12 @@ target "build" {
   matrix     = { variant = ["debian", "alpine"] }
   dockerfile = "docker/build/Dockerfile.${variant}"
   tags       = ["${REGISTRY}/build:${HECATE_VERSION}-lua${LUA_LINE}-${variant}"]
+}
+
+target "dev" {
+  inherits   = ["image"]
+  name       = "dev-${variant}"
+  matrix     = { variant = ["debian"] }
+  dockerfile = "docker/dev/Dockerfile.${variant}"
+  tags       = ["${REGISTRY}/dev:${HECATE_VERSION}-lua${LUA_LINE}-${variant}"]
 }

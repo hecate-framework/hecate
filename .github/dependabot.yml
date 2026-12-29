@@ -9,7 +9,7 @@ updates:
         patterns: ["*"]
   # Rust crates of the native modules (ADR 0021): new versions and security fixes, one weekly pull
   # request. The lockfile is committed and CI builds with --locked, so an update is a reviewed change.
-  # Every crate with a committed lockfile is listed (`net`, the fuzz crate of `net`, `json`, `doc`); the
+  # Every crate with a committed lockfile is listed (`net`, the fuzz crate of `net`, `json`, `doc`, `postgresql`); the
   # spike crates under docs/spikes are historical and not maintained.
   - package-ecosystem: cargo
     directories:
@@ -17,6 +17,7 @@ updates:
       - "/packages/net/native/fuzz"
       - "/packages/json/native"
       - "/packages/doc/native"
+      - "/packages/postgresql/native"
     schedule:
       interval: weekly
     groups:

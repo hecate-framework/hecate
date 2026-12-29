@@ -52,9 +52,9 @@ build = {
     ["hecate.test.reporters.select"] = "src/hecate/test/reporters/select.lua",
     ["hecate.test.reporters.tap"] = "src/hecate/test/reporters/tap.lua",
     ["hecate.test.reporters.terminal"] = "src/hecate/test/reporters/terminal.lua",
+    ["hecate.test.run_options"] = "src/hecate/test/run_options.lua",
     ["hecate.test.runner"] = "src/hecate/test/runner.lua",
     ["hecate.test.selection"] = "src/hecate/test/selection.lua",
-    ["hecate.test.run_options"] = "src/hecate/test/run_options.lua",
     ["hecate.test.stages"] = "src/hecate/test/stages.lua",
   },
 }

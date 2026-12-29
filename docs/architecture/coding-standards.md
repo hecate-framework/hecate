@@ -147,6 +147,10 @@ our own). Measured with LuaLS 3.19.1; the pitfalls below are why the convention 
    dropped by LuaLS: do not rely on them.
 8. **Private members** start with `_` or live in `hecate.<package>.internal.*`; the generator
    leaves both out.
+9a. **Complexity block** ([ADR 0035](../adr/0035-complexity-annotation.md)): the last part of the description, before the
+   first `---@` tag, is `Complexity: time O(...), space O(...)` followed by one `<variable> <meaning>` line per variable of
+   the bounds (`O(1)` has none). Worst case unless the bound ends with `amortised` or `expected`. `check-annotations`
+   enforces it in the packages of its pilot table (`core`, `query`); `hecate.doc` shows it as a "Complexity" row.
 9. **Examples** are tested files `packages/<package>/examples/<symbol>.lua` (for example
    `hecate.reactor.sleep.lua`); the generator includes the file in the page, and a test of the
    package runs it.

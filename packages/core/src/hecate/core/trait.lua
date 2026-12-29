@@ -136,6 +136,8 @@ end
 --- Raises `hecate.core.ArgumentError` if `name` is not a non-empty string, `methods` is not a table or an `exclude` or `alias`
 --- has the wrong shape,
 --- and `hecate.core.ConformanceError` if the composed traits conflict.
+--- Complexity: time O(n log n), space O(n)
+--- n number of methods, aliases, excluded names and required names of the declaration and of the traits it composes
 ---@param name string  trait name, used in messages
 ---@param methods table<string, function>  the methods the trait provides
 ---@param options? hecate.core.TraitOptions  composed traits and required methods

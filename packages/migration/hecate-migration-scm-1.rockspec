@@ -22,5 +22,11 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.migration"] = "src/hecate/migration/init.lua",
+    ["hecate.migration.errors"] = "src/hecate/migration/errors.lua",
+    ["hecate.migration.migration"] = "src/hecate/migration/migration.lua",
+    ["hecate.migration.migrator"] = "src/hecate/migration/migrator.lua",
+    ["hecate.migration.sha256"] = "src/hecate/migration/sha256.lua",
+  },
 }

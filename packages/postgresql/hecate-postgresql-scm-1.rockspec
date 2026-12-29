@@ -7,7 +7,7 @@ source = {
 }
 
 description = {
-  summary = "PostgreSQL driver implementing the frontend/backend protocol v3 in Lua.",
+  summary = "PostgreSQL driver: hecate.sql over the Rust library tokio-postgres.",
   homepage = "https://github.com/hecate-framework/hecate",
   license = "MIT",
 }
@@ -18,9 +18,18 @@ dependencies = {
   "hecate-reactor",
   "hecate-net",
   "hecate-sql",
+  "hecate-log",
 }
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.postgresql"] = "src/hecate/postgresql/init.lua",
+    ["hecate.postgresql.codecs"] = "src/hecate/postgresql/codecs.lua",
+    ["hecate.postgresql.connect"] = "src/hecate/postgresql/connect.lua",
+    ["hecate.postgresql.connection"] = "src/hecate/postgresql/connection.lua",
+    ["hecate.postgresql.driver"] = "src/hecate/postgresql/driver.lua",
+    ["hecate.postgresql.errors"] = "src/hecate/postgresql/errors.lua",
+    ["hecate.postgresql.events"] = "src/hecate/postgresql/events.lua",
+  },
 }

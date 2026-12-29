@@ -31,6 +31,7 @@ jobs:
       http_native: ${{ steps.affected.outputs.http_native }}
       doc_native: ${{ steps.affected.outputs.doc_native }}
       net_native: ${{ steps.affected.outputs.net_native }}
+      postgresql_native: ${{ steps.affected.outputs.postgresql_native }}
       code_changed: ${{ steps.changes.outputs.code_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -72,9 +73,10 @@ jobs:
           json_native=true
           echo "json native modules needed: $json_native"
           echo "json_native=$json_native" >> "$GITHUB_OUTPUT"
-          # hecate.http parses with the llhttp binding (ADR 0019, no Lua parser): built whenever http, or a package that
-          # depends on it, is affected.
-          http_native=$(lua tools/run.lua needs http $packages | head -n 1)
+          # hecate.http parses with the llhttp binding (ADR 0019, no Lua parser): built on every run, because `tools/tests`
+          # always runs and its end-to-end tests of `hecate` serve a project over HTTP, whatever packages are affected
+          # (a run affecting only `orm` failed there with `hecate.http.native` not found).
+          http_native=true
           echo "http native module needed: $http_native"
           echo "http_native=$http_native" >> "$GITHUB_OUTPUT"
           # The documentation native module (ADR 0022) is built when `doc`, a package that depends on it, or `cli` (its
@@ -87,6 +89,11 @@ jobs:
           net_native=$(lua tools/run.lua needs net $packages | head -n 1)
           echo "TLS native module needed: $net_native"
           echo "net_native=$net_native" >> "$GITHUB_OUTPUT"
+          # The PostgreSQL driver binds tokio-postgres (ADR 0037): built when `postgresql`, or a package that depends on
+          # it, is affected.
+          postgresql_native=$(lua tools/run.lua needs postgresql $packages | head -n 1)
+          echo "PostgreSQL native module needed: $postgresql_native"
+          echo "postgresql_native=$postgresql_native" >> "$GITHUB_OUTPUT"
 
       # `false` when the files changed by this push (the commits since the previous head of the branch, or of
       # the pull request) are all documentation (`lua tools/run.lua code-changed`, lib/changes.lua). Any doubt
@@ -347,10 +354,18 @@ jobs:
             packages/doc/native/target/spec/release/*hecate_doc_native.*
           key: native-doc-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/doc/native/**', 'packages/doc/native/.cargo/**', '!**/target/**', 'tools/tasks/build_native.lua', 'tools/lib/util.lua', 'tools/lib/sanitize.lua', 'tools/bootstrap/**', '.github/workflows/ci.yml') }}
 
+      - name: Cache native module postgresql
+        id: nc_postgresql
+        if: needs.plan.outputs.postgresql_native == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/rocks/lib/lua/5.5/hecate/postgresql/native.*
+          key: native-postgresql-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/postgresql/native/**', 'packages/postgresql/native/.cargo/**', '!**/target/**', 'tools/tasks/build_native.lua', 'tools/lib/util.lua', 'tools/lib/sanitize.lua', 'tools/bootstrap/**', '.github/workflows/ci.yml') }}
+
       # Cargo registry and target directories: only worth restoring when a Rust module has to be built.
       - name: Cache native build
         id: cargo
-        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true')
+        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true') || (needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
@@ -358,7 +373,8 @@ jobs:
             packages/net/native/target
             packages/json/native/target
             packages/doc/native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock') }}
+            packages/postgresql/native/target
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock') }}
 
       # Rust native module of `net` (TLS over rustls, ADR 0021). Only built when `net` or a
       # dependent package is affected and its cache missed; the TLS tests skip silently when it is missing,
@@ -368,6 +384,13 @@ jobs:
         run: |
           (cd packages/net/native && rustup toolchain install)
           lua tools/run.lua build-native net
+
+      # The PostgreSQL driver (tokio-postgres, ADR 0037).
+      - name: Build the PostgreSQL native module (Linux, macOS)
+        if: runner.os != 'Windows' && needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true'
+        run: |
+          (cd packages/postgresql/native && rustup toolchain install)
+          lua tools/run.lua build-native postgresql
 
       # Both modules are required at run time (no fallback backend, OQ-53): every package that depends on `json` needs them.
       - name: Build the JSON native modules (C decoder, Rust encoder; POSIX)
@@ -471,6 +494,19 @@ jobs:
           $env:LUA_INC = "$tc/include"
           lua tools/run.lua build-native net
 
+      - name: Build the PostgreSQL native module (Windows)
+        if: runner.os == 'Windows' && needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          Push-Location packages/postgresql/native
+          rustup toolchain install
+          Pop-Location
+          $tc = (Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain') -replace '\\', '/'
+          $env:LUA_LIB_NAME = 'lua55'
+          $env:LUA_LIB = "$tc/lib"
+          $env:LUA_INC = "$tc/include"
+          lua tools/run.lua build-native postgresql
+
       - name: Build the JSON native modules (Windows)
         if: runner.os == 'Windows' && needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true'
         shell: pwsh
@@ -517,6 +553,7 @@ jobs:
           NEED_JSON: ${{ needs.plan.outputs.json_native }}
           NEED_HTTP: ${{ needs.plan.outputs.http_native }}
           NEED_DOC: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') }}
+          NEED_POSTGRESQL: ${{ needs.plan.outputs.postgresql_native }}
         run: |
           ext=so
           if [ "$RUNNER_OS" = Windows ]; then ext=dll; fi
@@ -533,6 +570,7 @@ jobs:
               missing=1
             fi
           fi
+          if [ "$NEED_POSTGRESQL" = true ]; then check "$dir/postgresql/native.$ext"; fi
           exit $missing
 
       - name: Lint the documentation native module (Linux)
@@ -546,6 +584,14 @@ jobs:
       - name: Lint the TLS native module (Linux)
         if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' net ')
         working-directory: packages/net/native
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets
+          cargo test --locked
+
+      - name: Lint the PostgreSQL native module (Linux)
+        if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' postgresql ')
+        working-directory: packages/postgresql/native
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets
@@ -586,6 +632,14 @@ jobs:
           echo "::group::lint"
           lua tools/run.lua lint $PACKAGES
           echo "::endgroup::"
+
+      # A real server for the integration tests of the driver: the PostgreSQL that the runner image ships (installed with
+      # Homebrew on macOS if the image has none), with TLS. The script exports the URLs and HECATE_REQUIRE_POSTGRESQL=1
+      # to the steps below. The two latest major versions run in integration.yml.
+      - name: Start PostgreSQL
+        if: contains(format(' {0} ', needs.plan.outputs.packages), ' postgresql ')
+        shell: bash
+        run: bash tools/ci/postgresql-server.sh start "$RUNNER_TEMP/postgresql" >> "$GITHUB_ENV"
 
       # The tests run with `hecate test`, the command a project uses in its own CI, started from the sources of this checkout
       # (`packages/cli/bin/hecate.lua`) with the project file at the root: the module path, the stages (the pure tests of
@@ -659,6 +713,11 @@ jobs:
         env:
           PACKAGES: ${{ needs.plan.outputs.packages }}
         run: lua tools/run.lua test-pinned $PACKAGES
+
+      - name: PostgreSQL server log
+        if: failure() && contains(format(' {0} ', needs.plan.outputs.packages), ' postgresql ')
+        shell: bash
+        run: cat "$RUNNER_TEMP/postgresql/server.log" 2>/dev/null || true
 
       # A process that crashed (a segmentation fault in a test) leaves a report on macOS: print it, so that the log names the
       # function that crashed (OQ-162). Only when a step failed, only on macOS.
@@ -796,6 +855,14 @@ jobs:
             packages/doc/native/target/spec/release/*hecate_doc_native.*
           key: ${{ steps.nc_doc.outputs.cache-primary-key }}
 
+      - name: Save cache native module postgresql
+        if: always() && steps.nc_postgresql.outputs.cache-hit != 'true' && steps.nc_postgresql.outputs.cache-primary-key != '' && steps.verify_native.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/rocks/lib/lua/5.5/hecate/postgresql/native.*
+          key: ${{ steps.nc_postgresql.outputs.cache-primary-key }}
+
       - name: Save cache dependencies of the executable
         if: always() && steps.cli_deps.outputs.cache-hit != 'true' && steps.cli_deps.outputs.cache-primary-key != '' && steps.build_cli.outcome == 'success'
         continue-on-error: true
@@ -814,6 +881,7 @@ jobs:
             packages/net/native/target
             packages/json/native/target
             packages/doc/native/target
+            packages/postgresql/native/target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   # One check to require: green when the platform matrix passed or was skipped (documentation-only push), red

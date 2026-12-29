@@ -93,6 +93,7 @@ local types = {
 --- checked here; the translator of a database refuses a precision that the database cannot hold.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`).
+--- Complexity: time O(1), space O(1)
 ---@param precision integer  a positive integer
 ---@param scale? integer  0 to `precision`; 0 when omitted
 ---@return hecate.query.DecimalType
@@ -112,6 +113,7 @@ end
 --- database refuses a length that the database cannot hold.
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`).
+--- Complexity: time O(1), space O(1)
 ---@param length integer  a positive integer
 ---@return hecate.query.VarcharType
 function types.varchar(length)
