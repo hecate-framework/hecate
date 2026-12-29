@@ -3,8 +3,8 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T17:28:27Z
-- last_update: 2026-12-29T15:58:27Z
+- lock_until: 2026-12-29T17:34:43Z
+- last_update: 2026-12-29T16:04:43Z
 
 ## Done
 
@@ -15,11 +15,12 @@
 - Step 4 (aea69a3): fuzzing (`fuzz --base`, `--report`, `native.yml`, `nightly.yml`). Both modes tried locally with a fake fuzzer. The base build and comparison run on this pull request; the report and SARIF upload run only on `main`, so they are unverified until the merge.
 - CI of f73a682: green (the fuzz targets of the base were built and compared, about 3 more minutes in `fuzz (short) build`); only the macOS `sanitize` job was cancelled (runner loss).
 - Step 5 (ad177fc): sanitizers (`sanitize --base`, `--report`, `native.yml`). Tried locally with GCC on a planted undefined behaviour (both modes, introduced and old). Clang, macOS and the SARIF upload are unverified locally (the upload runs only on `main`).
+- Step 6 (48e2c0e): Trivy (`docker.yml`) writes SARIF to code scanning and prints nothing. Runs only when a release is published or by hand: unverified.
 
 ## Next steps
 
-1. Check the CI of step 5 (`sanitize` jobs on the three combinations).
-2. ClusterFuzzLite and Trivy.
+1. Check the CI of steps 5 and 6 (`sanitize` jobs on the three combinations).
+2. ClusterFuzzLite: what `code-change` mode reports for an old crash, and what `batch` mode prints and uploads on `main`.
 
 ## Decisions taken (and where they are recorded)
 
