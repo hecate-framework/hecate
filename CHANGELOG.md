@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- ci(tools): the sanitizers follow the rule for security findings (`sanitize --base`, `sanitize --report`): a pull request fails only on the findings it introduces; on `main` they go to code scanning and are not printed.
 - ci(tools): fuzzing follows the rule for security findings (`fuzz --base`, `fuzz --report`): a pull request fails only on the failing inputs it introduces; a failure on `main` goes to code scanning, never to a log or an artefact.
 - ci(tools): `release.yml` makes no release while a serious code scanning alert is open (`check-findings --alerts`).
 - ci(tools): the `check-findings` task and `security.yml`: a pull request fails only on the `cargo audit` and `cargo deny` findings it introduces; runs on `main` and the weekly run report them to code scanning without failing on a finding or printing it.

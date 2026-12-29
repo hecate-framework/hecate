@@ -30,6 +30,9 @@ jobs:
   sanitize:
     name: sanitize (${{ matrix.os }}, ${{ matrix.cc }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      security-events: write
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -42,6 +45,10 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The first parent of the merge commit of a pull request is its base.
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Cache toolchain
         id: toolchain
@@ -71,13 +78,43 @@ jobs:
       - name: Download the JSON test corpus
         run: lua tools/run.lua fetch-fixtures json
 
+      # A pull request fails only on what it introduces (automation.md, "Security findings"): when the sanitizers report
+      # something, the task builds and tests the base too, in this tree.
+      - name: Prepare the tree of the base
+        if: github.event_name == 'pull_request'
+        run: |
+          set -e
+          git worktree add "$RUNNER_TEMP/base-tree" HEAD^1
+          mkdir -p "$RUNNER_TEMP/base-tree/.hecate"
+          cp -R .hecate/rocks "$RUNNER_TEMP/base-tree/.hecate/rocks"
+          cd "$RUNNER_TEMP/base-tree"
+          lua tools/run.lua fetch-fixtures json
+
       - name: Sanitizer run
+        if: github.event_name == 'pull_request'
         env:
           # the sanitizer job builds the C modules only: the TLS tests of http skip here on purpose
           HECATE_REQUIRE_TLS: "0"
         run: |
           (cd packages/json/native && rustup toolchain install)
-          lua tools/run.lua sanitize json http
+          lua tools/run.lua sanitize json http --base "$RUNNER_TEMP/base-tree"
+
+      # Off pull requests, a finding goes to code scanning only: this repository is public, and so are its logs.
+      - name: Sanitizer run, and report
+        if: github.event_name != 'pull_request'
+        env:
+          HECATE_REQUIRE_TLS: "0"
+        run: |
+          (cd packages/json/native && rustup toolchain install)
+          lua tools/run.lua sanitize json http --report sanitize-report
+
+      - name: Upload the findings
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sanitize-report
+          # the same category from one run to the next: a report without the finding closes its alert
+          category: sanitize-${{ matrix.os }}-${{ matrix.cc }}
 
   # Every fuzz target is built once (`fuzz-build`), then fuzzed in its own job from the prebuilt binary (`fuzz`): the jobs
   # share nothing writable (each has its own checkout, corpus and crash directory), so they run in parallel.
