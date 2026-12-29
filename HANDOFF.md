@@ -3,8 +3,8 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T10:50:10Z
-- last_update: 2026-12-29T10:50:10Z
+- lock_until: 2026-12-29T14:11:21Z
+- last_update: 2026-12-29T12:41:21Z
 
 ## Done
 
