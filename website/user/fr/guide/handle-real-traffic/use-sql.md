@@ -1,7 +1,7 @@
 ---
 description: Parler à une base SQL avec hecate.sql - se connecter depuis une URL, partager un pool entre les requêtes, exécuter une transaction avec points de sauvegarde, passer les paramètres sans risque, savoir quelle erreur est survenue, et tester sans laisser de lignes derrière soi.
 order: 11
-source_hash: 2738fbbee23937a5
+source_hash: 8fdfa1613d255e6e
 ---
 
 # Utiliser SQL
@@ -104,8 +104,9 @@ tient des compteurs, et appelle un point d’accroche que vous lui donnez. Elle 
 durée, **jamais les paramètres**.
 
 Les connexions de PostgreSQL, MySQL et MariaDB en ont déjà une : réglez la gravité sur `debug` pour voir chaque
-instruction dans le journal, requêtes de l’ORM comprises. Une instruction d’une seconde ou plus donne un avertissement.
-L’option `instrumentation` de `connect` accepte la vôtre, ou `false` pour n’en avoir aucune. Comme le texte est
+instruction dans le journal, requêtes de l’ORM comprises. Elles n’avertissent d’aucune instruction lente : donnez à
+l’option `instrumentation` de `connect` la vôtre pour cela, ou `false` pour n’en avoir aucune. Les instructions d’un
+pipeline PostgreSQL ne sont pas mesurées. Comme le texte est
 journalisé, passez les valeurs en paramètres et n’écrivez pas de secret dans une instruction.
 
 ## Tester sans laisser de lignes

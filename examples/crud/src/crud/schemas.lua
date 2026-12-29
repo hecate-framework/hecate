@@ -3,7 +3,8 @@ local schema = require("hecate.schema")
 
 local schemas = {}
 
-schemas.Id = schema.integer({ minimum = 1 })
+-- the columns are 32-bit integers: a larger id is refused, not sent
+schemas.Id = schema.integer({ minimum = 1, maximum = 2147483647 })
 
 local Title = schema.string({ min_length = 1, max_length = 120 })
 local Isbn = schema.string({
@@ -21,7 +22,7 @@ local NewAuthorBook = schema.object({
 
 schemas.NewAuthor = schema.object({
   name = schema.string({ min_length = 1, max_length = 80 }),
-  books = schema.optional(schema.array(NewAuthorBook)),
+  books = schema.optional(schema.array(NewAuthorBook, { max_items = 100 })),
 })
 
 schemas.NewBook = schema.object({

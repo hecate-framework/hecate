@@ -62,4 +62,21 @@ function T:test_a_negative_threshold_is_refused()
   self:assert_error(function() sql.Instrumentation({ slow_threshold = -1 }) end)
 end
 
+function T:test_a_driver_connection_has_no_slow_query_warning_unless_asked()
+  local sink = log.MemorySink()
+  local logger = log.Logger({ sinks = { sink } })
+  local inst = assert(sql.Instrumentation.of_connection(nil, logger))
+  inst:measure("SELECT 'secret'", function() reactor.sleep(1.05) end)
+  self:assert_equal(0, #sink:records())
+end
+
+function T:test_a_long_statement_is_cut_and_a_failing_logger_fails_nothing()
+  local sink = log.MemorySink()
+  local inst = sql.Instrumentation({ logger = log.Logger({ sinks = { sink }, severity = "debug" }) })
+  inst:measure("SELECT " .. ("x"):rep(10000), function() end)
+  self:assert_true(#sink:records()[1].fields.statement < 4200)
+  local broken = sql.Instrumentation({ logger = { log = function() error("no") end } --[[@as any]] })
+  self:assert_equal(7, broken:measure("SELECT 1", function() return 7 end))
+end
+
 return core.finalise(T)
