@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # to download the build of `main` (cflite_build.yml)
+  actions: read
 
 concurrency:
   group: cflite-pr-${{ github.ref }}
