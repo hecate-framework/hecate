@@ -1,7 +1,7 @@
 ---
 description: Parler à MySQL et MariaDB avec hecate.mysql - se connecter avec une URL et TLS, s’authentifier avec caching_sha2_password, lier des paramètres, savoir comment les valeurs sont converties, exécuter des transactions et se remettre des erreurs.
 order: 14
-source_hash: 5bcd35967884c4da
+source_hash: 9be1c38d7aff9a27
 ---
 
 # Utiliser MySQL et MariaDB
@@ -123,5 +123,5 @@ d’une nouvelle authentification. Réglez sur le serveur ce dont chaque session
 
 ## Ce qu’il ne fait pas
 
-Le protocole X ; plusieurs instructions dans un même appel ; au-delà du premier résultat d’un `CALL` ; l’échange RSA de
+Le protocole X ; plusieurs instructions dans un même appel ; au-delà du dernier ensemble de résultats d’un `CALL` ; l’échange RSA de
 `caching_sha2_password` sans TLS ; la compression ; la demande `LOAD DATA LOCAL INFILE` d’un serveur.

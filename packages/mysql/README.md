@@ -47,12 +47,14 @@ Guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/u
 
 ## Limitations
 
-- One statement per call. Of a `CALL`, the first result is returned; the others are dropped.
+- One statement per call. Of a `CALL`, the last result set is returned, as `hecate.postgresql` returns the result of the
+  last of several statements; a last result set with no rows has no column names.
 - `reset()` rolls back and releases named locks. A session that ran `SET`, `USE`, `CALL`, a temporary table or anything
   else that stays is closed at reset, so a pool opens a new one (OQ-195). A stored function that changes the session
   from inside a `SELECT` is not seen.
-- `tls.ca_pem` is trusted **in addition to** the system's authorities, not instead of them: the library has no way to
-  replace them (OQ-197).
+- `tls.ca_pem` is trusted **in addition to** the system's authorities, not instead of them: `sqlx` 0.9.1 has no way to
+  replace them; its next release does (OQ-197). Until then, the environment variable `SSL_CERT_FILE` replaces the
+  system's authorities for the whole process.
 - A full `caching_sha2_password` login needs TLS (OQ-186).
 - A result is held whole; only `max_rows` bounds it. The library accepts packets up to 1 GiB.
 - `TIME` and a date that does not exist (the zero date) are text.

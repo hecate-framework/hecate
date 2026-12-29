@@ -38,7 +38,7 @@ Each operation returns nothing at once; its result comes from `take()` after one
 | `prepare(sql)` | the number of parameters. The statement goes into the cache, so that its errors are reported now |
 
 A **result** is `{ columns = { { name = , type = } }, tuples = { ... }, affected = n, last_insert_id? }`. A tuple is a
-table reachable by position and by name. Of several results (`CALL`) the first is kept.
+table reachable by position and by name. Of several result sets (`CALL`) the last is kept.
 
 `take()` on failure returns `nil, { kind, message, reason?, number?, sqlstate? }`, `kind` one of `"server"`,
 `"connect"`, `"auth"`, `"tls"`, `"argument"`, `"protocol"`, `"closed"`. The message of a server error is the server's: the

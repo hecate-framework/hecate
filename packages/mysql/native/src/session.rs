@@ -30,12 +30,17 @@ pub struct Session {
 }
 
 impl Session {
-    /// The first result of the statement; further results (of `CALL`) are read and dropped.
+    /// The result of the statement. Of several result sets (of a `CALL`) the last is kept, as `hecate.postgresql` keeps the
+    /// result of the last of several statements. `max_rows` bounds all the rows received.
     async fn read(&mut self, sql: &str, params: Option<&[Value]>) -> Result<ResultData, Failure> {
-        let mut result = ResultData {
+        let empty = || ResultData {
             binary: params.is_some(),
             ..ResultData::default()
         };
+        // Each result ends with a count; after the result sets of a `CALL` comes one more, the status of the call itself.
+        // So the answer is the one before the last, when there is one.
+        let (mut current, mut last, mut before) = (empty(), None, None);
+        let mut received = 0;
         {
             let mut stream = match params {
                 Some(params) => {
@@ -56,30 +61,29 @@ impl Session {
                     sqlx::raw_sql(AssertSqlSafe(sql.to_string())).fetch_many(&mut self.connection)
                 }
             };
-            let mut first = true;
             while let Some(item) = stream.try_next().await? {
                 match item {
-                    Either::Right(row) if first => {
-                        if self.max_rows.is_some_and(|max| result.rows.len() >= max) {
+                    Either::Right(row) => {
+                        received += 1;
+                        if self.max_rows.is_some_and(|max| received > max) {
                             return Err(too_many_rows());
                         }
-                        if result.rows.is_empty() {
-                            result.columns = columns_of(&row);
+                        if current.rows.is_empty() {
+                            current.columns = columns_of(&row);
                         }
-                        result.rows.push(row);
+                        current.rows.push(row);
                     }
-                    Either::Left(done) if first => {
-                        first = false;
-                        if result.rows.is_empty() {
-                            result.affected = done.rows_affected();
-                            result.last_insert_id = done.last_insert_id();
+                    Either::Left(done) => {
+                        if current.rows.is_empty() {
+                            current.affected = done.rows_affected();
+                            current.last_insert_id = done.last_insert_id();
                         }
+                        before = last.replace(std::mem::replace(&mut current, empty()));
                     }
-                    _ => {}
                 }
             }
         }
-        Ok(result)
+        Ok(before.or(last).unwrap_or(current))
     }
 
     /// Runs one statement, prepared (and kept in the library's cache) unless the server cannot prepare it.

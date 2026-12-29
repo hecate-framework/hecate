@@ -690,7 +690,8 @@ jobs:
         shell: bash
         run: |
           sudo systemctl start mysql
-          echo "HECATE_MYSQL_URL=mysql://root:root@127.0.0.1:3306/mysql" >> "$GITHUB_ENV"
+          mysql -h 127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS test"
+          echo "HECATE_MYSQL_URL=mysql://root:root@127.0.0.1:3306/test" >> "$GITHUB_ENV"
           echo "HECATE_REQUIRE_MYSQL=1" >> "$GITHUB_ENV"
 
       # The tests run with `hecate test`, the command a project uses in its own CI, started from the sources of this checkout

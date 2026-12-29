@@ -110,6 +110,23 @@ function T:test_the_types_the_library_names_loosely()
   end)
 end
 
+function T:test_a_call_returns_its_last_result_set()
+  with_server(self, function(c)
+    c:query("DROP PROCEDURE IF EXISTS hecate_two_results")
+    c:query("DROP PROCEDURE IF EXISTS hecate_no_result")
+    c:query([[CREATE PROCEDURE hecate_two_results() BEGIN SELECT 1 AS a; SELECT 2 AS b UNION ALL SELECT 3; END]])
+    c:query("CREATE PROCEDURE hecate_no_result() BEGIN DO 1; END")
+    local last = c:query("CALL hecate_two_results()")
+    self:assert_equal("b", last:columns()[1].name)
+    self:assert_equal(2, last:count())
+    self:assert_equal(2, last:first().b)
+    self:assert_equal(0, c:query("CALL hecate_no_result()"):count())
+    self:assert_equal(1, c:query("SELECT 1"):scalar())
+    c:query("DROP PROCEDURE hecate_two_results")
+    c:query("DROP PROCEDURE hecate_no_result")
+  end)
+end
+
 function T:test_one_statement_per_call()
   with_server(self, function(c)
     local ok, err = pcall(c.query, c, "SELECT 1; SELECT 2")

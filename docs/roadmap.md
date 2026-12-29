@@ -753,7 +753,7 @@ in under five minutes; tutorial reproducible verbatim.
       statements, COPY, LISTEN/NOTIFY, cancellation, implementing `hecate.sql`, keeping the behaviour decided in OQ-181. The
       driver written in Lua in pull request #347 is the reference for behaviour and tests, and is replaced.
 - [ ] `sqlite`: C binding executed on the libuv thread pool.
-- [x] `mysql` (ADR 0037: a binding of `sqlx` in the package's own crate; it replaced the Lua driver first held by pull request #356): MySQL and MariaDB protocol, `caching_sha2_password`, TLS. `mysql_native_password`, refused under OQ-45 by the Lua driver, is accepted by `sqlx` (OQ-195, to confirm).
+- [x] `mysql` (ADR 0037: a binding of `sqlx` in the package's own crate; it replaced the Lua driver first held by pull request #356): MySQL and MariaDB protocol, `caching_sha2_password`, TLS. `mysql_native_password`, refused under OQ-45 by the Lua driver, is accepted with `sqlx` (owner decision, OQ-195).
 - [x] `redis`: RESP3, pipelining, publish/subscribe, transactions. Delivered; deferred (README "Not yet"): Lua scripts helper, connection pool, cluster and sentinel, client-side caching. CI runs it against a `HECATE_REDIS_URL` service container once the `Example: crud` item adds the service containers.
 - [x] `migration`: versioned, reversible migrations (the runner of `hecate.migration`: status, apply, rollback, checksums). The CLI integration is the next item. **Also (from the `query` item, OQ-176):** the migrations are written with `query.definition` (including `add_constraint` and `drop_constraint`); the order of the changes and their inverse (`down`) are this package's, and whether a migration runs in one transaction follows the transactional-DDL capability of the dialect descriptor (PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB commit at each statement: report which statements were applied and do not record the migration).
 - [x] `cli`: `hecate migrate` (status, apply, rollback, new): reads the `migrations/` directory of the project and runs the `Migrator` of `hecate.migration` in the project's interpreter (`cli` does not depend on `migration`, owner decision of 2026-11-14). `migration` has no reactor dependency: the command opens the connection. Delivered; the integration test of the child program against a real driver is deferred to the item "integration tests against every driver in CI" (`hecate-sqlite` is not on `main` yet, OQ-192 point 2).
@@ -790,7 +790,8 @@ in under five minutes; tutorial reproducible verbatim.
       Tools whose results code scanning can show are preferred (SARIF or CodeQL).
 - [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
       construction of value objects (`core`: `Date`, `Timestamp`) and the row copy of `sql.ResultSet`, the two largest costs of a
-      large result that every driver shares ([spike](spikes/OQ-193.md)), and fix or defer what they show.
+      large result that every driver shares ([spike](spikes/OQ-193.md)), and fix or defer what they show. **Also (from OQ-197):** if `sqlx` has released its TLS rework (its pull request
+      4553), upgrade `hecate.mysql` so that `tls.ca_pem` replaces the system's authorities, as in `hecate.postgresql`.
 
 Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 

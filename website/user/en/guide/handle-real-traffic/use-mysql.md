@@ -118,5 +118,5 @@ session needs on the server rather than at each use.
 
 ## What it does not do
 
-The X Protocol; several statements in one call; more than the first result of a `CALL`; the RSA exchange of
+The X Protocol; several statements in one call; more than the last result set of a `CALL`; the RSA exchange of
 `caching_sha2_password` without TLS; compression; the `LOAD DATA LOCAL INFILE` request of a server.
