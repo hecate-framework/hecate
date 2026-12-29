@@ -90,6 +90,25 @@ function T:test_publish_leaves_out_the_hygiene_warnings_of_cargo_deny()
   self:assert_equal("a:yanked", merged.runs[1].results[1].ruleId)
 end
 
+function T:test_serious_alerts_are_those_of_high_severity_or_errors_without_one()
+  local pages = assert(util.decode_json([=[[[
+    {"rule":{"security_severity_level":"critical","severity":"warning"}},
+    {"rule":{"security_severity_level":"high","severity":"error"}},
+    {"rule":{"security_severity_level":"medium","severity":"error"}}
+  ],[
+    {"rule":{"security_severity_level":null,"severity":"error"}},
+    {"rule":{"security_severity_level":null,"severity":"warning"}},
+    {"rule":{"severity":"note"}}
+  ]]]=]))
+  self:assert_equal(3, findings.serious(pages))
+end
+
+function T:test_an_answer_that_is_not_a_list_of_alerts_is_refused()
+  self:assert_nil((findings.serious(assert(util.decode_json('{"message":"no analysis found"}')))))
+  self:assert_nil((findings.serious(assert(util.decode_json('[{"message":"Not Found"}]')))))
+  self:assert_equal(0, findings.serious(assert(util.decode_json("[[]]"))))
+end
+
 function T:test_an_empty_report_keeps_its_lists_as_lists()
   local text = findings.encode(findings.merge({ { lockfile = "Cargo.lock", sarif = sarif({}) } }))
   self:assert_true(text:find('"results":[]', 1, true) ~= nil, text)

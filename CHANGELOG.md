@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- ci(tools): `release.yml` makes no release while a serious code scanning alert is open (`check-findings --alerts`).
 - ci(tools): the `check-findings` task and `security.yml`: a pull request fails only on the `cargo audit` and `cargo deny` findings it introduces; runs on `main` and the weekly run report them to code scanning without failing on a finding or printing it.
 - docs(tools): the rule for security findings (where they are shown, what they block): `docs/architecture/automation.md`, "Security findings", and `SECURITY.md`; the workflows that do not follow it yet are listed there.
 - fix(postgresql): ranges, multiranges, `inet` and `cidr` come back as their PostgreSQL text again; `copy_to` returns the number of rows (`nil` in the binary format).

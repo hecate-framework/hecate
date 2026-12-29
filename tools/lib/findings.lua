@@ -115,6 +115,27 @@ function M.merge(reports)
   }
 end
 
+--- How many of the open alerts of code scanning are serious: a security severity of `high` or `critical`, or, for a rule
+--- that rates none, the severity `error`.
+---@param pages any the answer of the API, every page in one list (`gh api --paginate --slurp`)
+---@return integer? count nil when the answer is not a list of pages of alerts
+function M.serious(pages)
+  if type(pages) ~= "table" or #pages == 0 then return nil end
+  local count = 0
+  for _, page in ipairs(pages) do
+    if type(page) ~= "table" or (next(page) ~= nil and #page == 0) then return nil end
+    for _, alert in ipairs(page) do
+      local rule = type(alert) == "table" and alert.rule
+      if type(rule) ~= "table" then return nil end
+      local severity = rule.security_severity_level
+      if severity == "high" or severity == "critical" or (type(severity) ~= "string" and rule.severity == "error") then
+        count = count + 1
+      end
+    end
+  end
+  return count
+end
+
 --- The text of a report.
 ---@param sarif table
 ---@return string

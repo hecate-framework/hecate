@@ -2,10 +2,11 @@
 -- `<tool>.<package>.sarif` (`cargo-deny.net.sarif`).
 --   check-findings <head> --base <base>   fails on the errors of <head> that <base> does not have (a pull request)
 --   check-findings <head> --publish <out> writes one `<tool>.sarif` per tool for code scanning and prints no finding (main)
+--   check-findings --alerts <file>        fails while a serious alert of code scanning is open (a release); prints a count
 local util = require("lib.util")
 local findings = require("lib.findings")
 
-local USAGE = "usage: check-findings <reports> (--base <reports> | --publish <directory>)"
+local USAGE = "usage: check-findings <reports> (--base <reports> | --publish <directory>) | check-findings --alerts <file>"
 
 local function read(path)
   local f = io.open(path, "rb")
@@ -15,9 +16,18 @@ local function read(path)
   return s
 end
 
+local function alerts(path)
+  local pages = util.decode_json(read(path) or "")
+  local count = pages and findings.serious(pages)
+  if not count then return { ok = false, problems = { path .. " is not a list of alerts: code scanning was not read" } } end
+  if count == 0 then return { ok = true, problems = {} } end
+  return { ok = false, problems = { ("%d serious alert(s) open in code scanning: no release until they are closed"):format(count) } }
+end
+
 return {
   description = "findings of the security tools: fail on the new ones, or prepare them for code scanning",
   run = function(ctx)
+    if ctx.args[1] == "--alerts" and ctx.args[2] and not ctx.args[3] then return alerts(ctx.args[2]) end
     local head, mode, other = ctx.args[1], ctx.args[2], ctx.args[3]
     if not other or (mode ~= "--base" and mode ~= "--publish") or ctx.args[4] then
       return { ok = false, problems = { USAGE } }

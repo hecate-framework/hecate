@@ -3,20 +3,21 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-29T11:57:03Z
-- last_update: 2026-12-29T10:27:03Z
+- lock_until: 2026-12-29T10:50:10Z
+- last_update: 2026-12-29T10:50:10Z
 
 ## Done
 
 - Step 1: the rule written in `docs/architecture/automation.md` ("Security findings", with the state of each tool) and `SECURITY.md`.
 - Step 2: `check-findings` task (tests in `tools/tests/findings_test.lua`), `tools/ci/rust-findings.sh`, `security.yml` split into the pull request gate and the report job. Tried locally on the four crates; the report job and the SARIF upload run only on `main`, so they are unverified until the merge.
+- CI of step 2 on the pull request: the new `rust dependencies` gate ran and passed (four crates). The macOS `ci` job got no runner once (capacity) and was re-run.
+- Step 3: release gate on open serious alerts (`check-findings --alerts`, `release.yml`). Runs only on a tag: unverified until a release.
 
 ## Next steps
 
-1. Check the CI of step 2 on the pull request.
+1. Check the CI of the last push.
 2. Fuzzing and sanitizers: same rule (`fuzz`, `sanitize` tasks, `native.yml`, `nightly.yml`); no crash input in artefacts or logs on `main`.
 3. ClusterFuzzLite and Trivy.
-4. Release gate on open serious alerts (`release-tag.yml`).
 
 ## Decisions taken (and where they are recorded)
 
