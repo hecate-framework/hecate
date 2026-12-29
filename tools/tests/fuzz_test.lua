@@ -1,5 +1,6 @@
 local test = require("hecate.test")
 local fuzz = require("lib.fuzz")
+local util = require("lib.util")
 local T = test.Case("FuzzTest")
 
 function T:test_parse_reads_target_and_seconds()
@@ -115,7 +116,7 @@ end
 
 function T:test_replay_command_runs_one_input()
   local cmd = fuzz.replay_command("old/feed", "artifacts/crash-a")
-  self:assert_true(cmd:find("old/feed", 1, true) ~= nil and cmd:find("artifacts/crash-a", 1, true) ~= nil)
+  self:assert_equal(util.quote("old/feed") .. " " .. util.quote("artifacts/crash-a"), cmd)
 end
 
 local function report(inputs)
