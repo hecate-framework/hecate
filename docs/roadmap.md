@@ -748,7 +748,7 @@ in under five minutes; tutorial reproducible verbatim.
       reports transactional DDL. The branches of this phase built on the first version of `query` (`sql`,
       `postgresql`, `sqlite`) are updated by their runs to `query.relation`/`query.from` and `query.definition`.
 - [x] `query`: relational-algebra query builder. The dialects are the translators of the `sql` item (ADR 0026), not of this one; the expression tree, the statements, the database-schema definition API and the evaluator interface are delivered (OQ-183 and OQ-174 to OQ-177 resolved by the owner on 2026-12-20).
-- [ ] `postgresql`: a binding of `tokio-postgres` in the package's own native crate
+- [x] `postgresql`: a binding of `tokio-postgres` in the package's own native crate
       ([ADR 0037](adr/0037-database-drivers-bind-rust-libraries.md)): SCRAM-SHA-256 with channel binding, TLS, prepared
       statements, COPY, LISTEN/NOTIFY, cancellation, implementing `hecate.sql`, keeping the behaviour decided in OQ-181. The
       driver written in Lua in pull request #347 is the reference for behaviour and tests, and is replaced.
