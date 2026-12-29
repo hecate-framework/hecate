@@ -7,8 +7,8 @@ later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `post
 
 | Database | Package | Phase | Implementation |
 |---|---|---|---|
-| PostgreSQL | `postgresql` | 4 | Lua, frontend/backend protocol v3 |
-| MySQL, MariaDB | `mysql` | 4 | Lua, client/server protocol (one package, dialect detection) |
+| PostgreSQL | `postgresql` | 4 | Rust binding of `tokio-postgres` |
+| MySQL, MariaDB | `mysql` | 4 | Rust binding of `sqlx` (one package, dialect detection) |
 | SQLite | `sqlite` | 4 | C binding (vendored amalgamation), thread pool |
 | Redis (and compatible: Valkey, KeyDB) | `redis` | 4 | Lua, RESP3 (RESP2 fallback) |
 | MongoDB | `mongodb` | 5 | Lua, OP_MSG + BSON codec |

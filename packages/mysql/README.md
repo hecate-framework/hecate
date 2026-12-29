@@ -1,6 +1,6 @@
 # `hecate-mysql`
 
-> MySQL and MariaDB driver implementing the client/server protocol in Lua, reporting a descriptor of its dialect, version and capabilities.
+> MySQL and MariaDB driver: hecate.sql over the Rust library sqlx.
 
 | | |
 |---|---|
@@ -8,53 +8,79 @@
 | Rock | `hecate-mysql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: connection phase (handshake, `caching_sha2_password`, TLS) implemented; text protocol, `Connection`, `Driver`, prepared statements (binary protocol) implemented; `utf8mb4` negotiated in the handshake, MariaDB detection, guide page and examples written; integration tests against a server are written (they run when `HECATE_MYSQL_URL` is set) and the two versions of each server in the CI matrix are still to be checked |
+| Status | in progress: written and tested against a double of the native module, MySQL 8.0 and MariaDB 11.8 (TCP and TLS); the integration matrix and the three platforms are CI's to confirm, and the `db-*` end-to-end scenarios are not done |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
-| Native code | none (crypto via TLS binding) |
+| Native code | `hecate.mysql.native` (Rust: `sqlx`, [`native/README.md`](native/README.md)) |
 | Specification | [data-access.md](../../docs/architecture/data-access.md) |
-| Decisions | [ADR 0014](../../docs/adr/0014-wire-protocol-drivers-in-lua.md) |
+| Decisions | [ADR 0037](../../docs/adr/0037-database-drivers-bind-rust-libraries.md) |
 | Agent | [`pkg-mysql`](../../.claude/agents/pkg-mysql.md) |
 | Repository | read-only mirror `hecate-framework/hecate-mysql`, generated from this directory (ADR 0017) |
 
 ## Responsibilities
 
-- handshake, `caching_sha2_password`, TLS (`mysql_native_password` is unsupported: it needs SHA-1, OQ-45; the RSA public-key exchange is unsupported too, OQ-186: use TLS)
-- text and binary protocols, prepared statements
-- MariaDB detection and differences, reported through the descriptor (dialect, server version, capabilities) that `sql` uses to choose a translator (ADR 0026)
+- the `hecate.sql` interfaces over the native module: options, calls, transactions, reset, cancellation, the error mapping
+- the protocol, login, TLS and the statement cache are `sqlx` (in `native/`)
+- MariaDB detection, reported through the descriptor (dialect, server version, capabilities)
 
 ## Non-goals
 
 - X Protocol
 
-## Standards and references
-
-- MySQL client/server protocol
-- MariaDB protocol extensions
-
 ## Public API
 
-- `hecate.mysql.packet`: the packet codec (`frame`, `lenenc_int`, `read_lenenc_int`, `lenenc_string`, `read_lenenc_string`) and `Channel`, the packets of one connection (sequence ids, reassembly of split packets, size limit).
-- `hecate.mysql.messages`: handshake v10, `SSLRequest`, `HandshakeResponse41`, `OK`/`ERR`/`EOF`, `AuthSwitchRequest`; capability flags.
-- `hecate.mysql.auth`: the `caching_sha2_password` scramble and the refusals of unsupported plugins.
-- `hecate.mysql.Connection.establish(stream, options)` (*async*): TLS negotiation and login; `server_version`, `is_mariadb`, `connection_id`, `is_secure`, `capabilities`, `quit`, `close`.
-- `hecate.mysql.errors`: `from_err` maps a server error onto `hecate.sql` (class by SQLSTATE and code, `context.kind` of integrity violations); `AuthenticationError` and `ProtocolViolationError`. A message that would quote a value names the condition only (OQ-111).
-- `hecate.mysql.binary`: `COM_STMT_PREPARE`/`EXECUTE`/`CLOSE`, the encoding of parameters (integers, floats, booleans, strings, `Decimal`, `Date`, `Timestamp` in UTC, `Uuid`, `sql.NULL`) and the decoding of binary rows (`Date`, `Timestamp`, `Decimal`; `TIME` stays text; a zero date stays text).
-- `Connection:prepare(statement)` gives a `hecate.mysql.Statement` (`execute`, `query`, `close`); `Connection:execute(statement, parameters)` with parameters prepares, runs and closes. Parameters are never interpolated into the text.
-- Examples: `packages/mysql/examples/` (run with `HECATE_MYSQL_URL`); guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/use-mysql.md).
-- `hecate.mysql.Driver` (`connect` takes a `mysql://` or `mariadb://` URL or a table of options; `descriptor`) and `hecate.mysql.connect`. `Connection` also has `descriptor` (`mysql` or `mariadb`, version, capabilities), `transaction`, `ping` and `reset`.
-- `hecate.mysql.text`: the decoding of text result sets (`read_result`, `read_results`, `decode_value`).
-- `hecate.mysql.scripted` and `hecate.mysql.testing`: a scripted in-memory server stream and packet builders for tests.
+| Name | What it is |
+|---|---|
+| `mysql.connect(target, overrides?, defaults?)` | Opens a session from a URL (`mysql://user:password@host:port/database?tls=&connect_timeout=`, or `mariadb://`) or an options table (`ConnectOptions`: `host`, `port`, `user`, `password`, `database`, `tls`, `connect_timeout` (default 10 s), `statement_cache_size` (default 100), `max_rows`, `native`). `tls` is `true`, `false`, `"prefer"` (loopback hosts only, not verified) or a table (`ca_pem`, `cert_pem`, `key_pem`, `server_name`); it defaults to required and verified for a host that is not local. |
+| `mysql.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()`; what `sql.Pool` takes. |
+| `Connection:query(text, parameters?)`, `:execute(...)` | Run one statement or an expression tree of `hecate.query`; `?` or `:name` placeholders, bound never interpolated; a `sql.ResultSet`. |
+| `Connection:prepare(text)` | A `Statement` (`execute`, `query`, `close`), prepared now. |
+| `Connection:transaction(fn, options?)` | `BEGIN`/`COMMIT`/`ROLLBACK`, savepoints when nested, `SET TRANSACTION` for the isolation level and access mode. |
+| `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()` | Liveness, restore for the pool, dialect and server version, close. |
+| `Connection:server_version()`, `:is_mariadb()`, `:connection_id()`, `:is_secure()`, `:is_closed()` | The session. |
+| `mysql.parse_url(url)` | The options of a URL. |
+| `mysql.codecs` | `encode(value)`: how a parameter is written. |
+| `mysql.AuthenticationError`, `mysql.ProtocolViolationError` | The errors of this package; server errors are the classes of `hecate.sql` with `context.sqlstate` and `context.native_code`. |
 
-Benchmarks: `lua tools/run.lua bench mysql/protocol` (row decoding, `COM_STMT_EXECUTE`, packet framing, the scramble).
+Guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/use-mysql.md).
 
-Cryptography: SHA-256 from `luasodium` (ADR 0030), loaded on first use.
+## Limitations
 
-## Layout (once implemented)
+- One statement per call. Of a `CALL`, the first result is returned; the others are dropped.
+- `reset()` rolls back, releases locks and restores `autocommit`, the SQL mode, the time zone, the character set and the
+  database. User variables and temporary tables remain (OQ-195).
+- A full `caching_sha2_password` login needs TLS (OQ-186).
+- A result is held whole; only `max_rows` bounds it. The library accepts packets up to 1 GiB.
+- `TIME` and a date that does not exist (the zero date) are text.
+
+## Behaviour worth knowing
+
+- **Session.** UTC (`time_zone = '+00:00'`), `utf8mb4`, the server's `sql_mode`. `affected()` counts changed rows.
+- **Waking the reactor.** The module runs on its own thread and signals the Lua side through a loopback TCP connection
+  ([`native/README.md`](native/README.md)).
+- **Cancellation.** A cancelled or expired call sends `KILL QUERY` from a second session, then closes the connection.
+- **Safe content (OQ-111).** A server message that quotes a value is replaced by the name of the condition; a syntax
+  error still quotes the statement text from the point of the error.
+
+## Tests
+
+- `tests/unit`: run without a server or the module, on a double of the module (`tests/unit/double.lua`), with the
+  conformance suite of `hecate.sql`.
+- `tests/integration`: `server_test.lua` runs against a server named by `HECATE_MYSQL_URL` (`HECATE_MYSQL_TLS_URL` and
+  `HECATE_MYSQL_CA_FILE` for TLS, `HECATE_REQUIRE_MYSQL=1` to fail instead of skip) and needs the module built.
+- `benchmarks/bulk.lua`: large result sets and point queries against a real server
+  (`lua tools/run.lua bench mysql/bulk`).
+
+## Layout
 
 ```text
-src/hecate/mysql/init.lua   public entry point
-tests/unit/  tests/integration/  tests/fixtures/
-examples/    benchmarks/protocol.lua
+src/hecate/mysql/init.lua        public entry point
+src/hecate/mysql/connect.lua     options, URL, opening the native module
+src/hecate/mysql/connection.lua  session: calls, statements, cancel, reset
+src/hecate/mysql/codecs.lua      parameters
+src/hecate/mysql/errors.lua      errors, failure mapping
+src/hecate/mysql/driver.lua      the sql.Driver
+native/                          the Rust crate
+tests/unit/  tests/integration/  examples/  benchmarks/
 ```

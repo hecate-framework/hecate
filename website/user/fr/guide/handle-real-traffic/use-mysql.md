@@ -1,7 +1,7 @@
 ---
 description: Parler à MySQL et MariaDB avec hecate.mysql - se connecter avec une URL et TLS, s’authentifier avec caching_sha2_password, lier des paramètres, savoir comment les valeurs sont converties, exécuter des transactions et se remettre des erreurs.
 order: 14
-source_hash: 9214078b27651eb5
+source_hash: 5dbb709f386b4e7a
 ---
 
 # Utiliser MySQL et MariaDB
@@ -10,8 +10,8 @@ source_hash: 9214078b27651eb5
 
 `hecate.mysql` est le pilote de MySQL et MariaDB pour [`hecate.sql`](use-sql.md) : il implémente les interfaces de ce
 paquet (`Driver`, `Connection`, `Statement`) et réussit sa suite de conformité, de sorte que le pool, les transactions et
-les classes d’erreurs de `hecate.sql` fonctionnent avec lui sans changement. Il parle lui-même le protocole
-client/serveur, en Lua, au-dessus de `hecate.net` : il n’y a pas de bibliothèque cliente et rien à compiler. Chaque appel
+les classes d’erreurs de `hecate.sql` fonctionnent avec lui sans changement. Le protocole est celui de la bibliothèque
+Rust `sqlx`, dans un module natif du paquet (`lua tools/run.lua build-native mysql` depuis les sources). Chaque appel
 *suspend* la coroutine en cours pendant qu’il attend.
 
 ## Se connecter
@@ -37,25 +37,24 @@ reactor.run(function()
 end)
 ```
 
-- **TLS.** `?tls=true` exige TLS et vérifie le certificat avec le magasin du système (une table d’options donne une
-  autorité privée avec `tls = { ca_pem = ... }`) ; la vérification ne peut pas être désactivée. `?tls=prefer` utilise TLS
-  quand le serveur l’offre ; sans l’option, la connexion est en clair.
-- **Authentification.** Le pilote prend en charge `caching_sha2_password`, le défaut de MySQL 8 et suivants. Son chemin
-  rapide fonctionne sur toute connexion ; l’authentification complète exige TLS, car l’alternative (la clé RSA du serveur)
-  n’est pas implémentée ([OQ-186](../../../../../docs/open-questions.md)). Il ne prend **pas** en charge
-  `mysql_native_password`, qui exige SHA-1 ([OQ-45](../../../../../docs/open-questions.md)) : la connexion échoue avec
-  `AuthenticationError`. Changez le compte pour `caching_sha2_password` afin de vous connecter. Le SHA-256 du brouillage
-  vient du rock `luasodium` (ADR 0030).
-- **Jeu de caractères.** La session parle `utf8mb4` dès le premier paquet ; il n’y a rien à configurer.
+- **TLS.** Pour un hôte qui n’est pas local, TLS est exigé et le certificat comme le nom sont vérifiés ; une table
+  d’options donne une autorité privée (`tls = { ca_pem = ... }`). Pour `localhost` et les adresses de bouclage, le défaut
+  est `prefer` : chiffré quand le serveur le propose, **sans vérification**, raison pour laquelle il est refusé pour tout
+  autre hôte. `?tls=false` ne chiffre jamais.
+- **Authentification.** `caching_sha2_password`, le défaut de MySQL 8 et suivants, et `mysql_native_password`,
+  qu’utilise MariaDB. L’authentification complète de `caching_sha2_password` exige TLS
+  ([OQ-186](../../../../../docs/open-questions.md)) : sans lui, la connexion échoue avec `AuthenticationError`.
+- **Session.** `utf8mb4`, le fuseau horaire UTC, le mode SQL du serveur.
 - **Un pool.** `mysql.Driver()` est un `hecate.sql.Driver` : `sql.Pool({ driver = mysql.Driver(), url = url })`.
 - **Quel serveur.** `connection:is_mariadb()` et `connection:descriptor()` distinguent MariaDB de MySQL et donnent la
   version ; `hecate.sql` suit le descripteur pour choisir son traducteur, et `RETURNING` est disponible depuis MariaDB 10.5.
 
 ## Lier des paramètres
 
-Écrivez `?` ou `:name` et passez les valeurs à part : elles ne deviennent jamais du SQL. Sans paramètres, l’instruction
-passe par le protocole texte ; avec des paramètres, le pilote la prépare, l’exécute et la ferme, et lie les valeurs selon
-leur type. `connection:prepare(texte)` donne une `Statement` que vous exécutez plusieurs fois, puis fermez.
+Écrivez `?` ou `:name` et passez les valeurs à part : elles ne deviennent jamais du SQL. Un appel exécute **une**
+instruction, préparée et gardée dans le cache de la session (`statement_cache_size`, 100 par défaut).
+`connection:prepare(texte)` signale tout de suite les erreurs d’une instruction et donne une `Statement` que vous
+exécutez plusieurs fois.
 
 ## Savoir quelle valeur Lua est quel type
 
@@ -65,7 +64,7 @@ leur type. `connection:prepare(texte)` donne une `Statement` que vous exécutez 
 | `FLOAT`, `DOUBLE` | flottant |
 | `DECIMAL` | `sql.Decimal` (exact, jamais un flottant) |
 | `CHAR`, `VARCHAR`, `TEXT` | chaîne |
-| `BLOB`, `BINARY`, `JSON` | chaîne d’octets (décodez un `JSON` avec `hecate.json`) |
+| `BLOB`, `BINARY`, `JSON`, `BIT` | chaîne d’octets (décodez un `JSON` avec `hecate.json`) |
 | `DATE` | `sql.Date` |
 | `DATETIME`, `TIMESTAMP` | `sql.Timestamp` (décalage 0 : la colonne ne contient aucun fuseau) |
 | `TIME`, une date nulle | le texte envoyé par le serveur |
@@ -114,7 +113,13 @@ Une erreur du serveur devient la classe de `hecate.sql` que désignent son SQLST
 nomme que la condition. Après une erreur du serveur, la session est de nouveau utilisable ; un échec du transport ou une
 violation du protocole ferme la connexion, et le pool l’écarte.
 
+## Savoir ce qu’un pool conserve
+
+Quand une connexion retourne dans un pool, une transaction restée ouverte est annulée, les verrous sont relâchés, et
+`autocommit`, le mode SQL, le fuseau horaire, le jeu de caractères et la base de données sont rétablis. **Les variables
+utilisateur et les tables temporaires restent** : n’y laissez rien que la requête suivante ne doive pas voir.
+
 ## Ce qu’il ne fait pas
 
-Le protocole X ; `mysql_native_password` et l’échange RSA de `caching_sha2_password` sans TLS ; la compression ; la
-requête `LOAD DATA LOCAL INFILE` d’un serveur (elle est refusée).
+Le protocole X ; plusieurs instructions dans un même appel ; au-delà du premier résultat d’un `CALL` ; l’échange RSA de
+`caching_sha2_password` sans TLS ; la compression ; la demande `LOAD DATA LOCAL INFILE` d’un serveur.

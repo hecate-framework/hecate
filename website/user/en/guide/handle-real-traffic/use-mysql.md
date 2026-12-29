@@ -9,8 +9,8 @@ order: 14
 
 `hecate.mysql` is the driver of MySQL and MariaDB for [`hecate.sql`](use-sql.md): it implements the interfaces of that
 package (`Driver`, `Connection`, `Statement`) and passes its conformance suite, so the pool, the transactions and the
-error classes of `hecate.sql` work with it unchanged. It speaks the client/server protocol itself, in Lua, over
-`hecate.net`: there is no client library and nothing to compile. Every call *suspends* the running coroutine while it
+error classes of `hecate.sql` work with it unchanged. The protocol is the Rust library `sqlx`, in a native module of the
+package (`lua tools/run.lua build-native mysql` from the sources). Every call *suspends* the running coroutine while it
 waits.
 
 ## Connect
@@ -36,24 +36,23 @@ reactor.run(function()
 end)
 ```
 
-- **TLS.** `?tls=true` requires TLS and verifies the certificate against the system store (a table of options gives a
-  private authority with `tls = { ca_pem = ... }`); verification cannot be switched off. `?tls=prefer` uses TLS when the
-  server offers it; without the option the connection is plain.
-- **Login.** The driver supports `caching_sha2_password`, the default of MySQL 8 and later. Its fast path works on any
-  connection; the full authentication needs TLS, because the alternative (the server's RSA key) is not implemented
-  ([OQ-186](../../../../../docs/open-questions.md)). It does **not** support `mysql_native_password`, which needs SHA-1
-  ([OQ-45](../../../../../docs/open-questions.md)): the connection fails with `AuthenticationError`. Change the account
-  to `caching_sha2_password` to log in. The SHA-256 of the scramble comes from the `luasodium` rock (ADR 0030).
-- **Character set.** The session speaks `utf8mb4` from the first packet; there is nothing to configure.
+- **TLS.** For a host that is not local, TLS is required and the certificate and name are verified; a table of options
+  gives a private authority (`tls = { ca_pem = ... }`). For `localhost` and the loopback addresses the default is
+  `prefer`: encrypted when the server offers it, **without verification**, which is why it is refused for any other
+  host. `?tls=false` never encrypts.
+- **Login.** `caching_sha2_password`, the default of MySQL 8 and later, and `mysql_native_password`, which MariaDB uses.
+  The full authentication of `caching_sha2_password` needs TLS
+  ([OQ-186](../../../../../docs/open-questions.md)): without it the connection fails with `AuthenticationError`.
+- **Session.** `utf8mb4`, the time zone UTC, the SQL mode of the server.
 - **A pool.** `mysql.Driver()` is a `hecate.sql.Driver`: `sql.Pool({ driver = mysql.Driver(), url = url })`.
 - **Which server.** `connection:is_mariadb()` and `connection:descriptor()` tell MariaDB from MySQL and give the version;
   `hecate.sql` follows the descriptor to choose its translator, and `RETURNING` is available from MariaDB 10.5.
 
 ## Bind parameters
 
-Write `?` or `:name` and pass the values apart: they never become SQL. Without parameters the statement goes through the
-text protocol; with parameters the driver prepares it, runs it and closes it, and binds the values by their type.
-`connection:prepare(text)` gives a `Statement` you run many times, then close.
+Write `?` or `:name` and pass the values apart: they never become SQL. A call runs **one** statement, prepared and kept in
+the session's cache (`statement_cache_size`, default 100). `connection:prepare(text)` reports the errors of a statement
+now and gives a `Statement` you run many times.
 
 ## Know which Lua value is which type
 
@@ -63,7 +62,7 @@ text protocol; with parameters the driver prepares it, runs it and closes it, an
 | `FLOAT`, `DOUBLE` | float |
 | `DECIMAL` | `sql.Decimal` (exact, never a float) |
 | `CHAR`, `VARCHAR`, `TEXT` | string |
-| `BLOB`, `BINARY`, `JSON` | string of bytes (decode a `JSON` with `hecate.json`) |
+| `BLOB`, `BINARY`, `JSON`, `BIT` | string of bytes (decode a `JSON` with `hecate.json`) |
 | `DATE` | `sql.Date` |
 | `DATETIME`, `TIMESTAMP` | `sql.Timestamp` (offset 0: the column holds no zone) |
 | `TIME`, a zero date | the text the server sends |
@@ -109,7 +108,13 @@ A server error becomes the class of `hecate.sql` that its SQLSTATE and its code 
 and `context.sqlstate`. A message that would quote a value names the condition only. After a server error the session is
 usable again; a failure of the transport or a protocol violation closes the connection, and the pool discards it.
 
+## Know what a pool keeps
+
+When a connection goes back to a pool, a transaction left open is rolled back, locks are released, and `autocommit`, the
+SQL mode, the time zone, the character set and the database are restored. **User variables and temporary tables remain**:
+do not leave in them what the next request must not see.
+
 ## What it does not do
 
-The X Protocol; `mysql_native_password` and the RSA exchange of `caching_sha2_password` without TLS; compression; the
-`LOAD DATA LOCAL INFILE` request of a server (it is refused).
+The X Protocol; several statements in one call; more than the first result of a `CALL`; the RSA exchange of
+`caching_sha2_password` without TLS; compression; the `LOAD DATA LOCAL INFILE` request of a server.
