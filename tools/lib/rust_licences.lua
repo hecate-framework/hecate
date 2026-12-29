@@ -367,13 +367,16 @@ end
 --- the first alternative (in the declared order) made of accepted licences only. The legacy separator `/` of old
 --- manifests is an `OR`. With `allowed` (the allow list of deny.toml), an alternative made of licences of that list is
 --- preferred, so that the licence relied on is one the licence audit accepts; when the expression offers none, the
---- first alternative made of permissive licences is used.
+--- first alternative made of permissive licences is used. Zlib is relied on only when no other accepted alternative is
+--- offered: it was allowed for a crate that offers nothing else (OQ-196).
 ---@param expression string
 ---@param allowed? table<string, true>
 ---@return string[]? ids, string? problem
 function M.parse_expression(expression, allowed)
   if allowed then
-    local ids = permitted(expression, allowed)
+    local others = {}
+    for id in pairs(allowed) do others[id] = id ~= "Zlib" or nil end
+    local ids = permitted(expression, others) or permitted(expression, allowed)
     if ids then return ids end
   end
   return permitted(expression, PERMISSIVE)

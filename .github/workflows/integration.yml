@@ -1,7 +1,7 @@
 name: integration
 
 # The drivers against real servers (docs/architecture/automation.md): PostgreSQL (its two latest major versions), MySQL
-# (two long-term versions) and MariaDB, on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
+# and MariaDB (two long-term versions each), on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
 # of the runner image).
 on:
   pull_request:
@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["mysql:8.4", "mysql:9.7", "mariadb:11.8"]
+        image: ["mysql:8.4", "mysql:9.7", "mariadb:11.4", "mariadb:11.8"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 

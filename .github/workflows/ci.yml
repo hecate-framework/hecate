@@ -704,6 +704,8 @@ jobs:
           # The TLS tests fail, instead of skipping, when the native module is missing.
           HECATE_NETWORK_TESTS: "1"
           HECATE_REQUIRE_TLS: ${{ needs.plan.outputs.net_native == 'true' && '1' || '' }}
+          # The test that loads the MySQL module fails, instead of skipping, when it cannot.
+          HECATE_REQUIRE_MYSQL_MODULE: ${{ needs.plan.outputs.mysql_native == 'true' && '1' || '' }}
           # The build of the documentation site of examples/hello fails, instead of skipping, when the native module
           # of `doc` is missing: it is built whenever `doc` is affected (an example's docs/ affects `doc`).
           HECATE_REQUIRE_DOC_NATIVE: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && '1' || '' }}

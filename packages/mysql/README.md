@@ -8,7 +8,7 @@
 | Rock | `hecate-mysql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: written and tested against a double of the native module, MySQL 8.0 and MariaDB 11.8 (TCP and TLS); the integration matrix and the three platforms are CI's to confirm, and the `db-*` end-to-end scenarios are not done |
+| Status | implemented; tested in CI against MySQL (Linux) and, in the integration workflow, MySQL 8.4 and 9.7 and MariaDB 11.4 and 11.8 with verified TLS; macOS and Windows build and load the module without a server; the `db-*` end-to-end scenarios are not done |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
@@ -73,7 +73,7 @@ Guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/u
 
 - `tests/unit`: run without a server or the module, on a double of the module (`tests/unit/double.lua`), with the
   conformance suite of `hecate.sql`.
-- `tests/integration`: `server_test.lua` runs against a server named by `HECATE_MYSQL_URL` (`HECATE_MYSQL_TLS_URL` and
+- `tests/integration`: `module_test.lua` loads the real module (no server needed); `server_test.lua` runs against a server named by `HECATE_MYSQL_URL` (`HECATE_MYSQL_TLS_URL` and
   `HECATE_MYSQL_CA_FILE` for TLS, `HECATE_REQUIRE_MYSQL=1` to fail instead of skip) and needs the module built.
 - `benchmarks/bulk.lua`: large result sets and point queries against a real server
   (`lua tools/run.lua bench mysql/bulk`).
