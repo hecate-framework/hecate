@@ -69,7 +69,7 @@
   description: "Package mysql: MySQL and MariaDB driver: hecate.sql over the Rust library sqlx."
 - name: "package:sqlite"
   color: "1D76DB"
-  description: "Package sqlite: SQLite driver: C binding to the vendored amalgamation, executed on the…"
+  description: "Package sqlite: SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per connection."
 - name: "package:redis"
   color: "1D76DB"
   description: "Package redis: Redis client (RESP3 with RESP2 fallback), compatible with Valkey and K…"
