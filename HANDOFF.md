@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
-- status: waiting-ci               <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-30T05:19:07Z
-- last_update: 2026-12-30T03:49:07Z
+- status: waiting-owner          <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-30T04:17:07Z
+- last_update: 2026-12-30T04:17:07Z
 
 ## Done
 
@@ -23,10 +23,11 @@
 
 - Step 9 (2026-12-30): merged `main` (the `mysql` binding; conflicts in `security.yml`, `CHANGELOG.md`, `automation.md`). The new crate is covered by the glob of `rust-findings.sh`. typecheck, lint, check-workflows, adr-index, changelog, links, versions ok; `test tools`: only the two known `cli_e2e_test` failures.
 
+- CI of 1eccb37: green on the three platforms (the macOS `ci` job got no runner once and was re-run).
+
 ## Next steps
 
-1. Check CI of the merge commit of step 9.
-2. Owner: OQ-199 (#379, batch and prune runs of ClusterFuzzLite on `main`). Then apply the answer, tick the item, delete this file and mark the pull request ready.
+1. Owner: OQ-199 (#379, batch and prune runs of ClusterFuzzLite on `main`). Then apply the answer, tick the item, delete this file and mark the pull request ready.
 
 ## Decisions taken (and where they are recorded)
 
