@@ -102,7 +102,7 @@
 - [hecate-query](packages/query/README.md): Query builder using relational-algebra vocabulary (projection, selection, join, rename, union) and the database-schema definition API, independent of any dialect.
 - [hecate-redis](packages/redis/README.md): Redis client (RESP3 with RESP2 fallback), compatible with Valkey and KeyDB.
 - [hecate-sql](packages/sql/README.md): Driver-agnostic SQL interfaces (drivers, connections, prepared statements, transactions and savepoints, connection pool, type mapping, instrumentation) and the translators from the query expression tree to each SQL dialect.
-- [hecate-sqlite](packages/sqlite/README.md): SQLite driver: C binding to the vendored amalgamation, executed on the libuv thread pool.
+- [hecate-sqlite](packages/sqlite/README.md): SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per connection.
 - [hecate-websocket](packages/websocket/README.md): WebSocket protocol (RFC 6455) server and client integrated with the kernel.
 - [hecate-security](packages/security/README.md): Authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing.
 - [hecate-template](packages/template/README.md): Compiled templates with contextual auto-escaping, for HTML and text responses.

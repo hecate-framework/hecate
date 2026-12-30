@@ -430,6 +430,42 @@ header of each `LICENSES-rust.md`, which also reproduces the licence texts.
 | `x509-cert` | 0.2.5 | Apache-2.0 OR MIT | Apache-2.0 |
 | `zeroize` | 1.9.2 | Apache-2.0 OR MIT | Apache-2.0 |
 
+### Crates of `hecate-sqlite-native`
+
+29 crates, compiled into the native module or run at compile time (procedural macros that build it).
+
+| Crate | Version | Declared licence | Relied on |
+|---|---|---|---|
+| `bitflags` | 2.13.3 | MIT OR Apache-2.0 | MIT |
+| `bstr` | 1.14.0 | MIT OR Apache-2.0 | MIT |
+| `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | MIT |
+| `either` | 1.19.0 | MIT OR Apache-2.0 | MIT |
+| `fallible-iterator` | 0.3.0 | MIT/Apache-2.0 | MIT |
+| `fallible-streaming-iterator` | 0.1.9 | MIT/Apache-2.0 | MIT |
+| `foldhash` | 0.2.0 | Zlib | Zlib |
+| `hashbrown` | 0.17.2 | MIT OR Apache-2.0 | MIT |
+| `hashlink` | 0.12.3 | MIT OR Apache-2.0 | MIT |
+| `libc` | 0.2.192 | MIT OR Apache-2.0 | MIT |
+| `libsqlite3-sys` | 0.41.0 | MIT | MIT |
+| `lock_api` | 0.4.14 | MIT OR Apache-2.0 | MIT |
+| `maybe-dangling` | 0.1.2 | Zlib OR MIT OR Apache-2.0 | MIT |
+| `memchr` | 2.8.4 | Unlicense OR MIT | Unlicense |
+| `mlua` | 0.12.3 | MIT | MIT |
+| `mlua-sys` | 0.14.0 | MIT | MIT |
+| `mlua_derive` | 0.12.2 | MIT | MIT |
+| `num-traits` | 0.2.19 | MIT OR Apache-2.0 | MIT |
+| `parking_lot` | 0.12.5 | MIT OR Apache-2.0 | MIT |
+| `parking_lot_core` | 0.9.12 | MIT OR Apache-2.0 | MIT |
+| `proc-macro2` | 1.0.113 | MIT OR Apache-2.0 | MIT |
+| `quote` | 1.0.47 | MIT OR Apache-2.0 | MIT |
+| `rusqlite` | 0.44.0 | MIT | MIT |
+| `rustc-hash` | 2.1.5 | Apache-2.0 OR MIT | Apache-2.0 |
+| `scopeguard` | 1.2.0 | MIT OR Apache-2.0 | MIT |
+| `smallvec` | 1.16.7 | MIT OR Apache-2.0 | MIT |
+| `syn` | 2.0.119 | MIT OR Apache-2.0 | MIT |
+| `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT, Unicode-3.0 |
+| `windows-link` | 0.2.1 | MIT OR Apache-2.0 | MIT |
+
 ## Fonts, icons, data and other material
 
 | Item | Licence | Location |

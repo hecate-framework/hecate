@@ -86,6 +86,10 @@ jobs:
         working-directory: packages/mysql/native
         run: cargo audit
 
+      - name: cargo audit (sqlite)
+        working-directory: packages/sqlite/native
+        run: cargo audit
+
       - name: cargo deny
         run: |
           cargo deny --manifest-path packages/net/native/Cargo.toml --config deny.toml check
@@ -93,6 +97,7 @@ jobs:
           cargo deny --manifest-path packages/doc/native/Cargo.toml --config deny.toml check
           cargo deny --manifest-path packages/postgresql/native/Cargo.toml --config deny.toml check
           cargo deny --manifest-path packages/mysql/native/Cargo.toml --config deny.toml check
+          cargo deny --manifest-path packages/sqlite/native/Cargo.toml --config deny.toml check
 
   dependency-review:
     name: dependency review
