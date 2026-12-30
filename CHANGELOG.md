@@ -50,6 +50,7 @@ Each release heading states the supported Lua version.
 
 ### Security
 
+- fix(postgresql): SCRAM login over TLS now sends channel binding (`SCRAM-SHA-256-PLUS`, RFC 5929 `tls-server-end-point`), as the guide said; `tokio-postgres-rustls` 0.13 read the certificate wrongly and never did (fixed in 0.14). A proxy that terminates TLS with a certificate of its own, between the application and the server, is now refused at login.
 - chore(security): the OpenSSF Scorecard findings: `serde_json` 1.0.157 in the lockfiles of the OQ-52 spikes (it was 1.0.154: RUSTSEC-2026-0649, -0650 and -0659); an `osv-scanner.toml` for the `bincode` advisory that `deny.toml` already accepts (OQ-59); the base images of the shipped bookshelf example pinned by the digest of their manifest list (Hecate 0.1.0); the test of the Dockerfile rules renamed so that the Scorecard no longer reads its fixtures as a Dockerfile.
 
 ## [0.1.0] — 2026-12-15 — Lua 5.5

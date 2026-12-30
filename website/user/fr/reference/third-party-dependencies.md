@@ -415,7 +415,7 @@ la première alternative que la liste d’autorisation de `deny.toml` accepte, s
 | `tinyvec` | 1.13.3 | Zlib OR Apache-2.0 OR MIT | Apache-2.0 |
 | `tokio` | 1.55.1 | MIT | MIT |
 | `tokio-postgres` | 0.7.19 | MIT OR Apache-2.0 | MIT |
-| `tokio-postgres-rustls` | 0.13.0 | MIT | MIT |
+| `tokio-postgres-rustls` | 0.14.0 | MIT | MIT |
 | `tokio-rustls` | 0.26.6 | MIT OR Apache-2.0 | MIT |
 | `tokio-util` | 0.7.20 | MIT | MIT |
 | `typenum` | 1.20.1 | MIT OR Apache-2.0 | MIT |
