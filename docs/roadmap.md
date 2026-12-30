@@ -763,10 +763,11 @@ in under five minutes; tutorial reproducible verbatim.
       into the connections the drivers hand out (today nothing calls `Instrumentation:measure`, so no statement is logged:
       `sql.query` at debug severity, parameters never logged), so that `logging.severity = debug` shows every statement of
       the ORM and the N+1 queries a developer did not expect; add a test that a repository query emits `sql.query`.
-- [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
+- [x] Benchmarks: database scenarios (single query, multiple queries, updates), compared
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
       on a scenario that builds many instances per request.
+      Results: [Phase 4 benchmarks](reviews/phase-4-benchmarks.md) (OQ-202).
 
 - [x] Docker image `hecateframework/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
       image plus the development tools for dev containers (LuaLS, debugging tools, and the formatter once OQ-3 is
