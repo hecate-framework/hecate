@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use mlua::prelude::*;
 use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, RootCertStore};
 use rustls_platform_verifier::Verifier;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -38,8 +38,10 @@ impl Tls {
             None if host.starts_with('/') => "localhost",
             None => host,
         };
-        let inner = MakeTlsConnect::<S>::make_tls_connect(&mut self.inner.clone(), name)
+        // The library validates the name only during the handshake: refuse it before anything is sent.
+        ServerName::try_from(name)
             .map_err(|_| Failure::new("tls", "the server name is not a host name or an address"))?;
+        let Ok(inner) = MakeTlsConnect::<S>::make_tls_connect(&mut self.inner.clone(), name);
         Ok(Marked(inner, self.used.clone()))
     }
 }
@@ -211,5 +213,24 @@ fn client_config(
                 .map_err(|e| failure("cert_pem", &e))
         }
         _ => Err(Failure::new("argument", "cert_pem and key_pem go together")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_server_name_that_is_no_name_is_refused_before_the_handshake() {
+        let tls = Tls {
+            inner: MakeRustlsConnect::new(client_config(false, None, None, None).unwrap()),
+            server_name: Some("not a name".into()),
+            used: Arc::default(),
+        };
+        let failure = tls
+            .connector::<tokio::net::TcpStream>("localhost")
+            .err()
+            .expect("refused");
+        assert_eq!(failure.kind, "tls");
     }
 }

@@ -9,7 +9,7 @@ updates:
         patterns: ["*"]
   # Rust crates of the native modules (ADR 0021): new versions and security fixes, one weekly pull
   # request. The lockfile is committed and CI builds with --locked, so an update is a reviewed change.
-  # Every crate with a committed lockfile is listed (`net`, the fuzz crate of `net`, `json`, `doc`, `postgresql`, `mysql`); the
+  # Every crate with a committed lockfile is listed (`net`, the fuzz crate of `net`, `json`, `doc`, `postgresql`, `mysql`, `sqlite`); the
   # spike crates under docs/spikes are historical and not maintained.
   - package-ecosystem: cargo
     directories:
@@ -19,11 +19,16 @@ updates:
       - "/packages/doc/native"
       - "/packages/postgresql/native"
       - "/packages/mysql/native"
+      - "/packages/sqlite/native"
     schedule:
       interval: weekly
     groups:
       rust-crates:
         patterns: ["*"]
+    ignore:
+      # postgres-protocol implements the iterator trait of 0.2: a newer one does not compile (`postgresql`).
+      - dependency-name: fallible-iterator
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   # Base images of the Docker images (digest pins, docker/README.md "Base image pins").
   - package-ecosystem: docker
     directories:

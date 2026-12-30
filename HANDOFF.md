@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
-- status: waiting-owner          <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-30T04:17:07Z
-- last_update: 2026-12-30T04:17:07Z
+- status: waiting-ci             <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-31T00:35:11Z
+- last_update: 2026-12-30T23:05:11Z
 
 ## Done
 
@@ -24,6 +24,8 @@
 - Step 9 (2026-12-30): merged `main` (the `mysql` binding; conflicts in `security.yml`, `CHANGELOG.md`, `automation.md`). The new crate is covered by the glob of `rust-findings.sh`. typecheck, lint, check-workflows, adr-index, changelog, links, versions ok; `test tools`: only the two known `cli_e2e_test` failures.
 
 - CI of 1eccb37: green on the three platforms (the macOS `ci` job got no runner once and was re-run).
+
+- Step 10 (2026-12-30): merged `main` (the `sqlite` binding, same three conflicts). The new crate is covered by the glob of `rust-findings.sh`. typecheck, lint, check-workflows, adr-index, changelog, links, versions ok; `test tools`: only the two known `cli_e2e_test` failures.
 
 ## Next steps
 

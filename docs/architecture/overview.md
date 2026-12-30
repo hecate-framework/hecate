@@ -110,7 +110,7 @@ performance or system access:
 | HTTP/1.1 parsing | llhttp | [ADR 0019](../adr/0019-http-parser-llhttp.md) |
 | JSON | yyjson decoder (C), serde_json encoder (Rust) | [ADR 0020](../adr/0020-json-yyjson-decoder-serde-encoder.md), [ADR 0021](../adr/0021-rust-native-modules.md) |
 | TLS | rustls through mlua | ADR 0021 |
-| SQLite (Phase 4, not written) | SQLite amalgamation | data-access.md |
+| SQLite (Phase 4) | `rusqlite` with the bundled SQLite, in a Rust native module (`packages/sqlite/native`) | data-access.md, [ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md) |
 | Cryptography (SHA-256, HMAC; hashing for authentication protocols) | libsodium through `luasodium`; PBKDF2 written in Lua over its HMAC-SHA-256 | [ADR 0030](../adr/0030-luasodium-for-cryptography.md), OQ-45 (resolved) |
 | Documentation generator (Markdown, syntax highlighting) | comrak and syntect with two-face, in a Rust native module (`packages/doc/native`) | [ADR 0022](../adr/0022-doc-dependencies.md) |
 | The `hecate` executable | a C host that embeds Lua 5.5, LuaRocks and the native modules | [ADR 0029](../adr/0029-executable-is-the-lua-5.5-interpreter.md) |

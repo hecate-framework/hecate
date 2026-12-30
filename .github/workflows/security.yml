@@ -168,6 +168,7 @@ jobs:
           sarif_file: ${{ runner.temp }}/publish/cargo-deny.sarif
           category: cargo-deny
 
+
   dependency-review:
     name: dependency review
     if: github.event_name == 'pull_request'
