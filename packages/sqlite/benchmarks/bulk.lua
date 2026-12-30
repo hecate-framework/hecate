@@ -2,8 +2,11 @@
 -- and the round trip of a point query (without and with a parameter), over an in-memory database.
 -- Needs the native module (`lua tools/run.lua build-native sqlite`). Option: `HECATE_BENCH_ROWS` (rows of a large result
 -- set, default 50000).
+-- When the Lua rocks `lsqlite3complete` or `lsqlite3` (the existing bindings of SQLite) or `luasql-sqlite3` are installed
+-- (`luarocks install lsqlite3complete`), the same queries are measured through them, for comparison; they are not
+-- dependencies of Hecate.
 -- Usage: lua packages/sqlite/benchmarks/bulk.lua   (from the repository root)
-global <const> package, os, print, require, table, ipairs, tonumber, assert, collectgarbage, _VERSION
+global <const> package, os, print, require, table, ipairs, tonumber, assert, collectgarbage, pcall, _VERSION
 do
   local tree, version = ".hecate/rocks", _VERSION:match("%d+%.%d+")
   package.cpath = tree .. "/lib/lua/" .. version .. "/?.so;" .. package.cpath
@@ -38,6 +41,45 @@ local shapes = {
   { "wide", rows_of(table.concat(wide, ", ")) },
 }
 
+-- Other bindings of SQLite, when installed: one entry per binding, each with the same three operations.
+local others = {}
+local ok, lsqlite3 = pcall(require, "lsqlite3complete")
+if not ok then ok, lsqlite3 = pcall(require, "lsqlite3") end
+if ok then
+  local db = lsqlite3.open_memory()
+  others[#others + 1] = { name = "lsqlite3 " .. lsqlite3.lversion() .. " (SQLite " .. lsqlite3.version() .. ")",
+    bulk = function(text)
+      local out = {}
+      for row in db:nrows(text) do out[#out + 1] = row end
+      return out
+    end,
+    point = function() for _ in db:nrows("SELECT 1 + 1") do end end,
+    parameter = function()
+      local statement = db:prepare("SELECT CAST(? AS INTEGER) + 1")
+      statement:bind_values(41)
+      for _ in statement:nrows() do end
+      statement:finalize()
+    end }
+end
+local luasql
+ok, luasql = pcall(require, "luasql.sqlite3")
+if ok then
+  local connection = luasql.sqlite3():connect(":memory:")
+  others[#others + 1] = { name = luasql._VERSION,
+    bulk = function(text)
+      local cursor, out = connection:execute(text), {}
+      local row = cursor:fetch({}, "a")
+      while row do
+        out[#out + 1] = row
+        row = cursor:fetch({}, "a")
+      end
+      cursor:close()
+      return out
+    end,
+    point = function() local cursor = connection:execute("SELECT 1 + 1"); cursor:fetch(); cursor:close() end,
+    parameter = function() local cursor = connection:execute("SELECT CAST(41 AS INTEGER) + 1"); cursor:fetch(); cursor:close() end }
+end
+
 reactor.run(function()
   local connection <close> = sqlite.connect("sqlite://:memory:")
   print(("# SQLite %s, %d rows per large result set"):format(connection:descriptor().version, ROWS))
@@ -69,4 +111,21 @@ reactor.run(function()
   print(("point hecate %.0f queries/s"):format(rate(function() connection:query("SELECT 1 + 1") end)))
   print(("point hecate with a parameter %.0f queries/s"):format(
     rate(function() connection:query("SELECT CAST(? AS INTEGER) + 1", { 41 }) end)))
+
+  for _, other in ipairs(others) do
+    for _, shape in ipairs(shapes) do
+      local name, text = shape[1], shape[2]
+      other.bulk(text) -- warm up
+      local cpu = {}
+      for i = 1, ROUNDS do
+        collectgarbage()
+        local started = os.clock()
+        assert(#other.bulk(text) == ROWS)
+        cpu[i] = os.clock() - started
+      end
+      print(("bulk %s %s rows/s %.0f"):format(name, other.name, ROWS / median(cpu)))
+    end
+    print(("point %s %.0f queries/s"):format(other.name, rate(other.point)))
+    print(("point %s with a parameter %.0f queries/s"):format(other.name, rate(other.parameter)))
+  end
 end)
