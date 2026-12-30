@@ -2,17 +2,19 @@
 # Handoff
 
 - roadmap_item: Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
-- status: in-progress
-- lock_until: 2026-12-31T00:30:00Z
+- status: waiting-ci
+- lock_until: 2026-12-31T00:45:00Z
 - last_update: 2026-12-30T23:00:00Z
 
 ## Done
 
 - Everything but SQLite (before the merge of #349; see the description of pull request #380).
 
+- SQLite: statement log (`sql.Instrumentation`) in the driver, `examples/crud`, a `sqlite` job in `integration.yml`, docs, roadmap tick.
+
 ## Next steps
 
-1. Merged `main` (#349, `sqlite`). Run `examples/crud` and its tests on SQLite, add SQLite to the instrumentation of the statement log, to `integration.yml`, to the example and its docs; then tick the item.
+1. Follow CI on pull request #380; when green, delete this file, mark the pull request ready and ask for the review.
 
 ## Decisions taken (and where they are recorded)
 

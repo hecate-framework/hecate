@@ -14,7 +14,7 @@ Reference applications, tested in CI, used by tutorials.
 | `bookshelf-concurrent` | not an HTTP application: the bookshelf's background work (fork and join, select, channels, deadlines, offload, child processes) |  3 |
 | `bookshelf-network` | a line protocol over TCP, a local socket and TLS, HTTP as bytes, Unicode names, classes and traits |  3 |
 | `controllers` | controllers, services, container, configuration, filters | 3 |
-| `crud` | PostgreSQL, MySQL or MariaDB (SQLite when its driver lands), ORM, migrations, transactions, pagination; tested against every server by `integration.yml` | 4 |
+| `crud` | PostgreSQL, MySQL, MariaDB or SQLite, ORM, migrations, transactions, pagination; tested against each by `integration.yml` | 4 |
 | `concurrency` | fork/join, select, deadlines, channels, external HTTP calls | 3 |
 | `auth` | bearer tokens, JWT, policies | 5 |
 | `realtime` | Redis publish/subscribe, WebSocket | 5 |

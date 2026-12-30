@@ -103,7 +103,7 @@ et laissez remonter les autres. Un message d’erreur ne contient jamais la vale
 tient des compteurs, et appelle un point d’accroche que vous lui donnez. Elle journalise le texte d’une instruction et sa
 durée, **jamais les paramètres**.
 
-Les connexions de PostgreSQL, MySQL et MariaDB en ont déjà une : réglez la gravité sur `debug` pour voir chaque
+Les connexions de PostgreSQL, MySQL, MariaDB et SQLite en ont déjà une : réglez la gravité sur `debug` pour voir chaque
 instruction dans le journal, requêtes de l’ORM comprises. Elles n’avertissent d’aucune instruction lente : donnez à
 l’option `instrumentation` de `connect` la vôtre pour cela, ou `false` pour n’en avoir aucune. Les instructions d’un
 pipeline PostgreSQL ne sont pas mesurées. Comme le texte est

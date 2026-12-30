@@ -21,11 +21,14 @@ local ArgumentError = core.ArgumentError
 ---@field journal_mode? string  for a file database, e.g. `wal` (default `wal`; ignored for `:memory:` and a read-only database)
 ---@field inline? boolean  run a short read on the calling thread (default true; `false`: every call goes to the worker thread, for a file database on a slow disk and for tests)
 ---@field connect_timeout? number  seconds allowed to open the database (default 10)
+---@field logger? hecate.log.Logger  receives the records of the statements (default: `log.default()`)
+---@field instrumentation? hecate.sql.Instrumentation|false  measures and logs each statement (`sql.query` at debug severity, parameters never logged); default: one logging through `logger`; `false`: none
 ---@field native? table  the module to use instead of `hecate.sqlite.native` (tests)
 
 local ALLOWED = {
   path = true, readonly = true, busy_timeout = true, max_rows = true, statement_cache_size = true, foreign_keys = true,
   journal_mode = true, connect_timeout = true, native = true, inline = true,
+  logger = true, instrumentation = true,
 }
 --- The longest `busy_timeout`, in milliseconds (a 32-bit integer in SQLite).
 local MAX_BUSY_TIMEOUT = 2147483647
@@ -135,7 +138,7 @@ local function open(native, options)
     end
     local info, failure = handle:take()
     if info == nil then error(errors.of(failure), 0) end
-    return Connection(handle, completion, info)
+    return Connection(handle, completion, info, options.instrumentation or nil)
   end)
   if not ok then
     handle:close()
@@ -169,6 +172,7 @@ local function connect(target, overrides, defaults)
   for key, value in pairs(given) do options[key] = value end
   for key, value in pairs(overrides or {}) do options[key] = value end
   validate(options)
+  options.instrumentation = sql.Instrumentation.of_connection(options.instrumentation, options.logger) or false
   options.path = options.path or ":memory:"
   local native = options.native or core.require_native("hecate.sqlite.native")
   return reactor.deadline(options.connect_timeout or CONNECT_TIMEOUT, open, native, options)

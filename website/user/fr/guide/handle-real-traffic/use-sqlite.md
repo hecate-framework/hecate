@@ -90,6 +90,12 @@ reactor.run(function()
 end)
 ```
 
+## Voir les instructions
+
+Au niveau de gravité `debug`, le journal contient chaque instruction d’une connexion (`sql.query`), avec sa durée et jamais
+ses paramètres. L’option `instrumentation` de `connect` reçoit un `sql.Instrumentation` de votre choix, par exemple pour
+signaler les instructions lentes, ou `false` pour n’en avoir aucun ; `logger` choisit où vont les enregistrements.
+
 ## Échéances et annulation
 
 Un appel annulé, ou dont l’échéance expire (`reactor.deadline`), interrompt l’instruction en cours avec

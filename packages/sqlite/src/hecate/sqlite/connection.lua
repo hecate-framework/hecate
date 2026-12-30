@@ -20,15 +20,17 @@ local CANCEL_TIMEOUT = 5
 ---@field private _lock hecate.reactor.Mutex
 ---@field private _closed boolean
 ---@field Statement hecate.sqlite.Statement
----@overload fun(handle: table, completion: hecate.net.Stream, info: { version: string }): hecate.sqlite.Connection
+---@overload fun(handle: table, completion: hecate.net.Stream, info: { version: string }, instrumentation?: hecate.sql.Instrumentation): hecate.sqlite.Connection
 local Connection = core.class("Connection", nil, { implements = { sql.Connection } })
 
 --- Wraps a connected handle of the native module and its wake-up stream. Prefer `sqlite.connect`.
 ---@param handle table
 ---@param completion hecate.net.Stream
 ---@param info { version: string }
+---@param instrumentation? hecate.sql.Instrumentation
 ---@private
-function Connection:init(handle, completion, info)
+function Connection:init(handle, completion, info, instrumentation)
+  self._instrumentation = instrumentation
   self._handle, self._done, self._version = handle, completion, info.version
   self._lock = reactor.Mutex()
   self._closed, self._pending = false, false
@@ -176,6 +178,24 @@ local function bound(order, parameters)
   return parameters, #parameters
 end
 
+--- Runs a statement on a connection that nobody holds: a short read runs at once, on this thread, and cannot be
+--- interleaved with another call.
+---@async
+---@param text string  with `?` placeholders
+---@param values any[]
+---@param count integer
+---@return hecate.sql.ResultSet
+---@private
+function Connection:_run_free(text, values, count)
+  local handle = self._handle
+  if handle:query(text, values, count) then return result_set(self:_take()) end
+  -- It went to the worker: this call holds the connection (free, since nothing suspended) until its result is taken.
+  local permit <close> = self._lock:try_lock()
+  local ok, result = pcall(self._await, self)
+  if not ok then self:_failed(result) end
+  return result_set(result)
+end
+
 ---@async
 ---@param text string  with `?` placeholders
 ---@param values any[]
@@ -184,18 +204,16 @@ end
 ---@private
 function Connection:_run(text, values, count)
   if self._closed then error(core.StateError("sqlite: the connection is closed"), 0) end
-  local lock = self._lock
-  if not lock:is_locked() then
-    -- Nobody holds the connection: a short read runs at once, on this thread, and cannot be interleaved with another call.
-    local handle = self._handle
-    if handle:query(text, values, count) then return result_set(self:_take()) end
-    -- It went to the worker: this call holds the connection (free, since nothing suspended) until its result is taken.
-    local permit <close> = lock:try_lock()
-    local ok, result = pcall(self._await, self)
-    if not ok then self:_failed(result) end
-    return result_set(result)
+  local instrumentation = self._instrumentation
+  if not self._lock:is_locked() then
+    if not instrumentation then return self:_run_free(text, values, count) end
+    -- `measure` does not suspend before it calls: the connection is still free
+    return instrumentation:measure(text, self._run_free, self, text, values, count)
   end
-  return self:_guarded(function() return result_set(self:_call("query", text, values, count)) end)
+  local function run() return result_set(self:_call("query", text, values, count)) end
+  if not instrumentation then return self:_guarded(run) end
+  -- inside the lock: the wait for the connection is not counted
+  return self:_guarded(function() return instrumentation:measure(text, run) end)
 end
 
 local NO_VALUES = {}

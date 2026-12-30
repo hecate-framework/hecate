@@ -9,6 +9,7 @@ local DRIVERS = {
   postgres = "hecate.postgresql",
   mysql = "hecate.mysql",
   mariadb = "hecate.mysql",
+  sqlite = "hecate.sqlite",
 }
 
 --- A pool of connections to the database that `url` names.

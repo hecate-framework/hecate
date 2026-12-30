@@ -86,6 +86,12 @@ reactor.run(function()
 end)
 ```
 
+## See the statements
+
+At severity `debug`, the log holds every statement of a connection (`sql.query`), with its duration and never its parameters.
+The option `instrumentation` of `connect` takes a `sql.Instrumentation` of yours, for example to warn about slow statements,
+or `false` for none; `logger` chooses where the records go.
+
 ## Deadlines and cancellation
 
 A call that is cancelled, or whose deadline expires (`reactor.deadline`), interrupts the running statement with

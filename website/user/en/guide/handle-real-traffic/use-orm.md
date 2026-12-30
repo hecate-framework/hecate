@@ -227,7 +227,7 @@ mapped attributes, none of the associations, to use as the class-level `schema()
 ## A complete application
 
 The repository holds `examples/crud`: authors and books behind an HTTP API, with its migrations, its transactions and
-pagination. It runs unchanged on PostgreSQL, MySQL and MariaDB, chosen by the URL of the database.
+pagination. It runs unchanged on PostgreSQL, MySQL, MariaDB and SQLite, chosen by the URL of the database.
 
 ## Test without a database
 

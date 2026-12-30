@@ -9,6 +9,7 @@ return {
     -- The driver of your database; keep the one you use.
     ["hecate-postgresql"] = "~> 0.1",
     ["hecate-mysql"] = "~> 0.1",
+    ["hecate-sqlite"] = "~> 0.1",
   },
   contract = { title = "crud", version = "0.1.0" },
 }

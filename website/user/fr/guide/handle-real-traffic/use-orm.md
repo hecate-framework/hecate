@@ -237,7 +237,7 @@ code.
 ## Une application complète
 
 Le dépôt contient `examples/crud` : des auteurs et des livres derrière une API HTTP, avec ses migrations, ses
-transactions et sa pagination. Elle fonctionne telle quelle avec PostgreSQL, MySQL et MariaDB, l’URL de la base
+transactions et sa pagination. Elle fonctionne telle quelle avec PostgreSQL, MySQL, MariaDB et SQLite, l’URL de la base
 choisissant le pilote.
 
 ## Tester sans base
