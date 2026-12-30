@@ -153,4 +153,24 @@ function T:test_max_rows_bounds_a_result()
   bounded:close()
 end
 
+function T:test_statement_cache_is_bounded_and_survives_schema_changes()
+  local cached = sqlite.connect({ path = ":memory:", statement_cache_size = 2 })
+  cached:execute("CREATE TABLE c (a INTEGER)")
+  for i = 1, 5 do
+    cached:execute("INSERT INTO c (a) VALUES (?)", { i })
+    cached:query("SELECT a FROM c WHERE a > " .. i) -- distinct texts overflow the cache
+  end
+  self:assert_equal(2, #cached._queue)
+  self:assert_equal(5, cached:query("SELECT count(*) AS n FROM c"):first().n)
+  cached:execute("ALTER TABLE c ADD COLUMN b INTEGER") -- cached statements are prepared again by SQLite
+  self:assert_equal(5, cached:query("SELECT count(*) AS n FROM c"):first().n)
+  self:assert_error(function() cached:execute("SELECT * FROM nope") end, "no such table")
+  self:assert_equal(5, cached:query("SELECT count(*) AS n FROM c"):first().n)
+  cached:close()
+  local plain = sqlite.connect({ path = ":memory:", statement_cache_size = 0 })
+  self:assert_equal(2, plain:query("SELECT 1 + 1 AS n"):first().n)
+  self:assert_equal(0, #plain._queue)
+  plain:close()
+end
+
 return T

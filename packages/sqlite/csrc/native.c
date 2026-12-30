@@ -321,39 +321,56 @@ static int statement_column(lua_State *L) {
   return 1;
 }
 
-/* statement:rows(null, max_rows) -> { { value, ... }, ... } | nil, message, code
- * Steps the statement to its end and returns every row as a list (NULL is `null`, any value, nil if absent). `max_rows`
- * (an integer, 0 or absent: no limit) bounds the rows kept: one more is an error (SQLITE_TOOBIG), so a result cannot
- * exhaust memory. A step that fails gives its error; the statement is left to be reset by the caller. */
-static int statement_rows(lua_State *L) {
+/* statement:tuples(null, max_rows) -> { tuple, ... } | nil, message, code
+ * Steps the statement to its end and returns every row as a tuple: a table reachable by position (1-based) and by column
+ * name (the last of two columns of the same name wins), as `hecate.sql.ResultSet` wants its `tuples`. NULL is `null` (any
+ * value, nil if absent). `max_rows` (an integer, 0 or absent: no limit) bounds the rows kept: one more is an error
+ * (SQLITE_TOOBIG), so a result cannot exhaust memory. A step that fails gives its error; the statement is left to be reset by
+ * the caller. */
+static int statement_tuples(lua_State *L) {
   statement *s = check_statement(L, 1);
   int null = lua_isnoneornil(L, 2) ? 0 : 2;
   lua_Integer limit = luaL_optinteger(L, 3, 0);
   luaL_argcheck(L, limit >= 0, 3, "max_rows must not be negative");
   int count = sqlite3_column_count(s->stmt);
-  luaL_checkstack(L, 4, "not enough stack space");
-  lua_createtable(L, 0, 0);
+  luaL_checkstack(L, 5, "not enough stack space");
+  lua_createtable(L, 0, 0); /* the result, at `result` */
+  int result = lua_gettop(L);
+  lua_createtable(L, count, 0); /* the column names, 1-based */
+  for (int i = 0; i < count; i++) {
+    const char *name = sqlite3_column_name(s->stmt, i);
+    if (!name) return luaL_error(L, "out of memory in SQLite");
+    lua_pushstring(L, name);
+    lua_rawseti(L, -2, i + 1);
+  }
+  int names = result + 1;
   lua_Integer n = 0;
   for (;;) {
     int rc = sqlite3_step(s->stmt);
-    if (rc == SQLITE_DONE) return 1;
+    if (rc == SQLITE_DONE) {
+      lua_settop(L, result);
+      return 1;
+    }
     if (rc != SQLITE_ROW) {
-      lua_pop(L, 1);
+      lua_settop(L, result - 1);
       return push_failure(L, s->db, rc);
     }
     if (limit > 0 && n >= limit) {
-      lua_pop(L, 1);
+      lua_settop(L, result - 1);
       lua_pushnil(L);
       lua_pushliteral(L, "a result exceeds max_rows");
       lua_pushinteger(L, SQLITE_TOOBIG);
       return 3;
     }
-    lua_createtable(L, count, 0);
+    lua_createtable(L, count, count);
     for (int i = 0; i < count; i++) {
       push_column(L, s->stmt, i, null);
+      lua_rawgeti(L, names, i + 1);
+      lua_pushvalue(L, -2);
+      lua_rawset(L, -4);
       lua_rawseti(L, -2, i + 1);
     }
-    lua_rawseti(L, -2, ++n);
+    lua_rawseti(L, result, ++n);
   }
 }
 
@@ -409,7 +426,7 @@ HECATE_EXPORT int luaopen_hecate_sqlite_native(lua_State *L) {
                                                {"column_name", statement_column_name},
                                                {"column_type", statement_column_type},
                                                {"column", statement_column},
-                                               {"rows", statement_rows},
+                                               {"tuples", statement_tuples},
                                                {NULL, NULL}};
   static const luaL_Reg statement_meta[] = {{"__gc", statement_finalize}, {"__close", statement_finalize}, {NULL, NULL}};
   static const luaL_Reg functions[] = {{"open", native_open}, {"version", native_version}, {"threadsafe", native_threadsafe}, {NULL, NULL}};

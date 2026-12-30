@@ -2,7 +2,7 @@
 --
 -- This is the synchronous layer: a call blocks the calling thread for its duration. The execution on the libuv thread
 -- pool is a later step and waits for the answer to OQ-182 (point 3); the public API will not change.
-global <const> require, type, error, pcall, tostring, tonumber, math, string, ipairs, select
+global <const> require, type, error, pcall, tostring, tonumber, math, string, ipairs, select, table, pairs
 
 local core = require("hecate.core")
 local sql = require("hecate.sql")
@@ -88,13 +88,13 @@ local function run(db, statement, text, order, parameters, max_rows)
   local count = statement:column_count()
   local columns = {}
   for i = 1, count do columns[i] = { name = statement:column_name(i) } end
-  local rows, message, code = statement:rows(sql.NULL, max_rows)
-  if rows == nil then
+  local tuples, message, code = statement:tuples(sql.NULL, max_rows)
+  if tuples == nil then
     statement:reset()
     raise(message, code)
   end
   statement:reset()
-  local fields = { columns = columns, rows = rows }
+  local fields = { columns = columns, tuples = tuples }
   if count == 0 and is_write(text) then
     fields.affected = db:changes()
     if fields.affected > 0 then fields.last_insert_id = db:last_insert_rowid() end
@@ -148,21 +148,47 @@ local Connection = core.class("Connection", nil, { implements = { sql.Connection
 ---@param driver hecate.sqlite.Driver
 ---@param db any  the native connection
 ---@param max_rows? integer
-function Connection:init(driver, db, max_rows) self._driver, self._db, self._max_rows = driver, db, max_rows end
+---@param cache_size? integer  statements kept prepared (default 100, 0: none)
+function Connection:init(driver, db, max_rows, cache_size)
+  self._driver, self._db, self._max_rows = driver, db, max_rows
+  self._cache, self._queue, self._cache_size = {}, {}, cache_size or 100
+end
 
 local function open_db(self)
   if not self._db then error(core.StateError("sqlite.Connection: the connection is closed"), 3) end
   return self._db
 end
 
+--- The prepared statement of `text`, from the cache of the connection when it holds one (a statement is prepared once, its
+--- placeholders translated once). The cache is bounded (`statement_cache_size`); the oldest entry is finalized beyond it.
+local function cached(self, db, text)
+  local entry = self._cache[text]
+  if entry then return entry end
+  local translated, order = sql.translate_placeholders(text, "question")
+  local statement, message, code = db:prepare(translated)
+  if not statement then raise(message, code) end
+  entry = { statement = statement, text = translated, order = order }
+  local size = self._cache_size
+  if size > 0 then
+    local queue = self._queue
+    if #queue >= size then
+      local oldest = table.remove(queue, 1)
+      self._cache[oldest].statement:finalize()
+      self._cache[oldest] = nil
+    end
+    queue[#queue + 1] = text
+    self._cache[text] = entry
+  end
+  return entry
+end
+
 local function send(self, text, parameters)
   if sql.dialect.is_expression(text) then return sql.dialect.run(self, text, "execute") end
   local db = open_db(self)
-  local translated, order = sql.translate_placeholders(text --[[@as string]], "question")
-  local statement, message, code = db:prepare(translated)
-  if not statement then raise(message, code) end
-  local ok, result = pcall(run, db, statement, translated, order, parameters, self._max_rows)
-  statement:finalize()
+  local entry = cached(self, db, text --[[@as string]])
+  local ok, result = pcall(run, db, entry.statement, entry.text, entry.order, parameters, self._max_rows)
+  if not ok then entry.statement:reset() end
+  if self._cache[text] ~= entry then entry.statement:finalize() end
   if not ok then error(result, 0) end
   return result
 end
@@ -227,6 +253,8 @@ end
 --- Closes the connection; closing twice is allowed.
 function Connection:close()
   if self._db then
+    for _, entry in pairs(self._cache) do entry.statement:finalize() end
+    self._cache, self._queue = {}, {}
     self._db:close()
     self._db = nil
   end
@@ -245,6 +273,7 @@ local Driver = core.class("Driver", nil, { implements = { sql.Driver } })
 ---@field readonly? boolean  open without write access, never create (default false)
 ---@field busy_timeout? integer  milliseconds to wait for a lock (default 5000)
 ---@field max_rows? integer  most rows one call may receive (default: unbounded); beyond it the call fails
+---@field statement_cache_size? integer  statements kept prepared per connection (default 100, 0: none)
 ---@field foreign_keys? boolean  enforce foreign keys (default true; SQLite's own default is off)
 ---@field journal_mode? string  for a file database, e.g. `wal` (default `wal`; ignored for `:memory:`)
 
@@ -264,6 +293,7 @@ local function options_of(target)
     if o.readonly then options.readonly = o.readonly == "true" or o.readonly == "1" end
     if o.busy_timeout then options.busy_timeout = math.tointeger(tonumber(o.busy_timeout)) end
     if o.foreign_keys then options.foreign_keys = o.foreign_keys ~= "false" and o.foreign_keys ~= "0" end
+    if o.statement_cache_size then options.statement_cache_size = math.tointeger(tonumber(o.statement_cache_size)) end
     if o.max_rows then options.max_rows = math.tointeger(tonumber(o.max_rows)) end
     options.journal_mode = o.journal_mode
     return options
@@ -286,7 +316,7 @@ function Driver:connect(target)
   if not db then
     error(sql.ConnectionError({ message = message, context = { native_code = code, sqlstate = "08001" } }), 0)
   end
-  local connection = Connection(self, db, options.max_rows)
+  local connection = Connection(self, db, options.max_rows, options.statement_cache_size)
   local ok, failure = pcall(function()
     check(db:busy_timeout(options.busy_timeout or 5000))
     if options.foreign_keys ~= false then check(db:exec("PRAGMA foreign_keys = ON")) end
