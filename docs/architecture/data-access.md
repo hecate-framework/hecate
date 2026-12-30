@@ -9,7 +9,7 @@ later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `post
 |---|---|---|---|
 | PostgreSQL | `postgresql` | 4 | Rust binding of `tokio-postgres` |
 | MySQL, MariaDB | `mysql` | 4 | Rust binding of `sqlx` (one package, dialect detection) |
-| SQLite | `sqlite` | 4 | C binding (vendored amalgamation), thread pool |
+| SQLite | `sqlite` | 4 | Rust binding of `rusqlite` (bundled SQLite), one worker thread per connection |
 | Redis (and compatible: Valkey, KeyDB) | `redis` | 4 | Lua, RESP3 (RESP2 fallback) |
 | MongoDB | `mongodb` | 5 | Lua, OP_MSG + BSON codec |
 | Microsoft SQL Server | `sqlserver` | 5 | Lua, TDS |

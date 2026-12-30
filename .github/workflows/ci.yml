@@ -31,6 +31,7 @@ jobs:
       http_native: ${{ steps.affected.outputs.http_native }}
       doc_native: ${{ steps.affected.outputs.doc_native }}
       net_native: ${{ steps.affected.outputs.net_native }}
+      sqlite_native: ${{ steps.affected.outputs.sqlite_native }}
       postgresql_native: ${{ steps.affected.outputs.postgresql_native }}
       mysql_native: ${{ steps.affected.outputs.mysql_native }}
       code_changed: ${{ steps.changes.outputs.code_changed }}
@@ -90,6 +91,11 @@ jobs:
           net_native=$(lua tools/run.lua needs net $packages | head -n 1)
           echo "TLS native module needed: $net_native"
           echo "net_native=$net_native" >> "$GITHUB_OUTPUT"
+          # The SQLite driver binds rusqlite with the bundled SQLite amalgamation (ADR 0037; Rust, no fallback): built
+          # whenever sqlite, or a package that depends on it, is affected.
+          sqlite_native=$(lua tools/run.lua needs sqlite $packages | head -n 1)
+          echo "sqlite native module needed: $sqlite_native"
+          echo "sqlite_native=$sqlite_native" >> "$GITHUB_OUTPUT"
           # The PostgreSQL driver binds tokio-postgres (ADR 0037): built when `postgresql`, or a package that depends on
           # it, is affected.
           postgresql_native=$(lua tools/run.lua needs postgresql $packages | head -n 1)
@@ -374,10 +380,18 @@ jobs:
           path: .hecate/rocks/lib/lua/5.5/hecate/mysql/native.*
           key: native-mysql-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mysql/native/**', 'packages/mysql/native/.cargo/**', '!**/target/**', 'tools/tasks/build_native.lua', 'tools/lib/util.lua', 'tools/lib/sanitize.lua', 'tools/bootstrap/**', '.github/workflows/ci.yml') }}
 
+      - name: Cache native module sqlite
+        id: nc_sqlite
+        if: needs.plan.outputs.sqlite_native == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/rocks/lib/lua/5.5/hecate/sqlite/native.*
+          key: native-sqlite-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/sqlite/native/**', 'packages/sqlite/native/.cargo/**', '!**/target/**', 'tools/tasks/build_native.lua', 'tools/lib/util.lua', 'tools/lib/sanitize.lua', 'tools/bootstrap/**', '.github/workflows/ci.yml') }}
+
       # Cargo registry and target directories: only worth restoring when a Rust module has to be built.
       - name: Cache native build
         id: cargo
-        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true') || (needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true') || (needs.plan.outputs.mysql_native == 'true' && steps.nc_mysql.outputs.cache-hit != 'true')
+        if: (needs.plan.outputs.net_native == 'true' && steps.nc_net.outputs.cache-hit != 'true') || (needs.plan.outputs.json_native == 'true' && steps.nc_json.outputs.cache-hit != 'true') || (needs.plan.outputs.doc_native == 'true' && steps.nc_doc.outputs.cache-hit != 'true') || (needs.plan.outputs.postgresql_native == 'true' && steps.nc_postgresql.outputs.cache-hit != 'true') || (needs.plan.outputs.mysql_native == 'true' && steps.nc_mysql.outputs.cache-hit != 'true') || (needs.plan.outputs.sqlite_native == 'true' && steps.nc_sqlite.outputs.cache-hit != 'true')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
@@ -387,7 +401,8 @@ jobs:
             packages/doc/native/target
             packages/postgresql/native/target
             packages/mysql/native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock', 'packages/mysql/native/Cargo.lock') }}
+            packages/sqlite/native/target
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/net/native/Cargo.lock', 'packages/net/native/rust-toolchain.toml', 'packages/json/native/Cargo.lock', 'packages/doc/native/Cargo.lock', 'packages/postgresql/native/Cargo.lock', 'packages/mysql/native/Cargo.lock', 'packages/sqlite/native/Cargo.lock') }}
 
       # Rust native module of `net` (TLS over rustls, ADR 0021). Only built when `net` or a
       # dependent package is affected and its cache missed; the TLS tests skip silently when it is missing,
@@ -410,6 +425,13 @@ jobs:
         run: |
           (cd packages/mysql/native && rustup toolchain install)
           lua tools/run.lua build-native mysql
+
+      # The SQLite driver (rusqlite with the bundled amalgamation, ADR 0037).
+      - name: Build the SQLite native module (Linux, macOS)
+        if: runner.os != 'Windows' && needs.plan.outputs.sqlite_native == 'true' && steps.nc_sqlite.outputs.cache-hit != 'true'
+        run: |
+          (cd packages/sqlite/native && rustup toolchain install)
+          lua tools/run.lua build-native sqlite
 
       # Both modules are required at run time (no fallback backend, OQ-53): every package that depends on `json` needs them.
       - name: Build the JSON native modules (C decoder, Rust encoder; POSIX)
@@ -576,6 +598,19 @@ jobs:
           lua tools/run.lua build-native doc
           lua tools/run.lua build-native doc --spec
 
+      - name: Build the SQLite native module (Windows)
+        if: runner.os == 'Windows' && needs.plan.outputs.sqlite_native == 'true' && steps.nc_sqlite.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          Push-Location packages/sqlite/native
+          rustup toolchain install
+          Pop-Location
+          $tc = (Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain') -replace '\\', '/'
+          $env:LUA_LIB_NAME = 'lua55'
+          $env:LUA_LIB = "$tc/lib"
+          $env:LUA_INC = "$tc/include"
+          lua tools/run.lua build-native sqlite
+
       # Runs on a cache hit as on a build: every module this run needs must exist, whatever restored it.
       - name: Verify the native modules
         id: verify_native
@@ -584,6 +619,7 @@ jobs:
           NEED_NET: ${{ needs.plan.outputs.net_native }}
           NEED_JSON: ${{ needs.plan.outputs.json_native }}
           NEED_HTTP: ${{ needs.plan.outputs.http_native }}
+          NEED_SQLITE: ${{ needs.plan.outputs.sqlite_native }}
           NEED_DOC: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') }}
           NEED_POSTGRESQL: ${{ needs.plan.outputs.postgresql_native }}
           NEED_MYSQL: ${{ needs.plan.outputs.mysql_native }}
@@ -596,6 +632,7 @@ jobs:
           if [ "$NEED_NET" = true ]; then check "$dir/net/tls_native.$ext"; fi
           if [ "$NEED_JSON" = true ]; then check "$dir/json/native.$ext"; check "$dir/json/encoder_native.$ext"; fi
           if [ "$NEED_HTTP" = true ]; then check "$dir/http/native.$ext"; fi
+          if [ "$NEED_SQLITE" = true ]; then check "$dir/sqlite/native.$ext"; fi
           if [ "$NEED_DOC" = true ]; then
             check "$dir/doc/native.$ext"
             if ! compgen -G "packages/doc/native/target/spec/release/*hecate_doc_native.*" > /dev/null; then
@@ -634,6 +671,14 @@ jobs:
       - name: Lint the MySQL native module (Linux)
         if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' mysql ')
         working-directory: packages/mysql/native
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets
+          cargo test --locked
+
+      - name: Lint the SQLite native module (Linux)
+        if: runner.os == 'Linux' && contains(format(' {0} ', needs.plan.outputs.packages), ' sqlite ')
+        working-directory: packages/sqlite/native
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets
@@ -707,6 +752,8 @@ jobs:
           HECATE_REQUIRE_TLS: ${{ needs.plan.outputs.net_native == 'true' && '1' || '' }}
           # The test that loads the MySQL module fails, instead of skipping, when it cannot.
           HECATE_REQUIRE_MYSQL_MODULE: ${{ needs.plan.outputs.mysql_native == 'true' && '1' || '' }}
+          # The tests of the SQLite driver fail, instead of skipping, when its native module cannot be loaded.
+          HECATE_REQUIRE_SQLITE_MODULE: ${{ needs.plan.outputs.sqlite_native == 'true' && '1' || '' }}
           # The build of the documentation site of examples/hello fails, instead of skipping, when the native module
           # of `doc` is missing: it is built whenever `doc` is affected (an example's docs/ affects `doc`).
           HECATE_REQUIRE_DOC_NATIVE: ${{ contains(format(' {0} ', needs.plan.outputs.packages), ' doc ') && '1' || '' }}
@@ -926,6 +973,14 @@ jobs:
           path: .hecate/rocks/lib/lua/5.5/hecate/mysql/native.*
           key: ${{ steps.nc_mysql.outputs.cache-primary-key }}
 
+      - name: Save cache native module sqlite
+        if: always() && steps.nc_sqlite.outputs.cache-hit != 'true' && steps.nc_sqlite.outputs.cache-primary-key != '' && steps.verify_native.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/rocks/lib/lua/5.5/hecate/sqlite/native.*
+          key: ${{ steps.nc_sqlite.outputs.cache-primary-key }}
+
       - name: Save cache dependencies of the executable
         if: always() && steps.cli_deps.outputs.cache-hit != 'true' && steps.cli_deps.outputs.cache-primary-key != '' && steps.build_cli.outcome == 'success'
         continue-on-error: true
@@ -946,6 +1001,7 @@ jobs:
             packages/doc/native/target
             packages/postgresql/native/target
             packages/mysql/native/target
+            packages/sqlite/native/target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   # One check to require: green when the platform matrix passed or was skipped (documentation-only push), red

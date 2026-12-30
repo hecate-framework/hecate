@@ -128,9 +128,10 @@ and `resolve` suspend the calling coroutine and return streams, listeners and so
 ## Blocking work
 
 - File-system operations go through libuv's asynchronous file API (already off-thread).
-- SQLite queries and CPU-heavy native work run on the libuv thread pool through native
-  bindings designed for it. Only C code runs on pool threads; the Lua state is never
-  touched outside the reactor thread.
+- SQLite runs on a worker thread of its own per connection (ADR 0038), woken through a loopback socket; short read-only
+  statements run inline on the reactor thread within a bounded budget. CPU-heavy native work runs on the libuv thread
+  pool through native bindings designed for it. Only native code runs on pool threads; the Lua state is never touched
+  outside the reactor thread.
 - Lua functions run on the pool through `offload` (below): each pool thread has its own Lua
   state, and arguments and results are copied between states, never shared.
 
