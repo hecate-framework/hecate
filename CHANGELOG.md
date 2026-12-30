@@ -42,6 +42,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- test(openapi): the CPU time limit of the comparison of a long chain of references holds under coverage instrumentation, which made the nightly run fail.
 - fix(ci): the `json` native modules are built on every run of `ci.yml`, because the workers of `hecate test` need them and `tools/tests` always runs; a run that affected only packages without a dependency on `json` (`redis`) failed to load every test file.
 
 ### Security
