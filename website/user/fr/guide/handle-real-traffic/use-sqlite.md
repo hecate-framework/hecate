@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: a4aa7eda29adfc96
+source_hash: 224c063ae3f079cc
 ---
 
 # Utiliser SQLite
@@ -56,7 +56,8 @@ end)
 
 Écrivez `$1` ou `:nom` et passez les valeurs à part : elles ne deviennent jamais du SQL. Une chaîne en UTF-8 valide est
 toujours liée comme texte (NUL compris) ; seule une chaîne qui n’est pas de l’UTF-8 valide est liée comme blob. `connection:prepare(texte)` donne un `Statement` que vous exécutez
-plusieurs fois.
+plusieurs fois. `result:columns()` donne le `name` de chaque colonne et son `type` déclaré, tel qu’écrit dans le
+`CREATE TABLE` (`VARCHAR(20)`, `DATETIME`) ; une expression ou un agrégat n’en a pas.
 
 ## Transactions et erreurs
 

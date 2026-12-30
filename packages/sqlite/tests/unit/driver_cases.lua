@@ -130,6 +130,30 @@ guarded("test_value_types_come_back_typed", function(self)
   self:assert_equal("float", math.type(row.whole))
 end)
 
+guarded("test_columns_carry_their_declared_type", function(self)
+  self.db:execute("CREATE TABLE typed (i INTEGER, v VARCHAR(20), d DATETIME, n NUMERIC(10, 2), s UNSIGNED BIG INT, x, w DOUBLE PRECISION)")
+  self.db:execute("INSERT INTO typed (i) VALUES (1)")
+  local function types(text)
+    local out = {}
+    for i, column in ipairs(self.db:query(text):columns()) do out[i] = column.name .. "=" .. tostring(column.type) end
+    return table.concat(out, ",")
+  end
+  -- as declared, spaces and arguments included; none when the column has no declaration (an expression, an aggregate)
+  self:assert_equal("i=INTEGER,v=VARCHAR(20),d=DATETIME,n=NUMERIC(10, 2),s=UNSIGNED BIG INT,x=nil,w=DOUBLE PRECISION",
+    types("SELECT * FROM typed"))
+  self:assert_equal("n=nil,c=nil,i=INTEGER,renamed=VARCHAR(20)", types("SELECT i + 1 AS n, count(*) AS c, i, v AS renamed FROM typed"))
+  -- no row: the columns are still there
+  self:assert_equal("i=INTEGER,v=VARCHAR(20)", types("SELECT i, v FROM typed WHERE i < 0"))
+  -- a view and a join keep the declaration of the table the column comes from
+  self.db:execute("CREATE VIEW typed_view AS SELECT i, d FROM typed")
+  self:assert_equal("i=INTEGER,d=DATETIME", types("SELECT * FROM typed_view"))
+  self:assert_equal("i=INTEGER,id=INTEGER", types("SELECT typed.i, t.id FROM typed, t"))
+  -- a statement that has no column, and a pragma
+  self:assert_equal(0, #self.db:execute("UPDATE typed SET i = 2"):columns())
+  self:assert_equal("", types("CREATE TABLE other (a TEXT)"))
+  self:assert_equal(1, #self.db:query("PRAGMA user_version"):columns())
+end)
+
 guarded("test_a_query_without_a_row_gives_an_empty_result_with_its_columns", function(self)
   local rs = self.db:query("SELECT id, name FROM t WHERE id < 0")
   self:assert_equal(0, rs:count())

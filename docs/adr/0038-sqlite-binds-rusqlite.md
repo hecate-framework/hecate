@@ -1,6 +1,6 @@
 # 0038 — The SQLite driver binds `rusqlite`
 
-- **Status:** Proposed (the choice of the library is the owner's, 2026-12-30; the ADR waits for acceptance)
+- **Status:** Accepted (by the owner, 2026-12-30)
 - **Date:** 2026-12-30
 - **Deciders:** project owner
 - **Packages:** sqlite

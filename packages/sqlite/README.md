@@ -14,7 +14,7 @@
 | Used by | — |
 | Native code | `hecate.sqlite.native` (Rust: `rusqlite`, [`native/README.md`](native/README.md)) |
 | Specification | [data-access.md](../../docs/architecture/data-access.md) |
-| Decisions | [ADR 0038](../../docs/adr/0038-sqlite-binds-rusqlite.md) (proposed), [ADR 0037](../../docs/adr/0037-database-drivers-bind-rust-libraries.md) |
+| Decisions | [ADR 0038](../../docs/adr/0038-sqlite-binds-rusqlite.md) (accepted), [ADR 0037](../../docs/adr/0037-database-drivers-bind-rust-libraries.md) |
 | Agent | [`pkg-sqlite`](../../.claude/agents/pkg-sqlite.md) |
 | Repository | read-only mirror `hecate-framework/hecate-sqlite`, generated from this directory (ADR 0017) |
 
@@ -40,7 +40,7 @@
 |---|---|
 | `sqlite.connect(target, overrides?, defaults?)` | *Suspends.* Opens a database from `sqlite://:memory:`, `sqlite:///path/to.db?readonly=true` or an options table (`ConnectOptions`: `path` (default `:memory:`), `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file that is not read-only), `inline` (default true: short reads run on the calling thread, see Short reads; `false` sends every call to the worker), `max_rows` (default unbounded: a call that would return more rows fails, the connection stays usable), `statement_cache_size` (default 100, 0 for none), `connect_timeout` (default 10 s), `native`). An unknown option is an `ArgumentError`. |
 | `sqlite.driver(defaults?)`, `sqlite.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()`; what `sql.Pool` takes. |
-| `Connection:query(text, parameters?)`, `:execute(...)` | *Suspend.* Run one statement or an expression tree of `hecate.query`; `$n` (a list) or `:name` (a table) placeholders, bound never interpolated; a `sql.ResultSet` with `affected` and `last_insert_id`. |
+| `Connection:query(text, parameters?)`, `:execute(...)` | *Suspend.* Run one statement or an expression tree of `hecate.query`; `$n` (a list) or `:name` (a table) placeholders, bound never interpolated; a `sql.ResultSet` with `affected`, `last_insert_id` and `columns()` (`name` and the declared `type`). |
 | `Connection:prepare(text)` | *Suspends.* A `Statement` (`execute`, `query`, `close`), prepared now. |
 | `Connection:transaction(fn, options?)` | `BEGIN`/`COMMIT`/`ROLLBACK`, savepoints when nested; only `serializable` isolation, no `read_only`. |
 | `Connection:ping()`, `:reset()` | *Suspend.* Liveness; rolls back a transaction left open (for the pool). |
@@ -100,7 +100,7 @@ the native crate has no `unsafe` code and one thread per connection (`SQLITE_OPE
 - `reset()` rolls back a transaction and nothing else: a `PRAGMA`, a temporary table or an attached database stays.
 - An in-memory database is private to its connection and is lost when it closes.
 - `journal_mode = wal` is requested, not verified: on a file system without shared memory SQLite keeps another mode.
-- Column types are not reported (`columns` hold names only).
+- `columns` carry the type as declared (`sqlite3_column_decltype`: `INTEGER`, `VARCHAR(20)`, `NUMERIC(10, 2)`, as written in the `CREATE TABLE`, through a view or a join); an expression or an aggregate column has no `type`, and SQLite's own typing is per value, not per column.
 - The module needs a Rust toolchain to build (`lua tools/run.lua build-native sqlite`); the SQLite of the crate is
   compiled with it (about 9 MB of C source compiled, nothing vendored in this repository).
 

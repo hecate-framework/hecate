@@ -5,7 +5,7 @@
 - status: waiting-ci
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-24T23:10:00Z
-- last_update: 2026-12-31T00:30:00Z
+- last_update: 2026-12-30T23:30:00Z
 
 ## Done
 
@@ -47,10 +47,11 @@
 
 - Step 18 (2026-12-31, owner: point queries too slow): a thread hop costs ~40 us on this VM (measured with a std-only ping-pong), the query ~3 us. Short read-only statements (first word SELECT/VALUES/WITH, `sqlite3_stmt_readonly`, no PRAGMA, at most 256 rows and 64 KiB) now run inline on the Lua thread with a 250 us budget (progress handler), no lock wait, and fall back to the worker when interrupted, busy or too big; writes never run inline. Option `inline = false` turns it off. Point queries 13 000 to ~135 000 per second; 135 tests (driver suite runs in both modes), leaks, clippy, fmt, typecheck, gates ok. New: rusqlite feature `hooks`. Check the new CI runs.
 
+- Step 19 (2026-12-30, owner answers): ADR 0038 Accepted, OQ-182 resolved (moved to Resolved), the declared column type is reported (`column_decltype`). Waiting for CI on the three platforms; then: delete this file, tick the roadmap item, mark the pull request ready, ask for review.
+
 ## Next steps
 
-1. Settle the offload design (OQ-182 point 3, issue #350) with the owner: it needs a change in `hecate.reactor`. Until then, no async layer.
-2. Meanwhile: benchmark, `/review-package`, CI on three platforms (cause of the missing CI found: merge conflict, fixed in step 5; check the runs of the new head).
+1. Check the CI runs of the head on the three platforms. If green: delete this file, tick the `sqlite` roadmap item, mark the pull request ready for review, ask the owner for review (never merge).
 
 ## Decisions taken (and where they are recorded)
 

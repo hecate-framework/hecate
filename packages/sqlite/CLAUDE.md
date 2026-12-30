@@ -10,7 +10,7 @@ SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per 
 ## Read before changing anything
 
 - Specification: `docs/architecture/data-access.md`
-- Decisions: `docs/adr/0038-sqlite-binds-rusqlite.md` (proposed), `docs/adr/0037-database-drivers-bind-rust-libraries.md`
+- Decisions: `docs/adr/0038-sqlite-binds-rusqlite.md` (accepted), `docs/adr/0037-database-drivers-bind-rust-libraries.md`
 - Glossary: `docs/glossary.md` · Coding standards: `docs/architecture/coding-standards.md`
 - This package's `README.md` (scope, dependencies, status)
 

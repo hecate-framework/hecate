@@ -66,7 +66,8 @@ pub enum Cell {
 /// A result, owned: `cells` holds the rows one after the other, `columns.len()` cells each.
 #[derive(Debug, Default)]
 pub struct ResultData {
-    pub columns: Vec<String>,
+    /// Name and declared type (`sqlite3_column_decltype`; none for an expression or an aggregate).
+    pub columns: Vec<(String, Option<String>)>,
     pub cells: Vec<Cell>,
     pub bytes: Vec<u8>,
     pub affected: u64,
@@ -107,15 +108,18 @@ impl Constructors {
         })
     }
 
-    /// The columns (`{ { name = }, ... }`) and the tuples, reachable by position and by name.
+    /// The columns (`{ { name =, type? }, ... }`) and the tuples, reachable by position and by name.
     pub fn result(&self, lua: &Lua, data: &ResultData) -> LuaResult<(LuaTable, LuaTable)> {
         let width = data.columns.len();
         let metadata = lua.create_table_with_capacity(width, 0)?;
         let mut names = Vec::with_capacity(width);
-        for (i, name) in data.columns.iter().enumerate() {
+        for (i, (name, declared)) in data.columns.iter().enumerate() {
             let name = lua.create_string(name)?;
-            let column = lua.create_table_with_capacity(0, 1)?;
+            let column = lua.create_table_with_capacity(0, 2)?;
             column.raw_set("name", &name)?;
+            if let Some(declared) = declared {
+                column.raw_set("type", declared.as_str())?;
+            }
             metadata.raw_set(i + 1, column)?;
             names.push(name);
         }

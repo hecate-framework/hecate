@@ -52,7 +52,8 @@ end)
 ```
 
 Write `$1` or `:name` and pass the values apart: they never become SQL. A string that is valid UTF-8 is always bound as text
-(a NUL included); only a string that is not valid UTF-8 is bound as a blob. `connection:prepare(text)` gives a `Statement` you run many times.
+(a NUL included); only a string that is not valid UTF-8 is bound as a blob. `connection:prepare(text)` gives a `Statement` you run many times. `result:columns()` gives each column's `name` and its
+declared `type` as written in the `CREATE TABLE` (`VARCHAR(20)`, `DATETIME`); an expression or an aggregate has none.
 
 ## Transactions and errors
 

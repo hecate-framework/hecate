@@ -13,8 +13,9 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 mlua = { version = "0.12", features = ["lua55", "module"] }
 # The `bundled` feature compiles the SQLite amalgamation of libsqlite3-sys: nothing is vendored in this repository. `hooks`
-# gives the progress handler that bounds the statements run on the Lua thread (no further crate: it implies `wal`).
-rusqlite = { version = "0.44", features = ["bundled", "hooks"] }
+# gives the progress handler that bounds the statements run on the Lua thread, `column_decltype` the declared type of a column
+# (no further crate: `hooks` implies `wal`).
+rusqlite = { version = "0.44", features = ["bundled", "hooks", "column_decltype"] }
 
 [profile.release]
 opt-level = 3

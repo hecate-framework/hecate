@@ -125,7 +125,15 @@ fn run(
     }
     let width = statement.column_count();
     let mut data = ResultData {
-        columns: statement.column_names().map(str::to_string).collect(),
+        columns: statement
+            .columns()
+            .map(|column| {
+                (
+                    column.name().to_string(),
+                    column.decl_type().map(str::to_string),
+                )
+            })
+            .collect(),
         ..ResultData::default()
     };
     let changes = connection.total_changes();

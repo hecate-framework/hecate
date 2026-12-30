@@ -70,7 +70,7 @@ Each operation returns nothing at once (but `query`, see Short reads); its resul
 | `prepare(sql)` | the number of parameters. The statement goes into the cache, so that its errors are reported now |
 | `reset()` | 0. Rolls back the transaction left open, if any (`sqlite3_get_autocommit`) |
 
-A **result** is `{ columns = { { name = } }, tuples = { ... }, affected = n, last_insert_id? }`. A tuple is a table reachable
+A **result** is `{ columns = { { name =, type? } }, tuples = { ... }, affected = n, last_insert_id? }`. `type` is the declared type of the column (`sqlite3_column_decltype`, as written in the declaration: `VARCHAR(20)`), absent for an expression or an aggregate. A tuple is a table reachable
 by position and by name. `affected` is the number of rows the statement changed (0 when it changed none, whatever the
 previous statement did); `last_insert_id` is present after an `INSERT` or `REPLACE` that changed rows (never after `UPDATE` or `DELETE`).
 
