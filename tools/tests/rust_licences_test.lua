@@ -71,6 +71,12 @@ function T:test_allow_list_is_read_from_the_licenses_table_only()
   self:assert_true(one["MIT"] and one["ISC"])
 end
 
+function T:test_zlib_is_relied_on_only_when_nothing_else_is_offered()
+  local allowed = { ["MIT"] = true, ["Apache-2.0"] = true, ["Zlib"] = true }
+  self:assert_equal("Apache-2.0", table.concat(assert(rust.parse_expression("Zlib OR Apache-2.0 OR MIT", allowed)), ","))
+  self:assert_equal("Zlib", table.concat(assert(rust.parse_expression("Zlib", allowed)), ","))
+end
+
 function T:test_expression_prefers_an_alternative_of_the_allow_list()
   local allowed = assert(rust.parse_allow_list(DENY))
   local function relied(expression) return table.concat(assert(rust.parse_expression(expression, allowed)), ",") end

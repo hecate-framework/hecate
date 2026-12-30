@@ -66,7 +66,7 @@
   description: "Package postgresql: PostgreSQL driver implementing the frontend/backend protocol v3 in Lua…"
 - name: "package:mysql"
   color: "1D76DB"
-  description: "Package mysql: MySQL and MariaDB driver implementing the client/server protocol in Lu…"
+  description: "Package mysql: MySQL and MariaDB driver: hecate.sql over the Rust library sqlx."
 - name: "package:sqlite"
   color: "1D76DB"
   description: "Package sqlite: SQLite driver: C binding to the vendored amalgamation, executed on the…"

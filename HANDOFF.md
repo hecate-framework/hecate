@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
-- status: in-progress          <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-30T05:11:26Z
-- last_update: 2026-12-30T03:41:26Z
+- status: waiting-ci               <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-30T05:19:07Z
+- last_update: 2026-12-30T03:49:07Z
 
 ## Done
 
@@ -21,9 +21,12 @@
 - Step 8 (2026-12-29): security review of the whole diff, six findings fixed, tests first: a base fuzzer that cannot run excuses nothing; no fuzzer output off pull requests; advisory ID in the identity of a `cargo deny` finding; no write token on disk in the `fuzz` jobs; a finding without a function is always introduced; UBSan stops the C fuzzers (`UBSAN_OPTIONS` at run time). `test tools`: only the two `cli_e2e_test` failures of this environment (`hecate.http.native` not built). Not verified: the UBSan halt with a real libFuzzer (no runtime in the cloud image).
 - CI of 87fcb0e: `ci-ok` green, with `ci`, `build` and `sanitize` green on macOS (first run of the new code there). `binary rocks (macos-latest)` (release workflow, not touched here) got no runner.
 
+- Step 9 (2026-12-30): merged `main` (the `mysql` binding; conflicts in `security.yml`, `CHANGELOG.md`, `automation.md`). The new crate is covered by the glob of `rust-findings.sh`. typecheck, lint, check-workflows, adr-index, changelog, links, versions ok; `test tools`: only the two known `cli_e2e_test` failures.
+
 ## Next steps
 
-1. Owner: OQ-199 (#379, batch and prune runs of ClusterFuzzLite on `main`). Then apply the answer, tick the item, delete this file and mark the pull request ready.
+1. Check CI of the merge commit of step 9.
+2. Owner: OQ-199 (#379, batch and prune runs of ClusterFuzzLite on `main`). Then apply the answer, tick the item, delete this file and mark the pull request ready.
 
 ## Decisions taken (and where they are recorded)
 
