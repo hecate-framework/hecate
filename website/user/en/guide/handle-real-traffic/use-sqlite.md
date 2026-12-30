@@ -13,9 +13,14 @@ the transactions, the placeholders and the error classes of `hecate.sql` work wi
 compiled out and a double-quoted token is always an identifier, never a string.
 
 SQLite runs in your process, but not on your thread: each connection has a thread of its own, which owns the database
-and wakes the reactor when a result is ready. A call suspends the computation that made it and never blocks the
-reactor, so a long query does not stop the other requests. The price is a hop between two threads on each call (about
-10 000 to 20 000 point queries per second on one connection). The module needs a Rust toolchain to build
+and wakes the reactor when a result is ready. A call suspends the computation that made it and never blocks the reactor
+for long, so a long query does not stop the other requests. The thread hop costs about 40 microseconds, so a short read
+(a read-only `SELECT`, `VALUES` or `WITH` that returns at most 256 rows) runs on your thread instead, bounded to about a
+quarter of a millisecond and never waiting for a lock; if it cannot finish within that, the connection's thread runs it again.
+That gives about 140 000 point queries per second on one connection (13 000 when every call goes to the thread). Writes and
+`BEGIN`, `PRAGMA`, `ATTACH` always go to the thread. **The reactor is held for about 0.3 ms per short read**, with rare stalls
+of about 15 ms measured after a very large result was freed; a read on a file database may also wait for the disk: open it with
+`inline = false` to send every call to the connection's thread. The module needs a Rust toolchain to build
 (`lua tools/run.lua build-native sqlite`).
 
 ## Open a database
@@ -24,7 +29,7 @@ reactor, so a long query does not stop the other requests. The price is a hop be
 database is open, so call it inside the reactor. `sqlite://:memory:` is a private in-memory database;
 `sqlite:///path/to.db?readonly=true` is a file. Options: `busy_timeout` (5000 ms), `foreign_keys` (on by default),
 `journal_mode` (`wal` by default for a file), `max_rows` (a call that would return more rows fails, the connection
-stays usable) and `statement_cache_size` (100 prepared statements per connection, 0 for none).
+stays usable) and `statement_cache_size` (100 prepared statements per connection, 0 for none) and `inline` (short reads on your thread, true by default).
 
 <!-- example: packages/sqlite/examples/hecate.sqlite.connect.lua -->
 ```lua

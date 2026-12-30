@@ -7,8 +7,9 @@ no `unsafe` code (`unsafe_code = "forbid"`).
 
 ## Threads
 
-One worker thread per connection owns the `rusqlite` connection (opened `SQLITE_OPEN_NO_MUTEX`: one thread uses it). The
-Lua thread sends a request through a channel; the worker stores an owned result in a slot and writes one byte to the
+One worker thread per connection serves the `rusqlite` connection, which lives in a `Mutex` shared with the Lua thread (opened
+`SQLITE_OPEN_NO_MUTEX`: one thread at a time uses it). The worker locks it for each request; the Lua thread only
+`try_lock`s it, for a short read (below). The Lua thread sends a request through a channel; the worker stores an owned result in a slot and writes one byte to the
 completion socket. Lua state is never touched from the worker: `take()` builds the Lua tables, on the Lua thread. A panic
 of the worker still ends in a completion (kind `"closed"`, the connection ends). Dropping the handle, or `close()`, drops
 the channel: the worker finishes the request it runs (interrupted, see `close`) and closes the database.
@@ -27,7 +28,7 @@ the database; the outcome is the first `take()` after a completion byte. `native
 
 `native.compile_options() -> string[]`: the compile options of the SQLite of the module (`PRAGMA compile_options`), which the tests use to check the flags.
 
-`config`: `path` (default `:memory:`; a `file:` URI is accepted), `readonly`, `busy_timeout` (milliseconds, default 5000; at most 2^31-1: implemented by a busy handler of the module, which sleeps and retries and stops when the timeout has passed or the operation is cancelled),
+`config`: `inline` (default true; false: every call goes to the worker), `path` (default `:memory:`; a `file:` URI is accepted), `readonly`, `busy_timeout` (milliseconds, default 5000; at most 2^31-1: implemented by a busy handler of the module, which sleeps and retries and stops when the timeout has passed or the operation is cancelled),
 `foreign_keys` (default true), `journal_mode?` (`delete`, `truncate`, `persist`, `memory`, `wal`, `off`: applied when given;
 the Lua layer gives `wal` for a file database that is not read-only), `statement_cache_size` (default 100, 0: none),
 `max_rows?`.
@@ -40,9 +41,26 @@ when it runs from this directory). On Linux `build.rs` links the module `nodelet
 
 `constructors`: `null` (a value).
 
+## Short reads (the Lua thread runs them)
+
+`query` may run the statement on the Lua thread, when the operation is a `SELECT`, `VALUES` or `WITH` statement (first word,
+no `PRAGMA` anywhere in the text), `sqlite3_stmt_readonly` is true (it is also true for `BEGIN`, `SAVEPOINT`, `ATTACH`: the first
+word keeps those out), the lock of the connection is free (the worker is idle), `inline` is true, and the handle is open. The
+run is bounded: 250 µs, 256 rows, 64 KiB of text. A progress handler (every 200 virtual machine instructions) interrupts the
+statement when the time is spent, and the busy handler gives up at once, so a lock never holds the Lua thread. When the
+statement finishes, its outcome is stored as the worker's would be and **`query` returns `true`**: the result is ready,
+there is no completion byte, call `take()` at once (the Lua layer skips the read of the socket). When it is interrupted
+(`SQLITE_INTERRUPT`), finds a lock (`SQLITE_BUSY`, `SQLITE_LOCKED`), returns more than the bounds or is not read-only, nothing
+is kept and the request goes to the worker, as `query` would have done: it returns nothing and a completion byte follows.
+A real error (syntax, no such table, `max_rows`, a wrong number of parameters) found on the Lua thread is the error the worker
+would give, returned by `take()`. Writing statements never run on the Lua thread, so nothing runs twice with an effect, and
+SQLite does not roll a transaction back for a read it interrupts. `cancel()`, `close()` and the deadline keep working for
+what runs on the worker. `handle:stats()` returns `{ inline, worker, retried }`: statements run on the Lua thread, requests sent
+to the worker, and statements started on the Lua thread and run again by the worker (for tests).
+
 ## Handle
 
-Each operation returns nothing at once; its result comes from `take()` after one completion byte. One operation at a time
+Each operation returns nothing at once (but `query`, see Short reads); its result comes from `take()` after one completion byte. One operation at a time
 (a second one raises `an operation is already in progress`).
 
 | Call | `take()` result on success |
@@ -58,7 +76,7 @@ previous statement did); `last_insert_id` is present after an `INSERT` or `REPLA
 
 `take()` on failure returns `nil, { kind, message, reason?, number? }`, `kind` one of `"server"` (SQLite refused the
 statement; `number` is the extended result code, <https://sqlite.org/rescode.html>), `"connect"` (the database cannot be
-opened), `"argument"`, `"limit"` (`reason = "max_rows"`: the result has more rows than `max_rows`; the connection stays
+opened), `"argument"` (also an empty statement), `"limit"` (`reason = "max_rows"`: the result has more rows than `max_rows`; the connection stays
 usable), `"closed"` (the worker ended), `"internal"`. The message is the one of SQLite, which names tables and columns and
 holds no row value or parameter, but may quote a fragment of the statement (`near "'x'"`, a `CHECK` expression), so a value written into the text can appear in it (OQ-111); the whole text of the statement is never part of it.
 

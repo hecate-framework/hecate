@@ -2,7 +2,7 @@
 -- CPU time of the process for narrow, mixed and wide rows) and the round trip of a point query (without and with a
 -- parameter), over an in-memory database.
 -- Needs the native module (`lua tools/run.lua build-native sqlite`). Option: `HECATE_BENCH_ROWS` (rows of a large result
--- set, default 50000).
+-- set, default 50000) and `HECATE_BENCH_INLINE=0` (every call on the worker thread, to see what the short reads gain).
 -- When the Lua rocks `lsqlite3complete` or `lsqlite3` (the existing bindings of SQLite) or `luasql-sqlite3` are installed
 -- (`luarocks install lsqlite3complete`), the same queries are measured through them, for comparison; they are not
 -- dependencies of Hecate.
@@ -82,7 +82,8 @@ if ok then
 end
 
 reactor.run(function()
-  local connection <close> = sqlite.connect("sqlite://:memory:")
+  -- `HECATE_BENCH_INLINE=0` sends every call to the worker thread (no short reads on the calling thread), for comparison.
+  local connection <close> = sqlite.connect("sqlite://:memory:", nil, { inline = os.getenv("HECATE_BENCH_INLINE") ~= "0" })
   print(("# SQLite %s, %d rows per large result set"):format(connection:descriptor().version, ROWS))
 
   for _, shape in ipairs(shapes) do

@@ -27,7 +27,8 @@ SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per 
 ## Invariants (must hold after every change)
 
 - Lua state is never touched from the worker thread: it produces owned values, `take()` builds the Lua tables
-- one connection, one worker thread; the Lua thread never blocks after `open` and calls of one connection are serialised
+- one connection, one worker thread; calls of one connection are serialised; the Lua thread never blocks after `open` except for a short read, bounded to about 250 µs, 256 rows and 64 KiB, that never waits for a lock
+- nothing that writes runs on the Lua thread: a short read is a `SELECT`, `VALUES` or `WITH` statement that SQLite says is read-only, and what it cannot finish there is run again from the start by the worker
 - `close()` never blocks, is idempotent and also runs on garbage collection
 - a result, a failure or a panic of the worker always ends in a completion; no message holds a row value or a parameter (OQ-111)
 
@@ -40,6 +41,9 @@ Plus, for every change: unit tests for public behaviour, LuaLS annotations on pu
 (`---@async` on anything that may suspend), README "Public API" section updated.
 
 ## Known pitfalls
+
+- `sqlite3_stmt_readonly` is true for `BEGIN`, `SAVEPOINT`, `ATTACH`: the first word of the text decides as well; the rusqlite `hooks` feature is there for the progress handler only
+- the progress handler interrupts between virtual machine instructions: a single long step (a sort, an index built on the fly) is not bounded, and the allocator showed stalls of about 15 ms after a very large result was freed
 
 - `busy_timeout` is implemented by the busy handler of the module (it ends on cancellation, which `sqlite3_interrupt` alone does not do); the compile-time flags reach cargo through `build-native` only
 - a cancelled or expired call interrupts the statement and closes the connection (SQLite rolls back the transaction)

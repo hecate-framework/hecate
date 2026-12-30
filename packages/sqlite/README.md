@@ -38,7 +38,7 @@
 
 | Name | What it is |
 |---|---|
-| `sqlite.connect(target, overrides?, defaults?)` | *Suspends.* Opens a database from `sqlite://:memory:`, `sqlite:///path/to.db?readonly=true` or an options table (`ConnectOptions`: `path` (default `:memory:`), `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file that is not read-only), `max_rows` (default unbounded: a call that would return more rows fails, the connection stays usable), `statement_cache_size` (default 100, 0 for none), `connect_timeout` (default 10 s), `native`). An unknown option is an `ArgumentError`. |
+| `sqlite.connect(target, overrides?, defaults?)` | *Suspends.* Opens a database from `sqlite://:memory:`, `sqlite:///path/to.db?readonly=true` or an options table (`ConnectOptions`: `path` (default `:memory:`), `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file that is not read-only), `inline` (default true: short reads run on the calling thread, see Short reads; `false` sends every call to the worker), `max_rows` (default unbounded: a call that would return more rows fails, the connection stays usable), `statement_cache_size` (default 100, 0 for none), `connect_timeout` (default 10 s), `native`). An unknown option is an `ArgumentError`. |
 | `sqlite.driver(defaults?)`, `sqlite.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()`; what `sql.Pool` takes. |
 | `Connection:query(text, parameters?)`, `:execute(...)` | *Suspend.* Run one statement or an expression tree of `hecate.query`; `$n` (a list) or `:name` (a table) placeholders, bound never interpolated; a `sql.ResultSet` with `affected` and `last_insert_id`. |
 | `Connection:prepare(text)` | *Suspends.* A `Statement` (`execute`, `query`, `close`), prepared now. |
@@ -54,6 +54,21 @@ Errors follow `hecate.sql` (with `context.sqlstate` and `context.native_code`, t
 
 Guide: [Use SQLite](../../website/user/en/guide/handle-real-traffic/use-sqlite.md).
 
+## Short reads
+
+A read-only `SELECT`, `VALUES` or `WITH` statement (SQLite's `sqlite3_stmt_readonly`, and the first word of the text; never a
+`PRAGMA`) that returns at most 256 rows and 64 KiB of text runs **on the calling thread** when the worker is idle: no thread
+hop, no socket (`start` returns true, `native/README.md`). It is bounded to about 250 µs by a progress handler, and the busy
+handler gives up at once, so a lock never holds the reactor; a statement that is interrupted, finds a lock or returns more is
+run again, from the start, by the worker (nothing that writes ever runs on the calling thread, and SQLite does not roll a
+transaction back for a read it interrupts). Writes, `BEGIN`, `SAVEPOINT`, `ATTACH`, `PRAGMA`, `VACUUM` and
+`RETURNING` statements always go to the worker. Measured (`bench`, 3 runs): 13 000 point queries per second on the worker,
+141 000 with the short reads (132 000 with a parameter). **The reactor is held for about 0.3 ms per such statement** (median
+0.3 ms, usually below 0.6 ms in the measure of 6 query shapes; rare stalls of about 15 ms were seen when the allocator had just
+returned a very large result to the system). A statement whose work is one long step (a sort, an index built on the fly) is
+interrupted only between steps, and a read on a file database may wait for the disk: open it with `inline = false` if that
+matters more than the speed.
+
 ## Hardening
 
 No extension loading (`SQLITE_OMIT_LOAD_EXTENSION` at compile time, and the `load_extension` feature of `rusqlite` is off);
@@ -66,9 +81,8 @@ the native crate has no `unsafe` code and one thread per connection (`SQLITE_OPE
 
 ## Limitations
 
-- A call costs a hop between two threads and a loopback socket round trip: about 10 000 to 13 000 point queries per second
-  per connection (against several hundred thousand in process without it), the same order as the other drivers. Large
-  results are not affected (see below).
+- A call that goes to the worker costs a hop between two threads and a loopback socket round trip: about 13 000 per second
+  on one connection (see Short reads for the calls that do not).
 - A call that is cancelled or whose deadline expires interrupts the statement (`sqlite3_interrupt`) and **closes the
   connection**; SQLite rolls back the transaction it belonged to. A call that waits for a lock is ended too (the busy
   handler of the module watches the cancellation; `busy_timeout` is implemented by it).
@@ -95,11 +109,11 @@ the native crate has no `unsafe` code and one thread per connection (`SQLITE_OPE
 `lua packages/sqlite/benchmarks/bulk.lua` (no server: an in-memory database; `lua tools/run.lua bench sqlite/bulk`)
 measures large results (narrow, mixed and wide rows) and point queries through `hecate.sqlite`, and, when the Lua rocks
 `lsqlite3complete`, `lsqlite3` or `luasql-sqlite3` are installed, the same queries through them (in process, without
-`hecate.sql`). Option: `HECATE_BENCH_ROWS`. Measured on 2026-12-30 (Linux, one machine, 50 000 rows, medians of 5, the
-figures are indicative): about 840 000 narrow, 280 000 mixed and 70 000 wide rows per second, 12 000 point queries per second
-(10 000 with a parameter). The first version of this driver, a C binding on the libuv thread pool of the process, measured
-1 680 000, 528 000 and 119 000 rows per second and 284 000 point queries per second in process (OQ-182): the Rust version
-runs on a thread of its own and wakes the reactor, which the C one could not.
+`hecate.sql`). Option: `HECATE_BENCH_ROWS`. Measured on 2026-12-30 (Linux, one machine, 50 000 rows, 3 runs, the figures are indicative): about 800 000 narrow,
+285 000 mixed and 72 000 wide rows per second, 141 000 point queries per second and 132 000 with a parameter; with
+`HECATE_BENCH_INLINE=0` (every call on the worker) the point queries are 13 000 to 14 000 and 13 000. The first version of
+this driver, a C binding on the process's own thread, measured 1 680 000, 528 000 and 119 000 rows per second and 284 000 point
+queries per second (OQ-182).
 
 ## Layout
 

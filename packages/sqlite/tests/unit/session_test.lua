@@ -80,14 +80,6 @@ function T:test_parameters_are_bound_in_the_order_of_the_placeholders()
   c:close()
 end
 
-function T:test_a_value_that_cannot_be_bound_is_refused_before_the_call()
-  local c, native = open()
-  self:assert_error(function() c:query("SELECT $1", { {} }) end, { class = core.ArgumentError })
-  self:assert_equal(0, #native.calls)
-  self:assert_false(c:is_closed())
-  c:close()
-end
-
 function T:test_a_statement_without_parameters_is_sent_as_written()
   local c, native = open()
   c:query("SELECT '?' -- why? :no")

@@ -69,6 +69,7 @@ impl From<Error> for Failure {
                 number: Some(error.extended_code.get()),
                 ..Failure::new("server", clean(&msg))
             },
+            Error::Empty => Failure::new("argument", "the statement is empty"),
             Error::MultipleStatement => Failure::new("argument", "one statement at a time"),
             Error::InvalidParameterCount(given, expected) => Failure::new(
                 "argument",

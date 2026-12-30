@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: 1e576c87d286a5f4
+source_hash: a4aa7eda29adfc96
 ---
 
 # Utiliser SQLite
@@ -15,10 +15,16 @@ chargement d’extensions est exclu de la compilation, et un terme entre guillem
 jamais une chaîne.
 
 SQLite s’exécute dans votre processus, mais pas sur votre thread : chaque connexion a son propre thread, qui possède la
-base et réveille le réacteur quand un résultat est prêt. Un appel suspend le calcul qui l’a fait et ne bloque jamais le
-réacteur : une longue requête n’arrête donc pas les autres requêtes. Le prix est un aller-retour entre deux threads à
-chaque appel (environ 10 000 à 20 000 requêtes ponctuelles par seconde sur une connexion). Le module demande une chaîne
-d’outils Rust pour être compilé (`lua tools/run.lua build-native sqlite`).
+base et réveille le réacteur quand un résultat est prêt. Un appel suspend le calcul qui l’a fait et ne bloque pas le
+réacteur longtemps : une longue requête n’arrête donc pas les autres requêtes. L’aller-retour entre threads coûte environ
+40 microsecondes ; une lecture courte (un `SELECT`, `VALUES` ou `WITH` en lecture seule qui renvoie au plus 256 lignes)
+s’exécute donc sur votre thread, bornée à environ un quart de milliseconde et sans jamais attendre un verrou ; si elle ne peut
+pas se terminer dans ce délai, le thread de la connexion la rejoue. On obtient environ 140 000 requêtes ponctuelles par
+seconde sur une connexion (13 000 quand chaque appel passe par le thread). Les écritures et `BEGIN`, `PRAGMA`, `ATTACH` passent
+toujours par le thread. **Le réacteur est retenu environ 0,3 ms par lecture courte**, avec de rares arrêts d’environ 15 ms mesurés
+après la libération d’un très gros résultat ; une lecture sur une base fichier peut aussi attendre le disque : ouvrez-la avec
+`inline = false` pour envoyer chaque appel au thread de la connexion. Le module demande une chaîne d’outils Rust pour être
+compilé (`lua tools/run.lua build-native sqlite`).
 
 ## Ouvrir une base
 
@@ -26,7 +32,7 @@ d’outils Rust pour être compilé (`lua tools/run.lua build-native sqlite`).
 jusqu’à l’ouverture de la base, appelez-la donc dans le réacteur. `sqlite://:memory:` est une base en mémoire privée ;
 `sqlite:///chemin/vers.db?readonly=true` est un fichier. Options : `busy_timeout` (5000 ms), `foreign_keys` (actif par
 défaut), `journal_mode` (`wal` par défaut pour un fichier), `max_rows` (un appel qui renverrait plus de lignes échoue, la
-connexion reste utilisable) et `statement_cache_size` (100 instructions préparées par connexion, 0 pour aucune).
+connexion reste utilisable) et `statement_cache_size` (100 instructions préparées par connexion, 0 pour aucune) et `inline` (lectures courtes sur votre thread, vrai par défaut).
 
 <!-- example: packages/sqlite/examples/hecate.sqlite.connect.lua -->
 ```lua

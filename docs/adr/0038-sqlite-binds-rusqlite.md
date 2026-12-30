@@ -40,14 +40,27 @@ per connection owns the SQLite connection; the Lua layer is woken by one byte on
 `hecate.net`, as in `hecate.mysql`. A call that is cancelled or expires interrupts the statement (`sqlite3_interrupt`).
 `hecate.sqlite` therefore depends on `hecate.net`.
 
+A thread hop costs about 40 µs on the machine measured, and SQLite does its own work in 2 to 3 µs, so a short read does not go
+through the worker: the connection is shared behind a lock, and a read-only `SELECT`, `VALUES` or `WITH` statement (decided by
+`sqlite3_stmt_readonly` and its first word) that returns at most 256 rows and 64 KiB of text runs on the Lua thread when the
+worker is idle, for at most about 250 µs (a progress handler interrupts it; the busy handler gives up at once, so a lock never
+holds the reactor). A statement that is interrupted, finds a lock or is too big is run again, from the start, by the worker:
+nothing that writes ever runs on the Lua thread, so nothing is run twice with an effect, and SQLite does not roll back a
+transaction for a read it interrupts. The option `inline = false` turns this off.
+
 ## Consequences
 
 - The C file and the vendored amalgamation are removed; the SQLite version is the one of `libsqlite3-sys`, updated with the
   crate (OQ-182 point 4 is answered that way).
 - A Rust toolchain, or prebuilt modules, for SQLite users, as for PostgreSQL and MySQL; `rusqlite`, `libsqlite3-sys` and their
   dependencies are new third-party crates, approved by this ADR when it is accepted.
-- A point query is twenty to forty times slower than in process; this is the price of not blocking the reactor, and applies to
-  every offload design.
+- Through `hecate.sql`, a point query costs about 13 000 per second when it goes to the worker (the thread hop), and 141 000 per
+  second (132 000 with a parameter) on the Lua thread, against 17 000 for the PostgreSQL and MySQL drivers over a network. Large
+  results are 800 000 (narrow), 280 000 (mixed) and 70 000 (wide) rows per second. The price of the short reads: the reactor is
+  held for about 0.3 ms per statement at most (measured: median 0.3 ms, usually below 0.6 ms; rare stalls of about 15 ms were
+  seen when the allocator had just returned a very large result to the system), a statement that does a single long step (a
+  sort, an index built on the fly) is interrupted only between two steps, and a read on a file database may wait for the disk.
+  The progress handler needs the `hooks` feature of `rusqlite` (no further crate).
 
 ## Verification
 

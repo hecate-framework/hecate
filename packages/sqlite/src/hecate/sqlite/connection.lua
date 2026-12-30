@@ -32,6 +32,7 @@ function Connection:init(handle, completion, info)
   self._handle, self._done, self._version = handle, completion, info.version
   self._lock = reactor.Mutex()
   self._closed, self._pending = false, false
+  self._translations, self._translated = {}, 0
 end
 
 --- The version of the SQLite library (`3.51.0`).
@@ -65,16 +66,24 @@ local function interrupted(failure)
   return core.is_instance_of(failure, core.CancellationError) or core.is_instance_of(failure, core.DeadlineExceededError)
 end
 
---- Starts `name` on the handle and waits for its result.
----@async
----@param name string
----@param ... any
+--- Takes the result of the operation that has ended.
 ---@return any value
 ---@private
-function Connection:_call(name, ...)
-  self:_check_open()
+function Connection:_take()
   local handle = self._handle
-  handle[name](handle, ...)
+  local value, failure = handle:take()
+  if value == nil then
+    if errors.fatal(failure) then self:close() end
+    error(errors.of(failure), 0)
+  end
+  return value
+end
+
+--- Waits for the end of the operation the worker runs: one byte on the completion stream, then its result.
+---@async
+---@return any value
+---@private
+function Connection:_await()
   self._pending = true
   local ok, byte = pcall(self._done.read, self._done, 1)
   if not ok then
@@ -88,12 +97,21 @@ function Connection:_call(name, ...)
     error(sql.ConnectionError({ message = "sqlite: the connection was lost", context = { reason = "closed" } }), 0)
   end
   self._pending = false
-  local value, failure = handle:take()
-  if value == nil then
-    if errors.fatal(failure) then self:close() end
-    error(errors.of(failure), 0)
-  end
-  return value
+  return self:_take()
+end
+
+--- Starts `name` on the handle and waits for its result. A short read may run on the calling thread (`native/README.md`):
+--- the handle then says so, its result is there, and nothing suspends.
+---@async
+---@param name string
+---@param ... any
+---@return any value
+---@private
+function Connection:_call(name, ...)
+  self:_check_open()
+  local handle = self._handle
+  if handle[name](handle, ...) then return self:_take() end
+  return self:_await()
 end
 
 --- Closes the connection after a call stopped part way. When the caller was cancelled or its deadline expired, the
@@ -122,13 +140,19 @@ function Connection:_guarded(body)
   local permit <close> = self._lock:lock()
   self:_check_open()
   local ok, result = pcall(body)
-  if not ok then
-    if not (core.is_instance_of(result, sql.DatabaseError) or core.is_instance_of(result, ArgumentError)) then
-      self:_interrupt(result)
-    end
-    error(result, 0)
-  end
+  if not ok then self:_failed(result) end
   return result
+end
+
+--- Raises `failure`, after closing the connection unless it is a database or argument error, which leave it usable.
+---@async
+---@param failure any
+---@private
+function Connection:_failed(failure)
+  if not (core.is_instance_of(failure, sql.DatabaseError) or core.is_instance_of(failure, ArgumentError)) then
+    self:_interrupt(failure)
+  end
+  error(failure, 0)
 end
 
 ---@param value { columns: hecate.sql.Column[], tuples: table[], affected: integer, last_insert_id?: integer }
@@ -138,30 +162,18 @@ local function result_set(value)
     last_insert_id = value.last_insert_id })
 end
 
---- The values the module receives, in the order of the placeholders.
+--- The values the module receives, in the order of the placeholders. The module refuses a value it cannot bind
+--- (`ArgumentError`).
 ---@param order (integer|string)[]
 ---@param parameters table
 ---@return any[] values
 ---@return integer count
 local function bound(order, parameters)
-  local values, count = parameters, #parameters
   if #order > 0 then
     -- the parameters are a list for `$n` and a table for `:name`
-    values, count = sql.bind(order, parameters), #order
+    return sql.bind(order, parameters), #order
   end
-  local encoded = {}
-  for i = 1, count do
-    local value = values[i]
-    local kind = type(value)
-    if value == nil or value == sql.NULL then
-      value = sql.NULL
-    elseif kind ~= "boolean" and kind ~= "number" and kind ~= "string" then
-      error(ArgumentError(("sqlite: parameter %s has a type SQLite cannot bind (expected nil, boolean, number or string)")
-        :format(tostring(order[i] or i))), 0)
-    end
-    encoded[i] = value
-  end
-  return encoded, count
+  return parameters, #parameters
 end
 
 ---@async
@@ -171,7 +183,41 @@ end
 ---@return hecate.sql.ResultSet
 ---@private
 function Connection:_run(text, values, count)
+  if self._closed then error(core.StateError("sqlite: the connection is closed"), 0) end
+  local lock = self._lock
+  if not lock:is_locked() then
+    -- Nobody holds the connection: a short read runs at once, on this thread, and cannot be interleaved with another call.
+    local handle = self._handle
+    if handle:query(text, values, count) then return result_set(self:_take()) end
+    -- It went to the worker: this call holds the connection (free, since nothing suspended) until its result is taken.
+    local permit <close> = lock:try_lock()
+    local ok, result = pcall(self._await, self)
+    if not ok then self:_failed(result) end
+    return result_set(result)
+  end
   return self:_guarded(function() return result_set(self:_call("query", text, values, count)) end)
+end
+
+local NO_VALUES = {}
+
+--- The most statement texts whose translation a connection remembers.
+local MAX_TRANSLATIONS = 256
+
+--- The text of a statement with its placeholders translated, and the order of the parameters; remembered per text.
+---@param text string
+---@return string translated
+---@return (integer|string)[] order
+---@private
+function Connection:_translate(text)
+  local entry = self._translations[text]
+  if not entry then
+    local translated, order = sql.translate_placeholders(text, "question")
+    entry = { translated, order }
+    if self._translated >= MAX_TRANSLATIONS then self._translations, self._translated = {}, 0 end
+    self._translations[text] = entry
+    self._translated = self._translated + 1
+  end
+  return entry[1], entry[2]
 end
 
 --- Runs one statement and returns its result set (*suspends*). The statement is prepared on first use and kept in the
@@ -186,16 +232,15 @@ end
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
 function Connection:query(text, parameters)
-  if sql.dialect.is_expression(text) then return sql.dialect.run(self, text --[[@as hecate.query.Node]], "query") end
-  if type(text) ~= "string" then error(ArgumentError("sqlite: the statement must be a string"), 2) end
-  local values, count = {}, 0
-  -- without parameters the text is sent as written: SQLite says whether it expects some
-  if parameters ~= nil and next(parameters) ~= nil then
-    local translated, order = sql.translate_placeholders(text, "question")
-    values, count = bound(order, parameters)
-    text = translated
+  if type(text) ~= "string" then
+    if sql.dialect.is_expression(text) then return sql.dialect.run(self, text --[[@as hecate.query.Node]], "query") end
+    error(ArgumentError("sqlite: the statement must be a string"), 2)
   end
-  return self:_run(text, values, count)
+  -- without parameters the text is sent as written: SQLite says whether it expects some
+  if parameters == nil or next(parameters) == nil then return self:_run(text, NO_VALUES, 0) end
+  local translated, order = self:_translate(text)
+  local values, count = bound(order, parameters)
+  return self:_run(translated, values, count)
 end
 
 --- As `query`; the name says the statement is run for its effect (`affected()` of the result).
@@ -251,7 +296,7 @@ Connection.Statement = core.finalise(Statement)
 ---@return hecate.sqlite.Statement
 function Connection:prepare(text)
   if type(text) ~= "string" then error(ArgumentError("sqlite: the statement must be a string"), 2) end
-  local translated, order = sql.translate_placeholders(text, "question")
+  local translated, order = self:_translate(text)
   self:_guarded(function() return self:_call("prepare", translated) end)
   return Statement(self, translated, order)
 end

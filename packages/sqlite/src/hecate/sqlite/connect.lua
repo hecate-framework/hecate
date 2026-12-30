@@ -19,12 +19,13 @@ local ArgumentError = core.ArgumentError
 ---@field statement_cache_size? integer  statements kept prepared per connection (default 100, 0: none)
 ---@field foreign_keys? boolean  enforce foreign keys (default true; SQLite's own default is off)
 ---@field journal_mode? string  for a file database, e.g. `wal` (default `wal`; ignored for `:memory:` and a read-only database)
+---@field inline? boolean  run a short read on the calling thread (default true; `false`: every call goes to the worker thread, for a file database on a slow disk and for tests)
 ---@field connect_timeout? number  seconds allowed to open the database (default 10)
 ---@field native? table  the module to use instead of `hecate.sqlite.native` (tests)
 
 local ALLOWED = {
   path = true, readonly = true, busy_timeout = true, max_rows = true, statement_cache_size = true, foreign_keys = true,
-  journal_mode = true, connect_timeout = true, native = true,
+  journal_mode = true, connect_timeout = true, native = true, inline = true,
 }
 --- The longest `busy_timeout`, in milliseconds (a 32-bit integer in SQLite).
 local MAX_BUSY_TIMEOUT = 2147483647
@@ -78,7 +79,7 @@ local function validate(options)
     if not ALLOWED[key] then bad(("unknown option %q"):format(tostring(key))) end
   end
   if options.path ~= nil and type(options.path) ~= "string" then bad("path must be a string") end
-  for _, key in ipairs({ "readonly", "foreign_keys" }) do
+  for _, key in ipairs({ "readonly", "foreign_keys", "inline" }) do
     if options[key] ~= nil and type(options[key]) ~= "boolean" then bad(key .. " must be a boolean") end
   end
   for _, key in ipairs({ "busy_timeout", "statement_cache_size" }) do
@@ -108,7 +109,7 @@ local constructors = { null = sql.NULL }
 local function configuration(options)
   local file = options.path ~= ":memory:" and not options.readonly
   return { path = options.path, readonly = options.readonly, busy_timeout = options.busy_timeout,
-    foreign_keys = options.foreign_keys, statement_cache_size = options.statement_cache_size, max_rows = options.max_rows,
+    foreign_keys = options.foreign_keys, inline = options.inline, statement_cache_size = options.statement_cache_size, max_rows = options.max_rows,
     journal_mode = file and (options.journal_mode or "wal") or nil }
 end
 

@@ -5,7 +5,7 @@
 - status: waiting-ci
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-24T23:10:00Z
-- last_update: 2026-12-30T23:00:00Z
+- last_update: 2026-12-31T00:30:00Z
 
 ## Done
 
@@ -44,6 +44,8 @@
 - Step 16 (2026-12-29, owner request): merged `main` (postgresql and mysql now bind Rust libraries, ADR 0037; kept both sides in `ci.yml`, CHANGELOG, THIRD_PARTY_NOTICES, regenerated the third-party pages). Benchmark `packages/sqlite/benchmarks/bulk.lua`; `statement:rows` (a whole result in one call, +30 to 44 % rows/s) and the `max_rows` option; findings of the native-code review fixed (NUL in text or path refused, flags range, out-of-memory on text and blob raises). 49 tests, sanitize, typecheck, lint ok. OQ-182 points 6 (implementation against ADR 0037, with measurements) and 7 added.
 
 - Step 17 (2026-12-30, owner decision: rusqlite): the C binding and the vendored amalgamation are removed; `hecate.sqlite` now binds `rusqlite` 0.44 (bundled) in `packages/sqlite/native` on one worker thread per connection, woken through a loopback socket accepted with `hecate.net` (like `hecate.mysql`). ADR 0038 (Proposed), OQ-182 rewritten, CI/release/nightly/security/Dependabot wiring, licences, docs en/fr. Native-code review findings fixed (flags reach the shipped build, busy-wait cancellable, nodelete on Linux, last_insert_id, DEFENSIVE). 73 tests, leaks, clippy, fmt, typecheck, all gates ok locally. macOS and Windows: only CI can tell (new build steps, `set K=V &&` env on Windows in build_native.lua). Check the new CI runs.
+
+- Step 18 (2026-12-31, owner: point queries too slow): a thread hop costs ~40 us on this VM (measured with a std-only ping-pong), the query ~3 us. Short read-only statements (first word SELECT/VALUES/WITH, `sqlite3_stmt_readonly`, no PRAGMA, at most 256 rows and 64 KiB) now run inline on the Lua thread with a 250 us budget (progress handler), no lock wait, and fall back to the worker when interrupted, busy or too big; writes never run inline. Option `inline = false` turns it off. Point queries 13 000 to ~135 000 per second; 135 tests (driver suite runs in both modes), leaks, clippy, fmt, typecheck, gates ok. New: rusqlite feature `hooks`. Check the new CI runs.
 
 ## Next steps
 
