@@ -117,7 +117,7 @@ the tests (packages/doc/tests/external.lua) and git-ignored.
 The notices of the whole crate tree are generated, not hand-written: `lua tools/run.lua
 gen-rust-licences` writes one page per Rust native module (packages/doc/native/LICENSES-rust.md,
 packages/json/native/LICENSES-rust.md, packages/net/native/LICENSES-rust.md,
-packages/postgresql/native/LICENSES-rust.md) with, for every crate of
+packages/postgresql/native/LICENSES-rust.md, packages/sqlite/native/LICENSES-rust.md) with, for every crate of
 the locked normal dependency graph (the targets of deny.toml), its name, version, declared SPDX
 expression, the licence it relies on (the first alternative of an `OR` that the allow list of deny.toml accepts, else
 the first permissive one) and the text of
@@ -233,10 +233,12 @@ postgres-protocol, tokio, rustls, tokio-postgres-rustls, rustls-platform-verifie
 with the licence relied on and its text, is in packages/postgresql/native/LICENSES-rust.md, which the binary release
 artefacts of the module ship.
 
-10. SQLite (embedded database engine)
--------------------------------------
+10. Rust crates of the SQLite module
+------------------------------------
 
-Location: packages/sqlite/csrc/vendor/ (sqlite3.c, sqlite3.h, LICENSE; version, upstream and SHA-256
-of each file in VENDORED.md in the same directory).
-Source: https://sqlite.org/, amalgamation 3.55.0 (https://sqlite.org/2026/sqlite-amalgamation-3550000.zip).
-Unmodified by Hecate. Licence: public domain (the author disclaims copyright; the blessing is in LICENSE next to the files).
+Location: packages/sqlite/native/ (pinned in Cargo.lock, checked by `cargo deny` and `cargo audit`, ADR 0037; the
+crates are compiled into the native module and are not vendored in the repository). The main ones are rusqlite,
+libsqlite3-sys and mlua. libsqlite3-sys, with its `bundled` feature, compiles the SQLite amalgamation that it ships
+(SQLite, https://sqlite.org/, public domain: the author disclaims copyright), so the module carries no separate copy
+of SQLite in this repository. Every crate, with the licence relied on and its text, is in
+packages/sqlite/native/LICENSES-rust.md, which the binary release artefacts of the module ship.

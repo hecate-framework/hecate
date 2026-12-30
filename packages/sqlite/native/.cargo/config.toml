@@ -1,0 +1,10 @@
+# macOS: a Lua module resolves the Lua API from the host at load time (TLS spike OQ-4).
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]
+
+# The SQLite that `libsqlite3-sys` compiles (OQ-182): no extension loading and a double-quoted token is an identifier,
+# never a string (https://sqlite.org/quirks.html, 8). Cargo reads this file only when it runs with this directory as its
+# working directory, so `tools/tasks/build_native.lua` sets the same variable itself (keep the two equal); the tests of
+# the package check the compiled options of the loaded module.
+[env]
+LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0"

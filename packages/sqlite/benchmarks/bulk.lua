@@ -1,5 +1,6 @@
--- In process, no server: large result sets (rows per second and CPU time of the process for narrow, mixed and wide rows)
--- and the round trip of a point query (without and with a parameter), over an in-memory database.
+-- No server (SQLite runs in process, on the worker thread of the connection): large result sets (rows per second and
+-- CPU time of the process for narrow, mixed and wide rows) and the round trip of a point query (without and with a
+-- parameter), over an in-memory database.
 -- Needs the native module (`lua tools/run.lua build-native sqlite`). Option: `HECATE_BENCH_ROWS` (rows of a large result
 -- set, default 50000).
 -- When the Lua rocks `lsqlite3complete` or `lsqlite3` (the existing bindings of SQLite) or `luasql-sqlite3` are installed

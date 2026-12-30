@@ -2,10 +2,10 @@
 # Handoff
 
 - roadmap_item: `sqlite`: C binding executed on the libuv thread pool.
-- status: waiting-owner               <!-- in-progress | waiting-ci | waiting-owner -->
+- status: waiting-ci
 <!-- Optional, only when the owner holds this pull request for one run: - owner: session `<session id>`, why. -->
 - lock_until: 2026-12-24T23:10:00Z
-- last_update: 2026-12-29T23:30:00Z
+- last_update: 2026-12-30T23:00:00Z
 
 ## Done
 
@@ -42,6 +42,8 @@
 - Step 15 (2026-12-24 21:50Z, resumed): CI of beeaec0: `ci-ok` and every required job green on the three platforms; only the macOS `sanitize` job (run 51645915359) was cancelled again after 15 min (fourth time, runner loss, no failing step). Not re-run again: owner to re-run it or accept it (GitHub runner issue, not code). Nothing else is left without the owner (OQ-182).
 
 - Step 16 (2026-12-29, owner request): merged `main` (postgresql and mysql now bind Rust libraries, ADR 0037; kept both sides in `ci.yml`, CHANGELOG, THIRD_PARTY_NOTICES, regenerated the third-party pages). Benchmark `packages/sqlite/benchmarks/bulk.lua`; `statement:rows` (a whole result in one call, +30 to 44 % rows/s) and the `max_rows` option; findings of the native-code review fixed (NUL in text or path refused, flags range, out-of-memory on text and blob raises). 49 tests, sanitize, typecheck, lint ok. OQ-182 points 6 (implementation against ADR 0037, with measurements) and 7 added.
+
+- Step 17 (2026-12-30, owner decision: rusqlite): the C binding and the vendored amalgamation are removed; `hecate.sqlite` now binds `rusqlite` 0.44 (bundled) in `packages/sqlite/native` on one worker thread per connection, woken through a loopback socket accepted with `hecate.net` (like `hecate.mysql`). ADR 0038 (Proposed), OQ-182 rewritten, CI/release/nightly/security/Dependabot wiring, licences, docs en/fr. Native-code review findings fixed (flags reach the shipped build, busy-wait cancellable, nodelete on Linux, last_insert_id, DEFENSIVE). 73 tests, leaks, clippy, fmt, typecheck, all gates ok locally. macOS and Windows: only CI can tell (new build steps, `set K=V &&` env on Windows in build_native.lua). Check the new CI runs.
 
 ## Next steps
 

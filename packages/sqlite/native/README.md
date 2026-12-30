@@ -1,0 +1,75 @@
+# `hecate.sqlite.native`: the contract between the Rust module and the Lua layer
+
+[ADR 0038](../../../docs/adr/0038-sqlite-binds-rusqlite.md), [ADR 0037](../../../docs/adr/0037-database-drivers-bind-rust-libraries.md), OQ-182: `rusqlite` 0.44 (feature `bundled`: the
+SQLite amalgamation of `libsqlite3-sys`, nothing is vendored here) does SQLite; this crate is the bridge and builds the
+results; the Lua layer implements `hecate.sql`. The crate shares no code with another driver, by design (ADR 0037) and has
+no `unsafe` code (`unsafe_code = "forbid"`).
+
+## Threads
+
+One worker thread per connection owns the `rusqlite` connection (opened `SQLITE_OPEN_NO_MUTEX`: one thread uses it). The
+Lua thread sends a request through a channel; the worker stores an owned result in a slot and writes one byte to the
+completion socket. Lua state is never touched from the worker: `take()` builds the Lua tables, on the Lua thread. A panic
+of the worker still ends in a completion (kind `"closed"`, the connection ends). Dropping the handle, or `close()`, drops
+the channel: the worker finishes the request it runs (interrupted, see `close`) and closes the database.
+
+## Waking the reactor (all platforms, public APIs only)
+
+The Lua layer listens on `127.0.0.1:0` (`hecate.net.listen`). `native.open` connects one loopback TCP socket to that port,
+synchronously (the backlog accepts it), and `handle:port()` returns its local port. The Lua layer accepts the stream whose
+peer port it is (any other peer is closed), then closes the listener. The stream receives one byte each time an operation
+has a result to `take`; reading it is cancellable and deadline-aware. The module never blocks the Lua thread after `open`.
+
+## Module functions
+
+`native.open(config, port, constructors) -> handle`, raising only for a malformed `config`. It starts the worker, which opens
+the database; the outcome is the first `take()` after a completion byte. `native.version() -> string`: the SQLite version.
+
+`native.compile_options() -> string[]`: the compile options of the SQLite of the module (`PRAGMA compile_options`), which the tests use to check the flags.
+
+`config`: `path` (default `:memory:`; a `file:` URI is accepted), `readonly`, `busy_timeout` (milliseconds, default 5000; at most 2^31-1: implemented by a busy handler of the module, which sleeps and retries and stops when the timeout has passed or the operation is cancelled),
+`foreign_keys` (default true), `journal_mode?` (`delete`, `truncate`, `persist`, `memory`, `wal`, `off`: applied when given;
+the Lua layer gives `wal` for a file database that is not read-only), `statement_cache_size` (default 100, 0: none),
+`max_rows?`.
+
+Hardening: double-quoted string literals are refused (`SQLITE_DBCONFIG_DQS_DML` and `_DDL` off, and `SQLITE_DQS=0` at
+compile time), extension loading is compiled out (`SQLITE_OMIT_LOAD_EXTENSION`, and the `load_extension` feature of
+`rusqlite` is off), foreign keys are on unless `foreign_keys` is false, and the defensive mode (`SQLITE_DBCONFIG_DEFENSIVE`) is on. `SQLITE_OPEN_URI` is always on, so `path` must be trusted (`file:` URIs, `ATTACH`). The compile-time flags are `LIBSQLITE3_FLAGS`, set by
+`tools/tasks/build_native.lua` in the environment of cargo (and mirrored in `.cargo/config.toml`, which cargo reads only
+when it runs from this directory). On Linux `build.rs` links the module `nodelete`.
+
+`constructors`: `null` (a value).
+
+## Handle
+
+Each operation returns nothing at once; its result comes from `take()` after one completion byte. One operation at a time
+(a second one raises `an operation is already in progress`).
+
+| Call | `take()` result on success |
+|---|---|
+| (after `open`) | `{ version }` |
+| `query(sql, params, count)` | a result (below). `count` is the number of parameters (`params` may hold holes: nil or `constructors.null` is NULL); it must be the number SQLite expects (`sqlite3_bind_parameter_count`), else `"argument"`. One statement, prepared through the statement cache |
+| `prepare(sql)` | the number of parameters. The statement goes into the cache, so that its errors are reported now |
+| `reset()` | 0. Rolls back the transaction left open, if any (`sqlite3_get_autocommit`) |
+
+A **result** is `{ columns = { { name = } }, tuples = { ... }, affected = n, last_insert_id? }`. A tuple is a table reachable
+by position and by name. `affected` is the number of rows the statement changed (0 when it changed none, whatever the
+previous statement did); `last_insert_id` is present after an `INSERT` or `REPLACE` that changed rows (never after `UPDATE` or `DELETE`).
+
+`take()` on failure returns `nil, { kind, message, reason?, number? }`, `kind` one of `"server"` (SQLite refused the
+statement; `number` is the extended result code, <https://sqlite.org/rescode.html>), `"connect"` (the database cannot be
+opened), `"argument"`, `"limit"` (`reason = "max_rows"`: the result has more rows than `max_rows`; the connection stays
+usable), `"closed"` (the worker ended), `"internal"`. The message is the one of SQLite, which names tables and columns and
+holds no row value or parameter, but may quote a fragment of the statement (`near "'x'"`, a `CHECK` expression), so a value written into the text can appear in it (OQ-111); the whole text of the statement is never part of it.
+
+| Call | Meaning |
+|---|---|
+| `port()` | the local port of the completion socket |
+| `cancel()` | `sqlite3_interrupt`: the statement that is running fails with `SQLITE_INTERRUPT` (a transaction it belonged to is rolled back by SQLite); returns whether an operation was running. Never blocks Lua |
+| `close()` | drops the channel and, while an operation runs, interrupts it; never waits; idempotent; also on garbage collection |
+
+## Values
+
+SQLite integers and reals are Lua integers and floats; TEXT and BLOB are Lua strings of the bytes, NULL is
+`constructors.null`. Parameters: nil, boolean (0 or 1), integer, float (NaN is refused: SQLite stores it as NULL), string
+(bound as TEXT when it is valid UTF-8, a NUL included; as a BLOB only when it is not: there is no way to force a BLOB).

@@ -3,7 +3,7 @@
 -- modules. `net` is Rust (ADR 0021, needs a Rust toolchain); `json` is both: C (ADR 0020: yyjson
 -- binding, needs a C compiler and the Lua headers: LUA_INC, or next to the interpreter, or /usr/include)
 -- and Rust (ADR 0021: the encoder); `doc` is Rust (ADR 0022: comrak and syntect); `http` is C (ADR 0019: llhttp binding);
--- `postgresql` and `mysql` are Rust (ADR 0037: tokio-postgres, sqlx).
+-- `postgresql`, `mysql` and `sqlite` are Rust (ADR 0037: tokio-postgres, sqlx, rusqlite).
 --
 -- Windows: mlua-sys and the C modules need the Lua 5.5 import library; set LUA_LIB_NAME (for example lua55),
 -- LUA_LIB and LUA_INC before running (TLS spike OQ-4). macOS link flags are
@@ -23,6 +23,10 @@ local modules = {
   doc = { dir = "native", lib = "hecate_doc_native", target = "hecate/doc/native" },
   postgresql = { dir = "native", lib = "hecate_postgresql_native", target = "hecate/postgresql/native" },
   mysql = { dir = "native", lib = "hecate_mysql_native", target = "hecate/mysql/native" },
+  -- `env`: variables of the cargo call. The SQLite of `libsqlite3-sys` is compiled with no extension loading and no
+  -- double-quoted string literals (OQ-182); `hecate.sqlite`'s tests check the compiled options of the loaded module.
+  sqlite = { dir = "native", lib = "hecate_sqlite_native", target = "hecate/sqlite/native",
+    env = { LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0" } },
 }
 
 -- C modules: package -> { sources (relative to the package), installed module path }
@@ -32,16 +36,6 @@ local c_modules = {
     sources = { "csrc/native.c", "csrc/vendor/llhttp/api.c", "csrc/vendor/llhttp/http.c", "csrc/vendor/llhttp/llhttp.c" },
     target = "hecate/http/native",
     hidden = true, -- -fvisibility=hidden: only luaopen_* is exported (the llhttp symbols stay private)
-  },
-  -- sqlite: the amalgamation of SQLite (public domain), compile-time options in `defines` (OQ-182): serialized threading
-  -- (https://sqlite.org/threadsafe.html), no extension loading (non-goal of the package), double-quoted string literals
-  -- refused (https://sqlite.org/quirks.html, section 8). `libs`: link flags added on Linux (pthread, for the mutexes).
-  sqlite = {
-    sources = { "csrc/native.c", "csrc/vendor/sqlite3.c" },
-    target = "hecate/sqlite/native",
-    hidden = true,
-    defines = { "SQLITE_THREADSAFE=1", "SQLITE_OMIT_LOAD_EXTENSION", "SQLITE_DQS=0", "SQLITE_DEFAULT_FOREIGN_KEYS=0" },
-    libs = "-lpthread",
   },
 }
 
@@ -145,6 +139,9 @@ local function build_rust(ctx, name, m, spec)
   -- Cargo reads `.cargo/config.toml` from the working directory, not from the manifest's,
   -- so the macOS link flags are passed through the environment as well.
   local env = macos and "RUSTFLAGS='-C link-arg=-undefined -C link-arg=dynamic_lookup' " or ""
+  for key, value in pairs(m.env or {}) do
+    env = env .. (windows and ('set "%s=%s" && '):format(key, value) or ("%s='%s' "):format(key, value))
+  end
   local debug_profile = os.getenv("HECATE_NATIVE_PROFILE") == "debug"
   local profile = debug_profile and "debug" or "release"
   local variant = spec and (" --features spec-tests --target-dir " .. util.quote(crate .. "/target/spec")) or ""

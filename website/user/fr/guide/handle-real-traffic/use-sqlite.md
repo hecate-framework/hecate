@@ -1,7 +1,7 @@
 ---
-description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, savoir quelle erreur est survenue, et comprendre que les appels bloquent jusqu’à l’arrivée de l’exécution sur le pool de threads.
+description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: b1a9c28d66b41f50
+source_hash: 1e576c87d286a5f4
 ---
 
 # Utiliser SQLite
@@ -9,37 +9,48 @@ source_hash: b1a9c28d66b41f50
 *La bibliothèque a besoin d’une base de données qui tient dans un seul fichier, ou qui vit en mémoire pour les tests. Comment en ouvrir une, et qu’est-ce qui diffère d’une base avec serveur ?*
 
 `hecate.sqlite` est le pilote de SQLite pour [`hecate.sql`](use-sql.md). Il implémente les mêmes interfaces
-(`Driver`, `Connection`, `Statement`) au-dessus d’une liaison C vers l’amalgame SQLite embarqué : les transactions, les
-paramètres et les classes d’erreurs de `hecate.sql` fonctionnent donc sans changement. Le chargement d’extensions est
-exclu de la compilation.
+(`Driver`, `Connection`, `Statement`) au-dessus de la bibliothèque Rust `rusqlite`, qui compile SQLite dans un module
+natif : les transactions, les paramètres et les classes d’erreurs de `hecate.sql` fonctionnent donc sans changement. Le
+chargement d’extensions est exclu de la compilation, et un terme entre guillemets doubles est toujours un identifiant,
+jamais une chaîne.
 
-> **État.** Les appels sont synchrones pour l’instant : un appel bloque le fil appelant jusqu’au retour de SQLite.
-> L’exécution sur le pool de threads de libuv attend [OQ-182](../../../../../docs/open-questions.md) ; l’API ne changera pas.
+SQLite s’exécute dans votre processus, mais pas sur votre thread : chaque connexion a son propre thread, qui possède la
+base et réveille le réacteur quand un résultat est prêt. Un appel suspend le calcul qui l’a fait et ne bloque jamais le
+réacteur : une longue requête n’arrête donc pas les autres requêtes. Le prix est un aller-retour entre deux threads à
+chaque appel (environ 10 000 à 20 000 requêtes ponctuelles par seconde sur une connexion). Le module demande une chaîne
+d’outils Rust pour être compilé (`lua tools/run.lua build-native sqlite`).
 
 ## Ouvrir une base
 
-`sqlite.connect(cible)` prend une URL ou une table et renvoie une connexion (une valeur `<close>`). `sqlite://:memory:`
-est une base en mémoire privée ; `sqlite:///chemin/vers.db?readonly=true` est un fichier. Options : `busy_timeout`
-(5000 ms), `foreign_keys` (actif par défaut) et `journal_mode` (`wal` par défaut pour un fichier).
+`sqlite.connect(cible)` prend une URL ou une table et renvoie une connexion (une valeur `<close>`) ; elle suspend
+jusqu’à l’ouverture de la base, appelez-la donc dans le réacteur. `sqlite://:memory:` est une base en mémoire privée ;
+`sqlite:///chemin/vers.db?readonly=true` est un fichier. Options : `busy_timeout` (5000 ms), `foreign_keys` (actif par
+défaut), `journal_mode` (`wal` par défaut pour un fichier), `max_rows` (un appel qui renverrait plus de lignes échoue, la
+connexion reste utilisable) et `statement_cache_size` (100 instructions préparées par connexion, 0 pour aucune).
 
 <!-- example: packages/sqlite/examples/hecate.sqlite.connect.lua -->
 ```lua
 -- Open an in-memory database, create a table, insert with named
--- parameters and read the rows back.
+-- parameters and read the rows back. Opening suspends the computation,
+-- not the reactor: the database lives on a thread of its own.
+local reactor = require("hecate.reactor")
 local sqlite = require("hecate.sqlite")
 
-local connection <close> = sqlite.connect("sqlite://:memory:")
-connection:execute("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL)")
-connection:execute("INSERT INTO books (title) VALUES (:title)", { title = "Dune" })
-local result = connection:query("SELECT id, title FROM books")
-for row in result:rows() do
-  print(row.id, row.title)
-end
--- Prints: 1	Dune
+reactor.run(function()
+  local connection <close> = sqlite.connect("sqlite://:memory:")
+  connection:execute("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL)")
+  connection:execute("INSERT INTO books (title) VALUES (:title)", { title = "Dune" })
+  local result = connection:query("SELECT id, title FROM books")
+  for row in result:rows() do
+    print(row.id, row.title)
+  end
+  -- Prints: 1	Dune
+end)
 ```
 
-Écrivez `$1` ou `:nom` et passez les valeurs à part : elles ne deviennent jamais du SQL. `connection:prepare(texte)`
-donne un `Statement` que vous exécutez plusieurs fois.
+Écrivez `$1` ou `:nom` et passez les valeurs à part : elles ne deviennent jamais du SQL. Une chaîne en UTF-8 valide est
+toujours liée comme texte (NUL compris) ; seule une chaîne qui n’est pas de l’UTF-8 valide est liée comme blob. `connection:prepare(texte)` donne un `Statement` que vous exécutez
+plusieurs fois.
 
 ## Transactions et erreurs
 
@@ -47,26 +58,42 @@ Une transaction est validée quand sa fonction retourne et annulée quand elle l
 est un point de sauvegarde. Seul le niveau d’isolation `serializable` existe, et `read_only` n’est pas pris en charge.
 Une contrainte violée lève `IntegrityViolationError` (`context.kind` vaut `unique`, `foreign_key`, `not_null` ou
 `check`), une base occupée ou verrouillée lève `SerializationFailureError` (rejouez la transaction), une instruction
-invalide lève `SyntaxError`.
+invalide lève `SyntaxError`. Les messages nomment les tables et les colonnes, jamais les valeurs des paramètres, mais SQLite peut y citer un fragment de
+l’instruction : n’écrivez aucun secret dans le texte d’une instruction.
 
 <!-- example: packages/sqlite/examples/hecate.sqlite.Connection.transaction.lua -->
 ```lua
 -- A transaction commits when the function returns and rolls back
 -- when it raises; a unique violation is an IntegrityViolationError.
 local core = require("hecate.core")
+local reactor = require("hecate.reactor")
 local sql = require("hecate.sql")
 local sqlite = require("hecate.sqlite")
 
-local connection <close> = sqlite.connect("sqlite://:memory:")
-connection:execute("CREATE TABLE books (isbn TEXT PRIMARY KEY)")
-connection:transaction(function()
-  connection:execute("INSERT INTO books VALUES ($1)", { "978-0" })
+reactor.run(function()
+  local connection <close> = sqlite.connect("sqlite://:memory:")
+  connection:execute("CREATE TABLE books (isbn TEXT PRIMARY KEY)")
+  connection:transaction(function()
+    connection:execute("INSERT INTO books VALUES ($1)", { "978-0" })
+  end)
+  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES ($1)", { "978-0" })
+  ---@cast err any
+  print(ok, core.is_instance_of(err, sql.IntegrityViolationError), err.context.kind)
+  -- Prints: false	true	unique
 end)
-local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES ($1)", { "978-0" })
----@cast err any
-print(ok, core.is_instance_of(err, sql.IntegrityViolationError), err.context.kind)
--- Prints: false	true	unique
 ```
+
+## Échéances et annulation
+
+Un appel annulé, ou dont l’échéance expire (`reactor.deadline`), interrompt l’instruction en cours avec
+`sqlite3_interrupt` au lieu de la laisser aller à son terme, puis ferme la connexion ; SQLite annule la transaction dont
+l’instruction faisait partie. Fermer une connexion n’attend jamais.
+
+## Se fier au chemin
+
+`path` est transmis tel quel à SQLite : les URI `file:` sont honorées, et `ATTACH DATABASE` ouvre ou crée tout fichier que le
+processus peut écrire. N’en construisez aucun à partir d’une saisie utilisateur. `max_rows` compte des lignes, non des
+octets, et n’est pas borné tant que vous ne le fixez pas.
 
 ## Pour aller plus loin
 

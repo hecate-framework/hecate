@@ -7,7 +7,7 @@ source = {
 }
 
 description = {
-  summary = "SQLite driver: C binding to the vendored amalgamation, executed on the libuv thread pool.",
+  summary = "SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per connection.",
   homepage = "https://github.com/hecate-framework/hecate",
   license = "MIT",
 }
@@ -16,6 +16,7 @@ dependencies = {
   "lua >= 5.5, < 5.6",
   "hecate-core",
   "hecate-reactor",
+  "hecate-net",
   "hecate-sql",
 }
 
@@ -23,9 +24,9 @@ build = {
   type = "builtin",
   modules = {
     ["hecate.sqlite"] = "src/hecate/sqlite/init.lua",
-    ["hecate.sqlite.native"] = {
-      sources = { "csrc/native.c", "csrc/vendor/sqlite3.c" },
-      defines = { "SQLITE_THREADSAFE=1", "SQLITE_OMIT_LOAD_EXTENSION", "SQLITE_DQS=0", "SQLITE_DEFAULT_FOREIGN_KEYS=0" },
-    },
+    ["hecate.sqlite.connect"] = "src/hecate/sqlite/connect.lua",
+    ["hecate.sqlite.connection"] = "src/hecate/sqlite/connection.lua",
+    ["hecate.sqlite.driver"] = "src/hecate/sqlite/driver.lua",
+    ["hecate.sqlite.errors"] = "src/hecate/sqlite/errors.lua",
   },
 }
