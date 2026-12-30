@@ -1,7 +1,7 @@
 ---
 description: Parler à une base SQL avec hecate.sql - se connecter depuis une URL, partager un pool entre les requêtes, exécuter une transaction avec points de sauvegarde, passer les paramètres sans risque, savoir quelle erreur est survenue, et tester sans laisser de lignes derrière soi.
 order: 11
-source_hash: 8fdfa1613d255e6e
+source_hash: 1123246bed22a3c0
 ---
 
 # Utiliser SQL

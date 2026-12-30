@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
 order: 12
-source_hash: 6f6426736760223b
+source_hash: 39811d39d2ba0019
 ---
 
 # Utiliser l’ORM

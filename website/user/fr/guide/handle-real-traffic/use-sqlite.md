@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: 224c063ae3f079cc
+source_hash: 723ae83dc52817b9
 ---
 
 # Utiliser SQLite
