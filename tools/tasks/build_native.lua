@@ -3,7 +3,7 @@
 -- modules. `net` is Rust (ADR 0021, needs a Rust toolchain); `json` is both: C (ADR 0020: yyjson
 -- binding, needs a C compiler and the Lua headers: LUA_INC, or next to the interpreter, or /usr/include)
 -- and Rust (ADR 0021: the encoder); `doc` is Rust (ADR 0022: comrak and syntect); `http` is C (ADR 0019: llhttp binding);
--- `postgresql` and `mysql` are Rust (ADR 0037: tokio-postgres, sqlx).
+-- `postgresql`, `mysql` and `sqlite` are Rust (ADR 0037: tokio-postgres, sqlx, rusqlite).
 --
 -- Windows: mlua-sys and the C modules need the Lua 5.5 import library; set LUA_LIB_NAME (for example lua55),
 -- LUA_LIB and LUA_INC before running (TLS spike OQ-4). macOS link flags are
@@ -23,6 +23,10 @@ local modules = {
   doc = { dir = "native", lib = "hecate_doc_native", target = "hecate/doc/native" },
   postgresql = { dir = "native", lib = "hecate_postgresql_native", target = "hecate/postgresql/native" },
   mysql = { dir = "native", lib = "hecate_mysql_native", target = "hecate/mysql/native" },
+  -- `env`: variables of the cargo call. The SQLite of `libsqlite3-sys` is compiled with no extension loading and no
+  -- double-quoted string literals (OQ-182); `hecate.sqlite`'s tests check the compiled options of the loaded module.
+  sqlite = { dir = "native", lib = "hecate_sqlite_native", target = "hecate/sqlite/native",
+    env = { LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0" } },
 }
 
 -- C modules: package -> { sources (relative to the package), installed module path }
@@ -75,6 +79,7 @@ local function build_c_windows(ctx, name, m)
     local own = not source:find("/vendor/", 1, true)
     local object = ("%s/%d.obj"):format(build_dir, index):gsub("/", "\\")
     local flags = own and "/O2 /std:c11 /W4 /WX" or "/O2 /std:c11 /w"
+    for _, define in ipairs(m.defines or {}) do flags = flags .. " /D" .. define end
     local out, ok = util.capture(('cl /nologo /c %s /DLUA_BUILD_AS_DLL /I"%s" /Fo"%s" "%s" 2>&1'):format(
       flags, include:gsub("/", "\\"), object, (package_dir .. "/" .. source):gsub("/", "\\")))
     if not ok then return { ok = false, problems = { "compile failed for " .. source .. ":\n" .. out } } end
@@ -107,6 +112,7 @@ local function build_c(ctx, name, m)
     local object = ("%s/%d.o"):format(build_dir, index)
     local flags = own and "-std=c11 -O2 -Wall -Wextra -Werror" or "-O2 -w"
     if m.hidden then flags = flags .. " -fvisibility=hidden" end
+    for _, define in ipairs(m.defines or {}) do flags = flags .. " -D" .. define end
     if sanitized then flags = flags .. " " .. sanitize.cflags() end
     local out, ok = util.capture(("%s -c -fPIC %s -I%s %s -o %s 2>&1"):format(
       cc, flags, util.quote(include), util.quote(package_dir .. "/" .. source), util.quote(object)))
@@ -115,7 +121,8 @@ local function build_c(ctx, name, m)
   end
   local link = macos and "-bundle -undefined dynamic_lookup" or "-shared"
   if sanitized then link = link .. " -fsanitize=address,undefined" end
-  local out, ok = util.capture(("%s %s -o %s %s -lm 2>&1"):format(cc, link, util.quote(dest), table.concat(objects, " ")))
+  local libs = "-lm" .. ((m.libs and not macos) and (" " .. m.libs) or "")
+  local out, ok = util.capture(("%s %s -o %s %s %s 2>&1"):format(cc, link, util.quote(dest), table.concat(objects, " "), libs))
   if not ok then return { ok = false, problems = { "link failed:\n" .. out } } end
   return { ok = true, problems = {}, output = "installed " .. dest }
 end
@@ -132,6 +139,9 @@ local function build_rust(ctx, name, m, spec)
   -- Cargo reads `.cargo/config.toml` from the working directory, not from the manifest's,
   -- so the macOS link flags are passed through the environment as well.
   local env = macos and "RUSTFLAGS='-C link-arg=-undefined -C link-arg=dynamic_lookup' " or ""
+  for key, value in pairs(m.env or {}) do
+    env = env .. (windows and ('set "%s=%s" && '):format(key, value) or ("%s='%s' "):format(key, value))
+  end
   local debug_profile = os.getenv("HECATE_NATIVE_PROFILE") == "debug"
   local profile = debug_profile and "debug" or "release"
   local variant = spec and (" --features spec-tests --target-dir " .. util.quote(crate .. "/target/spec")) or ""
