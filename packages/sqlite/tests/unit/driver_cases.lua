@@ -560,10 +560,11 @@ guarded("test_a_call_that_waits_for_a_lock_ends_at_its_deadline", function(self)
   self:assert_true(reactor.now() - started < 1.5, "the wait for the lock was not ended: " .. (reactor.now() - started) .. " s")
   self:assert_true(waiter:is_closed())
   holder:execute("ROLLBACK")
-  holder:close()
-  -- the timeout is still honoured
+  -- the timeout is still honoured. Both connections open before `holder` closes: `close` does not wait for the worker,
+  -- and opening while the last connection of a WAL database cleans up can fail as locked (https://sqlite.org/wal.html)
   local other = connect({ path = path, busy_timeout = 200 })
   local second = connect({ path = path })
+  holder:close()
   second:execute("BEGIN IMMEDIATE")
   started = reactor.now()
   self:assert_error(function() other:execute("INSERT INTO l VALUES (1)") end, { class = sql.SerializationFailureError })
