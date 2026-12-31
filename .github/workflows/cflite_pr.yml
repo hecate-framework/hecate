@@ -1,5 +1,5 @@
 # ClusterFuzzLite on pull requests (ADR 0034): fuzzes the targets that the change can reach, for a few minutes. The existing
-# `native.yml` short pass stays; this one adds what Scorecard recognises and the corpus of the batch runs.
+# `native.yml` short pass stays; this one adds what Scorecard recognises.
 name: ClusterFuzzLite PR fuzzing
 
 on:
@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # to download the build of `main` (cflite_build.yml)
+  actions: read
 
 concurrency:
   group: cflite-pr-${{ github.ref }}

@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: 224c063ae3f079cc
+source_hash: 0fcdbe3678bcbb21
 ---
 
 # Utiliser SQLite
@@ -95,6 +95,10 @@ end)
 Un appel annulé, ou dont l’échéance expire (`reactor.deadline`), interrompt l’instruction en cours avec
 `sqlite3_interrupt` au lieu de la laisser aller à son terme, puis ferme la connexion ; SQLite annule la transaction dont
 l’instruction faisait partie. Fermer une connexion n’attend jamais.
+
+La base peut donc être encore en cours de fermeture quand `close` rend la main. En mode `wal` (le mode par défaut pour un
+fichier), rouvrir aussitôt le même fichier, après la fermeture de sa dernière connexion, peut lever `ConnectionError`
+(`database is locked`) si `busy_timeout` est court. Gardez la valeur par défaut de 5000 ms, ou réessayez l’ouverture.
 
 ## Se fier au chemin
 

@@ -58,6 +58,9 @@ jobs:
     name: ${{ matrix.image }} ${{ matrix.variant }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
@@ -101,11 +104,34 @@ jobs:
             docker run --rm "$image" lua-language-server --version | grep -q 3.19.1
             docker run --rm "$image" sh -c 'command -v gdb strace jq cmake'
           fi
+      # The findings go to code scanning and are never printed: this log is public (automation.md, "Security findings"). A
+      # serious one fails the job, so the images are not pushed. Exit code 3 tells a finding from a scan that did not run.
       - name: Scan (Trivy)
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
-            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
-            "hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}"
+          mkdir -p trivy-report
+          status=0
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/trivy-report:/report" "$TRIVY_IMAGE" image \
+            --quiet --format sarif --output /report/trivy.sarif --exit-code 3 --severity HIGH,CRITICAL --ignore-unfixed \
+            "hecateframework/${{ matrix.image }}:${HECATE_VERSION}-lua5.5-${{ matrix.variant }}" || status=$?
+          if [ "$status" = 3 ]; then
+            echo "::error::Trivy reports serious findings: see code scanning. The image is not published."
+          fi
+          exit "$status"
+
+      - name: Commit of the release
+        if: always() && hashFiles('trivy-report/trivy.sarif') != ''
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the findings of Trivy
+        if: always() && hashFiles('trivy-report/trivy.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-report/trivy.sarif
+          category: trivy-${{ matrix.image }}-${{ matrix.variant }}-${{ matrix.arch }}
+          # on the default branch, where the alerts are read: a later scan without the finding closes it
+          ref: refs/heads/main
+          sha: ${{ steps.commit.outputs.sha }}
 
   # One job per architecture (native runners, no emulation): rebuilds the five images of the release and pushes them under a
   # tag that carries the architecture.

@@ -30,6 +30,9 @@ jobs:
   sanitize:
     name: sanitize (${{ matrix.os }}, ${{ matrix.cc }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      security-events: write
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -42,6 +45,10 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The first parent of the merge commit of a pull request is its base.
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Cache toolchain
         id: toolchain
@@ -71,13 +78,43 @@ jobs:
       - name: Download the JSON test corpus
         run: lua tools/run.lua fetch-fixtures json
 
+      # A pull request fails only on what it introduces (automation.md, "Security findings"): when the sanitizers report
+      # something, the task builds and tests the base too, in this tree.
+      - name: Prepare the tree of the base
+        if: github.event_name == 'pull_request'
+        run: |
+          set -e
+          git worktree add "$RUNNER_TEMP/base-tree" HEAD^1
+          mkdir -p "$RUNNER_TEMP/base-tree/.hecate"
+          cp -R .hecate/rocks "$RUNNER_TEMP/base-tree/.hecate/rocks"
+          cd "$RUNNER_TEMP/base-tree"
+          lua tools/run.lua fetch-fixtures json
+
       - name: Sanitizer run
+        if: github.event_name == 'pull_request'
         env:
           # the sanitizer job builds the C modules only: the TLS tests of http skip here on purpose
           HECATE_REQUIRE_TLS: "0"
         run: |
           (cd packages/json/native && rustup toolchain install)
-          lua tools/run.lua sanitize json http
+          lua tools/run.lua sanitize json http --base "$RUNNER_TEMP/base-tree"
+
+      # Off pull requests, a finding goes to code scanning only: this repository is public, and so are its logs.
+      - name: Sanitizer run, and report
+        if: github.event_name != 'pull_request'
+        env:
+          HECATE_REQUIRE_TLS: "0"
+        run: |
+          (cd packages/json/native && rustup toolchain install)
+          lua tools/run.lua sanitize json http --report sanitize-report
+
+      - name: Upload the findings
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sanitize-report
+          # the same category from one run to the next: a report without the finding closes its alert
+          category: sanitize-${{ matrix.os }}-${{ matrix.cc }}
 
   # Every fuzz target is built once (`fuzz-build`), then fuzzed in its own job from the prebuilt binary (`fuzz`): the jobs
   # share nothing writable (each has its own checkout, corpus and crash directory), so they run in parallel.
@@ -89,6 +126,10 @@ jobs:
       targets: ${{ steps.targets.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The first parent of the merge commit of a pull request is its base.
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Cache toolchain
         id: toolchain
@@ -124,6 +165,18 @@ jobs:
           LUA_LIB: ${{ github.workspace }}/.hecate/toolchain/lib
         run: lua tools/run.lua fuzz --build fuzz-bin
 
+      # A pull request fails only on what it introduces (automation.md, "Security findings"): its failing inputs are run again
+      # on the fuzzers of its base.
+      - name: Build the fuzz targets of the base
+        if: github.event_name == 'pull_request'
+        env:
+          LUA_LIB: ${{ github.workspace }}/.hecate/toolchain/lib
+        run: |
+          set -e
+          git worktree add "$RUNNER_TEMP/base-tree" HEAD^1
+          cd "$RUNNER_TEMP/base-tree"
+          lua tools/run.lua fuzz --build "$GITHUB_WORKSPACE/fuzz-bin/base"
+
       - name: List the targets
         id: targets
         run: |
@@ -143,6 +196,9 @@ jobs:
     name: fuzz (short) ${{ matrix.target }}
     needs: fuzz-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -150,6 +206,8 @@ jobs:
         target: ${{ fromJSON(needs.fuzz-build.outputs.targets) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # The interpreter only: `fuzz-build` has already stored the toolchain in the cache.
       - name: Cache toolchain
@@ -173,10 +231,23 @@ jobs:
           path: fuzz-bin
 
       - name: Fuzz for one minute
-        run: lua tools/run.lua fuzz "${{ matrix.target }}" --prebuilt fuzz-bin --seconds 60
+        if: github.event_name == 'pull_request'
+        run: lua tools/run.lua fuzz "${{ matrix.target }}" --prebuilt fuzz-bin --seconds 60 --base fuzz-bin/base
+
+      # Off pull requests, a failure goes to code scanning only: this repository is public, and so are its logs and artefacts.
+      - name: Fuzz for one minute, and report
+        if: github.event_name != 'pull_request'
+        run: lua tools/run.lua fuzz "${{ matrix.target }}" --prebuilt fuzz-bin --seconds 60 --report fuzz-report
+
+      - name: Upload the findings
+        if: hashFiles('fuzz-report/*.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: fuzz-report
+          category: fuzz-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload crashing inputs
-        if: failure()
+        if: failure() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-artifacts-${{ matrix.target }}

@@ -1,0 +1,33 @@
+# ClusterFuzzLite continuous build (ADR 0034): the fuzzers of `main`, kept as a workflow artifact. The run on a pull request
+# (`cflite_pr.yml`) runs a failing input again on them, and reports only what the pull request introduces
+# (docs/architecture/automation.md, "Security findings").
+name: ClusterFuzzLite continuous build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/*/native/**"
+      - "packages/*/csrc/**"
+      - ".clusterfuzzlite/**"
+      - ".github/workflows/cflite_*.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cflite-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: cflite (build, address)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Build the fuzzers
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: rust
+          sanitizer: address
+          upload-build: true
