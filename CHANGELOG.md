@@ -13,7 +13,7 @@ Each release heading states the supported Lua version.
 
 - feat(examples): `examples/crud`, an application on the ORM, migrations, transactions and pagination, over PostgreSQL, MySQL, MariaDB or SQLite.
 - fix(orm): a repository read with both `limit` and `offset` raised `hecate.query.InvalidExpressionError`.
-- feat(sql, postgresql, mysql, sqlite): every statement of a connection is now measured: `sql.query` at debug severity through `log.default()` or the new `logger` option, the text only (cut at 4096 bytes), never the parameters; no slow-query warning unless an `instrumentation` asks for it; the option `instrumentation` gives another `sql.Instrumentation`, or `false` for none. `sql.Instrumentation` accepts a function as `logger`, asked at each statement.
+- feat(sql, postgresql, mysql, sqlite): every statement of a connection is now measured: `sql.query` at debug severity through `log.default()` or the new `logger` option, the text only (cut at 4096 bytes), never the parameters; a `sql.slow_query` warning from one second, which holds the text only when debug severity is enabled; the option `instrumentation` gives another `sql.Instrumentation`, or `false` for none. `sql.Instrumentation` accepts a function as `logger`, asked at each statement.
 - ci(tools): `cflite_build.yml` keeps the fuzzers of `main`, so ClusterFuzzLite on a pull request reports only the crashes it introduces.
 - ci(tools): the Trivy scan of the images reports to code scanning instead of printing its findings; a serious one still stops the publication.
 - ci(tools): the sanitizers follow the rule for security findings (`sanitize --base`, `sanitize --report`): a pull request fails only on the findings it introduces; on `main` they go to code scanning and are not printed.

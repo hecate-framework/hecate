@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: 203f4b3c44d0f72e
+source_hash: ccde30c71245fa0b
 ---
 
 # Utiliser SQLite
@@ -94,7 +94,8 @@ end)
 
 Au niveau de gravité `debug`, le journal contient chaque instruction d’une connexion (`sql.query`), avec sa durée et jamais
 ses paramètres. L’option `instrumentation` de `connect` reçoit un `sql.Instrumentation` de votre choix, par exemple pour
-signaler les instructions lentes, ou `false` pour n’en avoir aucun ; `logger` choisit où vont les enregistrements.
+changer la seconde à partir de laquelle une instruction est signalée comme lente (`sql.slow_query`, avec son texte
+seulement à la gravité `debug`), ou `false` pour n’en avoir aucun ; `logger` choisit où vont les enregistrements.
 
 ## Échéances et annulation
 

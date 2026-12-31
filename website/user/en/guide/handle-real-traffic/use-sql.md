@@ -98,8 +98,9 @@ go up. An error message never contains a parameter value.
 a hook you give it. It logs the text of a statement and its duration, **never the parameters**.
 
 The connections of PostgreSQL, MySQL, MariaDB and SQLite have one already: set the severity to `debug` to see every statement in
-the log, the queries of the ORM included. They warn about no slow statement: give the option `instrumentation` of
-`connect` one of yours for that, or `false` for none. The statements of a PostgreSQL pipeline are not measured. Since the text is logged, pass values as parameters and do not write secrets
+the log, the queries of the ORM included. A statement that takes a second or
+more is also reported as a warning (`sql.slow_query`), with its text only when the severity is `debug`. Give the option
+`instrumentation` of `connect` one of yours for another threshold, or `false` for none. The statements of a PostgreSQL pipeline are not measured. Since the text is logged, pass values as parameters and do not write secrets
 into a statement.
 
 ## Test without leaving rows behind

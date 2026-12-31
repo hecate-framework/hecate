@@ -46,7 +46,7 @@
 | `sql.Pool` | Connection pool: acquire deadline (`PoolTimeoutError`), health check, maximum lifetime, idle time, `reset` on return, `with`, `close`, `stats`. |
 | `sql.transaction(connection, fn, options)` | `BEGIN`/`COMMIT`/`ROLLBACK`; nested calls are savepoints; isolation level and read-only options. |
 | `sql.Decimal`, `sql.Date`, `sql.Timestamp`, `sql.Uuid`, `sql.TypeMap` | Value classes and the registry that decodes by type name and encodes by class. |
-| `sql.Instrumentation` | Debug log event, slow-query warning, counters and a hook; parameters are never logged. The PostgreSQL, MySQL, MariaDB and SQLite connections use one by default (option `instrumentation`). |
+| `sql.Instrumentation` | Debug log event, slow-query warning (default 1 s; it holds the statement text only when debug severity is enabled), counters and a hook; parameters are never logged. The PostgreSQL, MySQL, MariaDB and SQLite connections use one by default (option `instrumentation`). |
 | `sql.DatabaseError` and subclasses, `sql.error_from_sqlstate` | The error hierarchy and the shared SQLSTATE mapping. |
 | `sql.parse_url`, `sql.redact_url` | Connection URLs, and a form of them safe to log. |
 | `sql.translate_placeholders`, `sql.bind` | Uniform placeholders (`?` or `:name`, not mixed; `??` is a literal `?`) translated to a driver's style (OQ-178). |

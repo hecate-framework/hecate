@@ -9,7 +9,8 @@ local log = require("hecate.log")
 -- Bytes of a statement kept in a log record.
 local LOGGED_BYTES = 4096
 
---- Measures statements. Only the statement text is logged, never the bound parameters (they may hold secrets).
+--- Measures statements. Only the statement text is logged, never the bound parameters (they may hold secrets), and the
+--- text only when the logger has debug severity enabled, in the slow-query warning too.
 ---@class hecate.sql.Instrumentation
 ---@field private _logger? hecate.log.Logger|fun(): hecate.log.Logger
 ---@field private _slow number
@@ -70,9 +71,11 @@ function Instrumentation:measure(statement, fn, ...)
   local logger = self._logger
   if type(logger) == "function" then logger = logger() end
   -- no table is built for a record that the logger would drop
-  if logger and (slow or not logger.is_enabled or logger:is_enabled("debug")) then
-    local text = statement
-    if #text > LOGGED_BYTES then text = text:sub(1, LOGGED_BYTES) .. "..." end
+  local debug = logger and (not logger.is_enabled or logger:is_enabled("debug"))
+  if logger and (slow or debug) then
+    -- the text may hold literals: it is written only where statements are logged at all, at debug severity (OQ-200)
+    local text = nil
+    if debug then text = #statement > LOGGED_BYTES and statement:sub(1, LOGGED_BYTES) .. "..." or statement end
     local fields = { statement = text, duration_ms = duration * 1000, ok = ok, error_code = code }
     -- the statement has run: a failure of the logger must not turn it into a failed one
     pcall(logger.log, logger, "debug", "sql.query", fields)
@@ -84,8 +87,8 @@ function Instrumentation:measure(statement, fn, ...)
 end
 
 --- The instrumentation of the connections of a driver, from their options: `given` when there is one, none when it is
---- `false`, else one that logs through `logger`, or through `log.default()` as it is at each statement. That one has no
---- slow-query warning: a statement may hold literals, so nothing of it is logged above debug unless asked (OQ-200).
+--- `false`, else one that logs through `logger`, or through `log.default()` as it is at each statement, with the
+--- slow-query warning of one second.
 ---
 --- Raises `hecate.core.ArgumentError` when `given` is neither an `Instrumentation`, `false` nor `nil`.
 ---@param given? hecate.sql.Instrumentation|false
@@ -93,7 +96,7 @@ end
 ---@return hecate.sql.Instrumentation|nil
 function Instrumentation.of_connection(given, logger)
   if given == false then return nil end
-  if given == nil then return Instrumentation({ logger = logger or log.default, slow_threshold = 0 }) end
+  if given == nil then return Instrumentation({ logger = logger or log.default }) end
   if not core.is_instance_of(given, Instrumentation) then
     error(core.ArgumentError("sql.Instrumentation: the option `instrumentation` is an Instrumentation or false"), 0)
   end

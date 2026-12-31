@@ -59,7 +59,7 @@ each ends with `Error` and its `code` is the full class name (`hecate.sql.Integr
 ### Instrumentation
 
 Every query emits a structured log event (debug severity) and timing metrics; slow-query
-threshold configurable. The connections of the drivers carry one by default (option `instrumentation`).
+threshold configurable (default 1 s); the statement text is written only when debug severity is enabled. The connections of the drivers carry one by default (option `instrumentation`).
 
 ### Translation to a dialect
 
@@ -118,7 +118,7 @@ local q = query.from(users)
 
 ## `hecate.orm` — object-relational mapping
 
-Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). Where the mapping of an entity is declared is open: OQ-173.
+Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). The mapping of an entity is declared by its class-level `entity()` (OQ-173).
 
 - **Data mapper**: entities are ordinary classes; persistence lives in mappers and
   repositories, not in entities.
