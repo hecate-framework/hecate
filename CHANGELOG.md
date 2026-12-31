@@ -48,6 +48,8 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- test(sqlite): three timing tests no longer fail on loaded macOS and Windows runners (bounds on the reactor relative to the wait; connections opened before the last one of a WAL database closes); the lock test now fails when a wait holds the reactor.
+- docs(sqlite): the README and the guide state that reopening a WAL database at once can fail as locked with a short `busy_timeout` (OQ-203).
 - test(openapi): the CPU time limit of the comparison of a long chain of references holds under coverage instrumentation, which made the nightly run fail.
 - fix(ci): the `json` native modules are built on every run of `ci.yml`, because the workers of `hecate test` need them and `tools/tests` always runs; a run that affected only packages without a dependency on `json` (`redis`) failed to load every test file.
 
