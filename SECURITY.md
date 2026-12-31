@@ -28,7 +28,7 @@ test that reproduce it.
 The findings of the security tools on `main` and on release branches are reported to GitHub code scanning, visible to
 maintainers only; logs and artefacts give no detail of them. A pull request fails only for the findings it introduces. No
 release is made while a finding of high or critical severity is open. A memory or resource leak that an outsider can trigger
-is handled as a vulnerability. The rule, and the workflows that do not follow it yet, are in
+is handled as a vulnerability. The rule, and how each tool follows it, are in
 [automation.md](docs/architecture/automation.md#security-findings).
 
 ## Scope

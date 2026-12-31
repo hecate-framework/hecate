@@ -138,8 +138,6 @@ printed by `lua tools/run.lua --list` is the complete list of the tasks that exi
 | `nightly.yml` | schedule | `hecate test --leaks` on the reactor-heavy suites, `hecate test --coverage` with thresholds (core, reactor, router and schema at 90 %), long fuzzing of every target (built once, fuzzed in parallel jobs like in `native`), `unicode-version` (`check-unicode-version`: fails when a newer Unicode version is published, ADR 0032) and `vendored` (`check-vendored --online`: the vendored npm files still match the registry) (the jobs build the native modules and download the test data like `ci`); the integration services (Phase 4), a dependency freshness report as an issue and `check-mirrors` are not in the workflow yet; the LCOV report is uploaded as an artefact, and a fuzzing failure goes to code scanning | done |
 | `cflite_pr.yml` | PR touching `native/`, `csrc/`, `.clusterfuzzlite/` or the `cflite_*` workflows | ClusterFuzzLite (ADR 0034), mode `code-change`, sanitizer address: builds the fuzz targets (Rust, `.clusterfuzzlite/build.sh` also builds the C targets of `json` and `http`) and fuzzes them for 300 seconds; every target is kept, since there is no storage repository to tell which ones a change reaches | done |
 | `cflite_build.yml` | push to main touching `native/`, `csrc/`, `.clusterfuzzlite/` or the `cflite_*` workflows | ClusterFuzzLite continuous build: the fuzzers of `main` as a workflow artifact, against which `cflite_pr` tells a new crash from an old one | done |
-| `cflite_batch.yml` | schedule (nightly), by hand | ClusterFuzzLite `batch` mode, 3600 seconds, on the whole project; the corpus travels as a workflow artifact (no storage repository, owner, 2026-12-10) | done |
-| `cflite_cron.yml` | schedule (weekly, Sunday), by hand | ClusterFuzzLite `prune` mode: removes the redundant inputs of the corpus | done |
 | `exit-criterion.yml` | by hand (`workflow_dispatch`, input `version`: the tag of a release; `test`: also run `hecate test`) | the exit criterion of Phase 3 from a clean machine on Linux, macOS and Windows: download and verify the released archive, `hecate new`, `hecate install` from luarocks.org, `hecate serve` and its health check; uses nothing of the repository but the published release | done |
 
 Rules:
@@ -177,7 +175,7 @@ Rules:
     `.sha256` per asset, an SBOM (SPDX), and signatures of the Linux packages (the Debian package stays unsigned). Releases are immutable once
     published.
   - Fuzzing: `native.yml` (short), `nightly.yml` (long) and ClusterFuzzLite ([ADR 0034](../adr/0034-clusterfuzzlite-for-continuous-fuzzing.md):
-    `cflite_pr`, `cflite_batch`, `cflite_cron`); the OpenSSF Scorecard runs in `security.yml`, CodeQL is the default setup of the repository.
+    `cflite_pr`, `cflite_build`); the OpenSSF Scorecard runs in `security.yml`, CodeQL is the default setup of the repository.
   - Least privilege: workflows default to `contents: read`; a job that needs more declares it; the credentials of a release live
     in the environment `release`.
 - Every workflow uploads machine-readable reports (JUnit XML, LCOV, SARIF, benchmark
@@ -204,7 +202,7 @@ with write access.
 6. **Ordinary tests** (leak tests included) are not security tools: they fail everywhere. A leak that an outsider can trigger
    is handled as a vulnerability (`SECURITY.md`).
 
-A tool whose results code scanning can show (SARIF or CodeQL) is preferred. The workflows do not follow every point yet:
+A tool whose results code scanning can show (SARIF or CodeQL) is preferred. How each tool follows it:
 
 | Tool | Workflow | Pull request | `main` |
 |---|---|---|---|
@@ -214,9 +212,9 @@ A tool whose results code scanning can show (SARIF or CodeQL) is preferred. The 
 | `cargo audit`, `cargo deny` | `security.yml` | follows the rule | follows the rule |
 | sanitizers | `native.yml` | follows the rule: the base is built and tested when the sanitizers report something | follows the rule: the reports go into the alerts |
 | fuzzing (`fuzz` task) | `native.yml`, `nightly.yml` | follows the rule: a failing input is run again on the fuzzer of the base | follows the rule: the input and the log go into the alert |
-| ClusterFuzzLite | `cflite_pr.yml`, `cflite_build.yml`, `cflite_batch.yml` | reports only what the build of `main` does not fail on (to verify once `main` has a build) | not yet: a failing batch or prune run prints the crash and keeps its input as an artefact (ADR 0034, OQ-199) |
+| ClusterFuzzLite | `cflite_pr.yml`, `cflite_build.yml` | reports only what the build of `main` does not fail on (to verify once `main` has a build) | not run: no batch nor pruning run (ADR 0034, amendment of 2026-12-31) |
 | Trivy | `docker.yml` (release, by hand) | not run | follows the rule, but a serious finding fails the job (nothing printed), so the image is not published |
-| releases | `release.yml` (the `plan` job, on a tag) | not applicable | follows the rule for code scanning alerts (Dependabot alerts: OQ-198) |
+| releases | `release.yml` (the `plan` job, on a tag) | not applicable | follows the rule for code scanning alerts (Dependabot alerts are not checked, OQ-198) |
 
 Sanitizers, how findings are told apart: a sanitizer writes its report to a file, so a test that fails without one is an
 ordinary failure (rule 6). Undefined behaviour traps, and AddressSanitizer reports the trap. Two findings are the same when

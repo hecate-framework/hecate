@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
-- status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-31T09:37:05Z
-- last_update: 2026-12-31T08:07:05Z
+- status: waiting-ci             <!-- in-progress | waiting-ci | waiting-owner -->
+- lock_until: 2026-12-31T08:11:49Z
+- last_update: 2026-12-31T08:11:49Z
 
 ## Done
 
@@ -29,20 +29,20 @@
 
 - CI of f4ef5a7: green (the macOS `ci` and `sanitize` jobs got no runner once and were re-run).
 
+- Step 11 (2026-12-31, owner decisions): OQ-198 confirmed as implemented; OQ-199 option A (`cflite_batch.yml`, `cflite_cron.yml` removed, ADR 0034 amended). The PR body gets the closing keywords for #378 and #379.
+
 ## Next steps
 
-1. Owner: OQ-199 (#379, batch and prune runs of ClusterFuzzLite on `main`). Then apply the answer, tick the item, delete this file and mark the pull request ready.
+1. The owner merges #387 (`sqlite` timing tests) and says so: merge `main`, wait for a green CI, then tick the roadmap item, delete this file, mark the pull request ready and ask for review.
 
 ## Decisions taken (and where they are recorded)
 
-- "Serious" is `high` or `critical` severity, or level `error` without a severity (automation.md; to confirm, OQ-198).
+- "Serious" is `high` or `critical` severity, or level `error` without a severity (automation.md; confirmed, OQ-198).
 - `cargo deny -f sarif` exits 0 with errors: the gate reads the results. A finding is identified by rule and crate version, so an update of a crate to another affected version counts as introduced.
 - OQ-195 to OQ-197 are used on the branch of #356: the next number is OQ-198.
 
 ## Doubts and questions for the owner
 
-- OQ-198 (issue #378): the three choices of the rule.
-- OQ-199 (issue #379): the batch and prune runs of ClusterFuzzLite publish a crash of `main`.
 - Repository settings the rule relies on, only the owner can set them: code scanning with notifications of new alerts, and the failure threshold of the CodeQL check on pull requests.
 
 ## Commands to re-run
