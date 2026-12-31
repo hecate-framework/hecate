@@ -516,7 +516,9 @@ end
 function T:test_a_change_at_the_end_of_a_chain_of_double_references_stops_with_a_breaking_notice()
   local started = os.clock()
   local result = openapi.diff(doubling_chain(60, { type = "string" }), doubling_chain(60, { type = "integer" }))
-  self:assert_true(os.clock() - started < 5, "took " .. (os.clock() - started))
+  -- Coverage instrumentation (the nightly run) makes this about 18 times slower, past 5 s of CPU on a hosted runner. An
+  -- exponential walk of 2^60 paths never returns at all, so the wide bound only has to catch a very slow one.
+  self:assert_true(os.clock() - started < 60, "took " .. (os.clock() - started))
   self:assert_true(#result <= 5001, tostring(#result))
   self:assert_true(#result > 0)
 end

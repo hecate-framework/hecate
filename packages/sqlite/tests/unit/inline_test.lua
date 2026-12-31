@@ -108,14 +108,18 @@ guarded("test_a_heavy_read_is_run_by_the_worker_and_the_reactor_keeps_ticking", 
       ticks = ticks + 1
     end
   end)
+  local started = reactor.now()
   self:assert_equal(3000000, c:query(recursive(3000000, "count(*) AS c")):first().c)
+  local elapsed = reactor.now() - started
   stop = true
   reactor.join(timer)
+  -- A held reactor ticks once, after a gap as long as the query. The bounds are relative and low: a loaded CI runner
+  -- stalls for tens of milliseconds, and the timers of Windows fire every 15.6 ms.
+  self:assert_true(ticks >= 5, "ticks " .. ticks)
+  self:assert_true(longest < elapsed / 2, ("the reactor was held for %g s of %g s"):format(longest, elapsed))
   self:assert_equal(1, stats(c).retried)
   self:assert_equal(1, stats(c).worker)
   self:assert_equal(0, stats(c).inline)
-  self:assert_true(ticks > 20, "ticks " .. ticks)
-  self:assert_true(longest < 0.05, "the reactor was held for " .. longest .. " s")
   c:close()
 end)
 
@@ -164,12 +168,22 @@ guarded("test_a_lock_does_not_hold_the_reactor_for_an_inline_read", function(sel
   holder:execute("CREATE TABLE l (a)")
   local reader = sqlite.connect({ path = path, journal_mode = "delete", busy_timeout = 400 })
   holder:execute("BEGIN EXCLUSIVE")
-  local ticks, stop = 0, false
-  local timer = reactor.fork(function() while not stop do reactor.sleep(0.005) ticks = ticks + 1 end end)
+  local ticks, stop, longest, last = 0, false, 0, reactor.now()
+  local timer = reactor.fork(function()
+    while not stop do
+      reactor.sleep(0.005)
+      local now = reactor.now()
+      longest, last = math.max(longest, now - last), now
+      ticks = ticks + 1
+    end
+  end)
   self:assert_error(function() reader:query("SELECT count(*) FROM l") end, { class = sql.SerializationFailureError })
   stop = true
   reactor.join(timer)
-  self:assert_true(ticks >= 30, "the reactor ticked " .. ticks .. " times while the read waited 0.4 s for the lock")
+  -- not the 80 ticks of an exact 5 ms timer (those of Windows fire every 15.6 ms). A wait on the calling thread is a
+  -- gap of the whole 0.4 s, followed by the ticks of the wait of the worker: the gap is what shows it
+  self:assert_true(ticks >= 10, "the reactor ticked " .. ticks .. " times while the read waited 0.4 s for the lock")
+  self:assert_true(longest < 0.3, "the reactor was held for " .. longest .. " s")
   holder:execute("ROLLBACK")
   holder:close()
   reader:close()
