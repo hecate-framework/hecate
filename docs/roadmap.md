@@ -777,7 +777,7 @@ in under five minutes; tutorial reproducible verbatim.
 - [x] `tools`, `doc`, `query`, `core`: the complexity annotation ([ADR 0035](adr/0035-complexity-annotation.md), Accepted 2026-12-19, owner): the rule of `check-annotations` (grammar of the block, presence on every public function of the packages of its pilot table, first `query` and `core`), the "Complexity" row of the code reference extracted by `hecate.doc` from the description, the glossary rows, and the blocks of `query` and `core`. From the acceptance of the ADR every public function that is added or changed carries the block, in every package; the other packages are swept at the latest at their phase gate.
 - [x] `query`: the `hecate.query.Evaluator` interface, `Plan` and the conformance suite of [ADR 0036](adr/0036-query-evaluators.md) (ADR 0036, Accepted 2026-12-19, owner), with `capabilities()` and the golden cases of the reference semantics. The `sql` translators implement the interface and run the conformance suite in the `sql` item, not in this one.
 
-- [ ] `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28), written down as a rule in
+- [x] `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28), written down as a rule in
       `docs/architecture/automation.md` and `SECURITY.md`, with the workflows adjusted:
       - on a pull request, a security tool fails the run, only for findings that the pull request introduces, so that its author
         fixes them;
