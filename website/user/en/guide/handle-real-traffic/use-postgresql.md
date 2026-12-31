@@ -36,7 +36,9 @@ print(options.user, options.tls, options.application_name)
   certificate against the system store, plus `tls = { ca_pem = ... }` for a private authority; verification cannot be
   switched off. Without `sslmode`, TLS is required for any host that is not local. For `localhost` and the loopback
   addresses the default is `sslmode=prefer`, which uses TLS when the server offers it and a plain connection otherwise;
-  `sslmode=disable` (`tls = false` in an options table) never uses it. A host that starts with `/` is the directory of a
+  `sslmode=disable` (`tls = false` in an options table) never uses it. The certificate is verified there too: a local
+  server with a self-signed certificate (the default of several Linux distributions) is refused, and `sslmode=disable` is
+  the way to connect to it. A host that starts with `/` is the directory of a
   Unix-domain socket.
 - **Time limits.** Opening a session is limited to 10 seconds (`connect_timeout`). Bound a query with
   `reactor.deadline(seconds, connection.query, connection, text)`: when it expires, the server is asked to cancel the

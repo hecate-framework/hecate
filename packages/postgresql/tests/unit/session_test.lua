@@ -41,6 +41,25 @@ function T:tear_down()
   opened = {}
 end
 
+function T:test_a_certificate_refused_on_a_local_server_names_the_way_out()
+  local function failing(reason)
+    return function(name)
+      if name == "open" then return nil, { kind = "tls", reason = reason, message = "invalid peer certificate" } end
+    end
+  end
+  local function message(reason, extra)
+    local ok, err = pcall(open, failing(reason), extra)
+    self:assert_false(ok)
+    return err.message
+  end
+  self:assert_match("sslmode=disable", message("untrusted_issuer"))
+  self:assert_match("sslmode=disable", message("name_mismatch", { host = "127.0.0.1" }))
+  -- not for a host that is not local, not when TLS was asked for, not when the certificate is not the cause
+  self:assert_false(message("untrusted_issuer", { host = "db.example.org" }):find("sslmode", 1, true) ~= nil)
+  self:assert_false(message("untrusted_issuer", { tls = true }):find("sslmode", 1, true) ~= nil)
+  self:assert_false(message("tls_unsupported"):find("sslmode", 1, true) ~= nil)
+end
+
 function T:test_the_options_become_the_configuration_of_the_module()
   local c, native = open(nil, { password = "secret", tls = { ca_pem = "PEM" }, parameters = { search_path = "app" } })
   local config = native.config

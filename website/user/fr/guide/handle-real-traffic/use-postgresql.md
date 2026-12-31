@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: 89700b4d502c8488
+source_hash: 413d5e4e2481d4a3
 ---
 
 # Utiliser PostgreSQL
@@ -40,7 +40,8 @@ print(options.user, options.tls, options.application_name)
   certification privée ; la vérification ne peut pas être désactivée. Sans `sslmode`, TLS est exigé pour tout hôte qui n’est
   pas local. Pour `localhost` et les adresses de bouclage, le choix par défaut est `sslmode=prefer`, qui utilise TLS quand le
   serveur le propose et une connexion en clair sinon ; `sslmode=disable` (`tls = false` dans une table d’options) ne
-  l’utilise jamais. Un hôte qui commence par `/` est le répertoire d’une socket Unix.
+  l’utilise jamais. Le certificat y est vérifié aussi : un serveur local au certificat auto-signé (le réglage par défaut de
+  plusieurs distributions Linux) est refusé, et `sslmode=disable` permet de s’y connecter. Un hôte qui commence par `/` est le répertoire d’une socket Unix.
 - **Limites de temps.** L’ouverture d’une session est limitée à 10 secondes (`connect_timeout`). Bornez une requête avec
   `reactor.deadline(seconds, connection.query, connection, text)` : à l’expiration, il est demandé au serveur d’annuler
   l’instruction et la connexion est fermée (un pool la remplace).

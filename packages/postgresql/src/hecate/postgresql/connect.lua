@@ -179,7 +179,15 @@ local function open(native, options)
       error(sql.ConnectionError({ message = "postgresql: the connection was lost", context = { reason = "closed" } }), 0)
     end
     local info, failure = handle:take()
-    if info == nil then error(errors.of(failure, options), 0) end
+    if info == nil then
+      -- A stock local server offers TLS with a self-signed certificate, which `prefer` refuses: say the way out (OQ-201).
+      if failure.kind == "tls" and failure.reason ~= "tls_unsupported" and options.tls == "prefer"
+          and is_local(options.host) then
+        failure.message = (failure.message or "TLS failed")
+          .. " (for a local server without a trusted certificate, use sslmode=disable)"
+      end
+      error(errors.of(failure, options), 0)
+    end
     return Connection(handle, completion, wake, info, options)
   end)
   if not ok then

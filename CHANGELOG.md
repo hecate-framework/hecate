@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(postgresql): when the certificate of a local server is refused under `sslmode=prefer`, the error names `sslmode=disable`; the guide says so.
 - bench: the database scenarios `db-single`, `db-multiple` and `db-updates` (PostgreSQL, with and without the ORM), run by `benchmarks.yml`, and their comparison with Go and `pgx` in `docs/reviews/phase-4-benchmarks.md`.
 - ci(tools): `cflite_build.yml` keeps the fuzzers of `main`, so ClusterFuzzLite on a pull request reports only the crashes it introduces.
 - ci(tools): the Trivy scan of the images reports to code scanning instead of printing its findings; a serious one still stops the publication.
