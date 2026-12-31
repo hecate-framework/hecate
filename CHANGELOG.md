@@ -14,6 +14,14 @@ Each release heading states the supported Lua version.
 - feat(examples): `examples/crud`, an application on the ORM, migrations, transactions and pagination, over PostgreSQL, MySQL, MariaDB or SQLite.
 - fix(orm): a repository read with both `limit` and `offset` raised `hecate.query.InvalidExpressionError`.
 - feat(sql, postgresql, mysql, sqlite): every statement of a connection is now measured: `sql.query` at debug severity through `log.default()` or the new `logger` option, the text only (cut at 4096 bytes), never the parameters; no slow-query warning unless an `instrumentation` asks for it; the option `instrumentation` gives another `sql.Instrumentation`, or `false` for none. `sql.Instrumentation` accepts a function as `logger`, asked at each statement.
+- ci(tools): `cflite_build.yml` keeps the fuzzers of `main`, so ClusterFuzzLite on a pull request reports only the crashes it introduces.
+- ci(tools): the Trivy scan of the images reports to code scanning instead of printing its findings; a serious one still stops the publication.
+- ci(tools): the sanitizers follow the rule for security findings (`sanitize --base`, `sanitize --report`): a pull request fails only on the findings it introduces; on `main` they go to code scanning and are not printed.
+- ci(tools): fuzzing follows the rule for security findings (`fuzz --base`, `fuzz --report`): a pull request fails only on the failing inputs it introduces; a failure on `main` goes to code scanning, never to a log or an artefact.
+- ci(tools): `release.yml` makes no release while a serious code scanning alert is open (`check-findings --alerts`).
+- ci(tools): the `check-findings` task and `security.yml`: a pull request fails only on the `cargo audit` and `cargo deny` findings it introduces; runs on `main` and the weekly run report them to code scanning without failing on a finding or printing it.
+- ci(tools): the nightly batch run and the weekly corpus pruning of ClusterFuzzLite are removed (they would publish a crash of `main`; ADR 0034 amended).
+- docs(tools): the rule for security findings (where they are shown, what they block): `docs/architecture/automation.md`, "Security findings", and `SECURITY.md`, with how each tool follows it.
 - chore(sqlite): the native module of `sqlite` is built, cached, verified, linted, audited (`cargo audit`, `cargo deny`), watched by Dependabot and shipped in the release and nightly builds, like `postgresql` and `mysql`; the third-party notices list its Rust crates (`packages/sqlite/native/LICENSES-rust.md`, 29 crates) instead of a vendored SQLite amalgamation.
 - feat(mysql): the driver of MySQL and MariaDB, a binding of the Rust library sqlx (ADR 0037), over which `hecate.mysql` implements `hecate.sql`: `mysql.connect` (URL or options; TLS required and verified by default for a host that is not local; `connect_timeout` 10 s), `mysql.Driver` (passes the conformance suite, works with `sql.Pool`), one statement per call with its parameters bound, `prepare`, `transaction`, `ping`, `reset`, cancellation with `KILL QUERY`, `max_rows`; the guide page `Use MySQL and MariaDB` (English and French), two tested examples and the benchmark `mysql/bulk`.
 - fix(postgresql): ranges, multiranges, `inet` and `cidr` come back as their PostgreSQL text again; `copy_to` returns the number of rows (`nil` in the binary format).
@@ -51,6 +59,9 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- test(sqlite): three timing tests no longer fail on loaded macOS and Windows runners (bounds on the reactor relative to the wait; connections opened before the last one of a WAL database closes); the lock test now fails when a wait holds the reactor.
+- docs(sqlite): the README and the guide state that reopening a WAL database at once can fail as locked with a short `busy_timeout` (OQ-203).
+- test(openapi): the CPU time limit of the comparison of a long chain of references holds under coverage instrumentation, which made the nightly run fail.
 - fix(ci): the `json` native modules are built on every run of `ci.yml`, because the workers of `hecate test` need them and `tools/tests` always runs; a run that affected only packages without a dependency on `json` (`redis`) failed to load every test file.
 
 ### Security

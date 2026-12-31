@@ -79,6 +79,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      security-events: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       core: ${{ steps.version.outputs.core }}
@@ -131,6 +132,17 @@ jobs:
             lua tools/run.lua package-cli "--list-assets=$candidate" | grep -E '^hecate[-_]'
             echo "EOF_ASSETS"
           } >> "$GITHUB_OUTPUT"
+
+      # No release while a serious alert is open (automation.md, "Security findings"). Only the count is printed: this log
+      # is public. After the alerts are closed, re-run the failed job.
+      - name: No serious alert is open
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open&per_page=100" > "$RUNNER_TEMP/alerts.json"
+          lua tools/run.lua check-findings --alerts "$RUNNER_TEMP/alerts.json"
 
   # macOS and Windows on their runners (the Linux builds are the two container jobs below).
   build:

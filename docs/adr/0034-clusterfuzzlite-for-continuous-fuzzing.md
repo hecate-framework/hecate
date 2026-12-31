@@ -1,6 +1,7 @@
 # 0034 — ClusterFuzzLite runs the fuzz targets in CI and in a nightly batch
 
 - **Status:** Accepted
+- **Amended:** 2026-12-31 by the owner, in place, status unchanged: no batch nor pruning run (see "Amendment of 2026-12-31")
 - **Date:** 2026-12-10
 - **Deciders:** project owner (choice made in chat on 2026-12-10, on pull request #300, after a comparison with OSS-Fuzz; accepted by the owner in chat on 2026-12-10)
 - **Packages:** net (first targets), tools and CI; later json and http
@@ -63,3 +64,12 @@ the workflows or native code, so a broken build fails there. The nightly run rep
 
 The decision is unchanged. The follow-up named in "First slice" is done: `.clusterfuzzlite/build.sh` also builds the C
 targets `json:decode`, `json:decode_limits` and `http:parse`, and the job `cflite (pr, address)` builds and runs them.
+
+## Amendment of 2026-12-31 by the owner
+
+Amended by the project owner on 2026-12-31, in place; the status stays Accepted (OQ-199). The workflows `cflite_batch.yml`
+and `cflite_cron.yml` are removed: on a public repository they would print a crash of `main` in a log and keep its input as
+an artefact, which the rule for security findings forbids ([automation.md](../architecture/automation.md#security-findings)).
+This replaces what "Decision", "Consequences" and "Verification" say about batch runs, pruning and a corpus kept from one
+run to the next. `cflite_pr.yml` stays, with `cflite_build.yml`, which keeps the fuzzers of `main` for its comparison. The
+long fuzzing of `main` is the run of `nightly.yml`, which reports to code scanning.

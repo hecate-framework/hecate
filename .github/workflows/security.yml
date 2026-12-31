@@ -2,7 +2,9 @@ name: security
 
 # Rust dependencies of the native modules (ADR 0021): known vulnerabilities (`cargo audit`) and
 # licences, bans and sources (`cargo deny`, policy in `deny.toml`); the tools are built from source at
-# a pinned version. Dependency review of pull requests and the OpenSSF Scorecard
+# a pinned version. Their SARIF reports are read by `check-findings` (automation.md, "Security findings"):
+# a pull request fails on the findings it introduces; every other run reports to code scanning, without
+# failing on a finding or printing it (this repository is public, and so are its logs). Dependency review of pull requests and the OpenSSF Scorecard
 # (docs/architecture/automation.md) use third-party actions, pinned by commit hash like every other
 # action. Scorecard uploads SARIF: code scanning must be enabled for the repository (Settings > Code security).
 # CodeQL is not run here: the default setup of the repository analyses every language, C included, and a
@@ -16,6 +18,9 @@ on:
       - "packages/*/native/rust-toolchain.toml"
       - "deny.toml"
       - ".github/workflows/security.yml"
+      - "tools/lib/findings.lua"
+      - "tools/tasks/check_findings.lua"
+      - "tools/ci/rust-findings.sh"
   push:
     branches: [main]
     paths:
@@ -24,6 +29,9 @@ on:
       - "packages/*/native/Cargo.lock"
       - "deny.toml"
       - ".github/workflows/security.yml"
+      - "tools/lib/findings.lua"
+      - "tools/tasks/check_findings.lua"
+      - "tools/ci/rust-findings.sh"
   schedule:
     # Advisories are published at any time: a weekly run catches one against an unchanged lockfile.
     - cron: "23 5 * * 1"
@@ -42,9 +50,14 @@ env:
 jobs:
   rust-dependencies:
     name: rust dependencies
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The first parent of the merge commit of a pull request is its base.
+          fetch-depth: 2
+          persist-credentials: false
 
       # The toolchain is pinned by rust-toolchain.toml in the crate directory.
       - name: Rust toolchain
@@ -66,38 +79,95 @@ jobs:
           cargo install --locked cargo-audit --version "$CARGO_AUDIT_VERSION"
           cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
 
-      - name: cargo audit
-        working-directory: packages/net/native
-        run: cargo audit
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
 
-      - name: cargo audit (json)
-        working-directory: packages/json/native
-        run: cargo audit
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
 
-      - name: cargo audit (doc)
-        working-directory: packages/doc/native
-        run: cargo audit
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
 
-      - name: cargo audit (postgresql)
-        working-directory: packages/postgresql/native
-        run: cargo audit
+      - name: Reports of the pull request
+        run: tools/ci/rust-findings.sh . "$RUNNER_TEMP/head"
 
-      - name: cargo audit (mysql)
-        working-directory: packages/mysql/native
-        run: cargo audit
-
-      - name: cargo audit (sqlite)
-        working-directory: packages/sqlite/native
-        run: cargo audit
-
-      - name: cargo deny
+      - name: Reports of the base
         run: |
-          cargo deny --manifest-path packages/net/native/Cargo.toml --config deny.toml check
-          cargo deny --manifest-path packages/json/native/Cargo.toml --config deny.toml check
-          cargo deny --manifest-path packages/doc/native/Cargo.toml --config deny.toml check
-          cargo deny --manifest-path packages/postgresql/native/Cargo.toml --config deny.toml check
-          cargo deny --manifest-path packages/mysql/native/Cargo.toml --config deny.toml check
-          cargo deny --manifest-path packages/sqlite/native/Cargo.toml --config deny.toml check
+          git worktree add "$RUNNER_TEMP/base-tree" HEAD^1
+          tools/ci/rust-findings.sh "$RUNNER_TEMP/base-tree" "$RUNNER_TEMP/base"
+
+      - name: Fail on new findings
+        run: lua tools/run.lua check-findings "$RUNNER_TEMP/head" --base "$RUNNER_TEMP/base"
+
+  rust-dependencies-report:
+    name: rust dependencies (report)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The toolchain is pinned by rust-toolchain.toml in the crate directory.
+      - name: Rust toolchain
+        working-directory: packages/net/native
+        run: rustup toolchain install
+
+      - name: Cache the tools
+        id: tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/cargo-audit
+            ~/.cargo/bin/cargo-deny
+          key: cargo-tools-${{ runner.os }}-audit-${{ env.CARGO_AUDIT_VERSION }}-deny-${{ env.CARGO_DENY_VERSION }}
+
+      - name: Install cargo-audit and cargo-deny
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked cargo-audit --version "$CARGO_AUDIT_VERSION"
+          cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Reports
+        run: tools/ci/rust-findings.sh . "$RUNNER_TEMP/head"
+
+      - name: Prepare for code scanning
+        run: lua tools/run.lua check-findings "$RUNNER_TEMP/head" --publish "$RUNNER_TEMP/publish"
+
+      - name: Upload the findings of cargo audit
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/publish/cargo-audit.sarif
+          category: cargo-audit
+
+      - name: Upload the findings of cargo deny
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/publish/cargo-deny.sarif
+          category: cargo-deny
+
 
   dependency-review:
     name: dependency review

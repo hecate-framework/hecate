@@ -98,6 +98,10 @@ A call that is cancelled, or whose deadline expires (`reactor.deadline`), interr
 `sqlite3_interrupt` instead of letting it run to its end, and closes the connection; SQLite rolls back the transaction
 the statement belonged to. Closing a connection never waits.
 
+So the database may still be closing when `close` returns. In `wal` mode (the default for a file), opening the same file
+again at once, after its last connection closed, can raise `ConnectionError` (`database is locked`) if `busy_timeout` is
+short. Keep the default of 5000 ms, or retry the open.
+
 ## Trust the path
 
 `path` is handed to SQLite as it is: `file:` URIs are honoured, and `ATTACH DATABASE` opens or creates any file the process can

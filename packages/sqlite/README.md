@@ -99,6 +99,8 @@ the native crate has no `unsafe` code and one thread per connection (`SQLITE_OPE
   `CHECK` expression): do not write secrets into the text of a statement (OQ-111); parameters never appear.
 - `reset()` rolls back a transaction and nothing else: a `PRAGMA`, a temporary table or an attached database stays.
 - An in-memory database is private to its connection and is lost when it closes.
+- `close()` does not wait for the database to close. Opening a WAL database right after its last connection closed can raise
+  `ConnectionError` (`database is locked`) when `busy_timeout` is short: keep the default (5000 ms) or retry the open (OQ-203).
 - `journal_mode = wal` is requested, not verified: on a file system without shared memory SQLite keeps another mode.
 - `columns` carry the type as declared (`sqlite3_column_decltype`: `INTEGER`, `VARCHAR(20)`, `NUMERIC(10, 2)`, as written in the `CREATE TABLE`, through a view or a join); an expression or an aggregate column has no `type`, and SQLite's own typing is per value, not per column.
 - The module needs a Rust toolchain to build (`lua tools/run.lua build-native sqlite`); the SQLite of the crate is
