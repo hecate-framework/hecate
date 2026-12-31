@@ -3,8 +3,8 @@
 
 - roadmap_item: `tools`, CI: where security findings are shown and what they block (owner, 2026-12-28)
 - status: in-progress            <!-- in-progress | waiting-ci | waiting-owner -->
-- lock_until: 2026-12-31T09:58:05Z
-- last_update: 2026-12-31T08:28:05Z
+- lock_until: 2026-12-31T09:58:30Z
+- last_update: 2026-12-31T08:28:30Z
 
 ## Done
 
@@ -31,9 +31,11 @@
 
 - Step 11 (2026-12-31, owner decisions): OQ-198 confirmed as implemented; OQ-199 option A (`cflite_batch.yml`, `cflite_cron.yml` removed, ADR 0034 amended). The PR body gets the closing keywords for #378 and #379.
 
+- Step 12 (2026-12-31): #387 is merged; merged `main` (conflict in `docs/open-questions.md`: both sets of rows kept).
+
 ## Next steps
 
-1. The owner merges #387 (`sqlite` timing tests) and says so: merge `main`, wait for a green CI, then tick the roadmap item, delete this file, mark the pull request ready and ask for review.
+1. Wait for a green CI, then tick the roadmap item, delete this file, mark the pull request ready and ask for review.
 
 ## Decisions taken (and where they are recorded)
 
