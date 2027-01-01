@@ -833,6 +833,11 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
 
 - [ ] `doc`: Pagefind search and the Lua 5.5 wasm component for runnable examples (ADR 0022, OQ-39; owner decision C of OQ-36: the in-house search index is what ships until then).
+- [ ] `migration`, `cli`: a `hecate migrate` command that records a migration as applied without running it (OQ-191,
+      owner decision of 2027-01-01): for the dialects without transactional DDL (MySQL, MariaDB), where a failed migration
+      leaves statements applied that are then finished by hand. It records the identifier, name and checksum of the file,
+      refuses a migration already recorded, and replaces the manual recovery of the guide `Migrate the schema`.
+
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

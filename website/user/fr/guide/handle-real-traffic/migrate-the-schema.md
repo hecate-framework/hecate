@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 12
-source_hash: b4f8842c3af61da3
+source_hash: 54dd2e55e346f967
 ---
 
 # Migrer le schéma
@@ -98,6 +98,19 @@ Le lanceur s’arrête avec une `MigrationError` dont `context.reason` dit pourq
 - `missing_migration`: une migration appliquée n’a plus de fichier.
 - `irreversible`: une annulation a atteint une migration sans `down`.
 - `failed`: une migration a levé une erreur. Là où le dialecte n’a pas de DDL transactionnel (MySQL, MariaDB), ce qui s’est exécuté avant l’échec reste dans la base et la migration n’est pas enregistrée : `context.applied_statements` liste les instructions déjà appliquées.
+
+### Se remettre d’un échec sur MySQL ou MariaDB
+
+Les instructions exécutées avant l’échec sont les premières de la migration ; `hecate migrate` en donne le nombre, et
+`hecate migrate --json` les liste dans `applied_statements`. Relancer la migration telle quelle échouerait sur ce qui existe
+déjà, donc :
+
+1. Annulez à la main ce que ces instructions ont fait (supprimez la relation ou l’attribut qu’elles ont créé, par exemple).
+2. Corrigez la cause de l’échec dans le fichier de migration.
+3. Relancez `hecate migrate`.
+
+Après l’échec d’une annulation, la migration reste enregistrée comme appliquée : refaites à la main ce que les instructions
+de `down` avaient défait, corrigez `down`, puis annulez à nouveau.
 
 La lecture du répertoire `migrations/` et les commandes `hecate migrate` relèvent de la ligne de commande (`hecate.cli`),
 pas de ce paquet : `hecate.migration` s’exécute sur la connexion qu’on lui donne. Depuis un projet, `hecate migrate new [<nom>]`
