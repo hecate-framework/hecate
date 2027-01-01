@@ -174,7 +174,7 @@ aborted. See [concurrency.md](concurrency.md).
 3. Load modules; collect controllers and route modules; build the route table.
 4. Compile schemas; verify that every route's schemas are well-formed and that every
    controller action exists (interface conformance).
-5. Compile the router (radix tree) and, when enabled, the OpenAPI document.
+5. Compile the router (radix tree). The OpenAPI document is built later, at its first request.
 6. Start workers and listen.
 
 Any failure in steps 1–5 aborts the boot with a precise diagnostic. Nothing is

@@ -808,13 +808,15 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       `.pkg` (needs signing and notarisation, an Apple account), a Windows installer. **Not wanted (owner):** AppImage,
       Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks.
 - [ ] `security`: authentication (bearer tokens, JWT, sessions), authorisation
-      policies, password hashing.
+      policies, password hashing. Also (owner, 2027-01-01, OQ-206): a ready-made test in `net` that an address is internal, to
+      give to `check_address`.
 - [ ] `mongodb`: OP_MSG protocol, BSON, document mapper.
 - [ ] `sqlserver`: TDS protocol.
 - [ ] `template`: compiled templates with contextual auto-escaping.
 - [ ] `websocket` (RFC 6455). **Also:** the upgrade takeover with the parser leftover offset, as decided in OQ-76 c (including
-      `Connection: close` when an upgrade request is not upgraded, and a security review of that path); the reader
-      restructuring of OQ-70 (a client that disconnects during an action) is separate work, not needed by upgrades.
+      `Connection: close` when an upgrade request is not upgraded, and a security review of that path); and the reader
+      restructuring of OQ-70 (owner, 2027-01-01: done with this item): one task always reads each connection, so that a client
+      that disconnects during an action cancels its request scope; a half-close does not cancel.
 - [ ] HTTP/2.
 - [ ] Further NoSQL drivers by demand (e.g. Cassandra/ScyllaDB CQL).
 - [ ] `openapi`, `cli`: YAML output of the contract (OQ-137, owner decision of 2026-11-15), by demand: `hecate contract
@@ -845,8 +847,6 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       it (OQ-202, owner decision of 2027-01-01). On the database scenarios it roughly doubles the CPU of a request that reads
       or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)). Also (Phase 4 gate, `sql` review): each
       translation builds a translator and its visitor closures (about 60 microseconds for a small selection).
-- [ ] `orm`: integration tests against each database driver (Phase 4 gate, `orm` review, ADR 0011 "Verification"):
-      `many_to_many`, composite keys and the order of removals are exercised on the fake driver only.
 - [ ] `http`, `reactor`: send a large file in chunks (Phase 4 gate, `http` review): `file.response` reads the file whole,
       and a file that grows during the read is refused only afterwards. Needs chunked reads in `reactor.fs` and a
       measurement.

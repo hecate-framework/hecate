@@ -68,7 +68,7 @@ ici, modifiez la source dans `docs/`.
 - **Les revues** ([reviews](reviews/index.md), issues de `docs/reviews/`) sont les rapports des portes de phase et des
   revues de paquet, avec la disposition donnée à chaque constat.
 
-Deux pages sont écrites à la main :
+Trois pages ne sont pas copiées de `docs/` :
 
 - [Architecture et couches](explanation/architecture-and-layers.md), la vue d’ensemble ci-dessus.
 - [Mesurer la performance](how-to/measure-performance.md) : comment les benchmarks sont exécutés, lus et comparés à une
@@ -90,8 +90,10 @@ documents vers lesquels il renvoie.
 3. **Choisissez un élément.** Prenez le prochain élément non coché de la feuille de route, ou celui qu’on vous a donné.
    Lisez sa spécification, le README du paquet et les ADR qu’ils citent. Si l’élément exige une décision qui manque,
    consignez-la d’abord : un nouvel ADR au statut `Proposed`, ou une entrée dans les questions ouvertes.
-4. **Écrivez les tests d’abord, puis le code.** Lancez les portes avant de pousser : `lua tools/run.lua lint`,
-   `typecheck`, `test <package>` et les vérifications du catalogue (`lua tools/run.lua --list`).
+4. **Écrivez les tests d’abord, puis le code.** Les tests s’exécutent sous `hecate test` : `lua tools/run.lua test <package>`
+   exécute ceux d’un paquet. Lancez les portes avant de pousser : `lua tools/run.lua lint`, `typecheck` (après
+   `setup-luals`) et les vérifications du catalogue (`lua tools/run.lua --list`) ; `affected --base origin/main` dit
+   quels paquets un changement atteint.
 5. **Terminez le travail.** La définition de « terminé » comprend les tests, les annotations, la référence et le README du
    paquet, l’entrée de `CHANGELOG.md` sous `[Unreleased]`, et les benchmarks quand un chemin critique change.
 6. **Travaillez sur une branche et ouvrez une pull request.** Les commits suivent Conventional Commits, avec le paquet

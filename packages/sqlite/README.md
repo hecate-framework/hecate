@@ -88,6 +88,9 @@ the native crate has no `unsafe` code and one thread per connection (`SQLITE_OPE
 - A call that is cancelled or whose deadline expires interrupts the statement (`sqlite3_interrupt`) and **closes the
   connection**; SQLite rolls back the transaction it belonged to. A call that waits for a lock is ended too (the busy
   handler of the module watches the cancellation; `busy_timeout` is implemented by it).
+- `sql.Date`, `sql.Timestamp` (offset 0), `sql.Decimal` and `sql.Uuid` are bound as their text (`hecate.sqlite.codecs`);
+  SQLite has no such types, so they are read back as text, or a number from a `NUMERIC` column. A decimal of more than 15
+  significant digits and an `sql.Array` raise `ArgumentError`.
 - One statement per call. A result is held whole (twice: the worker's copy, then the Lua tables); only `max_rows` bounds it,
   and it counts rows, not bytes, and is unbounded by default. A statement that fails for `max_rows` after writing (`INSERT ...
   RETURNING` outside a transaction) has already committed its writes.

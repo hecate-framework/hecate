@@ -12,6 +12,8 @@ local PostgreSql = core.class("PostgreSqlTranslator", translator.Translator)
 PostgreSql.name = "postgresql"
 --- `NUMERIC` takes up to 1000 digits; `VARCHAR(n)` up to 10485760 characters (PostgreSQL documentation, "Numeric Types" and "Character Types").
 PostgreSql.limits = { decimal_precision = 1000, varchar_length = 10485760 }
+--- PostgreSQL has arrays (PostgreSQL documentation, "Arrays"); the other databases do not.
+PostgreSql.arrays = true
 
 --- ISO/IEC 9075-2, 5.4 (regular identifier, delimited identifier): `"` delimits, `""` stands for one `"`.
 --- Complexity: time O(n), space O(n)

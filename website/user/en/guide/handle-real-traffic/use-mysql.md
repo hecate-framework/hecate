@@ -70,6 +70,8 @@ now and gives a `Statement` you run many times.
 | NULL | `sql.NULL` |
 
 A `Timestamp` with a non-zero offset is refused as a parameter, because a `DATETIME` has no zone: convert it to UTC first.
+`sql.Decimal`, `sql.Date`, `sql.Timestamp` and `sql.Uuid` are bound as their text. There are no arrays: an `sql.Array` is
+refused.
 
 ## Run a transaction
 

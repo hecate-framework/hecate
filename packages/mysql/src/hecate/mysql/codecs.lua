@@ -37,6 +37,7 @@ function M.encode(value)
   if core.is_instance_of(value, sql.Decimal) or core.is_instance_of(value, sql.Date) or core.is_instance_of(value, sql.Uuid) then
     return ("%s"):format(value)
   end
+  if core.is_instance_of(value, sql.Array) then bad("cannot bind an array: arrays exist only in PostgreSQL") end
   bad("cannot bind a value of type " .. kind .. " (use a number, string, boolean, Decimal, Date, Timestamp, Uuid or sql.NULL)")
 end
 

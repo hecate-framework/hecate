@@ -1,7 +1,7 @@
 ---
 description: Une liste de vérifications à parcourir avant que de vrais utilisateurs atteignent l’étagère - l’environnement, les détails d’erreur, la journalisation et le masquage, les secrets, le journal d’accès, l’écoute et les limites, les workers et l’arrêt, la base de données, les fichiers et les requêtes sortantes - avec un script qui contrôle la configuration de production, et les pages de Livrer qui prolongent chaque point.
 order: 8
-source_hash: 160e1596b8f40119
+source_hash: 3b09f9e0df8b2f61
 ---
 
 # Avant la mise en production
@@ -282,7 +282,7 @@ Le journaliseur masque par **nom de champ**, jamais en analysant du texte. C’e
 
 ## 6. Le journal d’accès
 
-Le framework n’écrit aucun journal d’accès de lui-même. Si vous en voulez un, passez un crochet `on_response` dans
+Le framework n’écrit aucun journal d’accès de lui-même. Si vous en voulez un, passez une fonction `on_response` dans
 l’option `server` d’`Application`. Il reçoit, une fois par réponse :
 
 - la méthode et la `target` ;
@@ -291,7 +291,7 @@ l’option `server` d’`Application`. Il reçoit, une fois par réponse :
 - `failed` : la réponse n’a pas été envoyée complètement ;
 - `refused` : le serveur a répondu avant qu’une action s’exécute.
 
-Les points ci-dessous s’appliquent à ce crochet.
+Les points ci-dessous s’appliquent à cette fonction.
 
 - [ ] **Retirez la requête de `target` avant de l’enregistrer.** `target` est la cible de requête telle que reçue, chaîne
   de requête comprise. Une chaîne de requête peut porter un jeton (`?access_token=...`), une adresse e-mail ou un code de
@@ -301,8 +301,8 @@ Les points ci-dessous s’appliquent à ce crochet.
   requête dont vous savez qu’ils sont inoffensifs.
 - [ ] **N’enregistrez ni les en-têtes ni le contenu des requêtes.** La liste de masquage compare des noms de champs, si
   bien que `Authorization` et `Cookie` ne sont cachés que sous ces noms, dans une table simple.
-- [ ] **Gardez le crochet léger**, ou confiez l’enregistrement à une `AsyncSink` : il s’exécute à chaque réponse. Une
-  erreur levée par le crochet est écartée, testez-le donc.
+- [ ] **Gardez la fonction légère**, ou confiez l’enregistrement à une `AsyncSink` : il s’exécute à chaque réponse. Une
+  erreur levée par la fonction est écartée, testez-la donc.
 
 ## 7. Écoute et limites
 
@@ -378,15 +378,15 @@ Les points ci-dessous s’appliquent à ce crochet.
 
 ## 9. La base de données, les fichiers et les requêtes sortantes
 
-Passez ce que votre application n’utilise pas. Les pages de [Gérer le trafic réel](../handle-real-traffic/index.md)
+Passez ce que votre application n’utilise pas. Les pages de [Encaisser le trafic réel](../handle-real-traffic/index.md)
 montrent chaque paquet ; voici les points à vérifier avant la production.
 
 ### Les connexions
 
 - [ ] **L’URL de connexion est un secret.** Elle contient le mot de passe. Gardez-la dans une clé listée dans
-  `secrets`, et n’appelez `reveal()` que là où le pool est créé. Un champ nommé `url` ou `database_url` **n’est pas**
-  dans `log.DEFAULT_REDACT` : ne le journalisez jamais, ou ajoutez son nom à `logging.redact`. Un `sql.Pool` garde son
-  URL dans un champ : ne journalisez donc jamais l’objet pool non plus.
+  `secrets`, et n’appelez `reveal()` que là où le pool est créé. Un champ nommé `database_url` est dans
+  `log.DEFAULT_REDACT`, un champ nommé `url` **n’y est pas** : ne le journalisez jamais, ou ajoutez son nom à
+  `logging.redact`.
 - [ ] **Encodez le mot de passe dans l’URL.** `/`, `?`, `#`, `@` et `%` s’écrivent `%2F`, `%3F`, `%23`, `%40` et `%25`.
 - [ ] **`hecate migrate` reçoit l’URL d’un fichier ou de l’environnement.** Utilisez `database_file` dans
   `hecate.project.lua` (gardez ce fichier hors du dépôt) ou `HECATE_DATABASE_URL`. Une option `--database` apparaît
@@ -412,11 +412,11 @@ montrent chaque paquet ; voici les points à vérifier avant la production.
 
 ### Ce qui arrive dans les journaux
 
-- [ ] **N’écrivez jamais une valeur dans le texte d’une instruction.** Liez-la. À la sévérité `debug`, chaque
+- [ ] **N’écrivez jamais une valeur dans le texte d’une instruction.** Liez-la. À la gravité `debug`, chaque
   instruction est journalisée (`sql.query`, son texte, jamais ses paramètres) : un littéral écrit dans le texte l’est
   donc avec lui. À partir d’une seconde, une instruction donne aussi `sql.slow_query` (`warning`), qui ne contient le
   texte qu’en `debug`. Les pilotes journalisent par `log.default()` : avec une option `logger` de `Application`, donnez
-  aussi ce logger aux pilotes.
+  aussi ce journaliseur aux pilotes.
 - [ ] **Un message d’erreur de base de données peut citer ce qui a été envoyé.** Il figure alors dans l’enregistrement
   d’une erreur non gérée. SQLite cite un chemin JSON ou une requête plein texte liés qu’il ne sait pas lire, PostgreSQL
   cite le nom d’un rôle ou d’un paramètre de configuration qui n’existe pas, et Redis cite les arguments d’une commande

@@ -220,7 +220,7 @@ against the schema its route declares.
 ## Contracts and documentation
 
 ```text
-$ hecate contract export --format json > openapi.json
+$ hecate contract export --output openapi.json
 $ hecate contract diff v0.1.0        # breaking-change detection against a Git reference
 $ hecate doc build                   # code reference + configuration reference + guides, static HTML
 ```

@@ -82,6 +82,11 @@ loop, so the interface must not impose a cost that only pays on large inputs wit
   (OQ-179 and OQ-180 cover their dialect choices); a spike and a benchmark for the evaluator over lists (OQ-185); the glossary entry
   *evaluator* and *plan*; an update of `data-access.md`.
 
+## Amendment (2027-01-01, owner, OQ-206)
+
+`supports` takes the feature as well as the node kind: `evaluator:supports(kind, feature) -> boolean` (OQ-187). The Decision
+above, which says `supports(kind)`, is read with this signature.
+
 ## Verification
 
 - The conformance suite of `query` runs against every implementation in CI: refusal of an unsupported kind with

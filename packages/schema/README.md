@@ -8,7 +8,7 @@
 | Rock | `hecate-schema` |
 | Layer | 2 — Protocol |
 | Roadmap phase | 2 |
-| Status | alpha — implemented in Phase 2: type model, validation, coercion, JSON Schema 2020-12 emission with the `pattern` translator, `map`, `multiple_of`, `format`, `tagged_union`, `default`, `named`, `any`, `null`, class-bound instances (`of`, `build`, `sent`, PATCH, `coerce = true`), enumerations of `core`, bounded depth and cost, and the official JSON Schema test suite over the supported subset. Documented in a how-to, an explanation page and tested examples. Not yet implemented, planned: `refine` (OQ-97), `generate` and `generate_invalid` (carried by `test`) and `---@meta` generation (carried by `doc` or `cli`). Remaining limits: no lazy `named` for recursion without a class, formats limited to `uuid`, `date`, `date-time`, `email`, `ipv4` and `uri`, `multiple_of` with whole divisors only |
+| Status | alpha — implemented in Phase 2: type model, validation, coercion, JSON Schema 2020-12 emission with the `pattern` translator, `map`, `multiple_of`, `format`, `tagged_union`, `default`, `named`, `any`, `null`, class-bound instances (`of`, `build`, `sent`, PATCH, `coerce = true`), enumerations of `core`, bounded depth and cost, and the official JSON Schema test suite over the supported subset. Documented in a how-to, an explanation page and tested examples. Not offered: `refine` (OQ-97). The sample generators (`generate`, `generate_invalid`) are in `test`, and the `---@meta` files are written by `hecate generate meta`. Remaining limits: no lazy `named` for recursion without a class, formats limited to `uuid`, `date`, `date-time`, `email`, `ipv4` and `uri`, `multiple_of` with whole divisors only |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`json`](../json) |
 | Used by | `cli`, `config`, `doc`, `hecate`, `kernel`, `openapi`, `orm`, `security`, `test` |
@@ -25,8 +25,8 @@
 - validation with all errors collected, JSON Pointer paths
 - JSON Schema emission
 
-Planned, not implemented here: `---@meta` generation for LuaLS (carried by `doc` or `cli`) and generators for
-property-based testing (carried by `test`). `refine` is not offered (OQ-97).
+Carried elsewhere: the `---@meta` files for LuaLS (`hecate generate meta`, over `doc.project.meta`) and the generators
+for property-based testing (`test`). `refine` is not offered (OQ-97).
 
 ## Non-goals
 
@@ -84,7 +84,7 @@ Limits:
 
 JSON Schema keywords outside the emitted subset are a deliberate limit, out of scope until a consumer needs them: `allOf`, `not`, `if`, `then` and `else`, `contains`, `prefixItems`, `patternProperties`, `propertyNames`, `dependentSchemas`, `dependentRequired`, `unevaluatedProperties`, `unevaluatedItems`, `$id`, anchors, `$dynamicRef`, remote `$ref` and the `content` keywords. `oneOf` is emitted only by `tagged_union`; a `union` is `anyOf`.
 
-Not offered: `refine(base, predicate, description)` (OQ-97). Not yet implemented, planned: `generate` and `generate_invalid` (property-based generators, carried by `test`) and `---@meta` generation for LuaLS (carried by `doc` or `cli`).
+Not offered: `refine(base, predicate, description)` (OQ-97). `generate` and `generate_invalid` (property-based generators) are in `test`; `---@meta` files for LuaLS are written by `hecate generate meta`.
 
 Documentation: the how-to [Validate values with schemas](../../website/user/en/guide/make-it-serious/validate-with-schemas.md), the explanation [Schemas and contracts](../../website/user/en/guide/discover/schemas-and-contracts.md) and the tested examples in `examples/`.
 

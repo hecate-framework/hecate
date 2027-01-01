@@ -274,6 +274,8 @@ local function describe_value(value, options, state, level)
   if kind == "string" then return quote(value) end
   if kind == "table" then
     if is_node(value) then return describe_node(value, options, state, level + 1) end
+    -- a typed value (a date, a decimal) shows its canonical text
+    if core.class_of(value) ~= nil and not core.is_instance_of(value, NodeList) then return tostring(value) end
     local parts = {}
     for _, item in ipairs(value) do parts[#parts + 1] = describe_value(item, options, state, level) end
     return "[" .. table.concat(parts, ", ") .. "]"

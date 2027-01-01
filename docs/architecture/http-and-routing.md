@@ -1,6 +1,6 @@
 # HTTP, routing and the kernel
 
-Packages: `http`, `router`, `kernel`. Status: implemented (Phases 2 and 3, released as `0.1.0` release candidates); a statement about something not implemented says so.
+Packages: `http`, `router`, `kernel`. Status: implemented (Phases 2 and 3, released in `0.1.0`); a statement about something not implemented says so.
 
 ## `hecate.http`
 
@@ -104,7 +104,7 @@ What exists in `hecate.router` (the package README has the API; choices taken ar
   follow ADR 0018: `router.path.decode`, `router.path.split` and `router.template.parse` raise `ArgumentError` with
   `context.reason`; `try_decode`, `try_split` and `try_parse` return `nil` and the reason.
 - Gaps to RFC 6570 and RFC 3986 are allowed only for security or major performance reasons, and each is documented in
-  the guide `how-to/route-requests.md` ("Differences from the standards"); OQ-83 (resolved) records them.
+  the guide `guide/handle-real-traffic/route-requests.md` ("Differences from the standards"); OQ-83 (resolved) records them.
 - Ambiguous tables are `RouteTableError` at boot (`ambiguous_route` names both routes), as are invalid templates,
   duplicate names and invalid methods.
 

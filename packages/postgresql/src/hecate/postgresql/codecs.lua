@@ -33,7 +33,7 @@ local function array_literal(list)
     local item = list[i]
     if item == NULL then
       parts[i] = "NULL"
-    elseif is_list(item) then
+    elseif is_list(item) or core.is_instance_of(item, sql.Array) then
       parts[i] = array_literal(item)
     elseif type(item) == "boolean" then
       parts[i] = item and "t" or "f"
@@ -61,7 +61,7 @@ end
 function M.array_literal(list) return array_literal(list) end
 
 --- The value the native module receives for a parameter: booleans, numbers and strings as they are, `sql.NULL` as it
---- is, a list as an array literal, a value class (`Decimal`, `Date`, `Timestamp`, `Uuid`) as its canonical text.
+--- is, a list or an `sql.Array` as an array literal, a value class (`Decimal`, `Date`, `Timestamp`, `Uuid`) as its canonical text.
 ---
 --- Raises `hecate.core.ArgumentError` for a value of another type, without quoting it (OQ-111).
 --- Complexity: time O(n), space O(n)
@@ -72,7 +72,7 @@ function M.encode(value)
   local kind = type(value)
   if value == nil or value == NULL or kind == "boolean" or kind == "number" or kind == "string" then return value end
   if kind == "table" then
-    if is_list(value) then return array_literal(value) end
+    if is_list(value) or core.is_instance_of(value, sql.Array) then return array_literal(value) end
     return tostring(value)
   end
   error(ArgumentError("postgresql: a parameter of type " .. kind .. " cannot be bound"), 0)

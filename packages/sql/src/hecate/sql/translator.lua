@@ -16,6 +16,7 @@ global <const> require, type, ipairs, pairs, error, table, tostring, tonumber, m
 local core = require("hecate.core")
 local query = require("hecate.query")
 local errors = require("hecate.sql.errors")
+local types = require("hecate.sql.types")
 
 --- The limits of the types of a database, `nil` for a limit that the dialect does not enforce (SQLite). The translator refuses a
 --- type beyond them (`TranslationError` `type_limit`) instead of sending a definition that the server would refuse or, worse,
@@ -36,6 +37,7 @@ local errors = require("hecate.sql.errors")
 ---@field positional boolean  the placeholders carry no number (`?`): the parameters are bound in the order of the text
 ---@field native_nulls_ordering boolean  the dialect writes `NULLS FIRST`/`NULLS LAST`; otherwise it is emulated
 ---@field index_if_exists boolean  the dialect writes `DROP INDEX IF EXISTS`
+---@field arrays boolean  the database has arrays (PostgreSQL only)
 ---@field descriptor table  what the driver reports: `{ dialect, version, capabilities }`
 ---@field transactional_ddl boolean  a schema change can be rolled back with its transaction (PostgreSQL, SQLite and SQL Server); MySQL and MariaDB commit at each definition statement
 ---@field limits hecate.sql.TypeLimits  the type limits that the database enforces
@@ -45,6 +47,7 @@ Translator.limits = {}
 Translator.positional = false
 Translator.native_nulls_ordering = true
 Translator.index_if_exists = true
+Translator.arrays = false
 
 local JOINS <const> = { inner = "INNER JOIN", left = "LEFT JOIN", right = "RIGHT JOIN", full = "FULL JOIN", cross = "CROSS JOIN" }
 local SET_OPERATORS <const> = { union = "UNION", intersection = "INTERSECT", difference = "EXCEPT" }
@@ -102,6 +105,12 @@ function Translator:type_name(node) refuse(self, "unsupported_dialect", "type_na
 function Translator:written_type(node)
   local limits = self.limits
   local kind = node.kind
+  if kind == "array_type" then
+    if not self.arrays then
+      refuse(self, "unsupported_feature", self.name .. " has no arrays: they exist only in PostgreSQL", { feature = "array" })
+    end
+    return self:written_type(node.element) .. "[]"
+  end
   if kind == "decimal_type" then
     local maximum = limits.decimal_precision
     if maximum ~= nil and node.precision > maximum then
@@ -121,6 +130,25 @@ function Translator:written_type(node)
     end
   end
   return self:type_name(node)
+end
+
+--- Checks a value to bind that is not a Lua primitive, and returns it: an array is refused where the database has none, and
+--- a timestamp of a tree is in UTC (offset 0), because not every database keeps an offset and none may drop it silently.
+--- Complexity: time O(n), space O(1)
+--- n number of elements of an array, 1 otherwise
+---@param value any
+---@return any
+function Translator:bound_value(value)
+  if type(value) ~= "table" then return value end
+  if core.is_instance_of(value, types.Array) then
+    if not self.arrays then
+      refuse(self, "unsupported_feature", self.name .. " has no arrays: they exist only in PostgreSQL", { feature = "array" })
+    end
+    for index = 1, #value do self:bound_value(value[index]) end
+  elseif core.is_instance_of(value, types.Timestamp) and value.offset ~= 0 then
+    refuse(self, "unsupported_value", "a timestamp to bind must be in UTC (offset 0): convert it first")
+  end
+  return value
 end
 
 --- What the dialect reports about itself (merged into the descriptor of a driver by `hecate.sql.dialect.describe`): whether a
@@ -352,7 +380,7 @@ function Translator:number_parameters(root)
     if not seen[current] then
       seen[current] = true
       if current.kind == "parameter" then
-        values[#values + 1] = current.value
+        values[#values + 1] = self:bound_value(current.value)
         numbers[current] = #values
       else
         local children = current:children()

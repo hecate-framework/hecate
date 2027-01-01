@@ -30,7 +30,7 @@ SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per 
 - one connection, one worker thread; calls of one connection are serialised; the Lua thread never blocks after `open` except for a short read, bounded to about 250 µs, 256 rows and 64 KiB, that never waits for a lock
 - nothing that writes runs on the Lua thread: a short read is a `SELECT`, `VALUES` or `WITH` statement that SQLite says is read-only, and what it cannot finish there is run again from the start by the worker
 - `close()` never blocks, is idempotent and also runs on garbage collection
-- a result, a failure or a panic of the worker always ends in a completion; no message holds a row value or a parameter (OQ-111)
+- a result, a failure or a panic of the worker always ends in a completion; the driver adds no row value or parameter to a message, and SQLite's own messages, which can quote one, are kept (OQ-205)
 
 ## Test strategy
 

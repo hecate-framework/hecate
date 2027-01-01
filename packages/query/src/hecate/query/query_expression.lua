@@ -10,6 +10,7 @@ local errors = require("hecate.query.errors")
 local node = require("hecate.query.node")
 local expression = require("hecate.query.expression")
 local relation_namespace = require("hecate.query.namespace")
+local data_type = require("hecate.query.data_type")
 
 local Node, NodeList, define = node.Node, node.NodeList, node.define
 local Expression, Attribute = expression.Expression, expression.Attribute
@@ -588,11 +589,28 @@ end
 ---@return hecate.query.RelationNamespace namespace
 function public.relation(subject, options)
   local operation = "query.relation"
-  options = read_options(operation, options, { alias = true, database_schema = true, attribute_names = true })
+  options = read_options(operation, options, { alias = true, database_schema = true, attribute_names = true, attribute_types = true })
   local alias
   if options.alias ~= nil then alias = check_name(operation, "alias", options.alias) end
   local declared
   if options.attribute_names ~= nil then declared = declared_names(operation, options.attribute_names) end
+  local types
+  if options.attribute_types ~= nil then
+    if type(options.attribute_types) ~= "table" then invalid(operation, "invalid_operand", "attribute_types must be a table") end
+    local known = {}
+    for _, name in ipairs(declared or {}) do known[name] = true end
+    types = {}
+    for name, value in pairs(options.attribute_types) do
+      check_name(operation, "attribute name", name)
+      if not core.is_instance_of(value, data_type.DataType) then
+        invalid(operation, "invalid_operand", "attribute_types holds data types (query.definition.types)")
+      end
+      if declared ~= nil and not known[name] then
+        invalid_name(operation, "unknown_attribute", "attribute_types names an attribute that attribute_names does not declare")
+      end
+      types[name] = value
+    end
+  end
   if type(subject) == "table" and (node.namespace_node(subject) ~= nil or core.is_instance_of(subject, Node)) then
     if node.namespace_node(subject) ~= nil then
       invalid(operation, "not_a_query", "a relation namespace is not a query: use query.from(namespace) to start one")
@@ -604,7 +622,7 @@ function public.relation(subject, options)
     if options.database_schema ~= nil then
       invalid(operation, "invalid_operand", "a derived table has no database schema")
     end
-    return relation_namespace.make(alias, RenamedQuery({ input = input, alias = alias }), declared)
+    return relation_namespace.make(alias, RenamedQuery({ input = input, alias = alias }), declared, types)
   end
   check_name(operation, "name", subject)
   local database_schema
@@ -614,7 +632,7 @@ function public.relation(subject, options)
   local tree = Relation({
     name = subject --[[@as string]], database_schema = database_schema, alias = alias, attribute_names = NodeList(declared or {}),
   })
-  return relation_namespace.make(alias or (subject --[[@as string]]), tree, declared)
+  return relation_namespace.make(alias or (subject --[[@as string]]), tree, declared, types)
 end
 
 --- Returns the query over the relation or the derived table of `namespace` (the result of `query.relation`): the start of

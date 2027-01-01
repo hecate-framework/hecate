@@ -2,13 +2,19 @@
 global <const> require, error, type, tostring, tonumber, math, pairs
 
 local core = require("hecate.core")
+local query = require("hecate.query")
 local NULL = require("hecate.sql.null")
 
 --- An exact decimal number kept as its text, never as a float.
----@class hecate.sql.Decimal
+---@class hecate.sql.Decimal : hecate.query.TypedValue
 ---@field text string  canonical text: optional `-`, digits, optional fraction
 ---@overload fun(text: string|integer): hecate.sql.Decimal
-local Decimal = core.value_class("Decimal")
+local Decimal = core.value_class("Decimal", nil, { implements = { query.TypedValue } })
+
+--- The kind of the portable data type of this value (`hecate.query.TypedValue`).
+--- Complexity: time O(1), space O(1)
+---@return string
+function Decimal:data_type_kind() return "decimal_type" end
 
 --- Initialises a decimal from text (`"-12.50"`) or an integer.
 ---
@@ -29,12 +35,17 @@ end
 function Decimal:__tostring() return self.text end
 
 --- A calendar date without time zone.
----@class hecate.sql.Date
+---@class hecate.sql.Date : hecate.query.TypedValue
 ---@field year integer
 ---@field month integer
 ---@field day integer
 ---@overload fun(year: integer, month: integer, day: integer): hecate.sql.Date
-local Date = core.value_class("Date")
+local Date = core.value_class("Date", nil, { implements = { query.TypedValue } })
+
+--- The kind of the portable data type of this value (`hecate.query.TypedValue`).
+--- Complexity: time O(1), space O(1)
+---@return string
+function Date:data_type_kind() return "date_type" end
 
 local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
@@ -74,14 +85,19 @@ end
 function Date:__tostring() return ("%04d-%02d-%02d"):format(self.year, self.month, self.day) end
 
 --- A point in time with its offset from UTC, in minutes.
----@class hecate.sql.Timestamp
+---@class hecate.sql.Timestamp : hecate.query.TypedValue
 ---@field date hecate.sql.Date
 ---@field hour integer
 ---@field minute integer
 ---@field second number  seconds, fraction included
 ---@field offset integer  minutes east of UTC (0 for UTC)
 ---@overload fun(date: hecate.sql.Date, hour: integer, minute: integer, second: number, offset?: integer): hecate.sql.Timestamp
-local Timestamp = core.value_class("Timestamp")
+local Timestamp = core.value_class("Timestamp", nil, { implements = { query.TypedValue } })
+
+--- The kind of the portable data type of this value (`hecate.query.TypedValue`).
+--- Complexity: time O(1), space O(1)
+---@return string
+function Timestamp:data_type_kind() return "timestamp_type" end
 
 --- Initialises a timestamp; raises `hecate.core.ArgumentError` for out-of-range fields.
 --- Complexity: time O(1), space O(1)
@@ -131,10 +147,15 @@ function Timestamp:__tostring()
 end
 
 --- A UUID (RFC 9562), held as 36 lowercase characters.
----@class hecate.sql.Uuid
+---@class hecate.sql.Uuid : hecate.query.TypedValue
 ---@field text string
 ---@overload fun(text: string): hecate.sql.Uuid
-local Uuid = core.value_class("Uuid")
+local Uuid = core.value_class("Uuid", nil, { implements = { query.TypedValue } })
+
+--- The kind of the portable data type of this value (`hecate.query.TypedValue`).
+--- Complexity: time O(1), space O(1)
+---@return string
+function Uuid:data_type_kind() return "uuid_type" end
 
 --- Initialises a UUID from its canonical text (any letter case); raises `hecate.core.ArgumentError` otherwise.
 --- Complexity: time O(n), space O(n)
@@ -150,6 +171,66 @@ end
 --- Renders the canonical text.
 ---@return string
 function Uuid:__tostring() return self.text end
+
+--- An array to bind as a parameter (PostgreSQL only): an immutable copy of a sequence. An element is a boolean, a number,
+--- a string, a typed value, `sql.NULL` or, for a further dimension, a list or an `Array`. Result tuples hold arrays as plain
+--- lists.
+---@class hecate.sql.Array : hecate.query.TypedValue
+---@field count integer
+---@field [integer] any
+---@overload fun(items: any[], dimension?: integer): hecate.sql.Array
+local Array = core.value_class("Array", nil, { implements = { query.TypedValue } })
+
+--- The deepest nesting of arrays: the most dimensions of a PostgreSQL array.
+local MAX_DIMENSIONS <const> = 6
+
+local function invalid_array(message) error(core.ArgumentError("sql.Array: " .. message), 0) end
+
+local function fill(array, items, dimension)
+  if dimension > MAX_DIMENSIONS then invalid_array("at most 6 dimensions") end
+  local count = 0
+  while items[count + 1] ~= nil do count = count + 1 end
+  for key in pairs(items) do
+    if math.type(key) ~= "integer" or key < 1 or key > count then
+      invalid_array("expected a sequence without holes (a NULL element is sql.NULL)")
+    end
+  end
+  for index = 1, count do
+    local item = items[index]
+    local kind = type(item)
+    if kind == "table" and core.class_of(item) == nil then
+      item = Array(item, dimension + 1)
+    elseif not (kind == "boolean" or kind == "number" or kind == "string" or item == NULL
+        or (kind == "table" and core.class_of(item) ~= nil and core.implements(core.class_of(item), query.TypedValue))) then
+      invalid_array("an element of type " .. kind .. " cannot be bound")
+    end
+    array[index] = item
+  end
+  array.count = count
+end
+
+--- Copies `items`. Raises `hecate.core.ArgumentError` for a hole, an element that cannot be bound or too many dimensions.
+--- Complexity: time O(n), space O(n)
+--- n number of elements, nested ones included
+---@param items any[]
+---@param dimension? integer  internal: the depth of the nesting
+function Array:init(items, dimension)
+  if type(items) ~= "table" or core.class_of(items) ~= nil then invalid_array("expected a list") end
+  fill(self, items, dimension or 1)
+end
+
+--- The kind of the portable data type of this value (`hecate.query.TypedValue`).
+--- Complexity: time O(1), space O(1)
+---@return string
+function Array:data_type_kind() return "array_type" end
+
+--- The number of elements of the first dimension.
+---@return integer
+function Array:__len() return self.count end
+
+--- Shows the number of elements only: an array holds data.
+---@return string
+function Array:__tostring() return ("Array(%d elements)"):format(self.count) end
 
 --- Conversions between database types (by name) and Lua values; each driver registers its own names.
 ---@class hecate.sql.TypeMap
@@ -205,6 +286,6 @@ function TypeMap:encode(value)
   return value
 end
 
-for _, class in pairs({ Decimal, Date, Timestamp, Uuid, TypeMap }) do core.finalise(class) end
+for _, class in pairs({ Decimal, Date, Timestamp, Uuid, Array, TypeMap }) do core.finalise(class) end
 
-return { Decimal = Decimal, Date = Date, Timestamp = Timestamp, Uuid = Uuid, TypeMap = TypeMap }
+return { Decimal = Decimal, Date = Date, Timestamp = Timestamp, Uuid = Uuid, Array = Array, TypeMap = TypeMap }

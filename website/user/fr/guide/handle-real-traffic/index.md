@@ -32,8 +32,8 @@ Cette partie n’est pas faite pour être lue d’une traite. Chaque page répon
 - [Diffuser du contenu HTTP](stream-http-content.md) : exporter un catalogue de toute taille et importer un fichier de toute taille avec une mémoire qui ne grossit pas.
 - [Utiliser le client HTTP](use-the-http-client.md) : interroger un autre service sur un ISBN, et nommer chacune des façons dont il peut échouer : inconnu, trop lent, cassé, déplacé, disparu.
 - [Utiliser le conteneur](use-the-container.md) : la recherche a besoin d’un client, d’une URL et d’un délai. Laissez le conteneur les construire une seule fois, donnez à chaque requête son propre audit, et refusez un mauvais câblage au démarrage.
-- [Utiliser SQL](use-sql.md) : conserver les livres dans une base : une réserve de connexions pour de nombreuses
-  requêtes, une transaction avec des points de reprise, des paramètres passés sans risque.
+- [Utiliser SQL](use-sql.md) : conserver les livres dans une base : un pool de connexions pour de nombreuses
+  requêtes, une transaction avec des points de sauvegarde, des paramètres passés sans risque.
 - [Utiliser PostgreSQL](use-postgresql.md), [SQLite](use-sqlite.md), [MySQL et MariaDB](use-mysql.md) : se connecter à sa
   base, et savoir comment ses valeurs et ses erreurs arrivent dans votre code.
 - [Utiliser Redis](use-redis.md) : un cache et une notification quand un livre change. Commandes, pipelines, transactions et abonnements, et ce qu’un appel annulé fait à la connexion.

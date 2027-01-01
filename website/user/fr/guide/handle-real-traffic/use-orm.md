@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
 order: 15
-source_hash: 51030086b1632e35
+source_hash: 587b3eda89d041ea
 ---
 
 # Utiliser l’ORM
@@ -33,6 +33,74 @@ Une association se déclare au même endroit, avec un genre :
 La `target` est une classe, ou une fonction qui la renvoie, pour que deux entités puissent se référer l’une à l’autre. La
 déclaration est vérifiée contre la cible à la première utilisation de l’association, et un désaccord lève une
 `ArgumentError`.
+
+## Déclarer le type d’un attribut
+
+Un booléen, un nombre et une chaîne ne demandent rien. Un attribut qui porte une date, un horodatage, un décimal exact, un
+UUID ou un tableau le dit dans `types`, avec les types portables de `query.definition.types` :
+
+| Entrée de `types` | L’attribut porte | Bases |
+|---|---|---|
+| `types.date` | `sql.Date` | toutes |
+| `types.timestamp`, `types.timestamp_with_time_zone` | `sql.Timestamp` (décalage 0, UTC) | toutes |
+| `types.decimal(precision, scale)` | `sql.Decimal` | toutes ; voir les limites ci-dessous |
+| `types.uuid` | `sql.Uuid` | toutes |
+| `types.array(element)` | une liste, `sql.NULL` pour un élément NULL | PostgreSQL seulement |
+
+<!-- example: packages/orm/examples/hecate.orm.entity.lua -->
+```lua
+-- The attributes that are not a boolean, a number or a string declare their
+-- type; the fake driver stands in for a real one.
+local core = require("hecate.core")
+local query = require("hecate.query")
+local schema = require("hecate.schema")
+local sql = require("hecate.sql")
+local reactor = require("hecate.reactor")
+local orm = require("hecate.orm")
+
+local types = query.definition.types
+local Invoice = core.class("Invoice", nil, { implements = { orm.Entity } })
+function Invoice.entity()
+  return orm.entity({
+    relation = "invoices",
+    key = { "id" },
+    attributes = { id = schema.integer(), due = schema.any(), total = schema.any() },
+    types = { due = types.date, total = types.decimal(12, 2) },
+  })
+end
+core.finalise(Invoice)
+
+reactor.run(function()
+  local driver = sql.FakeDriver({ dialect = "sqlite" })
+  -- SQLite gives a date as text and a `NUMERIC` as a number.
+  driver:respond("^SELECT", sql.ResultSet({
+    columns = { { name = "id" }, { name = "due" }, { name = "total" } },
+    rows = { { 1, "2027-01-31", 12.5 } },
+  }))
+  local pool = sql.Pool({
+    driver = driver --[[@as hecate.sql.Driver]],
+    url = "fake://",
+  })
+  local uow <close> = orm.UnitOfWork(pool)
+
+  local due = orm.relation(Invoice).due
+  local invoice = uow:repository(Invoice):where(due:less_than(sql.Date(2027, 2, 1)))[1]
+  print(invoice.due, invoice.total)
+  -- Prints: 2027-01-31	12.50
+  local _, refused = pcall(due.equals, due, "2027-01-31")
+  print((refused --[[@as hecate.core.Error]]).context.reason)
+  -- Prints: type_mismatch
+end)
+```
+
+Le mappeur lit un tel attribut selon son type sur toutes les bases, SQLite comprise, où le pilote donne du texte ou un
+nombre. Il n’écrit qu’une valeur du type : une chaîne dans un attribut de date lève `ArgumentError`. `orm.relation(Class)`
+est typé aussi, si bien qu’un prédicat prend une valeur du type (`invoice.due:less_than(sql.Date(2027, 1, 1))`, et pour
+une clé `find(sql.Uuid(texte))`). Une clé étrangère déclare le même type que la clé qu’elle porte. Un attribut binaire est
+une chaîne d’octets et ne demande pas de type.
+
+Sans `types`, ce qu’un pilote lit comme un objet (PostgreSQL, MySQL et MariaDB le font) est réécrit tel quel, mais SQLite
+lit du texte, et une liste ne peut pas être écrite.
 
 ## Suivre les changements dans une unité de travail
 
@@ -243,9 +311,14 @@ Une association ne se charge jamais de façon transparente quand vous la lisez :
 - `commit` n’écrit que les attributs des entités. Affecter une entité ou une liste à une association n’écrit rien :
   renseignez les attributs de clé étrangère. Les lignes d’une relation de liaison `many_to_many` s’écrivent avec
   `hecate.query`.
-- Un attribut s’écrit comme un booléen, un nombre fini, une chaîne ou NULL. Une valeur qu’un pilote lit comme un objet
-  (`sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid`) ou comme une table peut être lue et laissée telle quelle, mais
-  l’écrire lève une erreur.
+- Un tableau n’existe que dans PostgreSQL ; en écrire un ailleurs lève une `TranslationError`.
+- Un horodatage à écrire ou à comparer a un décalage de 0 : convertissez-le d’abord en UTC.
+- SQLite n’a pas de type décimal exact. Un décimal de plus de 15 chiffres significatifs y est refusé, de même qu’un nombre
+  relu qui n’est pas exact à l’échelle déclarée.
+- MySQL et MariaDB stockent un décimal exactement, mais comparent une colonne à une valeur liée en virgule flottante : ne
+  comptez pas sur une égalité au-delà de 15 chiffres significatifs.
+- La représentation d’une entité (ci-dessous) ne convertit pas une valeur typée : donnez à son attribut un schéma qui
+  l’accepte, ou construisez la représentation vous-même.
 - Un `UPDATE` ou un `DELETE` qui ne touche aucune ligne, parce qu’une autre transaction l’a supprimée, n’est pas signalé :
   il n’y a pas de verrouillage optimiste.
 - Tant que `commit` n’a pas eu lieu, une requête peut encore renvoyer une entité marquée par `remove`.

@@ -44,7 +44,7 @@ peut pas figurer dans une liste.
 
 ## Partager les connexions avec un pool
 
-Une connexion sert une tâche à la fois. Un `sql.Pool` prête des connexions et les reprend : `pool:with(function(connection)
+Une connexion sert un calcul à la fois. Un `sql.Pool` prête des connexions et les reprend : `pool:with(function(connection)
 ... end)` en acquiert une, exécute la fonction, et rend la connexion quoi qu’il arrive. Si aucune connexion n’est libre avant
 l’échéance d’acquisition, l’appel échoue avec `PoolTimeoutError` au lieu d’attendre indéfiniment. Le pool vérifie la santé
 d’une connexion avant de la prêter, la retire après sa durée de vie maximale ou son temps d’inactivité, réinitialise sa
@@ -58,7 +58,7 @@ passe. `pool:stats()` compte les connexions libres, prêtées et en attente.
 erreur (qui est relevée ensuite). Une transaction dans une autre est un **point de sauvegarde** : son échec n’annule que sa
 propre part. Les options donnent le niveau d’isolation (`read committed`, `repeatable read`, `serializable`) et `read_only`,
 sur la transaction la plus externe.
-L’annulation est envoyée même si la tâche est en cours d’annulation (elle dispose de 5 secondes), et un `COMMIT` qui échoue
+L’annulation est envoyée même si le calcul est en cours d’annulation (elle dispose de 5 secondes), et un `COMMIT` qui échoue
 est suivi d’un `ROLLBACK` : la connexion ne reste pas dans la transaction. `tx:commit()` et `tx:rollback()` décident
 seulement de la fin : l’instruction part quand `fn` retourne, et une `fn` qui lève une erreur annule même après
 `tx:commit()`.
@@ -94,7 +94,7 @@ print(table.concat(sent, "\n"))
 -- COMMIT
 ```
 
-La profondeur est gardée par connexion : deux tâches ne doivent donc pas partager une connexion à l’intérieur d’une
+La profondeur est gardée par connexion : deux calculs ne doivent donc pas partager une connexion à l’intérieur d’une
 transaction, et le pool ne la prête qu’à une seule à la fois.
 
 ## Savoir quelle erreur est survenue
@@ -109,7 +109,7 @@ sûr.
 ## Observer ce qui s’exécute
 
 `sql.Instrumentation` enregistre chaque instruction comme un événement de débogage, avertit quand l’une dépasse un seuil,
-tient des compteurs, et appelle un point d’accroche que vous lui donnez. Elle journalise le texte d’une instruction et sa
+tient des compteurs, et appelle une fonction que vous lui donnez. Elle journalise le texte d’une instruction et sa
 durée, **jamais les paramètres**.
 
 Les connexions de PostgreSQL, MySQL, MariaDB et SQLite en ont déjà une : réglez la gravité sur `debug` pour voir chaque

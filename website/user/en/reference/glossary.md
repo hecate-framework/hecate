@@ -29,7 +29,10 @@ for public APIs, documentation and internal code.
 3. When a theoretical term collides with a widely known practical meaning (relational
    algebra *selection* versus SQL `SELECT`), use the theoretical term and document the
    correspondence prominently (see "Relational algebra and SQL" below).
-4. Identifiers are English, `snake_case` for functions, methods, fields and modules,
+4. **Configuration, option, key; never "setting".** The configuration is the validated tree a process boots with, a
+   key is one entry of it, an option is an argument of a function or a command. A name that a product or a standard
+   gives its own thing keeps it (rule 2). "Expectation" and "hook" are not used either.
+5. Identifiers are English, `snake_case` for functions, methods, fields and modules,
    `PascalCase` for classes, interfaces and traits.
 
 ## Concurrency

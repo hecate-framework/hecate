@@ -99,6 +99,8 @@ local function corpus()
     definition.primary_key({ "id" }), definition.unique({ "name" }, { name = "uq_name" }),
     definition.foreign_key({ "owner" }, "users", { "id" }, { on_delete = "cascade" }),
     definition.check(query.relation("accounts").ratio:greater_than_or_equal(0), { name = "ck_ratio" })))
+  add("create relation with an array", definition.create_relation("tagged",
+    definition.attribute_definition("tags", types.array(types.text))))
   add("drop relation", definition.drop_relation("accounts"))
   add("drop relation if exists", definition.drop_relation("accounts", { if_exists = true }))
   add("rename relation", definition.rename_relation("accounts", "clients"))

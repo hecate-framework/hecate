@@ -1,7 +1,7 @@
 ---
 description: Les idées clés de hecate, chacune avec un schéma - le contrat, le chemin d’une requête, la concurrence qui se lit comme du code séquentiel, les erreurs comme détails de problème, la configuration, les modules et le conteneur, le modèle objet et les couches de paquets.
 order: 2
-source_hash: 2f97228b495cdf08
+source_hash: 2e587413d5a6ed5d
 ---
 
 # Concepts clés
@@ -272,7 +272,7 @@ l’application.
 
 Deux groupes se tiennent à côté des couches. Les paquets de données (SQL, pilotes, mappeur) et l’outillage (la ligne de
 commande, le framework de test et le générateur de documentation) utilisent les couches mais ne font pas partie du
-chemin de la requête. Les paquets de données ne sont pas encore implémentés.
+chemin de la requête. Les paquets de données arrivent avec la version 0.2.0.
 
 Ce que le schéma ne peut pas dire : vous importez rarement ces paquets un par un. `require("hecate")` donne la surface
 dont une application a besoin, et les modules individuels sont là quand vous les voulez.

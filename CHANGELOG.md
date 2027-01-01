@@ -15,6 +15,9 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- test(orm): the ORM is tested against PostgreSQL, MySQL, MariaDB and SQLite in `integration.yml` (ADR 0011).
+- feat(orm, query, sql, drivers): entities write the dates, timestamps, decimals, UUIDs and arrays (PostgreSQL) that they read; `orm.entity { types = ... }` declares them and `orm.relation` is typed by them (`query.TypedValue`, `attribute_types`, `query.definition.types.array`, `sql.Array`).
+- docs: correct stale statements about data access, sample generators, `---@meta` files, the release workflow, arm64 packages, signatures and log redaction (English and French).
 - feat(orm): `orm.relation(Class)`, the closed attribute references of an entity for `hecate.query`.
 - feat(cli): a failed `hecate migrate` names its cause (error class and codes, or the line of the migration file, never the message), also as `cause` under `--json`.
 - feat(doc): the code reference covers `sql`, `postgresql`, `mysql`, `sqlite`, `redis`, `orm` and `migration`.
@@ -74,6 +77,7 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(orm): decimal keys of the same value at different scales (`1.5`, `1.50`) are one identity.
 - fix(postgresql): `transaction` raises (`25P02`) instead of reporting success when a failed statement, even caught, aborted the transaction.
 - fix(mysql): after a deadlock (or another error that rolls the transaction back) caught in the callback, later statements and `COMMIT` raise `TransactionError` instead of committing part of the work.
 - fix(postgresql): a statement with invalid UTF-8 or a NUL, and `copy_from`/`copy_to` given another kind of statement, raise `ArgumentError` and leave the session usable; `next_notification` queued behind a `reset` receives the next notification; `copy_to` counts rows correctly with `HEADER 0` and `HEADER 'false'`.

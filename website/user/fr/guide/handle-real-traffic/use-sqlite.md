@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: 8bd90d3e75ad1772
+source_hash: fcf58733b71303cd
 ---
 
 # Utiliser SQLite
@@ -58,6 +58,13 @@ end)
 toujours liée comme texte (NUL compris) ; seule une chaîne qui n’est pas de l’UTF-8 valide est liée comme blob. `connection:prepare(texte)` donne un `Statement` que vous exécutez
 plusieurs fois. `result:columns()` donne le `name` de chaque colonne et son `type` déclaré, tel qu’écrit dans le
 `CREATE TABLE` (`VARCHAR(20)`, `DATETIME`) ; une expression ou un agrégat n’en a pas.
+
+## Dates, décimaux et UUID
+
+SQLite n’a pas de tels types. `sql.Date`, `sql.Timestamp` (décalage 0), `sql.Decimal` et `sql.Uuid` sont liés comme du texte,
+et relus comme du texte, ou comme un nombre depuis une colonne `NUMERIC` ; l’[ORM](use-orm.md) les lit selon le type
+déclaré. Un décimal de plus de 15 chiffres significatifs est refusé, car une colonne `NUMERIC` l’arrondirait ; liez une
+chaîne pour le garder comme texte. Il n’y a pas de tableaux.
 
 ## Transactions et erreurs
 

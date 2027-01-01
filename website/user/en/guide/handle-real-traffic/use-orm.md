@@ -30,6 +30,74 @@ An association is declared in the same place, with a kind:
 The `target` is a class, or a function returning it, so that two entities can refer to each other. The declaration is
 checked against the target the first time the association is used, and a mismatch raises an `ArgumentError`.
 
+## Declare the type of an attribute
+
+A boolean, a number and a string need nothing. An attribute that holds a date, a timestamp, an exact decimal, a UUID or an
+array says so in `types`, with the portable types of `query.definition.types`:
+
+| `types` entry | The attribute holds | Databases |
+|---|---|---|
+| `types.date` | `sql.Date` | all |
+| `types.timestamp`, `types.timestamp_with_time_zone` | `sql.Timestamp` (offset 0, UTC) | all |
+| `types.decimal(precision, scale)` | `sql.Decimal` | all; see the limits below |
+| `types.uuid` | `sql.Uuid` | all |
+| `types.array(element)` | a list, `sql.NULL` for a NULL element | PostgreSQL only |
+
+<!-- example: packages/orm/examples/hecate.orm.entity.lua -->
+```lua
+-- The attributes that are not a boolean, a number or a string declare their
+-- type; the fake driver stands in for a real one.
+local core = require("hecate.core")
+local query = require("hecate.query")
+local schema = require("hecate.schema")
+local sql = require("hecate.sql")
+local reactor = require("hecate.reactor")
+local orm = require("hecate.orm")
+
+local types = query.definition.types
+local Invoice = core.class("Invoice", nil, { implements = { orm.Entity } })
+function Invoice.entity()
+  return orm.entity({
+    relation = "invoices",
+    key = { "id" },
+    attributes = { id = schema.integer(), due = schema.any(), total = schema.any() },
+    types = { due = types.date, total = types.decimal(12, 2) },
+  })
+end
+core.finalise(Invoice)
+
+reactor.run(function()
+  local driver = sql.FakeDriver({ dialect = "sqlite" })
+  -- SQLite gives a date as text and a `NUMERIC` as a number.
+  driver:respond("^SELECT", sql.ResultSet({
+    columns = { { name = "id" }, { name = "due" }, { name = "total" } },
+    rows = { { 1, "2027-01-31", 12.5 } },
+  }))
+  local pool = sql.Pool({
+    driver = driver --[[@as hecate.sql.Driver]],
+    url = "fake://",
+  })
+  local uow <close> = orm.UnitOfWork(pool)
+
+  local due = orm.relation(Invoice).due
+  local invoice = uow:repository(Invoice):where(due:less_than(sql.Date(2027, 2, 1)))[1]
+  print(invoice.due, invoice.total)
+  -- Prints: 2027-01-31	12.50
+  local _, refused = pcall(due.equals, due, "2027-01-31")
+  print((refused --[[@as hecate.core.Error]]).context.reason)
+  -- Prints: type_mismatch
+end)
+```
+
+The mapper reads such an attribute as its type on every database, SQLite included, where the driver gives text or a number.
+It writes only a value of the type: a string in a date attribute raises `ArgumentError`. `orm.relation(Class)` is typed
+too, so that a predicate takes a value of the type (`invoice.due:less_than(sql.Date(2027, 1, 1))`, and for a key
+`find(sql.Uuid(text))`). A foreign key declares the same type as the key it holds. A binary attribute is a string of bytes
+and needs no type.
+
+Without `types`, what a driver reads as an object (PostgreSQL, MySQL and MariaDB do) is written back as it is, but SQLite
+reads text, and a list cannot be written.
+
 ## Track changes in a unit of work
 
 A **unit of work** tracks the entities you add, read and remove during one business transaction. `uow:add(entity)` makes
@@ -232,9 +300,14 @@ loads behind your back. Load what you need with `with` or `UnitOfWork:load`.
 
 - `commit` writes the attributes of the entities only. Assigning an entity or a list to an association writes nothing:
   set the foreign key attributes. The rows of a `many_to_many` link relation are written with `hecate.query`.
-- An attribute is written as a boolean, a finite number, a string or NULL. A value that a driver reads as an object
-  (`sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid`) or as a table can be read and left unchanged, but writing
-  it raises.
+- An array exists in PostgreSQL only; writing one elsewhere raises a `TranslationError`.
+- A timestamp to write or to compare has offset 0: convert it to UTC first.
+- SQLite has no exact decimal type. A decimal of more than 15 significant digits is refused there, and so is a number
+  read back that is not exact at the declared scale.
+- MySQL and MariaDB store a decimal exactly, but compare a column with a bound value as floating-point numbers: do not
+  rely on equality beyond 15 significant digits.
+- The representation of an entity (below) does not convert a typed value: give its attribute a schema that accepts it,
+  or build the representation yourself.
 - An `UPDATE` or a `DELETE` that matches no row, because another transaction deleted it, is not reported: there is no
   optimistic locking.
 - Until the `commit`, a query can still return an entity marked by `remove`.

@@ -6,7 +6,7 @@ structured records". It continues `examples/bookshelf-validated`.
 ```sh
 hecate test
 hecate serve --env development      # http://127.0.0.1:8080
-hecate run tour/layers.lua          # where each setting comes from
+hecate run tour/layers.lua          # where each key comes from
 hecate run tour/behaviour.lua       # the same code, configured two ways
 hecate run tour/logging.lua         # what the log looks like
 ```

@@ -289,4 +289,32 @@ function T:test_many_rows_and_a_limit_on_them()
   end)
 end
 
+-- Typed values (OQ-204): a relation built with the definition API, written, read back and queried with trees.
+function T:test_typed_values_are_written_and_queried()
+  with_server(self, function(c)
+    c:query("DROP TABLE IF EXISTS typed_values")
+    local query = require("hecate.query")
+    local types = query.definition.types
+    local column = query.definition.attribute_definition
+    c:execute(query.definition.create_relation("typed_values",
+      column("id", types.uuid, { not_null = true }), column("day", types.date), column("price", types.decimal(12, 2)),
+      column("at", types.timestamp), column("bytes", types.binary), query.definition.primary_key({ "id" })))
+    local r = query.relation("typed_values")
+    local id = sql.Uuid("12345678-1234-5678-1234-567812345678")
+    local day, price = sql.Date(2024, 2, 29), sql.Decimal("1234567.50")
+    local at = sql.Timestamp(sql.Date(2024, 2, 29), 13, 14, 15.5)
+    c:execute(query.insert(r, { "id", "day", "price", "at", "bytes" })
+      :values({ id, day, price, at, "\0\1\255" }))
+    local row = c:query(query.from(r):selection(query.conjunction(r.id:equals(id), r.day:equals(day), r.price:equals(price),
+      r.at:between(at, at), r.day:in_list({ day }), r.bytes:equals("\0\1\255")))):first()
+    self:assert_true(row ~= nil, "no tuple")
+    self:assert_equal(tostring(id), tostring(row.id))
+    self:assert_equal("2024-02-29", tostring(row.day))
+    self:assert_equal("1234567.50", tostring(row.price))
+    self:assert_match("^2024%-02%-29 13:14:15%.50*Z?$", tostring(row.at))
+    self:assert_equal("\0\1\255", row.bytes)
+    c:query("DROP TABLE typed_values")
+  end)
+end
+
 return T

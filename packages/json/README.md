@@ -120,8 +120,8 @@ git history keeps the one that existed). It runs on two native modules, both **r
 platform; a module that is not built raises a `JsonError` that names the command
 `lua tools/run.lua build-native json` (needs a C compiler with the Lua headers, `LUA_INC` names the include
 directory, and a Rust toolchain, pinned in `native/rust-toolchain.toml`), and a module that is present but fails to
-load raises its own error. The rockspec does not build the modules yet: `luarocks make` installs the Lua files only, and
-the binary rocks of both modules come with the release automation (Phase 3, OQ-46, ADR 0021). The modules are looked up on first use, never when `hecate.json` is required, and the
+load raises its own error. The rockspec does not build the modules yet: `luarocks make` installs the Lua files only; the
+binary rocks that the release publishes hold both modules (OQ-46, ADR 0021). The modules are looked up on first use, never when `hecate.json` is required, and the
 seam between them and the public module is `hecate.json.internal.backend`.
 
 **Decoder**, `hecate.json.native` (`csrc/native.c`, vendored yyjson in `csrc/vendor`): builds the value model (the

@@ -306,8 +306,9 @@ nom valide le plus proche quand il y en a un. `strip_on_redirect` et les autres 
 
 ## Lire la réponse, et rendre la connexion
 
-Un appel rend la main quand la [tête](../../reference/glossary.md#http) (*head*) de la réponse est arrivée : sa ligne de statut et ses champs. Le contenu est lu paresseusement. `response:read_content(limit?)` renvoie tout le contenu (la borne par défaut est de
-10 Mio, `max_content` ; au-delà, `http.ContentError` avec `context.reason = "too_large"`).
+Un appel rend la main quand la [tête](../../reference/glossary.md#http) (*head*) de la réponse est arrivée : sa ligne de statut et ses champs. Le contenu est lu paresseusement. `response:read_content(limit?)` renvoie tout le contenu (il n’y a pas de borne par défaut, et le contenu entier est tenu en mémoire : posez
+`max_content` sur le client ou sur une requête pour le borner ; au-delà, `http.ContentError` avec
+`context.reason = "too_large"`).
 `response:stream_content()` renvoie un `ContentStream` et rien n’est mis en tampon au-delà d’une lecture : utilisez-le pour une grosse réponse, comme le montre
 [Diffuser du contenu HTTP](stream-http-content.md).
 
@@ -352,7 +353,7 @@ Une redirection qui échoue lève une `ProtocolError`, et son `context.reason` d
 
 Un [délai](../../reference/glossary.md#concurrency) (*timeout*), une durée relative en secondes, borne une partie de l’échange.
 
-- `connect_timeout`, 10 s : la connexion et la poignée de main TLS.
+- `connect_timeout`, 30 s : la connexion et la poignée de main TLS.
 - `head_timeout`, 30 s : de la fin de la requête à la fin de la tête de réponse.
 - `content_timeout`, 60 s : l’attente entre deux lectures de contenu.
 - `write_timeout`, 60 s : une écriture vers le serveur.

@@ -97,6 +97,13 @@ jobs:
           HECATE_POSTGRESQL_CA_FILE: packages/net/tests/fixtures/ca.pem
         run: lua tools/run.lua test postgresql
 
+      # The mapper against this server (ADR 0011, "Verification"): packages/orm/tests/integration.
+      - name: ORM
+        env:
+          HECATE_REQUIRE_POSTGRESQL: "1"
+          HECATE_POSTGRESQL_URL: postgresql://postgres:integration@127.0.0.1:5432/postgres?sslmode=disable
+        run: lua tools/run.lua test orm
+
       # The application of examples/crud (ORM, migrations, transactions) against this server, then `hecate migrate`
       # on a copy of the project: the only place where the program that the command runs meets a real driver.
       - name: Example crud
@@ -185,6 +192,13 @@ jobs:
           HECATE_MYSQL_TLS_URL: mysql://root:integration@localhost:3306/test?tls=true
           HECATE_MYSQL_CA_FILE: packages/net/tests/fixtures/ca.pem
         run: lua tools/run.lua test mysql
+
+      # The mapper against this server (ADR 0011, "Verification"): packages/orm/tests/integration.
+      - name: ORM
+        env:
+          HECATE_REQUIRE_MYSQL: "1"
+          HECATE_MYSQL_URL: mysql://root:integration@127.0.0.1:3306/test
+        run: lua tools/run.lua test orm
 
       # The application of examples/crud (ORM, migrations, transactions) against this server, then `hecate migrate`
       # on a copy of the project: the only place where the program that the command runs meets a real driver.
@@ -303,6 +317,15 @@ jobs:
             (cd "packages/$package/native" && rustup toolchain install)
             lua tools/run.lua build-native "$package"
           done
+
+      # The mapper against this server (ADR 0011, "Verification"): packages/orm/tests/integration.
+      - name: ORM
+        env:
+          HECATE_REQUIRE_SQLITE: "1"
+        run: |
+          set -e
+          export HECATE_SQLITE_URL="sqlite://$RUNNER_TEMP/orm.db"
+          lua tools/run.lua test orm
 
       # The application of examples/crud on a database file (no server), then `hecate migrate` on a copy of the project.
       # The tests of the driver itself need no server and run in ci.yml on the three platforms.

@@ -263,10 +263,12 @@ keywords. They are out of scope until a consumer needs them.
 `refine`, a custom predicate, is not offered. A predicate cannot be emitted as JSON Schema, so the emitted contract
 would be looser than the validator.
 
-### Planned, not implemented
+## Sample values and editor types
 
-The generators of sample values (`generate`, `generate_invalid`, carried by the `test` package) do not exist yet.
-Neither does the generation of `---@meta` files for LuaLS (carried by `doc` or `cli`).
+Two more uses of a schema live outside `hecate.schema`. `test.generate` returns a valid sample value, and
+`test.generate_invalid` a value broken in one place with the expected violation
+([Check properties](../start/test-an-application.md#check-properties)). `hecate generate meta` writes the `---@meta`
+file of the schemas of an application, so that an editor knows their types.
 
 ## Going further
 

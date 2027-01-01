@@ -1,7 +1,7 @@
 ---
 description: Installer l’exécutable hecate à partir d’une livraison - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher de la glibc et les versions préliminaires.
 order: 2
-source_hash: edc14655c11e1877
+source_hash: 34f7e1e4deb97d1e
 ---
 
 # Installer hecate
@@ -216,11 +216,11 @@ réécrit dans le nom d’un asset) : les fichiers pour `0.4.2rc1-1` sont `hecat
 
 C’est la première façon d’installer hecate, et elle est délibérément simple. Pas encore disponible :
 
-- des paquets pour arm64 (les paquets Linux et l’archive ne sont construits que pour x86_64) ;
-- des dépôts apt, dnf, pacman et apk, qui donneraient des mises à jour par le système et des paquets signés ;
+- un paquet Arch pour arm64 (les autres paquets Linux et l’archive existent pour cette architecture) ;
+- des dépôts apt, dnf, pacman et apk, qui donneraient des mises à jour par le système ;
 - Homebrew, Scoop, winget, l’AUR et un installateur macOS ;
-- la signature : les paquets et les archives sont vérifiés par leur `.sha256` et leur attestation, pas par une
-  signature de clé.
+- la signature par clé du paquet `.deb` et des archives : ils sont vérifiés par leur `.sha256` et leur attestation
+  (les paquets rpm, Arch et Alpine sont signés).
 
 Pour installer `hecate` dans un workflow de CI de votre projet, utilisez plutôt l’action d’installation ; voyez
 [Livrer sur un serveur](../ship-it/deliver-to-a-server.md).

@@ -1,7 +1,7 @@
 ---
 description: Mettre l’étagère à livres sur un serveur Linux sans conteneur - construire une archive de livraison en CI, l’exécuter comme service systemd, changer de version avec un lien symbolique, revenir en arrière, et placer un proxy inverse devant pour TLS.
 order: 2
-source_hash: 9071e3eb75596e4f
+source_hash: 1b3f49f6079d93ec
 ---
 
 # Livrer sur un serveur
@@ -66,7 +66,7 @@ machine. La `version` qu’il donne à l’action de mise en place est la livrai
 hecate, régénérez le fichier avec `--force` : la commande affiche d’abord la différence. Pour construire l’archive sur
 la plateforme du serveur, ajoutez un job qui exécute `hecate install --frozen` et `hecate package`.
 
-Deux autres workflows valent la peine :
+Trois autres workflows valent la peine :
 
 - `hecate generate workflow contract` écrit `.github/workflows/contract.yml`. À chaque pull request, il exécute
   `hecate contract diff origin/<base branch>` et échoue sur un changement incompatible du contrat. Validez d’abord
@@ -74,9 +74,9 @@ Deux autres workflows valent la peine :
 - `hecate generate workflow docs-pages` écrit `.github/workflows/docs.yml`. À chaque envoi sur la branche par défaut, il
   construit la documentation avec `hecate doc build --yes` et la publie sur GitHub Pages (réglez la source de Pages sur
   « GitHub Actions »).
-
-Un workflow qui publie l’archive de livraison n’est pas encore généré : ajoutez l’étape de téléversement à votre propre
-job.
+- `hecate generate workflow release` écrit `.github/workflows/release.yml`. Quand vous poussez une étiquette, il teste
+  et empaquette le projet sous Linux, macOS et Windows, puis crée un brouillon de livraison GitHub avec les archives,
+  que vous publiez.
 
 ## 3. Préparer le serveur, une fois
 

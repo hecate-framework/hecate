@@ -1,6 +1,6 @@
 # Logging (`hecate.log`)
 
-Package: `log` (layer 1, Runtime). Status: implemented (alpha, in release candidate 0.1.0rc8-0 of `hecate`); this is the specification of the
+Package: `log` (layer 1, Runtime). Status: implemented (alpha, released in `0.1.0` of `hecate`); this is the specification of the
 behaviour and of the intended contract; decisions in [ADR 0004](../adr/0004-academic-vocabulary.md) (vocabulary),
 [ADR 0018](../adr/0018-error-signalling.md) (errors) and [ADR 0025](../adr/0025-ambient-context.md)
 (ambient context, Accepted). Where a statement describes something that is not implemented, it says so.
@@ -279,7 +279,7 @@ options above.
 - severity `informational`, logger name `hecate`;
 - `redact = log.DEFAULT_REDACT`.
 
-`log.DEFAULT_REDACT` lists 19 field names: `password`, `passwd`, `secret`, `client_secret`, `token`, `access_token`,
+`log.DEFAULT_REDACT` lists 22 field names: `password`, `passwd`, `secret`, `client_secret`, `token`, `access_token`,
 `refresh_token`, `id_token`, `api_key`, `apikey`, `x-api-key`, `private_key`, `authorization`, `proxy-authorization`,
 `cookie`, `set-cookie`, `session`, `sessionid`, `csrf`, `database_url`, `dsn`, `connection_string`. They are matched like any `redact` option: by exact field
 name, case-insensitive, never inside free text (a message, or a value under another name). The list is read-only

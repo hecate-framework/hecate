@@ -45,6 +45,10 @@ local VarcharType = define("VarcharType", DataType, "varchar_type", { "length" }
 ---@field with_time_zone boolean
 local TimestampType = define("TimestampType", DataType, "timestamp_type", { "with_time_zone" })
 
+---@class hecate.query.ArrayType : hecate.query.DataType
+---@field element hecate.query.DataType  the type of the elements
+local ArrayType = define("ArrayType", DataType, "array_type", { "element" })
+
 local TextType = define("TextType", DataType, "text_type", {})
 local BooleanType = define("BooleanType", DataType, "boolean_type", {})
 local BinaryType = define("BinaryType", DataType, "binary_type", {})
@@ -54,7 +58,7 @@ local UuidType = define("UuidType", DataType, "uuid_type", {})
 local JsonType = define("JsonType", DataType, "json_type", {})
 
 for _, class in ipairs({ IntegerType, DecimalType, VarcharType, TimestampType, TextType, BooleanType, BinaryType, DateType,
-  TimeType, UuidType, JsonType }) do
+  TimeType, UuidType, JsonType, ArrayType }) do
   core.finalise(class)
 end
 
@@ -121,6 +125,19 @@ function types.varchar(length)
     invalid("query.definition.types.varchar", "invalid_data_type", ("length must be a positive integer, got %s"):format(node.type_name(length)))
   end
   return VarcharType({ length = length })
+end
+
+--- Returns the array type of `element`. Arrays exist in PostgreSQL only: the translator of another database refuses it.
+---
+--- Raises `hecate.query.InvalidExpressionError` (`invalid_data_type`).
+--- Complexity: time O(1), space O(1)
+---@param element hecate.query.DataType
+---@return hecate.query.ArrayType
+function types.array(element)
+  if not core.is_instance_of(element, DataType) then
+    invalid("query.definition.types.array", "invalid_data_type", "the element must be a data type, got " .. node.type_name(element))
+  end
+  return ArrayType({ element = element })
 end
 
 public.types = types

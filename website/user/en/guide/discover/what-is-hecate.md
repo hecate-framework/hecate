@@ -206,7 +206,8 @@ and tests projects, exports and lints the contract, and runs migrations.
 **Not implemented yet:** security (authentication as a package), HTML templates and WebSocket, and the MongoDB and SQL
 Server drivers. You can write an authentication filter yourself, but the framework does not provide one yet.
 
-**Planned:** contract tests derived from the declaration, and generators of sample values from a schema.
+**Planned:** contract tests generated from the declaration. Today a test boots the application and checks each answer
+against the declared schemas, and `hecate.test` generates sample values from a schema.
 
 The guide only describes what works. When a page needs something that does not exist yet, it says so.
 

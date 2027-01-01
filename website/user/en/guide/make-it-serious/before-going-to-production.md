@@ -362,9 +362,8 @@ each package; these are the items to check before production.
 ### Connections
 
 - [ ] **The connection URL is a secret.** It holds the password. Keep it in a key listed in `secrets`, and call
-  `reveal()` only where the pool is created. A field named `url` or `database_url` is **not** in
-  `log.DEFAULT_REDACT`: never log it, or add its name to `logging.redact`. A `sql.Pool` keeps its URL in a field, so
-  never log the pool object either.
+  `reveal()` only where the pool is created. A field named `database_url` is in
+  `log.DEFAULT_REDACT`, a field named `url` is **not**: never log it, or add its name to `logging.redact`.
 - [ ] **Percent-encode the password in the URL.** `/`, `?`, `#`, `@` and `%` are written `%2F`, `%3F`, `%23`, `%40`
   and `%25`.
 - [ ] **`hecate migrate` gets the URL from a file or the environment.** Use `database_file` in `hecate.project.lua`

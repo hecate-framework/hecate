@@ -7,6 +7,7 @@ global <const> require, type, error, pcall, next, math
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local sql = require("hecate.sql")
+local codecs = require("hecate.sqlite.codecs")
 local errors = require("hecate.sqlite.errors")
 
 local ArgumentError = core.ArgumentError
@@ -175,11 +176,14 @@ end
 ---@return any[] values
 ---@return integer count
 local function bound(order, parameters)
+  local values, count = parameters, #parameters
   if #order > 0 then
     -- the parameters are a list for `?` and a table for `:name`
-    return sql.bind(order, parameters), #order
+    values, count = sql.bind(order, parameters), #order
   end
-  return parameters, #parameters
+  local encoded = {}
+  for index = 1, count do encoded[index] = codecs.encode(values[index]) end
+  return encoded, count
 end
 
 --- Runs a statement on a connection that nobody holds: a short read runs at once, on this thread, and cannot be

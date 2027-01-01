@@ -195,7 +195,7 @@ contiennent.
 
 Tout échec arrête le démarrage avec une erreur précise. Rien n’est vérifié pour la première fois à la première requête :
 une faute de frappe dans un nom de liaison ou dans un paramètre de chemin fait échouer le programme quand vous le
-démarrez, pas quand un client la découvre. Un démarrage qui échoue ne modifie pas non plus de réglage qui vaudrait pour tout le
+démarrez, pas quand un client la découvre. Un démarrage qui échoue ne modifie pas non plus d’état valable pour tout le
 processus. Quand vous ajoutez une vérification au framework, mettez-la ici, et donnez-lui une erreur qui nomme ce qui
 est faux.
 

@@ -62,7 +62,7 @@ documente des modules, des classes et des fonctions Lua, et aucune route HTTP.
   routage inverse et les erreurs de table de routes.
 - [`hecate.schema`](schema/index.md) : types raffinés, validation, coercition et émission de JSON Schema.
 - [`hecate.query`](query/index.md) : le constructeur de requêtes sans dialecte : opérateurs de l’algèbre relationnelle, instructions, définitions de schéma de base de données et contrat des nœuds pour les traducteurs.
-- [`hecate.sql`](sql/index.md) : les interfaces des pilotes, la réserve de connexions, les transactions et points de reprise, la correspondance des types, l’instrumentation et les traducteurs vers chaque dialecte SQL.
+- [`hecate.sql`](sql/index.md) : les interfaces des pilotes, le pool de connexions, les transactions et points de sauvegarde, la correspondance des types, l’instrumentation et les traducteurs vers chaque dialecte SQL.
 - [`hecate.postgresql`](postgresql/index.md) : le pilote PostgreSQL : TLS, instructions préparées, `COPY`, `LISTEN`/`NOTIFY` et annulation.
 - [`hecate.mysql`](mysql/index.md) : le pilote MySQL et MariaDB.
 - [`hecate.sqlite`](sqlite/index.md) : le pilote SQLite.

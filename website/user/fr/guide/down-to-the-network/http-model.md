@@ -473,8 +473,7 @@ n’est acceptée que si son autorité est égale à `Host`.
 - Un client qui se déconnecte pendant que son action s’exécute n’est pas détecté avant la prochaine écriture.
 - Pas de limite du nombre de requêtes par connexion.
 - `Transfer-Encoding: gzip, chunked` est lu comme chunked et n’est pas décompressé.
-- Le client n’a ni prise en charge d’un mandataire, ni compression, ni magasin de cookies (*cookie jar*), ni crochet pour filtrer les
-  adresses.
+- Le client n’a ni prise en charge d’un mandataire, ni compression, ni magasin de cookies (*cookie jar*), ni point d’extension pour filtrer les adresses.
 - Pas de HTTP/2.
 
 ## Pour aller plus loin

@@ -44,7 +44,7 @@
 | `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK`, then everything `DISCARD ALL` does except dropping prepared statements, in one round trip), dialect and server version, close. |
 | `Connection:server_version()`, `:backend_pid()`, `:is_secure()`, `:is_closed()` | The session. |
 | `postgresql.parse_url(url)` | The options of a URL. |
-| `postgresql.codecs` | `array_literal(list)` and `encode(value)`: how a parameter is written. |
+| `postgresql.codecs` | `array_literal(list)` and `encode(value)`: how a parameter is written (a list or an `sql.Array` as an array literal, a value class of `hecate.sql` as its text). |
 | `postgresql.Notification`, `postgresql.Notice` | Read-only values: `pid`, `channel`, `payload`; `severity`, `sqlstate`, `message`, `hint`. |
 | `postgresql.AuthenticationError`, `postgresql.ProtocolViolationError` | The errors of this package; server errors are the classes of `hecate.sql` with `context.sqlstate`. |
 

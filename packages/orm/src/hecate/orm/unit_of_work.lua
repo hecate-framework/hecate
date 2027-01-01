@@ -120,11 +120,6 @@ local function metadata_of(entity)
   return of(class)
 end
 
-local function from_database(value)
-  if value == sql.NULL then return nil end
-  return value
-end
-
 function UnitOfWork:_check_open()
   if self._closed then error(state_error("the unit of work is closed"), 3) end
 end
@@ -259,7 +254,7 @@ function UnitOfWork:attach(class, tuple)
   self:_check_open()
   local meta = of(class)
   local values = {}
-  for _, name in ipairs(meta.attribute_names) do values[name] = from_database(tuple[name]) end
+  for _, name in ipairs(meta.attribute_names) do values[name] = meta:decode(name, tuple[name]) end
   local identity = identity_of(meta, meta:key_of(values))
   local known = self._identities[identity]
   if known then return known end
@@ -318,15 +313,10 @@ local function changed_names(record, entity)
   return names
 end
 
-local function value_of(value)
-  if value == nil then return query.null end
-  return value
-end
-
 local function key_predicate(meta, key)
   local predicate
   for index, name in ipairs(meta.key_names) do
-    local part = meta:attribute(name):equals(key[index])
+    local part = meta:attribute(name):equals(meta:bindable(name, key[index]))
     predicate = predicate and query.conjunction(predicate, part) or part
   end
   return predicate
@@ -457,7 +447,7 @@ local function insert(self, connection, entity, record)
     if meta:is_generated(name) and value == nil then
       generated[#generated + 1] = name
     else
-      names[#names + 1], tuple[#tuple + 1] = name, value_of(value)
+      names[#names + 1], tuple[#tuple + 1] = name, meta:bindable(name, value)
     end
   end
   local statement = query.insert(meta.relation, names):values(tuple)
@@ -471,7 +461,7 @@ local function insert(self, connection, entity, record)
   if #generated > 0 then
     if capabilities.returning then
       local row = result:first()
-      for _, name in ipairs(generated) do entity[name] = from_database(row and row[name]) end
+      for _, name in ipairs(generated) do entity[name] = meta:decode(name, row and row[name]) end
     else
       -- the last inserted identifier is the key the database generated; other generated attributes are not read back
       local unset = {}
@@ -499,7 +489,7 @@ local function update(connection, entity, record)
         error(state_error(("the key attribute %q of a %s was changed"):format(name, core.name(meta.class))), 0)
       end
     end
-    assignments[name] = value_of(entity[name])
+    assignments[name] = meta:bindable(name, entity[name])
   end
   local old_key = {}
   for index, name in ipairs(meta.key_names) do old_key[index] = record.snapshot[name] end

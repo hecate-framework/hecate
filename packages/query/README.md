@@ -41,6 +41,13 @@ that knows no dialect and no data source; a builder never changes its receiver, 
 written into a statement: it becomes a `parameter` node, and a translator (`hecate.sql`) binds it. The one exception is the
 database-schema definition, which binds nothing: its literals are `constant` nodes (see "Constants of a definition").
 
+A literal is a boolean, a finite number, a string or a **typed value**: an instance of a value class that implements
+`query.TypedValue` (`data_type_kind()`); `hecate.sql` provides them (dates, timestamps, decimals, UUIDs, arrays). The
+option `attribute_types` of `query.relation` (names to `query.definition.types` values) types the attributes of a
+namespace: a comparison, `between` or `in_list` on a `date`, `timestamp`, `decimal`, `uuid` or array attribute refuses a
+literal of another type (`type_mismatch`; an integer is a decimal). The tree does not hold the type.
+`query.definition.types.array(element)` is the array type.
+
 | Relational algebra (Hecate API) | SQL |
 |---|---|
 | `projection` | `SELECT a, b` |
@@ -338,7 +345,7 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `limit`, `offset` | `input` (of an `offset`: never a `limit`), `count` (non-negative integer) |
 | `distinct` | `input` |
 | `attribute` | `qualifier` (alias, else relation name), `name` |
-| `parameter` | `value` (boolean, finite number or string; bound) |
+| `parameter` | `value` (boolean, finite number, string or typed value; bound) |
 | `constant` | `value` (boolean, finite number or string; written inline, escaped; definitions only) |
 | `null` | none |
 | `comparison` | `operator` (`equals`, `not_equals`, `less_than`, `less_than_or_equal`, `greater_than`, `greater_than_or_equal`), `left`, `right` |
@@ -374,6 +381,7 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 | `varchar_type` | `length` |
 | `timestamp_type` | `with_time_zone` |
 | `text_type`, `boolean_type`, `binary_type`, `date_type`, `time_type`, `uuid_type`, `json_type` | none |
+| `array_type` | `element` (a data type node; PostgreSQL only) |
 | `primary_key`, `unique` | `constraint_name?`, `attribute_names` (`NodeList` of strings, non-empty) |
 | `foreign_key` | `constraint_name?`, `attribute_names`, `referenced_name`, `referenced_database_schema?`, `referenced_attribute_names`, `on_delete`, `on_update` |
 | `check` | `constraint_name?`, `predicate` |

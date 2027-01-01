@@ -22,5 +22,5 @@ the design are as welcome as code.
 ## Documentation translations
 
 The website source is written in English. Translations live under
-`website/<locale>/` and follow the process described in
+`website/user/<locale>/` and `website/maintainer/<locale>/` and follow the process described in
 [docs/architecture/documentation.md](docs/architecture/documentation.md).

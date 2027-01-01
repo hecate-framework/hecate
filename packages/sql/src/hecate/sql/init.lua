@@ -33,6 +33,7 @@ local types = require("hecate.sql.types")
 ---@field Date hecate.sql.Date
 ---@field Timestamp hecate.sql.Timestamp
 ---@field Uuid hecate.sql.Uuid
+---@field Array hecate.sql.Array  an array to bind (PostgreSQL only)
 ---@field TypeMap hecate.sql.TypeMap
 ---@field fixture hecate.sql.fixture
 ---@field SqlEvaluator hecate.sql.SqlEvaluator  the translator of a dialect as a `hecate.query.Evaluator` (ADR 0036)

@@ -10,7 +10,7 @@ Driver-agnostic SQL interfaces (drivers, connections, prepared statements, trans
 ## Read before changing anything
 
 - Specification: `docs/architecture/data-access.md`
-- Decisions: `docs/adr/0014-wire-protocol-drivers-in-lua.md`
+- Decisions: `docs/adr/0026-query-sql-layering.md`, `docs/adr/0036-query-evaluators.md`, `docs/adr/0037-database-drivers-bind-rust-libraries.md`
 - Glossary: `docs/glossary.md` · Coding standards: `docs/architecture/coding-standards.md`
 - This package's `README.md` (scope, dependencies, status)
 
@@ -27,7 +27,7 @@ Driver-agnostic SQL interfaces (drivers, connections, prepared statements, trans
 
 - parameters are always bound, never interpolated
 - connections returned to the pool are reset
-- transactions are `<close>`-able and roll back on error
+- a transaction is the function given to `transaction`: it commits when the function returns and rolls back on error
 - translation is deterministic and identifiers are quoted per dialect
 
 ## Test strategy

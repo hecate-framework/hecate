@@ -45,7 +45,7 @@
 | `sql.ResultSet`, `sql.NULL` | Columns and tuples of an answer; the sentinel for SQL `NULL` in parameters and tuples. |
 | `sql.Pool` | Connection pool: acquire deadline (`PoolTimeoutError`), health check (given up after the same number of seconds), maximum lifetime, idle time, `reset` on return, `with`, `close`, `stats`. No field holds the URL. |
 | `sql.transaction(connection, fn, options)` | `BEGIN`/`COMMIT`/`ROLLBACK`; nested calls are savepoints; isolation level and read-only options. The rollback is shielded from cancellation (5 s); a failed `COMMIT` is rolled back. |
-| `sql.Decimal`, `sql.Date`, `sql.Timestamp`, `sql.Uuid`, `sql.TypeMap` | Value classes and the registry that decodes by type name and encodes by class. |
+| `sql.Decimal`, `sql.Date`, `sql.Timestamp`, `sql.Uuid`, `sql.Array`, `sql.TypeMap` | Value classes (typed values of `hecate.query`, so a tree binds them; `sql.Array`, an immutable sequence, is PostgreSQL only) and the registry that decodes by type name and encodes by class. A translator refuses, in a tree, an array outside PostgreSQL (`unsupported_feature`) and a timestamp whose offset is not 0 (`unsupported_value`). |
 | `sql.Instrumentation` | Debug log event, slow-query warning (default 1 s; it holds the statement text only when debug severity is enabled), counters and a hook; parameters are never logged. The PostgreSQL, MySQL, MariaDB and SQLite connections use one by default (option `instrumentation`). |
 | `sql.DatabaseError` and subclasses, `sql.error_from_sqlstate` | The error hierarchy and the shared SQLSTATE mapping. |
 | `sql.parse_url`, `sql.redact_url` | Connection URLs, and a form of them safe to log (password and secret query options hidden). A password with an unencoded `/`, `?` or `#` is refused. |

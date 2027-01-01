@@ -198,6 +198,19 @@ caller's responsibility; the values are always bound. Prefer `conjunction(a, b)`
 a trailing `nil` of an array is read as its end, and the vararg form refuses every `nil`. The `escape` of `like` is one ASCII character
 that is not a control character.
 
+### Typed values and typed attributes
+
+A literal is a boolean, a finite number, a string or a **typed value**: a value object of a class that implements
+`query.TypedValue` (`data_type_kind()` names its portable type). `query` defines none; `hecate.sql` does: `sql.Date`,
+`sql.Timestamp`, `sql.Decimal`, `sql.Uuid` and `sql.Array`. It is bound as a parameter like any literal. A plain Lua table
+is not a literal. A definition writes no typed value inline: a default is a boolean, a number or a string.
+
+The option `attribute_types` of `query.relation` (names to types of `query.definition.types`) gives a namespace **typed**
+attributes. A comparison, `between` or `in_list` on an attribute of type `date`, `timestamp`, `decimal`, `uuid` or array
+then takes an expression or a typed value of that type (an integer is also a decimal); anything else raises
+`InvalidExpressionError` with the reason `type_mismatch`. Other types are not checked. The type is not part of the tree.
+`orm.relation(Class)` is such a namespace.
+
 ### NULL
 
 Lua `nil` is never an operand: it is an error with the reason `missing_operand`. The NULL of the database is
@@ -279,7 +292,7 @@ altered.
 
 | Group | Functions of `query.definition` |
 |---|---|
-| Portable types, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)` |
+| Portable types, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)`, `array(element)` (PostgreSQL only) |
 | Attribute | `attribute_definition(name, type, { not_null?, default?, identity? })` |
 | Constraints | `primary_key`, `unique`, `foreign_key` (actions `no_action`, `restrict`, `cascade`, `set_null`, `set_default`), `check` |
 | Relations | `create_relation`, `drop_relation` (`if_exists`), `rename_relation`, `alter_relation` with `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`, `drop_constraint` |

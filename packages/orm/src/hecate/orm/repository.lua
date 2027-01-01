@@ -39,7 +39,11 @@ local function equality(meta, values)
   for name in pairs(values) do names[#names + 1] = name end
   table.sort(names)
   for _, name in ipairs(names) do
-    local part = meta:attribute(name):equals(values[name])
+    local value = values[name]
+    -- a list is the value of an array attribute
+    local declared = meta.types[name]
+    if declared and declared.kind == "array_type" then value = meta:bindable(name, value) end
+    local part = meta:attribute(name):equals(value)
     predicate = predicate and query.conjunction(predicate, part) or part
   end
   return predicate

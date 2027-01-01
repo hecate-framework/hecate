@@ -20,7 +20,7 @@ check 2, run in parallel.
 | `redis` | `test redis` on a live server; CI job added (there was none) | delivered; defects fixed |
 | `migration` | `test migration` 23, examples | delivered; defects fixed |
 | `cli`: `hecate migrate` | `migrate_command_test.lua` 38; real runs on SQLite and PostgreSQL | delivered; defects fixed |
-| `orm` | `test orm` 55 | delivered; `orm.relation` was missing and is added; see OQ-204 |
+| `orm` | `test orm` 55 | delivered; `orm.relation` and the writing of typed attributes (OQ-204) were missing and are built |
 | `examples/crud` | `test examples/crud` on PostgreSQL, SQLite, MariaDB | delivered; one defect fixed |
 | Database benchmarks | [Phase 4 benchmarks](phase-4-benchmarks.md) | delivered (OQ-202) |
 | Docker image `hecateframework/dev` | `check-docker`; `docker/dev/` | delivered (not built locally) |
@@ -44,6 +44,9 @@ The list is the `[Unreleased]` section of `CHANGELOG.md`; each fix has a test. T
 
 ## 3. Coherence
 
+A first pass was too shallow: it left pages saying that data access did not exist. Two further passes followed, one over the
+English and engineering files (prose read, code blocks not), one over the French pages.
+
 Code against ADRs, specifications, READMEs, glossary, roadmap, website (English and French), `automation.md`, `llms.txt`
 and `README.md`. Stale and false statements were corrected; duplicate open rows OQ-173 to OQ-180 removed; the code
 reference now includes the data-access packages. What only the owner may change (Accepted ADRs, `CLAUDE.md` files) is
@@ -60,8 +63,7 @@ the production checklist has a new section. Remaining: server messages that quot
 
 ## 5. Deferred
 
-Written into the Phase 5 items of the roadmap: translator cost (with the ORM profile), ORM integration tests per driver,
-chunked file responses, the `redis` features not yet delivered, the `sqlx` TLS release (OQ-197: 0.9.1 is still the newest),
+Written into the Phase 5 items of the roadmap: translator cost (with the ORM profile), chunked file responses, the `redis` features not yet delivered, the `sqlx` TLS release (OQ-197: 0.9.1 is still the newest),
 sanitizer, fuzz and leak coverage of the drivers, a lock for concurrent `hecate migrate`, the `crud` project template.
 Known limitations: OQ-207.
 
@@ -69,11 +71,9 @@ Known limitations: OQ-207.
 
 | Question | Recommendation |
 |---|---|
-| OQ-204: an entity cannot write date, decimal, UUID or array attributes | documented limit of `0.2.0`, roadmap item |
-| OQ-205: server messages that quote a value | keep, documented |
+| OQ-208: choices made for typed values | keep, type booleans next |
 | OQ-206: accepted documents out of step | see the issue |
-| OQ-70: a client that disconnects during an action is not detected (label `due:phase-4`) | defer to a Phase 5 item |
-| OQ-185: evaluator over Lua lists (spike, `due:phase-4`) | build nothing now, `due:none` |
+| OQ-185: evaluator over Lua lists, [measured](../spikes/OQ-185.md) | build nothing now |
 
 ## 7. It works
 
@@ -96,5 +96,5 @@ rest comes from the representation of value objects and is deferred to the roadm
 
 ## 8. Verdict
 
-The five checks leave no open gap in the code. **The gate is not ticked**: OQ-204, OQ-205, OQ-206, OQ-70 and OQ-185 wait
+The five checks leave no open gap in the code. **The gate is not ticked**: OQ-206, OQ-208 and OQ-185 wait
 for the owner's decision or an explicit deferral (issue labelled `needs-decision`).

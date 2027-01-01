@@ -532,7 +532,7 @@ section de la configuration donnée à un contrôleur comme un service.
 
 ## Ce que vous avez maintenant
 
-L’étagère a une configuration à elle, déclarés avec des schémas, avec un fichier par environnement. La machine peut remplacer
+L’étagère a une configuration à elle, déclarée avec des schémas, avec un fichier par environnement. La machine peut remplacer
 n’importe quelle valeur par une variable et fournir le mot de passe par une variable ou un fichier de secret. Une valeur
 fausse ou manquante arrête le démarrage avec un rapport de chaque problème. Et vous pouvez demander à n’importe quelle
 valeur d’où elle vient.

@@ -181,7 +181,7 @@ end
 --- a number of attribute names of the insert
 --- m number of nodes of the values, a shared node counted at each use
 --- r number of returning items of the insert
----@param ... (hecate.query.Expression|hecate.query.Default|boolean|number|string)[]  the tuples; at least one
+---@param ... (hecate.query.Expression|hecate.query.Default|hecate.query.TypedValue|boolean|number|string)[]  the tuples; at least one
 ---@return hecate.query.Insert insert  an `insert` node with `tuples`
 function Insert:values(...)
   local operation = "query.Insert.values"
@@ -385,7 +385,7 @@ function Delete:unrestricted() return unrestrict(self) end
 --- n number of items
 --- m number of nodes of the items, a shared node counted at each use
 --- k number of attribute names and tuples of the insert
----@param ... hecate.query.Expression|boolean|number|string  the items; at least one
+---@param ... hecate.query.Expression|hecate.query.TypedValue|boolean|number|string  the items; at least one
 ---@return hecate.query.Insert insert  an `insert` node with `returning_items`
 function Insert:returning(...) return give_back(self, ...) end
 
@@ -394,7 +394,7 @@ function Insert:returning(...) return give_back(self, ...) end
 --- n number of items
 --- m number of nodes of the items, a shared node counted at each use
 --- k number of assignments of the update
----@param ... hecate.query.Expression|boolean|number|string  the items; at least one
+---@param ... hecate.query.Expression|hecate.query.TypedValue|boolean|number|string  the items; at least one
 ---@return hecate.query.Update update  an `update` node with `returning_items`
 function Update:returning(...) return give_back(self, ...) end
 
@@ -402,7 +402,7 @@ function Update:returning(...) return give_back(self, ...) end
 --- Complexity: time O(n + m), space O(n)
 --- n number of items
 --- m number of nodes of the items, a shared node counted at each use
----@param ... hecate.query.Expression|boolean|number|string  the items; at least one
+---@param ... hecate.query.Expression|hecate.query.TypedValue|boolean|number|string  the items; at least one
 ---@return hecate.query.Delete delete  a `delete` node with `returning_items`
 function Delete:returning(...) return give_back(self, ...) end
 
@@ -455,7 +455,7 @@ for _, class in ipairs({ Insert, Update, Delete }) do core.finalise(class) end
 --- c number of attribute names the relation declares (0 for an open relation)
 --- m number of nodes of the values, a shared node counted at each use
 ---@param relation hecate.query.RelationNamespace  a relation, possibly renamed (`query.relation(name, { alias = ... })`)
----@param assignments table<string, hecate.query.Expression|hecate.query.Default|boolean|number|string>  at least one
+---@param assignments table<string, hecate.query.Expression|hecate.query.Default|hecate.query.TypedValue|boolean|number|string>  at least one
 ---@return hecate.query.Update update
 function public.update(relation, assignments)
   local operation = "query.update"

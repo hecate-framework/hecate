@@ -55,7 +55,8 @@ print(options.user, options.tls, options.application_name)
 Write `?` or `:name` and pass the values apart: they never become SQL. The statement is prepared once per session, kept in a
 cache, and the values are converted to the type the server inferred. Without parameters the text may hold several
 statements; their result is the last one's, and its values are strings. `connection:prepare(text)` gives a `Statement` you
-run many times. A value that does not fit its parameter raises `ArgumentError`, and the message never quotes it.
+run many times. A value that does not fit its parameter raises `ArgumentError`, and the message never quotes it. `sql.Decimal`,
+`sql.Date`, `sql.Timestamp`, `sql.Uuid`, a list and `sql.Array` are bound as their text.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.connect.lua -->
 ```lua

@@ -259,7 +259,7 @@ application: the kernel is where the request path, the filters and the applicati
 
 Two groups sit beside the layers. The data packages (SQL, drivers, mapper) and the tooling (the command line, the
 test framework and the documentation generator) use the layers but are not part of the request path. The data
-packages are not implemented yet.
+packages arrive with release 0.2.0.
 
 What the picture cannot say: you rarely import these packages one by one. `require("hecate")` gives the surface an
 application needs, and the individual modules are there when you want them.

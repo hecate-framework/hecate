@@ -19,7 +19,7 @@ flowchart TD
     P["bookshelf/"] --> M["hecate.project.lua<br/>manifeste"]
     P --> E["main.lua<br/>point d’entrée"]
     P --> S["src/bookshelf/<br/>application"]
-    P --> C["config/<br/>réglages"]
+    P --> C["config/<br/>configuration"]
     P --> T["tests/<br/>tests"]
     P --> D["docs/<br/>documentation"]
     P -.-> G["créés par hecate<br/>lua_modules, hecate.lock"]

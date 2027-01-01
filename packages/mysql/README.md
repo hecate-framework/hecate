@@ -47,6 +47,9 @@ Guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/u
 
 ## Limitations
 
+- There are no arrays: an `sql.Array` is refused (`ArgumentError`). An `sql.Decimal` is bound as text, which the server
+  stores exactly but compares with a `DECIMAL` column as floating-point numbers: equality beyond 15 digits is not exact.
+
 - A server error that rolls back the whole transaction (deadlock 1213, lock table full 1206, record changed 1020, lock
   wait timeout 1205 with `innodb_rollback_on_timeout`) makes the rest of a `transaction` fail with `TransactionError`,
   even if the error is caught. Not seen: a procedure that handles such an error itself, and a transaction opened by

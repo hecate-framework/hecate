@@ -55,6 +55,13 @@ Write `?` or `:name` and pass the values apart: they never become SQL. A string 
 (a NUL included); only a string that is not valid UTF-8 is bound as a blob. `connection:prepare(text)` gives a `Statement` you run many times. `result:columns()` gives each column's `name` and its
 declared `type` as written in the `CREATE TABLE` (`VARCHAR(20)`, `DATETIME`); an expression or an aggregate has none.
 
+## Dates, decimals and UUIDs
+
+SQLite has no such types. `sql.Date`, `sql.Timestamp` (offset 0), `sql.Decimal` and `sql.Uuid` are bound as text, and read
+back as text, or as a number from a `NUMERIC` column; the [ORM](use-orm.md) reads them as the declared type. A decimal of
+more than 15 significant digits is refused, because a `NUMERIC` column would round it; bind a string to keep it as text.
+There are no arrays.
+
 ## Transactions and errors
 
 A transaction commits when its function returns and rolls back when it raises; a nested one is a savepoint. Only the

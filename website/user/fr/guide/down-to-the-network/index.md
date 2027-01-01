@@ -11,7 +11,7 @@ source_hash: 9c42c2c021365339
 Tout ce qui précède reposait sur quelque chose que vous n’avez jamais eu à regarder : des octets qui traversent un réseau,
 des messages HTTP bâtis avec eux, des sessions chiffrées, du texte sous de multiples graphies, et une seule façon de
 fabriquer des objets. Cette partie regarde en dessous, pour le jour où vous écrirez votre propre protocole, déboguerez une
-connexion, règlerez une limite ou vous demanderez sur quoi repose une promesse du cadre applicatif.
+connexion, réglerez une limite ou vous demanderez sur quoi repose une promesse du cadre applicatif.
 
 C’est la partie la plus avancée du guide et la moins visitée, et elle reste complète. Aucune page ne suppose que vous
 connaissiez le protocole dont elle parle : chacune commence par dire ce qu’est la chose, pourquoi elle existe et comment

@@ -97,7 +97,14 @@ local function load_one(uow, entities, association)
       local relation = through.relation
       local expression = query.from(relation):selection(matching(function(name) return relation[name] end,
         through.source_key, wanted))
-      for tuple in uow:connection():query(expression):rows() do links[#links + 1] = tuple end
+      local meta = of(core.class_of(entities[1]) --[[@as table]])
+      for tuple in uow:connection():query(expression):rows() do
+        local link = {}
+        for _, list in ipairs({ through.source_key, through.target_key }) do
+          for _, name in ipairs(list) do link[name] = meta:decode_link(through, name, tuple[name]) end
+        end
+        links[#links + 1] = link
+      end
     end
     local keys, seen = {}, {}
     for _, link in ipairs(links) do
