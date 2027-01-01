@@ -13,7 +13,7 @@
 ## Next steps
 
 1. Owner (2027-01-01): OQ-205 accepted; the ORM must write typed attributes (OQ-204), being built; redo the coherence check in depth.
-2. Apply the answers still open (OQ-206: ADR 0026 and ADR 0011; OQ-208; OQ-185); then tick the gate, update the root `CLAUDE.md`
+2. Apply the answers still open (OQ-206: the ADR 0011 note; OQ-208); then tick the gate, update the root `CLAUDE.md`
    status sentence if the owner agrees, delete this file and mark the pull request ready.
 
 ## Decisions taken (and where they are recorded)

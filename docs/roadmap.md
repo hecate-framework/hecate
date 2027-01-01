@@ -860,6 +860,10 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 - [ ] `core`: a lighter representation of value objects (Phase 4 gate, OQ-193): each instance costs three tables and two
       weak-keyed entries (about 4 microseconds for a `Timestamp` with its `Date`). Check that a class stays unforgeable
       (`is_instance_of`, `class_of`) and measure with `packages/core/benchmarks/value.lua`.
+- [ ] `query`: an evaluator of the expression tree over Lua lists (OQ-185, owner, 2027-01-01: worth building;
+      [measured](spikes/OQ-185.md)), implementing `hecate.query.Evaluator` with generated Lua source. First a `Proposed`
+      ADR for where it lives (a package of its own is recommended), `NULL` and its ordering, arithmetic, typed values and
+      rebinding of parameters.
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

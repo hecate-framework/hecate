@@ -73,7 +73,6 @@ Known limitations: OQ-207.
 |---|---|
 | OQ-208: choices made for typed values | keep, type booleans next |
 | OQ-206: accepted documents out of step | see the issue |
-| OQ-185: evaluator over Lua lists, [measured](../spikes/OQ-185.md) | build nothing now |
 
 ## 7. It works
 
@@ -96,5 +95,5 @@ rest comes from the representation of value objects and is deferred to the roadm
 
 ## 8. Verdict
 
-The five checks leave no open gap in the code. **The gate is not ticked**: OQ-206, OQ-208 and OQ-185 wait
+The five checks leave no open gap in the code. **The gate is not ticked**: OQ-206 (ADR 0011 note) and OQ-208 wait
 for the owner's decision or an explicit deferral (issue labelled `needs-decision`).

@@ -73,7 +73,7 @@ written in Lua or native. `connection:execute(expression)` selects the translato
 descriptor, translates, then sends. The translation layer is an interface whose first
 implementations are SQL: it is the `hecate.query.Evaluator` interface (`name`, `capabilities`, `supports`, `compile`, which returns an immutable `Plan`
 with the bound parameters in walk order), checked by the conformance suite `hecate.query.evaluator_conformance` ([ADR 0036](../adr/0036-query-evaluators.md)); a cross-paradigm query language for Redis or MongoDB is not
-promised ([ADR 0026](../adr/0026-query-sql-layering.md), Proposed; OQ-58 resolved).
+promised ([ADR 0026](../adr/0026-query-sql-layering.md), Accepted; OQ-58 resolved).
 
 ## `hecate.query` — query builder
 
