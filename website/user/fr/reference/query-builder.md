@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 9d6b9d440d5a9070
+source_hash: b3b97d66dfd546bd
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and

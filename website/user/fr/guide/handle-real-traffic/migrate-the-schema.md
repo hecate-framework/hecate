@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 16
-source_hash: ded713bc3997533a
+source_hash: 4a1961e2e6e7a767
 ---
 
 # Migrer le schéma

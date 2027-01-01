@@ -1,7 +1,7 @@
 ---
 description: Comprendre ce qu’est un serveur hecate - une fonction appelée à chaque requête - démarrer la bibliothèque sur une vraie socket, lire la requête, construire des réponses, poser des cookies, voir à quoi ressemble une erreur côté client, et arrêter le serveur sans perdre une requête en cours.
 order: 2
-source_hash: 52ae29a942ef8282
+source_hash: 8f84d5fe9b20a0b7
 ---
 
 # Servir du HTTP
