@@ -33,6 +33,8 @@ do about the results is [OQ-202](../open-questions.md), the owner's decision.
   measured.
 - Server CPU per request: user and system time of the server process (`/proc/<pid>/stat`) over a run, divided by the
   requests sent, warm-up included.
+- Measured before the drivers logged their statements (`sql.Instrumentation`, pull request #380). The scenarios give the
+  driver a logger without sinks; the figures were not measured again with it.
 - Figures of a shared virtual machine are **indicative**: read the ratios. The published absolute figures come from
   dedicated hardware ([benchmarks/README.md](../../benchmarks/README.md)).
 

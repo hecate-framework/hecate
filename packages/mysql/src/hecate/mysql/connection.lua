@@ -57,15 +57,17 @@ local ISOLATION = {
 ---@field private _lock hecate.reactor.Mutex
 ---@field private _closed boolean
 ---@field Statement hecate.mysql.Statement
----@overload fun(handle: table, completion: hecate.net.Stream, info: table): hecate.mysql.Connection
+---@overload fun(handle: table, completion: hecate.net.Stream, info: table, instrumentation?: hecate.sql.Instrumentation): hecate.mysql.Connection
 local Connection = core.class("Connection", nil, { implements = { sql.Connection } })
 
 --- Wraps a connected handle of the native module and its wake-up stream. Prefer `mysql.connect`.
 ---@param handle table
 ---@param completion hecate.net.Stream
 ---@param info { server_version: string, connection_id: integer, secure: boolean }
+---@param instrumentation? hecate.sql.Instrumentation
 ---@private
-function Connection:init(handle, completion, info)
+function Connection:init(handle, completion, info, instrumentation)
+  self._instrumentation = instrumentation
   self._handle, self._done = handle, completion
   self._version, self._id, self._secure = info.server_version, info.connection_id, info.secure == true
   self._lock = reactor.Mutex()
@@ -201,7 +203,11 @@ function Connection:_run(text, values, count)
   -- refused here: the module could only fail, and the session would be closed for it
   if not utf8.len(text) then error(ArgumentError("mysql: the statement must be UTF-8 text (bind bytes as parameters)"), 0) end
   if changes_session(text) then self._dirty = true end
-  return self:_guarded(function() return result_set(self:_call("query", text, values, count)) end)
+  local function run() return result_set(self:_call("query", text, values, count)) end
+  local instrumentation = self._instrumentation
+  if not instrumentation then return self:_guarded(run) end
+  -- inside the lock: the wait for the connection is not counted
+  return self:_guarded(function() return instrumentation:measure(text, run) end)
 end
 
 --- Runs one statement and returns its result set (*suspends*). The statement is prepared on first use and cached in the

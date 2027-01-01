@@ -47,8 +47,10 @@ return function(route)
   end
   core.finalise(World)
 
+  -- nothing is written per statement or per request: the first output line stays `listening`
+  local silent = log.Logger({ sinks = {} })
   local pool = sql.Pool({
-    driver = postgresql.Driver() --[[@as hecate.sql.Driver]],
+    driver = postgresql.Driver({ logger = silent } --[[@as hecate.postgresql.ConnectOptions]]) --[[@as hecate.sql.Driver]],
     url = url,
     max_size = tonumber(os.getenv("HECATE_BENCH_POOL_SIZE")) or 16,
   })
@@ -119,7 +121,7 @@ return function(route)
     })
   end
 
-  local app = kernel.Application({ routes = { routes }, logger = log.Logger({ sinks = {} }), signals = false,
+  local app = kernel.Application({ routes = { routes }, logger = silent, signals = false,
     validate_responses = false, server = { host = "127.0.0.1", port = tonumber(arg[1]) or 0, backlog = 4096 } })
 
   reactor.run(function()

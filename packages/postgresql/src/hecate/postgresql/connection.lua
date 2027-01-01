@@ -47,7 +47,7 @@ function Connection:init(handle, completion, wake, info, options)
   self._closed, self._lost, self._pending, self._quiet, self._signalled = false, false, false, false, false
   self._on_notice, self._on_notification = options.on_notice, options.on_notification
   self._limit = options.max_queued_notifications or 1024
-  self._logger = options.logger
+  self._logger, self._instrumentation = options.logger, options.instrumentation or nil
   self._notifications, self._dropped = {}, 0
 end
 
@@ -220,6 +220,19 @@ function Connection:_guarded(body)
   return result
 end
 
+--- Runs `body` holding the connection, as one statement of the instrumentation: the wait for the connection is not
+--- counted.
+---@async
+---@param statement string
+---@param body fun(): any
+---@return any
+---@private
+function Connection:_statement(statement, body)
+  local instrumentation = self._instrumentation
+  if not instrumentation then return self:_guarded(body) end
+  return self:_guarded(function() return instrumentation:measure(statement, body) end)
+end
+
 ---@param value { columns: hecate.sql.Column[], tuples: table[], affected: integer }
 ---@return hecate.sql.ResultSet
 local function result_set(value)
@@ -333,10 +346,10 @@ function Connection:query(text, parameters)
     values, text = encode(values, count), translated
   else
     if needs_batch(text) then
-      return self:_guarded(function() return result_set(self:_call("batch", text)) end)
+      return self:_statement(text, function() return result_set(self:_call("batch", text)) end)
     end
   end
-  return self:_guarded(function() return result_set(self:_call("query", text, values, count)) end)
+  return self:_statement(text, function() return result_set(self:_call("query", text, values, count)) end)
 end
 
 --- As `query`; the name says the statement is run for its effect (`affected()` of the result).
@@ -375,7 +388,7 @@ function Statement:execute(parameters)
   values = encode(values, count)
   local connection = self._connection
   ---@diagnostic disable-next-line: invisible  -- friend class
-  return connection:_guarded(function() return result_set(connection:_call("query", self._text, values, count)) end)
+  return connection:_statement(self._text, function() return result_set(connection:_call("query", self._text, values, count)) end)
 end
 
 --- As `execute`.
@@ -467,7 +480,7 @@ function Connection:copy_from(statement, source)
   elseif type(source) ~= "function" then
     error(ArgumentError("postgresql: the source of copy_from is a list of strings or a function"), 2)
   end
-  local outcome = self:_guarded(function()
+  local outcome = self:_statement(statement, function()
     self:_call("copy_in_start", statement)
     local buffer, size = {}, 0
     local function flush()
@@ -532,7 +545,7 @@ function Connection:copy_to(statement, sink)
   if type(statement) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
   if sink ~= nil and type(sink) ~= "function" then error(ArgumentError("postgresql: the sink of copy_to is a function"), 2) end
   local chunks = not sink and {} or nil
-  local outcome = self:_guarded(function()
+  local outcome = self:_statement(statement, function()
     self:_call("copy_out_start", statement)
     local count, failure = 0, nil
     while true do

@@ -96,6 +96,19 @@ The runner stops with a `MigrationError` whose `context.reason` says why, instea
 - `irreversible`: a rollback reached a migration without `down`.
 - `failed`: a migration raised. Where the dialect has no transactional DDL (MySQL, MariaDB), what ran before the failure stays in the database and the migration is not recorded: `context.applied_statements` lists the statements already applied.
 
+### Recover from a failure on MySQL or MariaDB
+
+The statements that ran before the failure are the first ones of the migration; `hecate migrate` says how many, and
+`hecate migrate --json` lists them in `applied_statements`. Running the migration again as it is would fail on what already
+exists, so:
+
+1. Undo by hand what those statements did (drop the relation or the attribute they created, for example).
+2. Correct the cause of the failure in the migration file.
+3. Run `hecate migrate` again.
+
+After a failed rollback the migration is still recorded as applied: redo by hand what the statements of `down` had undone,
+correct `down`, then roll back again.
+
 Reading the `migrations/` directory and the `hecate migrate` commands belong to the command line (`hecate.cli`), not to this
 package: `hecate.migration` runs on the connection it is given. From a project, `hecate migrate new [<name>]` creates a file,
 `hecate migrate` applies the pending ones, `hecate migrate status` shows where each stands and `hecate migrate rollback`
