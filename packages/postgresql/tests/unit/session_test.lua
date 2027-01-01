@@ -42,6 +42,25 @@ function T:tear_down()
   opened = {}
 end
 
+function T:test_a_certificate_refused_on_a_local_server_names_the_way_out()
+  local function failing(reason)
+    return function(name)
+      if name == "open" then return nil, { kind = "tls", reason = reason, message = "invalid peer certificate" } end
+    end
+  end
+  local function message(reason, extra)
+    local ok, err = pcall(open, failing(reason), extra)
+    self:assert_false(ok)
+    return err.message
+  end
+  self:assert_match("sslmode=disable", message("untrusted_issuer"))
+  self:assert_match("sslmode=disable", message("name_mismatch", { host = "127.0.0.1" }))
+  -- not for a host that is not local, not when TLS was asked for, not when the certificate is not the cause
+  self:assert_false(message("untrusted_issuer", { host = "db.example.org" }):find("sslmode", 1, true) ~= nil)
+  self:assert_false(message("untrusted_issuer", { tls = true }):find("sslmode", 1, true) ~= nil)
+  self:assert_false(message("tls_unsupported"):find("sslmode", 1, true) ~= nil)
+end
+
 function T:test_the_options_become_the_configuration_of_the_module()
   local c, native = open(nil, { password = "secret", tls = { ca_pem = "PEM" }, parameters = { search_path = "app" } })
   local config = native.config
@@ -217,13 +236,14 @@ function T:test_ping_and_reset()
   local notices = {}
   local c, native
   c, native = open(function(name, text)
-    if name == "batch" and text == "ROLLBACK" then native.emit({ kind = "notice", message = "no transaction" }) end
+    if name == "batch" and text:find("^ROLLBACK") then native.emit({ kind = "notice", message = "no transaction" }) end
   end, { on_notice = function(n) notices[#notices + 1] = n end })
   self:assert_true(c:ping())
   c:reset()
-  self:assert_equal("ROLLBACK", native.calls[2][2])
-  self:assert_match("^RESET ALL;", native.calls[3][2])
-  self:assert_nil(native.calls[3][2]:find("DEALLOCATE", 1, true))
+  -- one batch, so one round trip: the rollback first, as an aborted transaction accepts nothing else
+  self:assert_equal("ping batch", "ping " .. calls(native, 2))
+  self:assert_match("^ROLLBACK; RESET ALL;", native.calls[2][2])
+  self:assert_nil(native.calls[2][2]:find("DEALLOCATE", 1, true))
   self:assert_equal(0, #notices)
   c:close()
   self:assert_false(c:ping())

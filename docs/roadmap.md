@@ -765,10 +765,11 @@ in under five minutes; tutorial reproducible verbatim.
       the ORM and the N+1 queries a developer did not expect; add a test that a repository query emits `sql.query`.
       Delivered: the wiring for the four drivers, `examples/crud`, and its tests and `hecate migrate` against PostgreSQL,
       MySQL, MariaDB and SQLite in `integration.yml`.
-- [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
+- [x] Benchmarks: database scenarios (single query, multiple queries, updates), compared
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
       on a scenario that builds many instances per request.
+      Results: [Phase 4 benchmarks](reviews/phase-4-benchmarks.md) (OQ-202).
 
 - [x] Docker image `hecateframework/dev` (debian only; spec: versioning-and-distribution.md#docker-images, owner, 2026-12-01): the build
       image plus the development tools for dev containers (LuaLS, debugging tools, and the formatter once OQ-3 is
@@ -838,6 +839,9 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       leaves statements applied that are then finished by hand. It records the identifier, name and checksum of the file,
       refuses a migration already recorded, and replaces the manual recovery of the guide `Migrate the schema`.
 
+- [ ] `orm`, `query`, `sql`: profile the CPU time of the ORM (unit of work, translation of expression trees) and reduce
+      it (OQ-202, owner decision of 2027-01-01). On the database scenarios it roughly doubles the CPU of a request that reads
+      or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

@@ -11,6 +11,9 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- perf(postgresql): `reset` sends the rollback and the session reset in one batch, so one round trip instead of two on every release of a pooled connection (OQ-202).
+- feat(postgresql): when the certificate of a local server is refused under `sslmode=prefer`, the error names `sslmode=disable`; the guide says so.
+- bench: the database scenarios `db-single`, `db-multiple` and `db-updates` (PostgreSQL, with and without the ORM), run by `benchmarks.yml`, and their comparison with Go and `pgx` in `docs/reviews/phase-4-benchmarks.md`.
 - feat(examples): `examples/crud`, an application on the ORM, migrations, transactions and pagination, over PostgreSQL, MySQL, MariaDB or SQLite.
 - fix(orm): a repository read with both `limit` and `offset` raised `hecate.query.InvalidExpressionError`.
 - feat(sql, postgresql, mysql, sqlite): every statement of a connection is now measured: `sql.query` at debug severity through `log.default()` or the new `logger` option, the text only (cut at 4096 bytes), never the parameters; a `sql.slow_query` warning from one second, which holds the text only when debug severity is enabled; the option `instrumentation` gives another `sql.Instrumentation`, or `false` for none. `sql.Instrumentation` accepts a function as `logger`, asked at each statement.

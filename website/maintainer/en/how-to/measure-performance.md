@@ -127,6 +127,30 @@ compare commits below that point.
 A third scenario, `accept-spread`, measures multi-process serving: connections per second and how evenly the workers
 share them, per listening strategy. Its options and its reading are in `benchmarks/README.md`.
 
+### The database scenarios
+
+Three scenarios put `hecate.postgresql`, `sql.Pool` and the ORM behind the kernel, over a table of 10 000 rows that the
+server creates:
+
+- `db-single`: `GET /db` reads one row by its key;
+- `db-multiple`: `GET /queries?queries=20` reads 20 rows;
+- `db-updates`: `GET /updates?queries=20` reads 20 rows, changes them and writes them in one transaction.
+
+They need a PostgreSQL server, named by `HECATE_POSTGRESQL_URL`, and the native modules of `json`, `http` and
+`postgresql`. Without them, a scenario reports itself skipped.
+
+```sh
+export HECATE_POSTGRESQL_URL='postgresql://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable'
+lua tools/run.lua build-native postgresql
+lua tools/run.lua bench db-single --rate=500
+lua tools/run.lua bench db-updates --server-args=driver --rate=40
+```
+
+`--server-args=driver` runs the same statements without the ORM: the difference between the two is the cost of the ORM.
+One process saturates on its CPU at a low rate, so choose `--rate` below that point to compare latencies. The measured
+figures and their comparison with a Go client are in
+[Phase 4 benchmarks](https://github.com/hecate-framework/hecate/blob/main/docs/reviews/phase-4-benchmarks.md).
+
 ## 3. Compare with a base
 
 A figure alone says little. `--compare` measures your working tree against a Git reference:
@@ -194,6 +218,6 @@ Pull requests labelled `performance` run the comparison in CI (`benchmarks.yml`)
 - [Architecture and layers](../explanation/architecture-and-layers.md): what the scenarios cross, from the reactor to the
   kernel, and why each layer can be measured alone.
 - [Architecture specifications](../architecture/index.md): the specification of the hot path you changed.
-- [The roadmap](../roadmap.md): the benchmarks still to write (validation, routing, the data scenarios).
+- [The roadmap](../roadmap.md): the benchmarks still to write (validation, routing).
 - [`benchmarks/README.md`](https://github.com/hecate-framework/hecate/blob/main/benchmarks/README.md): the full
   procedure for absolute figures, per platform.

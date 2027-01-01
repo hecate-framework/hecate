@@ -1,7 +1,7 @@
 ---
 description: Exécuter les benchmarks réseau (écho TCP, HTTP en texte brut, JSON par le noyau) et les micro-benchmarks des paquets, lire leurs chiffres de latence et de débit, et comparer votre arbre de travail à une référence Git.
 order: 7
-source_hash: a3360c4fb0787933
+source_hash: c98578fc59c6b62e
 ---
 
 # Mesurer la performance
@@ -132,6 +132,30 @@ Un troisième scénario, `accept-spread`, mesure le service multiprocessus : le
 avec laquelle les workers se les partagent, par stratégie d’écoute. Ses options et sa lecture sont dans
 `benchmarks/README.md`.
 
+### Les scénarios de base de données
+
+Trois scénarios placent `hecate.postgresql`, `sql.Pool` et l’ORM derrière le noyau, sur une table de 10 000 lignes que le
+serveur crée :
+
+- `db-single` : `GET /db` lit une ligne par sa clé ;
+- `db-multiple` : `GET /queries?queries=20` lit 20 lignes ;
+- `db-updates` : `GET /updates?queries=20` lit 20 lignes, les modifie et les écrit en une transaction.
+
+Ils ont besoin d’un serveur PostgreSQL, désigné par `HECATE_POSTGRESQL_URL`, et des modules natifs de `json`, `http` et
+`postgresql`. Sans eux, un scénario se déclare ignoré.
+
+```sh
+export HECATE_POSTGRESQL_URL='postgresql://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable'
+lua tools/run.lua build-native postgresql
+lua tools/run.lua bench db-single --rate=500
+lua tools/run.lua bench db-updates --server-args=driver --rate=40
+```
+
+`--server-args=driver` exécute les mêmes instructions sans l’ORM : la différence entre les deux est le coût de l’ORM.
+Un processus sature sur son processeur à un faible débit ; choisissez donc `--rate` sous ce point pour comparer les
+latences. Les chiffres mesurés et leur comparaison avec un client Go sont dans les
+[benchmarks de la phase 4](https://github.com/hecate-framework/hecate/blob/main/docs/reviews/phase-4-benchmarks.md).
+
 ## 3. Comparer à une base
 
 Un chiffre seul dit peu de chose. `--compare` mesure votre arbre de travail par rapport à une référence Git :
@@ -202,7 +226,6 @@ Les pull requests étiquetées `performance` exécutent la comparaison dans la C
 - [Architecture et couches](../explanation/architecture-and-layers.md) : ce que les scénarios traversent, du réacteur au
   noyau, et pourquoi chaque couche peut être mesurée seule.
 - [Spécifications d’architecture](../architecture/index.md) : la spécification du chemin critique que vous avez changé.
-- [La feuille de route](../roadmap.md) : les benchmarks restant à écrire (validation, routage, les scénarios de
-  données).
+- [La feuille de route](../roadmap.md) : les benchmarks restant à écrire (validation, routage).
 - [`benchmarks/README.md`](https://github.com/hecate-framework/hecate/blob/main/benchmarks/README.md) : la procédure
   complète pour des chiffres absolus, par plateforme.

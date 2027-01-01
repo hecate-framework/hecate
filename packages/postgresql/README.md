@@ -8,7 +8,7 @@
 | Rock | `hecate-postgresql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: written and tested against a double of the native module and against PostgreSQL 16 (TCP and TLS); the integration matrix in CI (two major versions, three platforms) and the `db-*` end-to-end scenarios are not done |
+| Status | in progress: written and tested against a double of the native module and against PostgreSQL 16 (TCP and TLS); the integration matrix in CI (two major versions, three platforms) is not done; the `db-*` end-to-end scenarios are in [`benchmarks/`](../../benchmarks/README.md) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql), [`log`](../log) |
 | Used by | — |
@@ -32,7 +32,7 @@
 
 | Name | What it is |
 |---|---|
-| `postgresql.connect(target, overrides?)` | Opens a session from a URL (`postgresql://user:password@host:port/database?sslmode=&application_name=&connect_timeout=`) or an options table (`ConnectOptions`: `host`, `port`, `user`, `password`, `database`, `tls`, `application_name`, `parameters`, `connect_timeout` (default 10 s), `on_notice`, `on_notification`, `max_queued_notifications`, `logger`, `instrumentation`, `statement_cache_size` (default 256), `statement_cache_bytes` (default 5 MiB), `max_rows`, `allow_cleartext_auth` (default false), `native`). `tls` is `true`, `false`, `"prefer"` or a table (`ca_pem`, `cert_pem`, `key_pem`, `server_name`); it defaults to required and verified for a host that is not local, `"prefer"` for `localhost` and the loopback addresses. Every statement is logged (`sql.query`, debug severity, text only) through `logger` or `log.default()`, with a warning (`sql.slow_query`) from one second, which holds the text only when debug severity is enabled; a literal written into the text is logged with it; `instrumentation` replaces this (a `sql.Instrumentation`, or `false`). The statements of `pipeline` are not measured. |
+| `postgresql.connect(target, overrides?)` | Opens a session from a URL (`postgresql://user:password@host:port/database?sslmode=&application_name=&connect_timeout=`) or an options table (`ConnectOptions`: `host`, `port`, `user`, `password`, `database`, `tls`, `application_name`, `parameters`, `connect_timeout` (default 10 s), `on_notice`, `on_notification`, `max_queued_notifications`, `logger`, `instrumentation`, `statement_cache_size` (default 256), `statement_cache_bytes` (default 5 MiB), `max_rows`, `allow_cleartext_auth` (default false), `native`). `tls` is `true`, `false`, `"prefer"` or a table (`ca_pem`, `cert_pem`, `key_pem`, `server_name`); it defaults to required and verified for a host that is not local, `"prefer"` for `localhost` and the loopback addresses; the certificate is verified there too, and the error of a refused one names `sslmode=disable`. Every statement is logged (`sql.query`, debug severity, text only) through `logger` or `log.default()`, with a warning (`sql.slow_query`) from one second, which holds the text only when debug severity is enabled; a literal written into the text is logged with it; `instrumentation` replaces this (a `sql.Instrumentation`, or `false`). The statements of `pipeline` are not measured. |
 | `postgresql.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()`; what `sql.Pool` takes. |
 | `Connection:query(text, parameters?)`, `:execute(...)` | Run a statement or an expression tree of `hecate.query`; `$n` or `:name` / `?` placeholders, bound never interpolated; a `sql.ResultSet`. |
 | `Connection:prepare(text)` | A `Statement` (`execute`, `query`, `close`) prepared now. |
@@ -41,7 +41,7 @@
 | `Connection:copy_from(statement, source)`, `:copy_to(statement, sink?)` | `COPY ... FROM STDIN` and `TO STDOUT`. |
 | `Connection:listen`, `:unlisten`, `:notify`, `:next_notification` | LISTEN/NOTIFY; `on_notification` or a bounded queue (drops are logged). `on_notice` and `on_notification` cannot use their own connection (`StateError`): it is held while they run. |
 | `Connection:cancel()` | Cancels the running statement. A call that is cancelled or whose deadline expires does it by itself (at most 5 s), then closes the connection. |
-| `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK`, then everything `DISCARD ALL` does except dropping prepared statements), dialect and server version, close. |
+| `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK`, then everything `DISCARD ALL` does except dropping prepared statements, in one round trip), dialect and server version, close. |
 | `Connection:server_version()`, `:backend_pid()`, `:is_secure()`, `:is_closed()` | The session. |
 | `postgresql.parse_url(url)` | The options of a URL. |
 | `postgresql.codecs` | `array_literal(list)` and `encode(value)`: how a parameter is written. |
