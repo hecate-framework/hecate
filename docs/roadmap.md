@@ -857,6 +857,9 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 - [ ] `ci`: sanitizer, fuzz and leak coverage of the database drivers (Phase 4 gate, coherence review): the crates of
       `postgresql`, `mysql` and `sqlite` are not sanitized or fuzzed, and the nightly `--leaks` run does not cover the
       data packages.
+- [ ] `core`: a lighter representation of value objects (Phase 4 gate, OQ-193): each instance costs three tables and two
+      weak-keyed entries (about 4 microseconds for a `Timestamp` with its `Date`). Check that a class stays unforgeable
+      (`is_instance_of`, `class_of`) and measure with `packages/core/benchmarks/value.lua`.
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

@@ -1,7 +1,7 @@
 -- Generates the code reference of the packages into the site sources. Usage:
 --   lua packages/doc/bin/reference.lua [--root dir] [--out dir] [--packages a,b,c] [--since version]
 -- `root` is the repository root (default: the repository this script is in), `out` the English
--- content root (default `<root>/website/en`). Needs `lua-language-server` on the path; without
+-- content root (default `<root>/website/user/en`). Needs `lua-language-server` on the path; without
 -- it nothing is written and the exit code is 0 (the caller decides whether that is acceptable:
 -- `tools/run.lua gen-reference` reports it as a skip). Exit codes: 0 done or skipped, 1 failed,
 -- 2 usage error. This is the bootstrap entry point until `hecate doc` exists (automation.md).
@@ -64,7 +64,7 @@ local run_options = {
   project_dir = options.root,
   -- The configuration of the repository (Lua 5.5 runtime, paths) is given explicitly: the library passes none by default.
   language_server_config_path = luarc_file and luarc or nil,
-  locale_dir = options.out or (options.root .. "/website/en"),
+  locale_dir = options.out or (options.root .. "/website/user/en"),
   file_system = doc.SystemFileSystem(),
   packages = options.packages,
   since = options.since,

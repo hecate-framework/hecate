@@ -9,6 +9,10 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- `core`: value objects (`sql.Date`, `sql.Timestamp` and every `value_class`) are constructed about 18 % faster.
+
 ### Added
 
 - feat(orm): `orm.relation(Class)`, the closed attribute references of an entity for `hecate.query`.
