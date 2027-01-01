@@ -153,6 +153,8 @@ local function is_expression(value) return core.is_instance_of(value, Expression
 --- a parameter. `query` does not define any: `hecate.sql` does (`sql.Date`, `sql.Decimal`, ...). It must be an immutable
 --- value object. `data_type_kind` names the kind of the portable data type it is a value of (`"date_type"`).
 ---@class hecate.query.TypedValue
+--- The kind of the data type. The bound is that of the value classes of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(1), space O(1)
 ---@field data_type_kind fun(self: hecate.query.TypedValue): string
 local TypedValue = core.interface("TypedValue", { "data_type_kind" })
 
