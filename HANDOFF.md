@@ -2,9 +2,9 @@
 # Handoff
 
 - roadmap_item: Phase 4 gate: verification of the phase (with the OQ-193 and OQ-197 points)
-- status: waiting-owner
-- lock_until: 2027-01-01T19:35:08Z
-- last_update: 2027-01-01T19:35:08Z
+- status: in-progress
+- lock_until: 2027-01-01T22:00:10Z
+- last_update: 2027-01-01T20:30:10Z
 
 ## Done
 
@@ -12,7 +12,8 @@
 
 ## Next steps
 
-1. Apply the owner's answers on OQ-204, OQ-205, OQ-206, OQ-70 and OQ-185; then tick the gate, update the root `CLAUDE.md`
+1. Owner (2027-01-01): OQ-205 accepted; the ORM must write typed attributes (OQ-204), being built; redo the coherence check in depth.
+2. Apply the answers still open (OQ-206, OQ-70, OQ-185); then tick the gate, update the root `CLAUDE.md`
    status sentence if the owner agrees, delete this file and mark the pull request ready.
 
 ## Decisions taken (and where they are recorded)
