@@ -6,11 +6,9 @@ dependencies allow. Each phase ends with explicit exit criteria. Tick items as t
 Versions: Phases 0–2 produce no release. Phase 3 ends with `0.1.0` (alpha), Phase 4 with
 `0.2.0`. All packages share one version ([ADR 0005](adr/0005-single-brand-monorepo-lockstep-versioning.md)).
 
-Status (2026-12-15): Phases 0 to 3 are done and their gates are ticked (the Phase 3 report is
-[reviews/phase-3.md](reviews/phase-3.md)). The release candidates `0.1.0rc1` to `0.1.0rc8` were published, and `0.1.0`
-is prepared (`VERSION` and the changelog section; the tag, the draft and the publication follow
-[the release procedure](architecture/cli-and-packaging.md#releases)). The data-access packages of Phase 4 are still
-specifications.
+Status (2027-01-01): Phases 0 to 4 are done and their gates are ticked (the latest report is
+[reviews/phase-4.md](reviews/phase-4.md)). `0.1.0` was released on 2026-12-15. The data-access packages of Phase 4 ship
+with `0.2.0`, whose release has not been prepared yet.
 
 ## Phase gates
 
@@ -791,10 +789,11 @@ in under five minutes; tutorial reproducible verbatim.
       - check what logs and artefacts publish (the input of a fuzzer crash in particular);
       - ordinary tests, leak tests included, fail everywhere; a leak that an outsider can trigger is handled as a vulnerability.
       Tools whose results code scanning can show are preferred (SARIF or CodeQL).
-- [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
+- [x] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
       construction of value objects (`core`: `Date`, `Timestamp`) and the row copy of `sql.ResultSet`, the two largest costs of a
       large result that every driver shares ([spike](spikes/OQ-193.md)), and fix or defer what they show. **Also (from OQ-197):** if `sqlx` has released its TLS rework (its pull request
       4553), upgrade `hecate.mysql` so that `tls.ca_pem` replaces the system's authorities, as in `hecate.postgresql`.
+      Done (2027-01-01): [report](reviews/phase-4.md); `sqlx` 0.9.1 was still the newest release, so the upgrade is a Phase 5 item.
 
 Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 

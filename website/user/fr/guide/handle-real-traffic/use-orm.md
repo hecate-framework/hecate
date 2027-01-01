@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
 order: 15
-source_hash: 587b3eda89d041ea
+source_hash: 94e4411711669c1b
 ---
 
 # Utiliser l’ORM
@@ -36,11 +36,12 @@ déclaration est vérifiée contre la cible à la première utilisation de l’a
 
 ## Déclarer le type d’un attribut
 
-Un booléen, un nombre et une chaîne ne demandent rien. Un attribut qui porte une date, un horodatage, un décimal exact, un
+Un nombre et une chaîne ne demandent rien. Un attribut qui porte un booléen, une date, un horodatage, un décimal exact, un
 UUID ou un tableau le dit dans `types`, avec les types portables de `query.definition.types` :
 
 | Entrée de `types` | L’attribut porte | Bases |
 |---|---|---|
+| `types.boolean` | un booléen Lua | toutes |
 | `types.date` | `sql.Date` | toutes |
 | `types.timestamp`, `types.timestamp_with_time_zone` | `sql.Timestamp` (décalage 0, UTC) | toutes |
 | `types.decimal(precision, scale)` | `sql.Decimal` | toutes ; voir les limites ci-dessous |
@@ -49,8 +50,8 @@ UUID ou un tableau le dit dans `types`, avec les types portables de `query.defin
 
 <!-- example: packages/orm/examples/hecate.orm.entity.lua -->
 ```lua
--- The attributes that are not a boolean, a number or a string declare their
--- type; the fake driver stands in for a real one.
+-- The attributes that are not a number or a string declare their type; the
+-- fake driver stands in for a real one.
 local core = require("hecate.core")
 local query = require("hecate.query")
 local schema = require("hecate.schema")
@@ -64,18 +65,25 @@ function Invoice.entity()
   return orm.entity({
     relation = "invoices",
     key = { "id" },
-    attributes = { id = schema.integer(), due = schema.any(), total = schema.any() },
-    types = { due = types.date, total = types.decimal(12, 2) },
+    attributes = {
+      id = schema.integer(), paid = schema.boolean(),
+      due = schema.any(), total = schema.any(),
+    },
+    types = {
+      paid = types.boolean, due = types.date, total = types.decimal(12, 2),
+    },
   })
 end
 core.finalise(Invoice)
 
 reactor.run(function()
   local driver = sql.FakeDriver({ dialect = "sqlite" })
-  -- SQLite gives a date as text and a `NUMERIC` as a number.
+  -- SQLite gives a boolean as 0 or 1, a date as text, a `NUMERIC` as a number.
   driver:respond("^SELECT", sql.ResultSet({
-    columns = { { name = "id" }, { name = "due" }, { name = "total" } },
-    rows = { { 1, "2027-01-31", 12.5 } },
+    columns = {
+      { name = "id" }, { name = "paid" }, { name = "due" }, { name = "total" },
+    },
+    rows = { { 1, 0, "2027-01-31", 12.5 } },
   }))
   local pool = sql.Pool({
     driver = driver --[[@as hecate.sql.Driver]],
@@ -85,22 +93,25 @@ reactor.run(function()
 
   local due = orm.relation(Invoice).due
   local invoice = uow:repository(Invoice):where(due:less_than(sql.Date(2027, 2, 1)))[1]
-  print(invoice.due, invoice.total)
-  -- Prints: 2027-01-31	12.50
+  print(invoice.paid, invoice.due, invoice.total)
+  -- Prints: false	2027-01-31	12.50
   local _, refused = pcall(due.equals, due, "2027-01-31")
   print((refused --[[@as hecate.core.Error]]).context.reason)
   -- Prints: type_mismatch
 end)
 ```
 
-Le mappeur lit un tel attribut selon son type sur toutes les bases, SQLite comprise, où le pilote donne du texte ou un
-nombre. Il n’écrit qu’une valeur du type : une chaîne dans un attribut de date lève `ArgumentError`. `orm.relation(Class)`
+Le mappeur lit un tel attribut selon son type sur toutes les bases, même là où le pilote donne du texte ou un nombre. Il
+n’écrit qu’une valeur du type : une chaîne dans un attribut de date, ou `1` dans un attribut booléen, lève
+`ArgumentError`. SQLite, MySQL et MariaDB rendent un booléen sous la forme 0 ou 1, que le mappeur lit `false` ou `true` ;
+toute autre valeur est refusée. `orm.relation(Class)`
 est typé aussi, si bien qu’un prédicat prend une valeur du type (`invoice.due:less_than(sql.Date(2027, 1, 1))`, et pour
 une clé `find(sql.Uuid(texte))`). Une clé étrangère déclare le même type que la clé qu’elle porte. Un attribut binaire est
 une chaîne d’octets et ne demande pas de type.
 
 Sans `types`, ce qu’un pilote lit comme un objet (PostgreSQL, MySQL et MariaDB le font) est réécrit tel quel, mais SQLite
-lit du texte, et une liste ne peut pas être écrite.
+lit du texte, et une liste ne peut pas être écrite. Un booléen sans son type reste 0 ou 1 avec SQLite, MySQL et MariaDB, et
+en Lua 0 est vrai.
 
 ## Suivre les changements dans une unité de travail
 

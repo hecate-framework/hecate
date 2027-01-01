@@ -158,7 +158,7 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
 - Entities can expose their representation schema for HTTP use, but the ORM never
   serialises entities to HTTP implicitly.
 
-An attribute that is not a boolean, a number or a string declares its data type in `entity()` (`types`);
+An attribute that is not a number or a string declares its data type in `entity()` (`types`);
 `orm.relation` is typed by it. Arrays exist in PostgreSQL only.
 
 ## `hecate.migration`

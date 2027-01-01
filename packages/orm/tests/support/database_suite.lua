@@ -26,7 +26,7 @@ local function entity_class(name, declare)
   return core.finalise(class)
 end
 
-local Author, Book, Tag, Section, Seat, Node, Price
+local Author, Book, Tag, Section, Seat, Node, Price, Switch, Toggle
 
 Author = entity_class("Author", function()
   return { relation = "orm_it_authors", key = { "id" }, generated = { "id" },
@@ -71,6 +71,18 @@ Price = entity_class("Price", function()
     attributes = { amount = schema.any(), label = schema.string() }, types = { amount = types.decimal(12, 2) } }
 end)
 
+-- a boolean key, and a link relation that holds it
+Switch = entity_class("Switch", function()
+  return { relation = "orm_it_switches", key = { "on" },
+    attributes = { on = schema.boolean(), active = schema.optional(schema.boolean()) },
+    types = { on = types.boolean, active = types.boolean },
+    associations = { toggles = { kind = "many_to_many", target = Toggle,
+      through = { relation = "orm_it_switch_toggles", source_key = { "switch_on" }, target_key = { "toggle_id" } } } } }
+end)
+Toggle = entity_class("Toggle", function()
+  return { relation = "orm_it_toggles", key = { "id" }, attributes = { id = schema.integer() } }
+end)
+
 local function record_class(postgresql)
   return entity_class("Record", function()
     local declared = { id = types.uuid, day = types.date, at = types.timestamp, instant = types.timestamp_with_time_zone,
@@ -89,7 +101,8 @@ end
 
 -- in the order they can be dropped
 local RELATIONS = { "orm_it_book_tags", "orm_it_books", "orm_it_authors", "orm_it_tags", "orm_it_seats",
-  "orm_it_sections", "orm_it_nodes", "orm_it_prices", "orm_it_records" }
+  "orm_it_sections", "orm_it_nodes", "orm_it_prices", "orm_it_records", "orm_it_switch_toggles", "orm_it_switches",
+  "orm_it_toggles" }
 
 local function not_null(name, data_type, options)
   options = options or {}
@@ -133,6 +146,11 @@ local function create(connection, postgresql)
     table.insert(record, 5, column("amounts", types.array(types.decimal(12, 2))))
   end
   relation("orm_it_records", table.unpack(record))
+  relation("orm_it_switches", not_null("on", types.boolean), column("active", types.boolean),
+    definition.primary_key({ "on" }))
+  relation("orm_it_toggles", not_null("id", types.integer), definition.primary_key({ "id" }))
+  relation("orm_it_switch_toggles", not_null("switch_on", types.boolean), not_null("toggle_id", types.integer),
+    definition.primary_key({ "switch_on", "toggle_id" }))
 end
 
 local function new(uow, class, values)
@@ -277,6 +295,45 @@ function tests.typed_attributes_round_trip(self, pool, context)
   self:assert_equal(nil, empty.at)
   self:assert_equal(nil, empty.instant)
   self:assert_equal(nil, empty.amount)
+end
+
+function tests.booleans_are_read_written_and_queried_as_booleans(self, pool)
+  do
+    local uow <close> = orm.UnitOfWork(pool)
+    new(uow, Switch, { on = true, active = false })
+    new(uow, Switch, { on = false })
+    new(uow, Toggle, { id = 1 })
+    uow:commit()
+    pool:with(function(connection)
+      connection:execute(query.insert(query.relation("orm_it_switch_toggles"), { "switch_on", "toggle_id" })
+        :values({ true, 1 }))
+    end)
+  end
+  do
+    local uow <close> = orm.UnitOfWork(pool)
+    local switches = uow:repository(Switch)
+    local on = switches:find(true)
+    self:assert_equal(true, on.on)
+    self:assert_equal(false, on.active)
+    local off = switches:find_one_by({ on = false })
+    self:assert_equal(false, off.on)
+    self:assert_equal(nil, off.active)
+    self:assert_true(uow:get(Switch, false) == off)
+    local relation = orm.relation(Switch)
+    self:assert_true(switches:where(relation.active:equals(false))[1] == on)
+    self:assert_true(switches:where(relation.on)[1] == on)
+    self:assert_true(switches:where(relation.on:in_list({ false }))[1] == off)
+    uow:load({ on, off }, "toggles")
+    self:assert_equal(1, #on.toggles)
+    self:assert_equal(0, #off.toggles)
+    self:assert_equal(0, #uow:changes().updates)
+    on.active, off.active = true, false
+    uow:commit()
+  end
+  local uow <close> = orm.UnitOfWork(pool)
+  local switches = uow:repository(Switch)
+  self:assert_equal(true, switches:find(true).active)
+  self:assert_equal(false, switches:find(false).active)
 end
 
 -- `1.5` and `1.50` are one value of a decimal(12, 2), so they are one identity.

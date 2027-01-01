@@ -60,7 +60,8 @@ declared `type` as written in the `CREATE TABLE` (`VARCHAR(20)`, `DATETIME`); an
 SQLite has no such types. `sql.Date`, `sql.Timestamp` (offset 0), `sql.Decimal` and `sql.Uuid` are bound as text, and read
 back as text, or as a number from a `NUMERIC` column; the [ORM](use-orm.md) reads them as the declared type. A decimal of
 more than 15 significant digits is refused, because a `NUMERIC` column would round it; bind a string to keep it as text.
-There are no arrays.
+There are no arrays. A boolean is stored and read back as 0 or 1; the ORM reads it as a boolean when the attribute
+declares `types.boolean`.
 
 ## Transactions and errors
 

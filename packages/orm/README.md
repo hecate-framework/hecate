@@ -42,7 +42,7 @@ Guide: [Use the ORM](../../website/user/en/guide/handle-real-traffic/use-orm.md)
 
 | Name | What it is |
 |---|---|
-| `orm.entity { types = ... }` | The data type of an attribute that is not a boolean, number or string: `date`, `timestamp`, `timestamp_with_time_zone`, `decimal(p, s)`, `uuid`, `array(element)` (PostgreSQL only) of `query.definition.types`. It is read as `sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid` or a list on every database, only a value of the type is written, and a foreign key declares the type of the key it holds. |
+| `orm.entity { types = ... }` | The data type of an attribute that is not a number or string: `boolean`, `date`, `timestamp`, `timestamp_with_time_zone`, `decimal(p, s)`, `uuid`, `array(element)` (PostgreSQL only) of `query.definition.types`. It is read as a Lua boolean (from 0 or 1 on SQLite, MySQL and MariaDB; any other value is refused), `sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid` or a list on every database, only a value of the type is written, and a foreign key declares the type of the key it holds. |
 | `orm.Entity` | Interface of a class that declares its mapping with a class-level `entity()`. |
 | `orm.entity(declaration)` | Validates a mapping: relation, key, attributes (schemas), generated attributes, associations. |
 | `orm.of(class)` | The `Metadata` of an entity class, built at first use and cached. |

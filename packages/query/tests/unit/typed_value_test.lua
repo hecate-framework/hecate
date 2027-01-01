@@ -62,6 +62,24 @@ function T:test_a_typed_namespace_refuses_an_operand_of_another_type()
   end
 end
 
+function T:test_a_boolean_attribute_takes_only_a_boolean()
+  local events = query.relation("events", { attribute_types = { done = types.boolean } })
+  events.done:equals(true)
+  events.done:in_list({ false, true })
+  query.parameter(false):equals(events.done)
+  events.done:equals(events.other)
+  events.done:is_null()
+  for _, build in ipairs({
+    function() return events.done:equals(1) end,
+    function() return events.done:not_equals("true") end,
+    function() return query.parameter(0):equals(events.done) end,
+    function() return events.done:in_list({ true, 0 }) end,
+    function() return events.done:equals(Day("2027-01-01")) end,
+  }) do
+    self:assert_equal("type_mismatch", reason(self, build))
+  end
+end
+
 function T:test_attribute_types_are_checked()
   self:assert_equal("unknown_attribute", reason(self, function()
     return query.relation("events", { attribute_names = { "id" }, attribute_types = { day = types.date } })

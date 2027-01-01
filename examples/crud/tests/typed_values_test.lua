@@ -29,7 +29,8 @@ end
 
 function Entry.entity()
   return orm.entity({ relation = "typed_entries", key = { "id" },
-    attributes = { id = schema.integer(), invoice_id = schema.any() }, types = { invoice_id = types.uuid } })
+    attributes = { id = schema.integer(), invoice_id = schema.any(), paid = schema.boolean() },
+    types = { invoice_id = types.uuid, paid = types.boolean } })
 end
 
 function Invoice.entity()
@@ -64,7 +65,7 @@ local function create(connection)
   connection:execute(query.definition.create_relation("typed_labels", column("id", types.uuid, { not_null = true }),
     query.definition.primary_key({ "id" })))
   connection:execute(query.definition.create_relation("typed_entries", column("id", types.integer, { not_null = true }),
-    column("invoice_id", types.uuid), query.definition.primary_key({ "id" })))
+    column("invoice_id", types.uuid), column("paid", types.boolean), query.definition.primary_key({ "id" })))
   connection:execute(query.definition.create_relation("typed_invoice_labels",
     column("invoice_id", types.uuid, { not_null = true }), column("label_id", types.uuid, { not_null = true })))
 end
@@ -88,7 +89,7 @@ function T:test_typed_attributes_are_written_and_read_back()
     invoice.scan = "\0\1\255"
     if POSTGRESQL then invoice.tags = { "a,b", sql.NULL } end
     local entry = uow:add(core.allocate(Entry))
-    entry.id, entry.invoice_id = 1, id
+    entry.id, entry.invoice_id, entry.paid = 1, id, false
     uow:add(core.allocate(Label)).id = label
     uow:commit()
     pool:with(function(connection)
@@ -111,6 +112,8 @@ function T:test_typed_attributes_are_written_and_read_back()
     self:assert_equal(tostring(issued), tostring(invoice.issued))
     self:assert_equal("\0\1\255", invoice.scan)
     self:assert_equal(1, #invoice.entries)
+    self:assert_equal(false, invoice.entries[1].paid)
+    self:assert_equal(1, #uow:repository(Entry):where(orm.relation(Entry).paid:equals(false)))
     self:assert_true(invoice.labels[1].id == label)
     self:assert_true(invoices:find(id) == invoice)
     self:assert_equal(0, #uow:changes().updates)
@@ -121,6 +124,7 @@ function T:test_typed_attributes_are_written_and_read_back()
       invoice.tags[2] = "c"
     end
     invoice.due, invoice.total = sql.Date(2025, 1, 1), sql.Decimal("0.01")
+    invoice.entries[1].paid = true
     uow:commit()
   end
 
@@ -130,6 +134,7 @@ function T:test_typed_attributes_are_written_and_read_back()
     self:assert_true(invoice.due == sql.Date(2025, 1, 1))
     self:assert_true(invoice.total == sql.Decimal("0.01"), tostring(invoice.total))
     if POSTGRESQL then self:assert_equal("c", invoice.tags[2]) end
+    self:assert_equal(true, uow:repository(Entry):find(1).paid)
     uow:remove(invoice)
     uow:commit()
     self:assert_equal(nil, uow:repository(Invoice):find(id))

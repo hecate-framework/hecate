@@ -39,9 +39,9 @@ local Entity = core.interface("Entity", { "entity" })
 ---@field key string[]  the attribute names of the primary key, at least one
 ---@field generated? string[]  attributes the database generates on insert (identity, default); never written by an insert
 ---@field associations? table<string, hecate.orm.AssociationDeclaration>  the associations to other entities, by name
---- The data type of each attribute that is not a boolean, a number or a string: `query.definition.types.date`,
+--- The data type of each attribute that is not a number or a string: `query.definition.types.boolean`, `date`,
 --- `timestamp`, `timestamp_with_time_zone`, `decimal(p, s)`, `uuid` or `array(element)` (PostgreSQL only). Such an attribute
---- holds `sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid` or a list.
+--- holds a boolean, `sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid` or a list.
 ---@field types? table<string, hecate.query.DataType>
 
 --- The declaration of one association. `target` is an entity class, or a function returning it (to declare two
@@ -99,10 +99,10 @@ local function names_list(value, what)
   return list
 end
 
--- The kinds of data type an attribute declares, and the class of `hecate.sql` that holds a value of each (an array is a
--- plain list).
+-- The kinds of data type an attribute declares, and the class of `hecate.sql` that holds a value of each (a boolean is a
+-- Lua boolean, an array a plain list).
 local TYPED <const> = {
-  date_type = sql.Date, timestamp_type = sql.Timestamp, decimal_type = sql.Decimal, uuid_type = sql.Uuid, array_type = true,
+  boolean_type = true, date_type = sql.Date, timestamp_type = sql.Timestamp, decimal_type = sql.Decimal, uuid_type = sql.Uuid, array_type = true,
 }
 
 local KINDS <const> = { belongs_to = true, has_one = true, has_many = true, many_to_many = true }
@@ -186,7 +186,7 @@ local function entity(declaration)
         refuse(("entity: `types` names %s, which is not a declared attribute"):format(show(name)), { attribute = show(name) })
       end
       if not core.is_instance_of(value, query.DataType) or not TYPED[value.kind] then
-        refuse(("entity: the type of attribute %q must be date, timestamp, decimal, uuid or array (a boolean, a number "
+        refuse(("entity: the type of attribute %q must be boolean, date, timestamp, decimal, uuid or array (a number "
           .. "or a string needs none)"):format(name), { attribute = name })
       end
     end
@@ -233,11 +233,17 @@ function Metadata:init(class, declaration)
 end
 
 --- A value read from the database as its declared type: a driver that has the type gives it already, the others give text
---- or a number (SQLite) from which the value is built.
+--- or a number (SQLite, and a boolean of MySQL or MariaDB) from which the value is built.
 local function decode(declared, value)
   if value == nil or value == sql.NULL then return nil end
   if declared == nil then return value end
   local kind = declared.kind
+  if kind == "boolean_type" then
+    if type(value) == "boolean" then return value end
+    -- only the integers 0 and 1, which a database without the type holds: nothing else stands for a truth value
+    if math.type(value) == "integer" and (value == 0 or value == 1) then return value == 1 end
+    error("the database returned a value that is not a boolean, 0 or 1", 0)
+  end
   if kind == "array_type" then
     if type(value) == "table" and core.class_of(value) == nil then return value end
     error("arrays exist only in PostgreSQL", 0)
@@ -286,7 +292,9 @@ local function bindable(meta_name, types, name, value)
     end
     return value
   end
-  if declared.kind == "array_type" then
+  if declared.kind == "boolean_type" then
+    if type(value) == "boolean" then return value end
+  elseif declared.kind == "array_type" then
     if core.is_instance_of(value, sql.Array) then return value end
     if type(value) == "table" and core.class_of(value) == nil then return sql.Array(value) end
   elseif core.is_instance_of(value, TYPED[declared.kind]) then
@@ -296,8 +304,8 @@ local function bindable(meta_name, types, name, value)
     type(value)), { attribute = name })
 end
 
---- A value read from the database as the declared type of the attribute (`nil` for NULL): `sql.Date`, `sql.Timestamp`,
---- `sql.Decimal`, `sql.Uuid` or a list.
+--- A value read from the database as the declared type of the attribute (`nil` for NULL): a boolean, `sql.Date`,
+--- `sql.Timestamp`, `sql.Decimal`, `sql.Uuid` or a list.
 ---
 --- Raises `hecate.core.ArgumentError` for a value that is not one of the type; the value is not repeated.
 --- Complexity: time O(n), space O(n)

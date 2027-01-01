@@ -33,6 +33,11 @@ Mapper. Active Record is a non-goal of `hecate.orm`.
   transaction; lazy loading resolves through the unit of work that loaded the entity, never through an ambient connection.
 - More concepts than Active Record; documentation must teach them progressively.
 
+## Note (2027-01-01, owner, OQ-206)
+
+`0.2.0`, the first release of `hecate.orm`, has no lazy loading: related data is loaded only when the application asks for
+it (`with`, `UnitOfWork:load`; OQ-189). The sentence above about lazy loading applies only if it is ever added.
+
 ## Verification
 
 ORM test suite runs against PostgreSQL, MySQL, MariaDB and SQLite in CI.

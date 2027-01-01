@@ -71,7 +71,8 @@ now and gives a `Statement` you run many times.
 
 A `Timestamp` with a non-zero offset is refused as a parameter, because a `DATETIME` has no zone: convert it to UTC first.
 `sql.Decimal`, `sql.Date`, `sql.Timestamp` and `sql.Uuid` are bound as their text. There are no arrays: an `sql.Array` is
-refused.
+refused. A `BOOLEAN` column is a `TINYINT(1)`, read back as 0 or 1; the ORM reads it as a boolean when the attribute
+declares `types.boolean`.
 
 ## Run a transaction
 

@@ -32,11 +32,12 @@ checked against the target the first time the association is used, and a mismatc
 
 ## Declare the type of an attribute
 
-A boolean, a number and a string need nothing. An attribute that holds a date, a timestamp, an exact decimal, a UUID or an
+A number and a string need nothing. An attribute that holds a boolean, a date, a timestamp, an exact decimal, a UUID or an
 array says so in `types`, with the portable types of `query.definition.types`:
 
 | `types` entry | The attribute holds | Databases |
 |---|---|---|
+| `types.boolean` | a Lua boolean | all |
 | `types.date` | `sql.Date` | all |
 | `types.timestamp`, `types.timestamp_with_time_zone` | `sql.Timestamp` (offset 0, UTC) | all |
 | `types.decimal(precision, scale)` | `sql.Decimal` | all; see the limits below |
@@ -45,8 +46,8 @@ array says so in `types`, with the portable types of `query.definition.types`:
 
 <!-- example: packages/orm/examples/hecate.orm.entity.lua -->
 ```lua
--- The attributes that are not a boolean, a number or a string declare their
--- type; the fake driver stands in for a real one.
+-- The attributes that are not a number or a string declare their type; the
+-- fake driver stands in for a real one.
 local core = require("hecate.core")
 local query = require("hecate.query")
 local schema = require("hecate.schema")
@@ -60,18 +61,25 @@ function Invoice.entity()
   return orm.entity({
     relation = "invoices",
     key = { "id" },
-    attributes = { id = schema.integer(), due = schema.any(), total = schema.any() },
-    types = { due = types.date, total = types.decimal(12, 2) },
+    attributes = {
+      id = schema.integer(), paid = schema.boolean(),
+      due = schema.any(), total = schema.any(),
+    },
+    types = {
+      paid = types.boolean, due = types.date, total = types.decimal(12, 2),
+    },
   })
 end
 core.finalise(Invoice)
 
 reactor.run(function()
   local driver = sql.FakeDriver({ dialect = "sqlite" })
-  -- SQLite gives a date as text and a `NUMERIC` as a number.
+  -- SQLite gives a boolean as 0 or 1, a date as text, a `NUMERIC` as a number.
   driver:respond("^SELECT", sql.ResultSet({
-    columns = { { name = "id" }, { name = "due" }, { name = "total" } },
-    rows = { { 1, "2027-01-31", 12.5 } },
+    columns = {
+      { name = "id" }, { name = "paid" }, { name = "due" }, { name = "total" },
+    },
+    rows = { { 1, 0, "2027-01-31", 12.5 } },
   }))
   local pool = sql.Pool({
     driver = driver --[[@as hecate.sql.Driver]],
@@ -81,22 +89,24 @@ reactor.run(function()
 
   local due = orm.relation(Invoice).due
   local invoice = uow:repository(Invoice):where(due:less_than(sql.Date(2027, 2, 1)))[1]
-  print(invoice.due, invoice.total)
-  -- Prints: 2027-01-31	12.50
+  print(invoice.paid, invoice.due, invoice.total)
+  -- Prints: false	2027-01-31	12.50
   local _, refused = pcall(due.equals, due, "2027-01-31")
   print((refused --[[@as hecate.core.Error]]).context.reason)
   -- Prints: type_mismatch
 end)
 ```
 
-The mapper reads such an attribute as its type on every database, SQLite included, where the driver gives text or a number.
-It writes only a value of the type: a string in a date attribute raises `ArgumentError`. `orm.relation(Class)` is typed
+The mapper reads such an attribute as its type on every database, even where the driver gives text or a number. It writes
+only a value of the type: a string in a date attribute, or `1` in a boolean one, raises `ArgumentError`. SQLite, MySQL and
+MariaDB give a boolean back as 0 or 1, which the mapper reads as `false` or `true`; any other value is refused. `orm.relation(Class)` is typed
 too, so that a predicate takes a value of the type (`invoice.due:less_than(sql.Date(2027, 1, 1))`, and for a key
 `find(sql.Uuid(text))`). A foreign key declares the same type as the key it holds. A binary attribute is a string of bytes
 and needs no type.
 
 Without `types`, what a driver reads as an object (PostgreSQL, MySQL and MariaDB do) is written back as it is, but SQLite
-reads text, and a list cannot be written.
+reads text, and a list cannot be written. A boolean without its type stays 0 or 1 on SQLite, MySQL and MariaDB, and in Lua
+0 is true.
 
 ## Track changes in a unit of work
 

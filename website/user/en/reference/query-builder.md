@@ -206,8 +206,8 @@ A literal is a boolean, a finite number, a string or a **typed value**: a value 
 is not a literal. A definition writes no typed value inline: a default is a boolean, a number or a string.
 
 The option `attribute_types` of `query.relation` (names to types of `query.definition.types`) gives a namespace **typed**
-attributes. A comparison, `between` or `in_list` on an attribute of type `date`, `timestamp`, `decimal`, `uuid` or array
-then takes an expression or a typed value of that type (an integer is also a decimal); anything else raises
+attributes. A comparison, `between` or `in_list` on an attribute of type `boolean`, `date`, `timestamp`, `decimal`, `uuid` or array
+then takes an expression or a typed value of that type (an integer is also a decimal, and only `true` or `false` is a boolean); anything else raises
 `InvalidExpressionError` with the reason `type_mismatch`. Other types are not checked. The type is not part of the tree.
 `orm.relation(Class)` is such a namespace.
 

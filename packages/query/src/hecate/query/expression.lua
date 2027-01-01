@@ -170,7 +170,7 @@ end
 local attribute_types = core.weak_table("k")
 
 --- The data type kinds whose operands the builders check.
-local CHECKED <const> = { date_type = true, timestamp_type = true, decimal_type = true, uuid_type = true, array_type = true }
+local CHECKED <const> = { boolean_type = true, date_type = true, timestamp_type = true, decimal_type = true, uuid_type = true, array_type = true }
 
 --- Refuses a literal compared with `attribute` that is not a value of the declared type of the attribute. An integer is an
 --- exact value of a decimal type. The message never echoes the value.
@@ -179,7 +179,12 @@ local function check_type(operation, attribute, operand)
   if declared == nil or operand.kind ~= "parameter" or not CHECKED[declared.kind] then return end
   local value = operand.value
   if declared.kind == "decimal_type" and math.type(value) == "integer" then return end
-  local kind = is_typed_value(value) and value:data_type_kind() or nil
+  local kind
+  if type(value) == "boolean" then
+    kind = "boolean_type"
+  elseif is_typed_value(value) then
+    kind = value:data_type_kind()
+  end
   if kind ~= declared.kind then
     invalid(operation, "type_mismatch", ("the attribute %s is of %s: the operand is %s"):format(
       node.quote(attribute.name, 32), declared.kind, kind or node.type_name(value)), { attribute = attribute.name })

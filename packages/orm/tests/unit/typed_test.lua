@@ -183,6 +183,54 @@ function Price.entity()
 end
 core.finalise(Price)
 
+local Switch = core.class("Switch", nil, { implements = { orm.Entity } })
+function Switch.entity()
+  return orm.entity({ relation = "switches", key = { "id" },
+    attributes = { id = schema.integer(), active = schema.optional(schema.boolean()) },
+    types = { active = types.boolean } })
+end
+core.finalise(Switch)
+
+-- SQLite, MySQL and MariaDB give a boolean back as 0 or 1.
+function T:test_a_boolean_is_read_from_0_1_or_a_boolean()
+  local meta = orm.of(Switch)
+  for stored_value, expected in pairs({ [0] = false, [1] = true, [false] = false, [true] = true }) do
+    self:assert_equal(expected, meta:decode("active", stored_value))
+  end
+  self:assert_equal(nil, meta:decode("active", sql.NULL))
+  for _, other in ipairs({ 2, -1, 0.0, 1.0, "0", "1", "true", "t", "" }) do
+    local ok, failure = pcall(meta.decode, meta, "active", other)
+    self:assert_false(ok, tostring(other))
+    self:assert_equal("active", failure.context.attribute)
+  end
+end
+
+function T:test_only_a_boolean_is_written_or_compared_to_a_boolean()
+  local driver, pool = setup("sqlite", { id = 1, active = 0 })
+  local uow <close> = orm.UnitOfWork(pool)
+  local switches = uow:repository(Switch)
+  local found = switches:find(1)
+  self:assert_equal(false, found.active)
+  self:assert_equal(0, #uow:changes().updates)
+  found.active = true
+  uow:commit()
+  self:assert_equal(true, statements(driver)[3].parameters[1])
+  found.active = 1
+  local ok, failure = pcall(uow.commit, uow)
+  self:assert_false(ok)
+  self:assert_equal("active", failure.context.attribute)
+  local active = orm.relation(Switch).active
+  for _, bad in ipairs({ 1, 0, "true" }) do
+    local refused, why = pcall(active.equals, active, bad)
+    self:assert_false(refused)
+    self:assert_equal("type_mismatch", why.context.reason)
+    self:assert_false(pcall(switches.find_by, switches, { active = bad }))
+  end
+  switches:find_by({ active = false })
+  local sent = statements(driver)
+  self:assert_equal(false, sent[#sent].parameters[1])
+end
+
 -- The database gives a decimal at the scale of its attribute: `1.5` added here is `1.50` when read.
 function T:test_decimals_of_one_value_are_one_identity()
   local _, pool = setup("postgresql", { amount = sql.Decimal("1.50") })

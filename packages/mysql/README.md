@@ -47,6 +47,9 @@ Guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/u
 
 ## Limitations
 
+- A `BOOLEAN` column is a `TINYINT(1)`: it is read back as 0 or 1 (`hecate.orm` reads an attribute declared
+  `types.boolean` as a boolean).
+
 - There are no arrays: an `sql.Array` is refused (`ArgumentError`). An `sql.Decimal` is bound as text, which the server
   stores exactly but compares with a `DECIMAL` column as floating-point numbers: equality beyond 15 digits is not exact.
 

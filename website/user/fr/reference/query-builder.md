@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 690355c7be0dab3f
+source_hash: 2799cfeba98f44b5
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -212,8 +212,8 @@ littéral. Une table Lua ordinaire n’est pas un littéral. Une définition n�
 valeur par défaut est un booléen, un nombre ou une chaîne.
 
 L’option `attribute_types` de `query.relation` (des noms vers des types de `query.definition.types`) donne à un espace de
-noms des attributs **typés**. Une comparaison, `between` ou `in_list` sur un attribut de type `date`, `timestamp`,
-`decimal`, `uuid` ou tableau prend alors une expression ou une valeur typée de ce type (un entier est aussi un décimal) ;
+noms des attributs **typés**. Une comparaison, `between` ou `in_list` sur un attribut de type `boolean`, `date`, `timestamp`,
+`decimal`, `uuid` ou tableau prend alors une expression ou une valeur typée de ce type (un entier est aussi un décimal, et seuls `true` et `false` sont des booléens) ;
 toute autre chose lève `InvalidExpressionError` de raison `type_mismatch`. Les autres types ne sont pas vérifiés. Le type
 ne fait pas partie de l’arbre. `orm.relation(Class)` est un tel espace de noms.
 

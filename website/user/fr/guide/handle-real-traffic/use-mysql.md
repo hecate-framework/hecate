@@ -1,7 +1,7 @@
 ---
 description: Parler à MySQL et MariaDB avec hecate.mysql - se connecter avec une URL et TLS, s’authentifier avec caching_sha2_password, lier des paramètres, savoir comment les valeurs sont converties, exécuter des transactions et se remettre des erreurs.
 order: 14
-source_hash: 717e728ef00b19aa
+source_hash: 58c0706dba93b0be
 ---
 
 # Utiliser MySQL et MariaDB
@@ -74,7 +74,8 @@ exécutez plusieurs fois.
 Un `Timestamp` de décalage non nul est refusé comme paramètre, car un `DATETIME` n’a pas de fuseau : convertissez-le
 d’abord en UTC.
 `sql.Decimal`, `sql.Date`, `sql.Timestamp` et `sql.Uuid` sont liés comme leur texte. Il n’y a pas de tableaux : un
-`sql.Array` est refusé.
+`sql.Array` est refusé. Une colonne `BOOLEAN` est un `TINYINT(1)`, relu sous la forme 0 ou 1 ; l’ORM le lit comme un
+booléen quand l’attribut déclare `types.boolean`.
 
 ## Exécuter une transaction
 

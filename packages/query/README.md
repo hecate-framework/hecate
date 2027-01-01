@@ -44,8 +44,8 @@ database-schema definition, which binds nothing: its literals are `constant` nod
 A literal is a boolean, a finite number, a string or a **typed value**: an instance of a value class that implements
 `query.TypedValue` (`data_type_kind()`); `hecate.sql` provides them (dates, timestamps, decimals, UUIDs, arrays). The
 option `attribute_types` of `query.relation` (names to `query.definition.types` values) types the attributes of a
-namespace: a comparison, `between` or `in_list` on a `date`, `timestamp`, `decimal`, `uuid` or array attribute refuses a
-literal of another type (`type_mismatch`; an integer is a decimal). The tree does not hold the type.
+namespace: a comparison, `between` or `in_list` on a `boolean`, `date`, `timestamp`, `decimal`, `uuid` or array attribute refuses a
+literal of another type (`type_mismatch`; an integer is a decimal, only `true` and `false` are booleans). The tree does not hold the type.
 `query.definition.types.array(element)` is the array type.
 
 | Relational algebra (Hecate API) | SQL |

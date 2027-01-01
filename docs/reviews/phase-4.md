@@ -67,12 +67,15 @@ Written into the Phase 5 items of the roadmap: translator cost (with the ORM pro
 sanitizer, fuzz and leak coverage of the drivers, a lock for concurrent `hecate migrate`, the `crud` project template.
 Known limitations: OQ-207.
 
-## 6. Open questions for the owner
+## 6. Open questions
 
-| Question | Recommendation |
-|---|---|
-| OQ-208: choices made for typed values | keep, type booleans next |
-| OQ-206: accepted documents out of step | see the issue |
+All decided by the owner on 2027-01-01 (`docs/open-questions.md`, "Resolved"): OQ-70 (with the `websocket` item),
+OQ-185 (worth building, Phase 5), OQ-204 (built in this gate, booleans included), OQ-205 (messages kept), OQ-206
+(documents updated), OQ-208 (typed values confirmed). OQ-207 records known limitations and blocks nothing.
+
+Built after the first verdict, at the owner's request: the ORM writes and reads dates, timestamps, decimals, UUIDs,
+booleans and arrays; ORM tests run on PostgreSQL, MySQL, MariaDB and SQLite (ADR 0011). The vision's comparison with
+FastAPI and SQLAlchemy was measured and is not met ([benchmarks](phase-4-benchmarks.md)).
 
 ## 7. It works
 
@@ -95,5 +98,5 @@ rest comes from the representation of value objects and is deferred to the roadm
 
 ## 8. Verdict
 
-The five checks leave no open gap in the code. **The gate is not ticked**: OQ-206 (ADR 0011 note) and OQ-208 wait
-for the owner's decision or an explicit deferral (issue labelled `needs-decision`).
+No open gap in the five checks, and every listed question has an owner decision: **the gate is ticked**. Releasing `0.2.0`
+is a separate step: no release candidate has been built or installed with the database drivers.
