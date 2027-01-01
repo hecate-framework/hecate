@@ -17,6 +17,7 @@ Each release heading states the supported Lua version.
 - feat(log): `database_url`, `dsn` and `connection_string` are among `log.DEFAULT_REDACT`.
 - docs: complexity blocks (ADR 0035) on the public functions of the data-access packages; benchmarks `query/build`, `sql/translate` and `redis/codec`.
 - docs: the production checklist covers database connections, bounds, what reaches the logs, file responses and outgoing requests (English and French); the website, README and architecture pages describe data access as implemented.
+- ci: `website.yml` checks that the reference functions of the pilot packages have a Complexity row (ADR 0035).
 - ci: the integration tests of `redis` run against Redis 7 and 8 and Valkey 8 and 9.
 - perf(postgresql): `reset` sends the rollback and the session reset in one batch, so one round trip instead of two on every release of a pooled connection (OQ-202).
 - feat(postgresql): when the certificate of a local server is refused under `sslmode=prefer`, the error names `sslmode=disable`; the guide says so.

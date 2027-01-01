@@ -146,7 +146,8 @@ end
 --- followed by a `ROLLBACK`.
 ---
 --- Raises `hecate.core.ArgumentError` for an unknown isolation level.
---- Complexity: time O(1), space O(1)
+--- Complexity: time O(r), space O(r)
+--- r number of results of `fn`
 ---@param connection { execute: fun(self, text: string, parameters?: any) }
 ---@param fn fun(tx: hecate.sql.TransactionHandle): any, ...  the work
 ---@param options? hecate.sql.TransactionOptions
@@ -173,7 +174,8 @@ end
 --- Opens a transaction (a savepoint when nested) that outlives the calling function, for a fixture whose set-up
 --- and tear-down are separate calls. The returned `finish(action)` ends it: `"rollback"` (the default) or
 --- `"commit"`; calling it twice raises `TransactionError`.
---- Complexity: time O(1), space O(1)
+--- Complexity: time O(r), space O(r)
+--- r number of results of `fn`
 ---@param connection { execute: fun(self, text: string, parameters?: any) }
 ---@param options? hecate.sql.TransactionOptions
 ---@return fun(action?: "commit"|"rollback") finish

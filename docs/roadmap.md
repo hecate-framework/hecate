@@ -832,6 +832,8 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       `generate <kind> <name>` (scaffolds), `self update`; `migrate` belongs to the `migration` package (Phase 4) and
       `toolchain` stays later (owner direction of 2026-11-24, OQ-7). Each command follows the rules of the Phase 3 commands
       (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
+      Also the `crud` project template of `cli-and-packaging.md`, and (Phase 4 gate, `migration` review) a lock against
+      two concurrent `hecate migrate` runs (an advisory lock per dialect).
 
 - [ ] `doc`: Pagefind search and the Lua 5.5 wasm component for runnable examples (ADR 0022, OQ-39; owner decision C of OQ-36: the in-house search index is what ships until then).
 - [ ] `migration`, `cli`: a `hecate migrate` command that records a migration as applied without running it (OQ-191,
@@ -841,7 +843,20 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 
 - [ ] `orm`, `query`, `sql`: profile the CPU time of the ORM (unit of work, translation of expression trees) and reduce
       it (OQ-202, owner decision of 2027-01-01). On the database scenarios it roughly doubles the CPU of a request that reads
-      or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)).
+      or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)). Also (Phase 4 gate, `sql` review): each
+      translation builds a translator and its visitor closures (about 60 microseconds for a small selection).
+- [ ] `orm`: integration tests against each database driver (Phase 4 gate, `orm` review, ADR 0011 "Verification"):
+      `many_to_many`, composite keys and the order of removals are exercised on the fake driver only.
+- [ ] `http`, `reactor`: send a large file in chunks (Phase 4 gate, `http` review): `file.response` reads the file whole,
+      and a file that grows during the read is refused only afterwards. Needs chunked reads in `reactor.fs` and a
+      measurement.
+- [ ] `redis`: Lua scripts helper, connection pool, cluster and sentinel, client-side caching (deferred by the Phase 4
+      item of `redis`).
+- [ ] `mysql`: take the `sqlx` release that replaces the system's authorities when `tls.ca_pem` is given (OQ-197;
+      0.9.1 was still the newest release at the Phase 4 gate).
+- [ ] `ci`: sanitizer, fuzz and leak coverage of the database drivers (Phase 4 gate, coherence review): the crates of
+      `postgresql`, `mysql` and `sqlite` are not sanitized or fuzzed, and the nightly `--leaks` run does not cover the
+      data packages.
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

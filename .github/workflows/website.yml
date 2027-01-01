@@ -171,6 +171,11 @@ jobs:
             done
           done
 
+      # ADR 0035, "Verification": every function of the pilot packages has its "Complexity" row in the reference
+      # the site build generated above.
+      - name: Check the complexity rows of the reference
+        run: lua tools/run.lua check-annotations --reference website/user/en/reference
+
       - name: Upload the site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5

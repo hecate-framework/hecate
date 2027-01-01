@@ -167,4 +167,10 @@ function T:test_reference_class_page_needs_a_row_per_function_and_method()
   self:assert_equal({ "Pool:close" }, annotations.missing_rows(page))
 end
 
+function T:test_reference_option_callbacks_are_not_functions_of_the_library()
+  local page = "\n# hecate.sql.%s\n\n## Syntax\n\n### Fields\n\n#### `%s.connect` {#connect}\n\n```lua\nX.connect()\n```\n"
+  self:assert_equal({}, annotations.missing_rows(page:format("PoolOptions", "PoolOptions")))
+  self:assert_equal({ "Driver.connect" }, annotations.missing_rows(page:format("Driver", "Driver")))
+end
+
 return require("hecate.core").finalise(T)

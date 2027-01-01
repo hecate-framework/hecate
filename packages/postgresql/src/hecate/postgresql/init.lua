@@ -14,7 +14,13 @@ local events = require("hecate.postgresql.events")
 ---@field Connection hecate.postgresql.Connection
 ---@field Driver hecate.postgresql.Driver
 ---@field codecs hecate.postgresql.codecs
----@field connect fun(target: string|hecate.postgresql.ConnectOptions, overrides?: hecate.postgresql.ConnectOptions, defaults?: hecate.postgresql.ConnectOptions): hecate.postgresql.Connection  `@async`, see `hecate.postgresql.connect`
+--- Opens a session and returns the connection (`@async`), see `hecate.postgresql.connect`.
+--- Complexity: time O(n), space O(n)
+--- n size of the target and the options
+---@field connect fun(target: string|hecate.postgresql.ConnectOptions, overrides?: hecate.postgresql.ConnectOptions, defaults?: hecate.postgresql.ConnectOptions): hecate.postgresql.Connection
+--- Reads a connection URL into connect options.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@field parse_url fun(url: string): hecate.postgresql.ConnectOptions
 ---@field Notification hecate.postgresql.Notification
 ---@field Notice hecate.postgresql.Notice

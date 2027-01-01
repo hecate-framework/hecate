@@ -12,8 +12,14 @@ local sha256 = require("hecate.migration.sha256")
 ---@field Migration hecate.migration.Migration
 ---@field Migrator hecate.migration.Migrator
 ---@field Context hecate.migration.Context
+--- Reads a migration from the text of its file.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the source
 ---@field from_source fun(file_name: string, source: string): hecate.migration.Migration
----@field checksum fun(text: string): string  SHA-256 as hexadecimal
+--- SHA-256 as hexadecimal.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the text
+---@field checksum fun(text: string): string
 local M = {
   version = "0.1.0",
   MigrationError = errors.MigrationError,

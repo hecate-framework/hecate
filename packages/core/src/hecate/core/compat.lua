@@ -5,6 +5,9 @@ global <const> table, _VERSION
 --- Shims for library functions that differ between Lua versions (ADR 0001).
 ---@class hecate.core.compat
 ---@field lua_version string  Major.minor version of the running interpreter ("5.5").
+--- Creates an empty table, pre-sized when the interpreter supports it.
+--- Complexity: time O(n), space O(n)
+--- n sum of `array_size` and `hash_size`, 0 when omitted
 ---@field table_create fun(array_size?: integer, hash_size?: integer): table
 local compat = {}
 

@@ -30,9 +30,20 @@ local node = require("hecate.query.node")
 --- A class declares it with `core.class(name, nil, { implements = { query.Evaluator } })`, and the conformance suite
 --- `hecate.query.evaluator_conformance` runs against any implementation.
 ---@class hecate.query.Evaluator
+--- A stable name (`"postgresql"`, `"lists"`). The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(1), space O(1)
 ---@field name fun(self: hecate.query.Evaluator): string
+--- The value of every required capability key. The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(1), space O(1)
 ---@field capabilities fun(self: hecate.query.Evaluator): table<string, any>
+--- Whether the evaluator handles a node kind, or a feature of it. The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@field supports fun(self: hecate.query.Evaluator, kind: string, feature?: string): boolean
+--- Compiles a tree into a plan. The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@field compile fun(self: hecate.query.Evaluator, root: hecate.query.Node, options?: table): hecate.query.Plan
 local Evaluator = core.interface("Evaluator", { "name", "capabilities", "supports", "compile" })
 

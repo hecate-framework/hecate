@@ -64,6 +64,20 @@ website/maintainer/en/reference/hecate/
 website/maintainer/en/reference/unicode/
 website/maintainer/en/reference/unicode-data/
 website/maintainer/en/reference/doc/
+website/user/en/reference/sql/
+website/user/en/reference/postgresql/
+website/user/en/reference/mysql/
+website/user/en/reference/sqlite/
+website/user/en/reference/redis/
+website/user/en/reference/orm/
+website/user/en/reference/migration/
+website/maintainer/en/reference/sql/
+website/maintainer/en/reference/postgresql/
+website/maintainer/en/reference/mysql/
+website/maintainer/en/reference/sqlite/
+website/maintainer/en/reference/redis/
+website/maintainer/en/reference/orm/
+website/maintainer/en/reference/migration/
 # Architecture specifications and ADRs as maintainer pages (gen-maintainer-docs; the files of docs/ stay the source).
 website/maintainer/en/architecture/
 website/maintainer/en/adr/

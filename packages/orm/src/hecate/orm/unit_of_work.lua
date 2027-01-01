@@ -21,6 +21,12 @@ local of = metadata.of
 
 --- The connection a unit of work lends: the methods of `hecate.sql.Connection` the mapper calls.
 ---@class hecate.orm.Connection : hecate.sql.Connection
+--- Sends a statement, a text or a node of `hecate.query`, and returns its result. The bound is that of the drivers of
+--- Hecate; the work of the database is not counted.
+--- Complexity: time O(n * d + m), space O(n + m)
+--- n length of the statement as text and size of the parameters
+--- d depth of the tree of a node (1 for a text)
+--- m size of the result
 ---@field query fun(self: hecate.orm.Connection, statement: string|hecate.query.Node, parameters?: any[]): hecate.sql.ResultSet
 
 --- The unit of work.

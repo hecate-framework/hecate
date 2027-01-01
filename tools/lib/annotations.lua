@@ -314,7 +314,8 @@ function M.scan(source, opts)
 end
 
 --- Functions and methods of a generated reference page that have no "Complexity" row (ADR 0035, "Verification"):
---- the page of a module function, and each `####` member of a class page but the fields.
+--- the page of a module function, and each `####` member of a class page but the fields and the callbacks of an
+--- `...Options` table.
 ---@param page string Markdown written by `hecate.doc`
 ---@return string[] names
 function M.missing_rows(page)
@@ -328,7 +329,9 @@ function M.missing_rows(page)
   if title and page:find("\n## Syntax\n\n```lua\n.-function [^\n]+ end\n```") then check(title, "\n" .. head) end
   -- The sentinel closes the last member of the page.
   for name, body in (page .. "\n## \n"):gsub("\n####? ", "\n## %0"):gmatch("\n#### `([^`]+)`(.-)\n## ") do
-    if not body:find("\nType: ", 1, true) then check(name, body) end
+    -- A function-typed field of an `...Options` table is a callback of the caller, not a function of the library.
+    local callback = name:find("Options%.") ~= nil
+    if not callback and not body:find("\nType: ", 1, true) then check(name, body) end
   end
   return missing
 end
