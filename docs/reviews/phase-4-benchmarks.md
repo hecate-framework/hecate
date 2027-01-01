@@ -13,9 +13,11 @@ do about the results is [OQ-202](../open-questions.md), the owner's decision.
 - The gap is that of the whole stack, not of the driver alone: the Go server has no routing, parameter validation or
   response representation, which Hecate does in its kernel.
 - The limit of the Hecate process is its CPU. The ORM roughly doubles it when a request reads or writes 20 rows.
-- `sql.Pool` resets the session on every release, once per request here: about 320 µs of CPU and two round trips,
-  against about 140 µs for one point query. That is about a third of a `db-single` request, but under 10 % of a
-  `db-multiple` request and under 5 % of a `db-updates` one. `pgx` does no reset.
+- `sql.Pool` resets the session on every release, once per request here. When the tables below were measured, that was
+  about 320 µs of CPU and two round trips, against about 140 µs for one point query: about a third of a `db-single`
+  request, but under 10 % of a `db-multiple` request and under 5 % of a `db-updates` one. `pgx` does no reset. The reset
+  now takes one round trip, which gives about 14 % more requests per second on `db-single`
+  ([below](#the-reset-in-one-round-trip)).
 - These scenarios cover PostgreSQL only. MySQL and MariaDB have their driver benchmark (`mysql/bulk`) but no scenario.
 
 ## Method
@@ -79,8 +81,24 @@ Measured in one process, one connection, a point query of two attributes (CPU ti
 | `repository:find`, per row of 20 | 207 |
 | `repository:find` and `commit` of an update, per row of 20 | 486 |
 
-Sending `ROLLBACK` and the reset statements as one batch gave 240 µs for `pool:with` around nothing and 387 µs (from
-466) around one query; wall time fell from 671 to 542 µs. Tried locally; not part of this change (OQ-202).
+The figures above, and those of [Results](#results), are with a reset of two round trips. The owner then chose (OQ-202,
+2027-01-01) to send `ROLLBACK` and the reset statements in one batch.
+
+### The reset in one round trip
+
+Measured on 2027-01-01, old and new alternating, medians of 5 rounds, on the same host, with the code of `main` of that
+day (statement logging of pull request #380 included, so not comparable with the tables above).
+
+| | Two round trips | One round trip |
+|---|---|---|
+| `pool:with` around nothing, CPU / wall, µs | 279 / 344 | 221 / 265 |
+| `pool:with` around one query, CPU / wall, µs | 400 / 539 | 348 / 471 |
+| `db-single` capacity, `driver`, requests/s | 1 370 | 1 568 |
+| `db-single` capacity, `orm`, requests/s | 1 092 | 1 250 |
+| Server CPU per `db-single` request, `driver` / `orm`, µs | 711 / 908 | 639 / 802 |
+
+About 14 % more requests per second on `db-single`. The 20-row scenarios were not measured again: one reset is a small
+part of their requests. The profile of the ORM's CPU time is a later roadmap item.
 
 ## P5: the class-bound build of `schema`
 

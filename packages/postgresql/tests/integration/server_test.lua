@@ -291,6 +291,26 @@ function T:test_copy_to_returns_the_number_of_rows()
   end)
 end
 
+function T:test_reset_cleans_a_session_left_in_an_aborted_transaction()
+  with_server(self, function(c)
+    local LOCKS = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()"
+    c:execute("SET TimeZone = 'Asia/Tokyo'")
+    c:execute("CREATE TEMP TABLE left_behind (id int)")
+    c:query("SELECT pg_advisory_lock(4711)")
+    c:execute("BEGIN")
+    self:assert_false(pcall(c.query, c, "SELECT 1 / 0"))
+    c:reset()
+    self:assert_equal(1, c:query("SELECT 1"):scalar())
+    self:assert_true(c:query("SHOW TimeZone"):scalar() ~= "Asia/Tokyo")
+    self:assert_equal(0, c:query(LOCKS):scalar())
+    self:assert_false(pcall(c.query, c, "SELECT * FROM left_behind"))
+    -- the rest of the batch was committed: a later rollback brings nothing back
+    c:execute("BEGIN")
+    c:execute("ROLLBACK")
+    self:assert_true(c:query("SHOW TimeZone"):scalar() ~= "Asia/Tokyo")
+  end)
+end
+
 function T:test_the_session_continues_after_a_reset()
   with_server(self, function(c)
     self:assert_equal(5, c:query("SELECT ?::int4", { 5 }):scalar())

@@ -839,6 +839,9 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       leaves statements applied that are then finished by hand. It records the identifier, name and checksum of the file,
       refuses a migration already recorded, and replaces the manual recovery of the guide `Migrate the schema`.
 
+- [ ] `orm`, `query`, `sql`: profile the CPU time of the ORM (unit of work, translation of expression trees) and reduce
+      it (OQ-202, owner decision of 2027-01-01). On the database scenarios it roughly doubles the CPU of a request that reads
+      or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

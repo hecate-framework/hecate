@@ -11,6 +11,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- perf(postgresql): `reset` sends the rollback and the session reset in one batch, so one round trip instead of two on every release of a pooled connection (OQ-202).
 - feat(postgresql): when the certificate of a local server is refused under `sslmode=prefer`, the error names `sslmode=disable`; the guide says so.
 - bench: the database scenarios `db-single`, `db-multiple` and `db-updates` (PostgreSQL, with and without the ORM), run by `benchmarks.yml`, and their comparison with Go and `pgx` in `docs/reviews/phase-4-benchmarks.md`.
 - feat(examples): `examples/crud`, an application on the ORM, migrations, transactions and pagination, over PostgreSQL, MySQL, MariaDB or SQLite.

@@ -41,7 +41,7 @@
 | `Connection:copy_from(statement, source)`, `:copy_to(statement, sink?)` | `COPY ... FROM STDIN` and `TO STDOUT`. |
 | `Connection:listen`, `:unlisten`, `:notify`, `:next_notification` | LISTEN/NOTIFY; `on_notification` or a bounded queue (drops are logged). `on_notice` and `on_notification` cannot use their own connection (`StateError`): it is held while they run. |
 | `Connection:cancel()` | Cancels the running statement. A call that is cancelled or whose deadline expires does it by itself (at most 5 s), then closes the connection. |
-| `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK`, then everything `DISCARD ALL` does except dropping prepared statements), dialect and server version, close. |
+| `Connection:ping()`, `:reset()`, `:descriptor()`, `:close()`, `:terminate()` | Liveness, restore for the pool (`ROLLBACK`, then everything `DISCARD ALL` does except dropping prepared statements, in one round trip), dialect and server version, close. |
 | `Connection:server_version()`, `:backend_pid()`, `:is_secure()`, `:is_closed()` | The session. |
 | `postgresql.parse_url(url)` | The options of a URL. |
 | `postgresql.codecs` | `array_literal(list)` and `encode(value)`: how a parameter is written. |

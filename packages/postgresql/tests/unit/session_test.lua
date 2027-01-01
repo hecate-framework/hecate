@@ -236,13 +236,14 @@ function T:test_ping_and_reset()
   local notices = {}
   local c, native
   c, native = open(function(name, text)
-    if name == "batch" and text == "ROLLBACK" then native.emit({ kind = "notice", message = "no transaction" }) end
+    if name == "batch" and text:find("^ROLLBACK") then native.emit({ kind = "notice", message = "no transaction" }) end
   end, { on_notice = function(n) notices[#notices + 1] = n end })
   self:assert_true(c:ping())
   c:reset()
-  self:assert_equal("ROLLBACK", native.calls[2][2])
-  self:assert_match("^RESET ALL;", native.calls[3][2])
-  self:assert_nil(native.calls[3][2]:find("DEALLOCATE", 1, true))
+  -- one batch, so one round trip: the rollback first, as an aborted transaction accepts nothing else
+  self:assert_equal("ping batch", "ping " .. calls(native, 2))
+  self:assert_match("^ROLLBACK; RESET ALL;", native.calls[2][2])
+  self:assert_nil(native.calls[2][2]:find("DEALLOCATE", 1, true))
   self:assert_equal(0, #notices)
   c:close()
   self:assert_false(c:ping())

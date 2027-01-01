@@ -441,6 +441,8 @@ end
 
 -- What `DISCARD ALL` does (PostgreSQL documentation, "DISCARD"), without `DEALLOCATE ALL`: the library keeps statements of
 -- its own to look types up, and dropping them breaks every later custom type of the session.
+-- `reset` sends it behind `ROLLBACK` in one batch, so in one round trip (OQ-202): `ROLLBACK` is accepted in an aborted
+-- transaction, and ends the implicit transaction of the batch, so the statements that follow run in a fresh one.
 local RESET = "RESET ALL; SET SESSION AUTHORIZATION DEFAULT; CLOSE ALL; UNLISTEN *; SELECT pg_advisory_unlock_all();"
   .. " DISCARD PLANS; DISCARD TEMP; DISCARD SEQUENCES"
 
@@ -453,8 +455,7 @@ function Connection:reset()
   -- `ROLLBACK` outside a transaction answers with a warning that nobody asked for
   self._quiet = true
   local ok, failure = pcall(self._guarded, self, function()
-    self:_call("batch", "ROLLBACK")
-    self:_call("batch", RESET)
+    self:_call("batch", "ROLLBACK; " .. RESET)
   end)
   self._quiet = false
   if not ok then error(failure, 0) end
