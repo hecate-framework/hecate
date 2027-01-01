@@ -80,4 +80,12 @@ function T:test_a_repository_is_cached_per_class_and_can_be_derived()
   uow:close()
 end
 
+function T:test_a_page_takes_a_limit_and_an_offset_together()
+  local driver, uow = setup()
+  uow:repository(User):all({ limit = 2, offset = 4 })
+  local text = last(driver).text
+  self:assert_true(text:find("LIMIT", 1, true) ~= nil and text:find("OFFSET", 1, true) ~= nil, text)
+  uow:close()
+end
+
 return T

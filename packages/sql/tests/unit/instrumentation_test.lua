@@ -62,4 +62,32 @@ function T:test_a_negative_threshold_is_refused()
   self:assert_error(function() sql.Instrumentation({ slow_threshold = -1 }) end)
 end
 
+function T:test_a_driver_connection_warns_of_a_slow_statement_without_its_text()
+  local sink = log.MemorySink()
+  local logger = log.Logger({ sinks = { sink } })
+  local inst = assert(sql.Instrumentation.of_connection(nil, logger))
+  inst:measure("SELECT 'secret'", function() reactor.sleep(1.05) end)
+  self:assert_equal(1, #sink:records())
+  self:assert_equal("sql.slow_query", sink:records()[1].message)
+  self:assert_true(sink:records()[1].fields.duration_ms >= 1000)
+  self:assert_true(sink:records()[1].fields.statement == nil)
+end
+
+function T:test_a_slow_query_warning_holds_the_text_when_debug_is_enabled()
+  local sink = log.MemorySink()
+  local logger = log.Logger({ sinks = { sink }, severity = "debug" })
+  local inst = sql.Instrumentation({ logger = logger, slow_threshold = 0.02 })
+  inst:measure("SELECT 1", function() reactor.sleep(0.05) end)
+  self:assert_equal("SELECT 1", sink:records()[2].fields.statement)
+end
+
+function T:test_a_long_statement_is_cut_and_a_failing_logger_fails_nothing()
+  local sink = log.MemorySink()
+  local inst = sql.Instrumentation({ logger = log.Logger({ sinks = { sink }, severity = "debug" }) })
+  inst:measure("SELECT " .. ("x"):rep(10000), function() end)
+  self:assert_true(#sink:records()[1].fields.statement < 4200)
+  local broken = sql.Instrumentation({ logger = { log = function() error("no") end } --[[@as any]] })
+  self:assert_equal(7, broken:measure("SELECT 1", function() return 7 end))
+end
+
 return core.finalise(T)

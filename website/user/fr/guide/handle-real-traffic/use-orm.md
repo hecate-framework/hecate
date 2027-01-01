@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
 order: 12
-source_hash: edbf3354e27fab47
+source_hash: 39811d39d2ba0019
 ---
 
 # Utiliser l’ORM
@@ -233,6 +233,12 @@ Une association chargée n’est jamais sérialisée implicitement. `orm.of(Clas
 des attributs mappés, sans aucune association, à utiliser comme `schema()` de classe d’une entité qui implémente
 `schema.Representable`. Le schéma donne alors les valeurs simples de l’entité, et vous choisissez ce qui sort de votre
 code.
+
+## Une application complète
+
+Le dépôt contient `examples/crud` : des auteurs et des livres derrière une API HTTP, avec ses migrations, ses
+transactions et sa pagination. Elle fonctionne telle quelle avec PostgreSQL, MySQL, MariaDB et SQLite, l’URL de la base
+choisissant le pilote.
 
 ## Tester sans base
 

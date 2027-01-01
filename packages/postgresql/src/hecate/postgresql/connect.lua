@@ -28,14 +28,15 @@ local ArgumentError = core.ArgumentError
 ---@field statement_cache_bytes? integer  most memory the cached statements may take on the client (default 5 MiB)
 ---@field allow_cleartext_auth? boolean  send the password in clear text when the server asks for it on a connection that is not encrypted (default false: the login is refused)
 ---@field max_rows? integer  most rows one call may receive (default: unbounded); beyond it the connection fails with a protocol error
----@field logger? hecate.log.Logger  receives the warnings of the driver (default: `log.default()`)
+---@field logger? hecate.log.Logger  receives the warnings of the driver and the records of its statements (default: `log.default()`)
+---@field instrumentation? hecate.sql.Instrumentation|false  measures and logs each statement (`sql.query` at debug severity, parameters never logged); default: one logging through `logger`; `false`: none
 ---@field native? table  the module to use instead of `hecate.postgresql.native` (tests)
 
 local ALLOWED = {
   host = true, port = true, user = true, password = true, database = true, tls = true, application_name = true,
   parameters = true, connect_timeout = true, on_notice = true, on_notification = true, max_queued_notifications = true,
   statement_cache_size = true, statement_cache_bytes = true, max_rows = true, logger = true, native = true,
-  allow_cleartext_auth = true,
+  allow_cleartext_auth = true, instrumentation = true,
 }
 
 --- Seconds allowed to open a session when `connect_timeout` is not given.
@@ -216,6 +217,7 @@ local function connect(target, overrides, defaults)
   for key, value in pairs(given) do options[key] = value end
   for key, value in pairs(overrides or {}) do options[key] = value end
   validate(options)
+  options.instrumentation = sql.Instrumentation.of_connection(options.instrumentation, options.logger) or false
   local unix = options.host ~= nil and options.host:sub(1, 1) == "/"
   options.host = options.host or "localhost"
   options.port = options.port or 5432

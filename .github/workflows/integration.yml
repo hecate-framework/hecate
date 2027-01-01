@@ -1,7 +1,7 @@
 name: integration
 
-# The drivers against real servers (docs/architecture/automation.md): PostgreSQL (its two latest major versions), MySQL
-# and MariaDB (two long-term versions each), on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
+# The drivers against real databases (docs/architecture/automation.md): PostgreSQL (its two latest major versions), MySQL
+# and MariaDB (two long-term versions each), and SQLite (a file), on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
 # of the runner image).
 on:
   pull_request:
@@ -13,6 +13,11 @@ on:
       - "packages/query/**"
       - "packages/postgresql/**"
       - "packages/mysql/**"
+      - "packages/sqlite/**"
+      - "packages/orm/**"
+      - "packages/migration/**"
+      - "packages/cli/src/hecate/cli/commands/migrate.lua"
+      - "examples/crud/**"
       - ".github/workflows/integration.yml"
   schedule:
     - cron: "41 3 * * *"
@@ -91,6 +96,25 @@ jobs:
           HECATE_POSTGRESQL_CA_FILE: packages/net/tests/fixtures/ca.pem
         run: lua tools/run.lua test postgresql
 
+      # The application of examples/crud (ORM, migrations, transactions) against this server, then `hecate migrate`
+      # on a copy of the project: the only place where the program that the command runs meets a real driver.
+      - name: Example crud
+        env:
+          HECATE_REQUIRE_DATABASE: "1"
+          HECATE_TEST_DATABASE_URL: postgresql://postgres:integration@127.0.0.1:5432/postgres?sslmode=disable
+          HECATE_DATABASE_URL: postgresql://postgres:integration@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          set -e
+          lua tools/run.lua test examples/crud
+          cp -r examples/crud "$RUNNER_TEMP/crud"
+          lua tools/run.lua link-modules "$RUNNER_TEMP/crud"
+          hecate="$GITHUB_WORKSPACE/packages/cli/bin/hecate.lua"
+          cd "$RUNNER_TEMP/crud"
+          lua "$hecate" migrate rollback --steps=2
+          lua "$hecate" migrate
+          lua "$hecate" migrate status | tee status.txt
+          grep -q "2 applied, 0 pending" status.txt
+
       - name: Server log
         if: failure()
         run: docker logs postgres
@@ -161,6 +185,79 @@ jobs:
           HECATE_MYSQL_CA_FILE: packages/net/tests/fixtures/ca.pem
         run: lua tools/run.lua test mysql
 
+      # The application of examples/crud (ORM, migrations, transactions) against this server, then `hecate migrate`
+      # on a copy of the project: the only place where the program that the command runs meets a real driver.
+      - name: Example crud
+        env:
+          HECATE_REQUIRE_DATABASE: "1"
+          HECATE_TEST_DATABASE_URL: mysql://root:integration@127.0.0.1:3306/test
+          HECATE_DATABASE_URL: mysql://root:integration@127.0.0.1:3306/test
+        run: |
+          set -e
+          lua tools/run.lua test examples/crud
+          cp -r examples/crud "$RUNNER_TEMP/crud"
+          lua tools/run.lua link-modules "$RUNNER_TEMP/crud"
+          hecate="$GITHUB_WORKSPACE/packages/cli/bin/hecate.lua"
+          cd "$RUNNER_TEMP/crud"
+          lua "$hecate" migrate rollback --steps=2
+          lua "$hecate" migrate
+          lua "$hecate" migrate status | tee status.txt
+          grep -q "2 applied, 0 pending" status.txt
+
       - name: Server log
         if: failure()
         run: docker logs server
+
+  sqlite:
+    name: sqlite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Rocks
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
+
+      - name: Native modules
+        run: |
+          set -e
+          for package in json net sqlite; do
+            (cd "packages/$package/native" && rustup toolchain install)
+            lua tools/run.lua build-native "$package"
+          done
+
+      # The application of examples/crud on a database file (no server), then `hecate migrate` on a copy of the project.
+      # The tests of the driver itself need no server and run in ci.yml on the three platforms.
+      - name: Example crud
+        env:
+          HECATE_REQUIRE_DATABASE: "1"
+        run: |
+          set -e
+          export HECATE_TEST_DATABASE_URL="sqlite://$RUNNER_TEMP/test.db"
+          export HECATE_DATABASE_URL="sqlite://$RUNNER_TEMP/migrate.db"
+          lua tools/run.lua test examples/crud
+          cp -r examples/crud "$RUNNER_TEMP/crud"
+          lua tools/run.lua link-modules "$RUNNER_TEMP/crud"
+          hecate="$GITHUB_WORKSPACE/packages/cli/bin/hecate.lua"
+          cd "$RUNNER_TEMP/crud"
+          lua "$hecate" migrate
+          lua "$hecate" migrate rollback --steps=2
+          lua "$hecate" migrate
+          lua "$hecate" migrate status | tee status.txt
+          grep -q "2 applied, 0 pending" status.txt

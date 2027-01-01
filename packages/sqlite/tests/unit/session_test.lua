@@ -6,6 +6,7 @@ local core = require("hecate.core")
 local reactor = require("hecate.reactor")
 local sql = require("hecate.sql")
 local sqlite = require("hecate.sqlite")
+local log = require("hecate.log")
 
 local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/")
 local Double = dofile(here:match("^(.*)/[^/]*$") .. "/double.lua")
@@ -250,6 +251,63 @@ function T:test_transaction_options_that_sqlite_cannot_honour_are_refused()
   self:assert_error(function() c:transaction(function() end, { read_only = true }) end, { class = core.ArgumentError })
   c:transaction(function() end, { isolation = "serializable" })
   c:close()
+end
+
+local function capture(fn)
+  local sink = log.MemorySink()
+  log.set_default(log.Logger({ sinks = { sink }, severity = "debug" }))
+  local ok, failure = pcall(fn, sink)
+  log.set_default(nil)
+  if not ok then error(failure, 0) end
+end
+
+local function statements(sink)
+  local seen = {}
+  for _, record in ipairs(sink:records()) do
+    if record.message == "sql.query" then seen[#seen + 1] = record.fields.statement end
+  end
+  return table.concat(seen, "|")
+end
+
+function T:test_each_statement_is_logged_through_the_default_logger_without_its_parameters()
+  capture(function(sink)
+    local c = open()
+    c:query("SELECT ?", { "s3cret" })
+    c:transaction(function() c:execute("DELETE FROM t") end)
+    local statement = c:prepare("SELECT ?")
+    statement:execute({ "s3cret" })
+    self:assert_equal("SELECT ?|BEGIN|DELETE FROM t|COMMIT|SELECT ?", statements(sink))
+    for _, record in ipairs(sink:records()) do
+      for _, value in pairs(record.fields) do self:assert_not_equal("s3cret", value) end
+    end
+    c:close()
+  end)
+end
+
+function T:test_the_instrumentation_option_replaces_the_default_or_turns_it_off()
+  capture(function(sink)
+    local mine = sql.Instrumentation()
+    local c = open(nil, { instrumentation = mine })
+    c:query("SELECT 1")
+    self:assert_equal(1, mine:stats().count)
+    c:close()
+    local silent = open(nil, { instrumentation = false })
+    silent:query("SELECT 1")
+    silent:close()
+    self:assert_equal("", statements(sink))
+  end)
+end
+
+function T:test_a_logger_given_to_the_connection_receives_the_statements()
+  local sink = log.MemorySink()
+  local c = open(nil, { logger = log.Logger({ sinks = { sink }, severity = "debug" }) })
+  c:query("SELECT 1")
+  self:assert_equal("SELECT 1", statements(sink))
+  c:close()
+end
+
+function T:test_a_bad_instrumentation_option_is_refused_before_anything_is_opened()
+  self:assert_error(function() open(nil, { instrumentation = true }) end, { class = core.ArgumentError })
 end
 
 return T

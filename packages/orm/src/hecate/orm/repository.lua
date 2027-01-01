@@ -53,8 +53,9 @@ function Repository:where(predicate, options)
   local expression = query.from(self.metadata.relation)
   if predicate ~= nil then expression = expression:selection(predicate) end
   if options.order and #options.order > 0 then expression = expression:ordering(table.unpack(options.order)) end
-  if options.limit then expression = expression:limit(options.limit) end
+  -- the offset first: `query` refuses an offset applied on a limit
   if options.offset then expression = expression:offset(options.offset) end
+  if options.limit then expression = expression:limit(options.limit) end
   local result = self.unit_of_work:connection():query(expression)
   local entities = {}
   for tuple in result:rows() do

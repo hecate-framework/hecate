@@ -59,7 +59,7 @@ each ends with `Error` and its `code` is the full class name (`hecate.sql.Integr
 ### Instrumentation
 
 Every query emits a structured log event (debug severity) and timing metrics; slow-query
-threshold configurable.
+threshold configurable (default 1 s); the statement text is written only when debug severity is enabled. The connections of the drivers carry one by default (option `instrumentation`).
 
 ### Translation to a dialect
 
@@ -118,7 +118,7 @@ local q = query.from(users)
 
 ## `hecate.orm` — object-relational mapping
 
-Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). Where the mapping of an entity is declared is open: OQ-173.
+Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). The mapping of an entity is declared by its class-level `entity()` (OQ-173).
 
 - **Data mapper**: entities are ordinary classes; persistence lives in mappers and
   repositories, not in entities.
@@ -135,8 +135,8 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
   transparent lazy loading in 0.1: a field read that suspends would hide I/O, and the class
   fallback of `hecate.core` does not receive the instance (OQ-189). The ORM warns when it
   detects an N+1 pattern (`load` called for one entity at a time, again and again), and the
-  statements are visible in the debug log once `sql.Instrumentation` is wired to the
-  connections. There is no promise of freedom from N+1 by default.
+  statements are visible in the debug log (`sql.Instrumentation`, carried by the
+  connections). There is no promise of freedom from N+1 by default.
 - **Repositories**: generic repository with typed finders; custom repositories derive
   from it.
 - Entities can expose their representation schema for HTTP use, but the ORM never

@@ -756,13 +756,15 @@ in under five minutes; tutorial reproducible verbatim.
 - [x] `mysql` (ADR 0037: a binding of `sqlx` in the package's own crate; it replaced the Lua driver first held by pull request #356): MySQL and MariaDB protocol, `caching_sha2_password`, TLS. `mysql_native_password`, refused under OQ-45 by the Lua driver, is accepted with `sqlx` (owner decision, OQ-195).
 - [x] `redis`: RESP3, pipelining, publish/subscribe, transactions. Delivered; deferred (README "Not yet"): Lua scripts helper, connection pool, cluster and sentinel, client-side caching. CI runs it against a `HECATE_REDIS_URL` service container once the `Example: crud` item adds the service containers.
 - [x] `migration`: versioned, reversible migrations (the runner of `hecate.migration`: status, apply, rollback, checksums). The CLI integration is the next item. **Also (from the `query` item, OQ-176):** the migrations are written with `query.definition` (including `add_constraint` and `drop_constraint`); the order of the changes and their inverse (`down`) are this package's, and whether a migration runs in one transaction follows the transactional-DDL capability of the dialect descriptor (PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB commit at each statement: report which statements were applied and do not record the migration).
-- [x] `cli`: `hecate migrate` (status, apply, rollback, new): reads the `migrations/` directory of the project and runs the `Migrator` of `hecate.migration` in the project's interpreter (`cli` does not depend on `migration`, owner decision of 2026-11-14). `migration` has no reactor dependency: the command opens the connection. Delivered; the integration test of the child program against a real driver is deferred to the item "integration tests against every driver in CI" (`hecate-sqlite` is not on `main` yet, OQ-192 point 2).
-- [x] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, proposed: a class-level `entity()` built with `hecate.schema` constructors, the mapping is read with `orm.of(Class)`, and `orm.relation(Class)` returns the closed, typed attribute references for queries, built with `query.relation`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
-- [ ] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
+- [x] `cli`: `hecate migrate` (status, apply, rollback, new): reads the `migrations/` directory of the project and runs the `Migrator` of `hecate.migration` in the project's interpreter (`cli` does not depend on `migration`, owner decision of 2026-11-14). `migration` has no reactor dependency: the command opens the connection. Delivered; the integration test of the child program against a real driver came with the item "integration tests against every driver in CI" (`integration.yml`).
+- [x] `orm`: data mapper, unit of work, identity map, associations, repositories. **Also:** the declaration of the mapping next to the entity (OQ-173, confirmed by the owner on 2026-12-31: a class-level `entity()` built with `hecate.schema` constructors, the mapping is read with `orm.of(Class)`, and `orm.relation(Class)` returns the closed, typed attribute references for queries, built with `query.relation`). **Also (from the `schema` review, OQ-99):** lazy associations must work with `Schema:represent`, which reads the own fields of an instance only and would lose a lazy `__index` field.
+- [x] Example: `examples/crud` (PostgreSQL), integration tests against every driver in CI
       (service containers). **Also (from the `orm` review):** wire `sql.Instrumentation`
       into the connections the drivers hand out (today nothing calls `Instrumentation:measure`, so no statement is logged:
       `sql.query` at debug severity, parameters never logged), so that `logging.severity = debug` shows every statement of
       the ORM and the N+1 queries a developer did not expect; add a test that a repository query emits `sql.query`.
+      Delivered: the wiring for the four drivers, `examples/crud`, and its tests and `hecate migrate` against PostgreSQL,
+      MySQL, MariaDB and SQLite in `integration.yml`.
 - [ ] Benchmarks: database scenarios (single query, multiple queries, updates), compared
       with reference clients of other ecosystems (ADR 0014 performance condition). **Also:** measure again the
       class-bound build of `schema` (P5, about 1 µs per instance, kept in [Phase 2 benchmarks](reviews/phase-2-benchmarks.md))
@@ -831,6 +833,11 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
 
 - [ ] `doc`: Pagefind search and the Lua 5.5 wasm component for runnable examples (ADR 0022, OQ-39; owner decision C of OQ-36: the in-house search index is what ships until then).
+- [ ] `migration`, `cli`: a `hecate migrate` command that records a migration as applied without running it (OQ-191,
+      owner decision of 2027-01-01): for the dialects without transactional DDL (MySQL, MariaDB), where a failed migration
+      leaves statements applied that are then finished by hand. It records the identifier, name and checksum of the file,
+      refuses a migration already recorded, and replaces the manual recovery of the guide `Migrate the schema`.
+
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
 

@@ -8,7 +8,7 @@
 | Rock | `hecate-orm` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress — entities, unit of work, repositories, associations and the N+1 detector are implemented and tested on the fake driver; the micro-benchmark `orm/unit-of-work` is written; integration tests per real driver wait for the drivers (item `Example: crud`) |
+| Status | in progress — entities, unit of work, repositories, associations and the N+1 detector are implemented and tested on the fake driver; the micro-benchmark `orm/unit-of-work` is written; [`examples/crud`](../../examples/crud) is tested against PostgreSQL, MySQL, MariaDB and SQLite |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`sql`](../sql), [`query`](../query), [`schema`](../schema), [`log`](../log) |
 | Used by | — |
