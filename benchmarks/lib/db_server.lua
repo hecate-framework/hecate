@@ -49,8 +49,10 @@ return function(route)
 
   -- nothing is written per statement or per request: the first output line stays `listening`
   local silent = log.Logger({ sinks = {} })
+  ---@type any  defaults of the driver: the rest of the options comes from the URL
+  local defaults = { logger = silent }
   local pool = sql.Pool({
-    driver = postgresql.Driver({ logger = silent } --[[@as hecate.postgresql.ConnectOptions]]) --[[@as hecate.sql.Driver]],
+    driver = postgresql.Driver(defaults) --[[@as hecate.sql.Driver]],
     url = url,
     max_size = tonumber(os.getenv("HECATE_BENCH_POOL_SIZE")) or 16,
   })
