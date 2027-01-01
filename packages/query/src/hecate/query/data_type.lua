@@ -101,10 +101,10 @@ function types.decimal(precision, scale)
   local operation = "query.definition.types.decimal"
   if scale == nil then scale = 0 end
   if not is_integer(precision) or precision < 1 then
-    invalid(operation, "invalid_data_type", ("precision must be a positive integer, got %s"):format(node.show(precision)))
+    invalid(operation, "invalid_data_type", ("precision must be a positive integer, got %s"):format(node.type_name(precision)))
   end
   if not is_integer(scale) or scale < 0 or scale > precision then
-    invalid(operation, "invalid_data_type", ("scale must be an integer from 0 to the precision (%d), got %s"):format(precision, node.show(scale)))
+    invalid(operation, "invalid_data_type", ("scale must be an integer from 0 to the precision (%d), got %s"):format(precision, node.type_name(scale)))
   end
   return DecimalType({ precision = precision, scale = scale })
 end
@@ -118,7 +118,7 @@ end
 ---@return hecate.query.VarcharType
 function types.varchar(length)
   if not is_integer(length) or length < 1 then
-    invalid("query.definition.types.varchar", "invalid_data_type", ("length must be a positive integer, got %s"):format(node.show(length)))
+    invalid("query.definition.types.varchar", "invalid_data_type", ("length must be a positive integer, got %s"):format(node.type_name(length)))
   end
   return VarcharType({ length = length })
 end

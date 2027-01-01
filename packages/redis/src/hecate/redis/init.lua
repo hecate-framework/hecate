@@ -46,11 +46,15 @@ local ALLOWED = {
   client_name = true, nodelay = true, keepalive = true, on_push = true, limits = true, allow_cleartext_auth = true,
 }
 
+local LIMITS = { depth = true, elements = true, string_bytes = true }
+
 local function bad(message) error(ArgumentError("redis.connect: " .. message), 0) end
 
 local function percent_decode(text) return (text:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
 
 --- Parses `redis://[user[:password]@]host[:port][/database]` (`rediss://` for TLS) into options.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@param url string
 ---@return hecate.redis.ConnectOptions
 function redis.parse_url(url)
@@ -71,7 +75,9 @@ function redis.parse_url(url)
     end
   end
   local host, port = hostport:match("^%[(.-)%]:?(%d*)$")
-  if not host then host, port = hostport:match("^([^:]*):?(%d*)$") end
+  -- two patterns, not `:?(%d*)`: that one backtracks in quadratic time
+  if not host then host, port = hostport:match("^([^:]*):(%d*)$") end
+  if not host then host, port = hostport:match("^[^:]*$"), "" end
   if host == nil then bad("invalid host in the URL") end
   if host ~= "" then options.host = host end
   if port ~= "" then options.port = tonumber(port) end
@@ -96,6 +102,17 @@ local function validate(options)
   if options.password ~= nil and options.username ~= nil and options.password == "" then bad("an empty password with a user") end
   if options.tls ~= nil and type(options.tls) ~= "boolean" and type(options.tls) ~= "table" then bad("tls must be a boolean or a table") end
   if options.on_push ~= nil and type(options.on_push) ~= "function" then bad("on_push must be a function") end
+  for _, key in ipairs({ "nodelay", "keepalive", "allow_cleartext_auth" }) do
+    if options[key] ~= nil and type(options[key]) ~= "boolean" then bad(key .. " must be a boolean") end
+  end
+  if options.limits ~= nil then
+    if type(options.limits) ~= "table" then bad("limits must be a table") end
+    for key, value in pairs(options.limits) do
+      if not LIMITS[key] then bad(("unknown limit %q"):format(tostring(key))) end
+      if math.type(value) ~= "integer" or value < 1 then bad("the limit " .. key .. " must be a positive integer") end
+    end
+  end
+  if options.username ~= nil and options.password == nil then bad("a user needs a password") end
   if options.password ~= nil and not options.tls and not options.allow_cleartext_auth then
     local host = options.host or "127.0.0.1"
     if not (host == "localhost" or host == "::1" or host:match("^127%.%d+%.%d+%.%d+$")) then
@@ -107,20 +124,23 @@ end
 --- Connects, authenticates and selects the database (*suspends*). `target` is a URL or an options table.
 --- The server error of a refused login is raised as `RedisError` (`context.kind` `WRONGPASS`, `NOAUTH`, ...), and the
 --- connection is closed.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the URL and of the strings of the options
 ---@async
 ---@param target string|hecate.redis.ConnectOptions
----@param overrides? hecate.redis.ConnectOptions  options that replace those of the URL
+---@param overrides? hecate.redis.ConnectOptions  options that replace those of the target
 ---@return hecate.redis.Connection connection
 function redis.connect(target, overrides)
-  local options
+  local options = {}
   if type(target) == "string" then
     options = redis.parse_url(target)
-    for key, value in pairs(overrides or {}) do options[key] = value end
   elseif type(target) == "table" then
-    options = target
+    for key, value in pairs(target) do options[key] = value end
   else
     bad("expects a URL or an options table")
   end
+  if overrides ~= nil and type(overrides) ~= "table" then bad("the overrides must be a table") end
+  for key, value in pairs(overrides or {}) do options[key] = value end
   validate(options)
   local host, port = options.host or "127.0.0.1", options.port or 6379
   local transport = { nodelay = options.nodelay, keepalive = options.keepalive }

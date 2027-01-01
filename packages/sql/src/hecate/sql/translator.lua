@@ -66,31 +66,37 @@ end
 -- Hooks of a dialect ---------------------------------------------------------------------------------------------------
 
 --- Quotes an identifier and doubles the quote character. A dialect implements it.
+--- Complexity: time O(1), space O(1)
 ---@param name string
 ---@return string
 function Translator:quote_identifier(name) refuse(self, "unsupported_dialect", "quote_identifier is not implemented") return name end
 
 --- The placeholder of the parameter number `index`. A dialect implements it.
+--- Complexity: time O(1), space O(1)
 ---@param index integer
 ---@return string
 function Translator:placeholder(index) refuse(self, "unsupported_dialect", "placeholder is not implemented") return "" end
 
 --- A string written inline and escaped (definitions only). A dialect implements it.
+--- Complexity: time O(1), space O(1)
 ---@param value string
 ---@return string
 function Translator:string_literal(value) refuse(self, "unsupported_dialect", "string_literal is not implemented") return value end
 
 --- A boolean written inline.
+--- Complexity: time O(1), space O(1)
 ---@param value boolean
 ---@return string
 function Translator:boolean_literal(value) return value and "TRUE" or "FALSE" end
 
 --- The name of a portable data type (a `hecate.query` type node) in the dialect. A dialect implements it.
+--- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string
 function Translator:type_name(node) refuse(self, "unsupported_dialect", "type_name is not implemented", { kind = node.kind }) return "" end
 
 --- `type_name` after the check of the limits of the database. Complexity O(1).
+--- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string
 function Translator:written_type(node)
@@ -119,6 +125,7 @@ end
 
 --- What the dialect reports about itself (merged into the descriptor of a driver by `hecate.sql.dialect.describe`): whether a
 --- schema change is transactional and the type limits.
+--- Complexity: time O(1), space O(1)
 ---@return { transactional_ddl: boolean, type_limits: hecate.sql.TypeLimits }
 function Translator:capabilities()
   local limits = {}
@@ -127,10 +134,12 @@ function Translator:capabilities()
 end
 
 --- The words after the type of an identity attribute. A dialect implements it.
+--- Complexity: time O(1), space O(1)
 ---@return string
 function Translator:identity_clause() refuse(self, "unsupported_dialect", "identity_clause is not implemented") return "" end
 
 --- The keyword of a join. A dialect refuses a join it lacks (`unsupported_feature`).
+--- Complexity: time O(1), space O(1)
 ---@param join_type string
 ---@return string
 function Translator:join_keyword(join_type)
@@ -141,6 +150,7 @@ function Translator:join_keyword(join_type)
 end
 
 --- The text of a set operator (`UNION ALL`); a dialect refuses a combination it lacks (`unsupported_feature`).
+--- Complexity: time O(1), space O(1)
 ---@param node any  a `union`, `intersection` or `difference`
 ---@return string
 function Translator:set_operator(node)
@@ -151,6 +161,7 @@ function Translator:set_operator(node)
 end
 
 --- The `LIMIT`/`OFFSET` text (with a leading space), or `""`. `limit` and `offset` are counts or nil.
+--- Complexity: time O(1), space O(1)
 ---@param limit any
 ---@param offset any
 ---@param ordered boolean  the query has an `ORDER BY`
@@ -164,6 +175,7 @@ function Translator:paging(limit, offset, ordered, is_set)
 end
 
 --- The text of the `DEFAULT` keyword of a `VALUES` tuple.
+--- Complexity: time O(1), space O(1)
 ---@return string
 function Translator:default_keyword()
   if not self:supports_feature("insert", "default") then
@@ -173,11 +185,13 @@ function Translator:default_keyword()
 end
 
 --- `RECURSIVE` or not after `WITH`.
+--- Complexity: time O(1), space O(1)
 ---@param recursive boolean
 ---@return string
 function Translator:with_keyword(recursive) return recursive and "WITH RECURSIVE " or "WITH " end
 
 --- The text of a referential action; a dialect refuses an action it lacks (`unsupported_feature`).
+--- Complexity: time O(1), space O(1)
 ---@param action string
 ---@return string
 function Translator:referential_action(action) return ACTIONS[action] end
@@ -185,6 +199,7 @@ function Translator:referential_action(action) return ACTIONS[action] end
 --- Whether the statement `kind` (`insert`, `update`, `delete`) can carry `RETURNING` on the server the driver reported
 --- (`descriptor.version`, `descriptor.capabilities.returning`). A dialect that writes `RETURNING` and has it from a
 --- version on overrides it; the default is yes.
+--- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@return boolean
 function Translator:allows_returning(kind) return true end
@@ -194,6 +209,7 @@ function Translator:allows_returning(kind) return true end
 --- that both `SqlEvaluator:supports(kind, feature)` and the translation consult, so that they cannot disagree: the
 --- refusals of `translate` (`unsupported_feature`, `unsupported_capability`) are made exactly where it answers `false`.
 --- A dialect overrides it, calling this one for the rest. Complexity O(1).
+--- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@param feature string
 ---@return boolean
@@ -205,6 +221,7 @@ end
 
 --- The `OUTPUT` clause of a statement (without spaces around), or `""`; only the dialects that have `OUTPUT` instead of
 --- `RETURNING` write one.
+--- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string
 function Translator:output_clause(node) return "" end
@@ -225,6 +242,8 @@ local function parse_version(text)
 end
 
 --- Whether the version that the driver reported is at least `major.minor.patch`. An unknown version is not.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@param major integer
 ---@param minor? integer
 ---@param patch? integer
@@ -238,6 +257,7 @@ function Translator:version_at_least(major, minor, patch)
 end
 
 --- What the driver reported about `returning`: `true`, `false`, or `nil` when it did not say.
+--- Complexity: time O(1), space O(1)
 ---@return boolean|nil
 function Translator:reported_returning()
   local capabilities = self.descriptor.capabilities
@@ -246,6 +266,8 @@ function Translator:reported_returning()
 end
 
 --- Quotes `name`, refusing a NUL (the builders already refuse it; a node built directly is not validated).
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param name any
 ---@return string
 function Translator:identifier(name)
@@ -255,6 +277,8 @@ function Translator:identifier(name)
   return self:quote_identifier(name)
 end
 
+--- Complexity: time O(n), space O(n)
+--- n total length of the names
 ---@param names any  a `NodeList` of strings
 ---@return string
 function Translator:identifier_list(names)
@@ -264,6 +288,8 @@ function Translator:identifier_list(names)
 end
 
 --- `"schema"."name"`, or `"name"`.
+--- Complexity: time O(n), space O(n)
+--- n total length of the names
 ---@param name string
 ---@param database_schema? string
 ---@return string
@@ -273,6 +299,8 @@ function Translator:qualified(name, database_schema)
 end
 
 --- A literal of a definition, written inline and escaped (the one place a value becomes text).
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param value boolean|number|string
 ---@return string
 function Translator:literal(value)
@@ -301,6 +329,7 @@ function Translator:literal(value)
 end
 
 --- A count of `LIMIT` or `OFFSET`: a non-negative integer, written as such.
+--- Complexity: time O(1), space O(1)
 ---@param count any
 ---@return string
 function Translator:count(count)
@@ -310,6 +339,8 @@ function Translator:count(count)
 end
 
 --- Numbers the parameters of `root` in a depth-first, left-to-right walk (a stack; a node reached twice is walked once).
+--- Complexity: time O(n), space O(n)
+--- n number of nodes of the tree
 ---@param root any
 function Translator:number_parameters(root)
   local numbers, values = {}, {}
@@ -337,6 +368,7 @@ end
 
 --- The placeholder of a parameter node. With positional placeholders the value is also appended to the values bound in
 --- the order of the text, so a node written twice is bound twice.
+--- Complexity: time O(1) amortised, space O(1)
 ---@param node any  a `parameter`
 ---@return string
 function Translator:parameter_placeholder(node)
@@ -375,11 +407,17 @@ local function precedence(node)
 end
 
 --- The text of an expression.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function Translator:expression(node) return node:accept(self._visitor) end
 
 --- The text of `node` as an operand of an operator of precedence `parent`, parenthesised when it binds no tighter.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@param parent integer
 ---@return string
@@ -390,6 +428,9 @@ function Translator:operand(node, parent)
 end
 
 --- An item of a projection or of `RETURNING`: an expression, or `expression AS name` for a `rename`.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function Translator:item(node)
@@ -399,6 +440,9 @@ function Translator:item(node)
   return self:expression(node)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param list any
 ---@param convert fun(self: hecate.sql.Translator, node: any): string
 ---@param separator string
@@ -415,6 +459,8 @@ local function plain(self, node) return self:expression(node) end
 
 local STAGE <const> = { selection = 1, grouping = 2, having = 3, projection = 4, distinct = 5, ordering = 6, offset = 7, limit = 8 }
 
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any  a `relation`
 ---@param with_alias boolean
 ---@return string
@@ -424,6 +470,9 @@ function Translator:relation_reference(node, with_alias)
   return text
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a relation, a join or a derived table (a `renamed_query` node)
 ---@param right boolean  the right side of a join: a nested join is parenthesised
 ---@return string
@@ -442,6 +491,9 @@ function Translator:source(node, right)
   return ""
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `join`
 ---@return string
 function Translator:join(node)
@@ -450,6 +502,9 @@ function Translator:join(node)
   return text
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `union`, `intersection` or `difference`
 ---@return string
 function Translator:set_operation(node)
@@ -458,6 +513,8 @@ end
 
 --- The layers of a query chain, outermost first, and the node under them (a relation, a join, a derived table, a set
 --- operation or a `with`).
+--- Complexity: time O(d), space O(d)
+--- d depth of the tree
 ---@param node any
 ---@return any[] layers
 ---@return any base
@@ -475,6 +532,9 @@ end
 --- (WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, OFFSET, LIMIT); two selections (or two havings) are joined with AND,
 --- an outer ordering replaces an inner one. A layer out of that order would need a derived table with an alias the tree does
 --- not give, so it is refused (`unsupported_shape`): `rename` the inner query.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a query
 ---@return string
 function Translator:select(node)
@@ -527,6 +587,9 @@ function Translator:select(node)
 end
 
 --- One predicate, or several joined with AND.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param predicates any[]
 ---@return string
 function Translator:conjunction_of(predicates)
@@ -536,6 +599,9 @@ function Translator:conjunction_of(predicates)
   return table.concat(parts, " AND ")
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `with`
 ---@return string
 function Translator:with(node)
@@ -550,6 +616,9 @@ end
 
 -- Data manipulation ----------------------------------------------------------------------------------------------------
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function Translator:returning(node)
@@ -562,6 +631,9 @@ function Translator:returning(node)
   return " RETURNING " .. self:join_list(node.returning_items, Translator.item, ", ")
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function Translator:where_clause(node)
@@ -572,6 +644,9 @@ end
 
 -- Definitions ----------------------------------------------------------------------------------------------------------
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `constant`, `null` or `raw` default
 ---@param type? any  the data type node of the attribute, when known
 ---@return string
@@ -580,6 +655,9 @@ function Translator:default_value(node, type)
   return self:expression(node)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  an `attribute_definition`
 ---@return string
 function Translator:attribute_definition(node)
@@ -590,6 +668,9 @@ function Translator:attribute_definition(node)
   return text
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a constraint
 ---@return string
 function Translator:constraint(node)
@@ -612,6 +693,9 @@ function Translator:constraint(node)
 end
 
 --- The statements of an `alter_relation`: one per alteration (a renamed attribute cannot share a statement).
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string[]
 function Translator:alter_relation(node)
@@ -622,6 +706,8 @@ end
 
 --- The statement of one alteration of an `alter_relation`. A dialect overrides it for the alterations it writes
 --- differently or refuses.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any  the `alter_relation`
 ---@param alteration any
 ---@return string
@@ -651,12 +737,17 @@ function Translator:alteration(node, alteration)
   return ""
 end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param node any  an `attribute`
 ---@return string
 function Translator:attribute_reference(node) return self:identifier(node.qualifier) .. "." .. self:identifier(node.name) end
 
 --- An item of `ORDER BY`. A dialect without `NULLS FIRST`/`NULLS LAST` (`native_nulls_ordering` false, `NULL` sorting as the
 --- lowest value) writes the same order with a leading `CASE` key.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  an `order_key`
 ---@return string
 function Translator:order_key(node)
@@ -672,6 +763,9 @@ function Translator:order_key(node)
   return lead .. self:expression(node.operand) .. suffix
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  an `insert`
 ---@return string
 function Translator:insert(node)
@@ -687,6 +781,9 @@ function Translator:insert(node)
   return text .. self:returning(node)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  an `update`
 ---@return string
 function Translator:update(node)
@@ -700,6 +797,9 @@ function Translator:update(node)
   return text .. self:where_clause(node) .. self:returning(node)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `delete`
 ---@return string
 function Translator:delete(node)
@@ -709,6 +809,9 @@ function Translator:delete(node)
   return text .. self:where_clause(node) .. self:returning(node)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `create_relation`
 ---@return string
 function Translator:create_relation(node)
@@ -718,18 +821,24 @@ function Translator:create_relation(node)
   return "CREATE TABLE " .. self:qualified(node.name, node.database_schema) .. " (" .. table.concat(parts, ", ") .. ")"
 end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any  a `drop_relation`
 ---@return string
 function Translator:drop_relation(node)
   return "DROP TABLE " .. (node.if_exists and "IF EXISTS " or "") .. self:qualified(node.name, node.database_schema)
 end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any  a `rename_relation`
 ---@return string
 function Translator:rename_relation(node)
   return "ALTER TABLE " .. self:qualified(node.name, node.database_schema) .. " RENAME TO " .. self:identifier(node.new_name)
 end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any  a `create_index`
 ---@return string
 function Translator:create_index(node)
@@ -742,6 +851,8 @@ function Translator:create_index(node)
     .. table.concat(keys, ", ") .. ")"
 end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any  a `drop_index`
 ---@return string
 function Translator:drop_index(node)
@@ -852,6 +963,7 @@ end
 
 --- `descriptor` is what the driver reports (`{ dialect, version, capabilities }`); a dialect reads the version and the
 --- capabilities from it (`returning`).
+--- Complexity: time O(1), space O(1)
 ---@param self hecate.sql.Translator
 ---@param descriptor? table
 function Translator:init(descriptor)
@@ -869,6 +981,9 @@ end
 --- that the dialect cannot write (a clause out of order, a feature the dialect lacks, ...), `hecate.query.InvalidExpressionError`
 --- (`incomplete_statement`, from `statement:check()`, which it calls first) for an update or a delete without `where` or
 --- `unrestricted`, or an insert without source, and `hecate.core.ArgumentError` when `expression` is not a node.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param expression hecate.query.Node
 ---@return hecate.sql.TranslatedStatement[] statements
 function Translator:translate(expression)

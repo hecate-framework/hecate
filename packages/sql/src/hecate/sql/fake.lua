@@ -20,12 +20,17 @@ local dialect = require("hecate.sql.dialect")
 local FakeStatement = core.class("FakeStatement", nil, { implements = { interfaces.Statement } })
 
 --- Binds the statement to `connection` for the statement `text`.
+--- Complexity: time O(1), space O(1)
 ---@param connection hecate.sql.FakeConnection
 ---@param text string
 function FakeStatement:init(connection, text)
   self._connection, self._text, self._closed = connection, text, false
 end
 
+--- Runs the prepared statement.
+--- Complexity: time O(r * n), space O(1)
+--- r number of scripted responses
+--- n length of the statement
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
 function FakeStatement:execute(parameters)
@@ -33,6 +38,10 @@ function FakeStatement:execute(parameters)
   return self._connection:execute(self._text, parameters)
 end
 
+--- Runs the prepared statement.
+--- Complexity: time O(r * n), space O(1)
+--- r number of scripted responses
+--- n length of the statement
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
 function FakeStatement:query(parameters)
@@ -41,6 +50,7 @@ function FakeStatement:query(parameters)
 end
 
 --- Closes the statement; executing it afterwards raises a `StateError`.
+--- Complexity: time O(1), space O(1)
 function FakeStatement:close() self._closed = true end
 
 --- A connection of the fake driver.
@@ -51,6 +61,7 @@ function FakeStatement:close() self._closed = true end
 local FakeConnection = core.class("FakeConnection", nil, { implements = { interfaces.Connection } })
 
 --- Opens a connection of `driver`, with no statement recorded.
+--- Complexity: time O(1), space O(1)
 ---@param driver hecate.sql.FakeDriver
 function FakeConnection:init(driver)
   self._driver, self.statements, self.closed, self.resets = driver, {}, false, 0
@@ -72,6 +83,9 @@ end
 
 --- Sends a statement, or translates an expression tree (`hecate.query`) with the dialect of the descriptor and sends the
 --- result (`hecate.sql.dialect`): the text and the bound parameters are recorded.
+--- Complexity: time O(r * n), space O(1)
+--- r number of scripted responses
+--- n length of the statement
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
@@ -80,6 +94,10 @@ function FakeConnection:execute(text, parameters)
   return self:_send(text --[[@as string]], parameters)
 end
 
+--- As `execute`.
+--- Complexity: time O(r * n), space O(1)
+--- r number of scripted responses
+--- n length of the statement
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
@@ -88,30 +106,40 @@ function FakeConnection:query(text, parameters)
   return self:_send(text --[[@as string]], parameters)
 end
 
+--- A statement of this connection for `text`.
+--- Complexity: time O(1), space O(1)
 ---@param text string
 ---@return hecate.sql.FakeStatement
 function FakeConnection:prepare(text) return FakeStatement(self, text) end
 
 --- Runs `fn(tx)` in a transaction (`sql.transaction`): a savepoint when already inside one.
+--- Complexity: time O(1), space O(1)
 ---@param fn fun(tx: hecate.sql.TransactionHandle): any
 ---@param options? hecate.sql.TransactionOptions
 ---@return any
 function FakeConnection:transaction(fn, options) return transactions.transaction(self, fn, options) end
 
+--- The descriptor of the driver.
+--- Complexity: time O(1), space O(1)
 ---@return table
 function FakeConnection:descriptor() return self._driver:descriptor() end
 
 --- The pool calls it when the connection comes back: a transaction left open is rolled back.
+--- Complexity: time O(r * n), space O(1)
+--- r number of scripted responses
+--- n length of the statement
 function FakeConnection:reset()
   self.resets = self.resets + 1
   if transactions.depth(self) > 0 then self:execute("ROLLBACK") end
 end
 
 --- Whether the connection is usable (the pool's health check).
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function FakeConnection:ping() return not self.closed end
 
 --- Closes the connection; closing twice is allowed.
+--- Complexity: time O(1), space O(1)
 function FakeConnection:close() self.closed = true end
 
 function FakeConnection:__close() self:close() end
@@ -123,6 +151,7 @@ function FakeConnection:__close() self:close() end
 local FakeDriver = core.class("FakeDriver", nil, { implements = { interfaces.Driver } })
 
 --- Creates the driver; `dialect` is the dialect it reports, `fail_connect` makes `connect` fail.
+--- Complexity: time O(1), space O(1)
 ---@param options? { dialect?: string, fail_connect?: boolean }
 function FakeDriver:init(options)
   options = options or {}
@@ -132,12 +161,15 @@ end
 
 --- Scripts the answer to the statements whose text matches the Lua `pattern`: a `ResultSet`, an error to raise, or a
 --- function `(text, parameters)` returning one of them. The first matching rule wins.
+--- Complexity: time O(1) amortised, space O(1)
 ---@param pattern string
 ---@param value hecate.sql.ResultSet|hecate.core.Error|fun(text: string, parameters: any[]): any
 function FakeDriver:respond(pattern, value)
   self._responses[#self._responses + 1] = { pattern = pattern, value = value }
 end
 
+--- Opens and records a connection.
+--- Complexity: time O(1) amortised, space O(1)
 ---@param target string|table  ignored
 ---@return hecate.sql.FakeConnection
 function FakeDriver:connect(target)
@@ -149,6 +181,8 @@ function FakeDriver:connect(target)
   return connection
 end
 
+--- `{ dialect, version, capabilities }`.
+--- Complexity: time O(1), space O(1)
 ---@return { dialect: string, version: string, capabilities: table }
 function FakeDriver:descriptor()
   local ok, descriptor = pcall(require("hecate.sql.dialect").describe, self._dialect, "0", { returning = false })

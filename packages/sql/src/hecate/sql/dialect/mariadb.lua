@@ -19,6 +19,8 @@ MariaDb.index_if_exists = true
 --- `RETURNING` on an `insert` or a `delete`, when the server is 10.5 or later (`descriptor.version`; a driver that reports
 --- `capabilities.returning` as a boolean decides instead). An unknown version is not enough: the statement is refused
 --- rather than sent to a server that may not have it.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@param kind string
 ---@return boolean
 function MariaDb:allows_returning(kind)

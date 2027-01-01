@@ -40,4 +40,21 @@ function T:test_type_map_decodes_encodes_and_passes_null_through()
   self:assert_equal(5, map:encode(5))
 end
 
+function T:test_an_error_does_not_echo_the_refused_value()
+  for _, refused in ipairs({
+    function() sql.Decimal("12x-private") end, function() sql.Date.parse("private") end,
+    function() sql.Date(1987, 2, 31) end, function() sql.Timestamp.parse("private") end,
+    function() sql.Timestamp.parse("1987-02-03 10:00:00private") end, function() sql.Uuid("private") end,
+  }) do
+    local err = self:assert_error(refused)
+    self:assert_equal(nil, err.message:find("private", 1, true), err.message)
+    self:assert_equal(nil, err.message:find("1987", 1, true), err.message)
+  end
+end
+
+function T:test_the_text_null_is_a_value_and_is_decoded()
+  local map = sql.TypeMap():register("word", function(raw) return { raw } end)
+  self:assert_equal({ "NULL" }, map:decode("word", "NULL"))
+end
+
 return T

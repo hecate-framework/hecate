@@ -110,8 +110,8 @@ impl Options {
     ///
     /// While a statement waits for a lock the busy handler sleeps and retries until `busy_timeout` has passed or `cancelled`
     /// is set, which `sqlite3_interrupt` alone would not end (<https://sqlite.org/c3ref/busy_handler.html>); it gives up at
-    /// once while the `gate` is armed. The progress handler interrupts a statement whose armed time is spent
-    /// (<https://sqlite.org/c3ref/progress_handler.html>).
+    /// once while the `gate` is armed. The progress handler interrupts a statement whose armed time is spent, or that
+    /// was cancelled before it started (<https://sqlite.org/c3ref/progress_handler.html>).
     pub fn open(&self, cancelled: Arc<AtomicBool>, gate: Arc<Gate>) -> Result<Connection, Failure> {
         let access = if self.readonly {
             OpenFlags::SQLITE_OPEN_READ_ONLY
@@ -138,6 +138,7 @@ impl Options {
         let timeout = self.busy_timeout;
         let mut started: Option<Instant> = None;
         let watch = gate.clone();
+        let stopped = cancelled.clone();
         connection
             .busy_handler(Some(move |count: i32| {
                 if count == 0 {
@@ -153,7 +154,10 @@ impl Options {
             }))
             .map_err(apply)?;
         connection
-            .progress_handler(PROGRESS_STEP, Some(move || watch.expired()))
+            .progress_handler(
+                PROGRESS_STEP,
+                Some(move || watch.expired() || stopped.load(Ordering::SeqCst)),
+            )
             .map_err(apply)?;
         if let Some(mode) = self.journal_mode {
             // The answer is the mode in effect; a file system without shared memory keeps another, which is not an error.

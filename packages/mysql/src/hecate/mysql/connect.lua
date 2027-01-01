@@ -47,6 +47,8 @@ end
 ---
 --- Raises `hecate.sql.InvalidUrlError` for a malformed URL and `hecate.core.ArgumentError` for another scheme or an
 --- unknown query option.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@param url string
 ---@return hecate.mysql.ConnectOptions
 local function parse_url(url)
@@ -160,6 +162,8 @@ end
 --- Raises `hecate.sql.ConnectionError` when the server cannot be reached or refuses the session,
 --- `hecate.mysql.AuthenticationError` (a `ConnectionError`) when the login fails, `hecate.core.ArgumentError` for a
 --- bad option (nothing is opened).
+--- Complexity: time O(n), space O(n)
+--- n total size of the target and the options
 ---@async
 ---@param target string|hecate.mysql.ConnectOptions
 ---@param overrides? hecate.mysql.ConnectOptions

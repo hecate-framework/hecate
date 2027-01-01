@@ -58,11 +58,11 @@ local MAX_NAME <const> = 128
 ---@return string value
 function M.check_name(operation, what, value)
   if type(value) ~= "string" then
-    invalid_name(operation, "invalid_name", ("%s must be a non-empty string, got %s"):format(what, type(value)), { value = node.show(value) })
+    invalid_name(operation, "invalid_name", ("%s must be a non-empty string, got %s"):format(what, type(value)), { value = node.type_name(value) })
   end
   ---@cast value string
   if value == "" then
-    invalid_name(operation, "invalid_name", what .. " must be a non-empty string, got an empty string", { value = node.show(value) })
+    invalid_name(operation, "invalid_name", what .. " must be a non-empty string, got an empty string", { value = "a string" })
   end
   if #value > MAX_NAME then
     invalid_name(operation, "invalid_name", ("%s must be at most %d bytes, got %d bytes"):format(what, MAX_NAME, #value),
@@ -130,10 +130,10 @@ function M.check_text(operation, text)
     invalid(operation, "invalid_text", ("text must be at most %d bytes, got %d bytes"):format(MAX_TEXT, #text), { length = #text })
   end
   if text:find("\0", 1, true) then
-    invalid(operation, "invalid_text", "text must not contain NUL, got " .. node.quote(text, 32))
+    invalid(operation, "invalid_text", "text must not contain NUL")
   end
   if not utf8.len(text) then
-    invalid(operation, "invalid_text", "text must be valid UTF-8, got " .. node.quote(text, 32))
+    invalid(operation, "invalid_text", "text must be valid UTF-8")
   end
 end
 
@@ -216,8 +216,8 @@ local function coerce_all(operation, count, convert, ...)
   if count == 0 then invalid(operation, "empty_list", "at least one operand is required") end
   node.check_count(operation, count)
   node.argument_count(operation, "operand", ...)
-  local list = {}
-  for index = 1, count do list[index] = convert(operation, (select(index, ...)), "operand " .. index) end
+  local values, list = { ... }, {}
+  for index = 1, count do list[index] = convert(operation, values[index], "operand " .. index) end
   return list
 end
 
@@ -225,13 +225,31 @@ local function convert_value(operation, value, what) return coerce(operation, va
 
 -- Comparison -------------------------------------------------------------------------------------------------------
 
+--- Checks the receiver of an operator: an order key takes part in an ordering only, and NULL is never an operand of a
+--- comparison or of a computation (`null_allowed` where it may be: `is_null`, `rename`, an order key).
+---@param self hecate.query.Expression
+---@param operation string
+---@param null_allowed? boolean
+---@return hecate.query.Expression self
+local function receiver(self, operation, null_allowed)
+  if self.kind == "order_key" then
+    invalid(operation, "invalid_operand", "the expression is an order key: expected a value expression", { operand = "self" })
+  end
+  if self.kind == "null" and not null_allowed then
+    invalid(operation, "null_operand", "the expression is query.null: NULL never compares equal to anything, use is_null()",
+      { operand = "self" })
+  end
+  return self
+end
+
 local OPERATORS <const> = {
   equals = "equals", not_equals = "not_equals", less_than = "less_than", less_than_or_equal = "less_than_or_equal",
   greater_than = "greater_than", greater_than_or_equal = "greater_than_or_equal",
 }
 
 local function compare(self, name, other)
-  return Comparison({ operator = OPERATORS[name], left = self, right = coerce("query.Expression." .. name, other, "operand", false) })
+  local operation = "query.Expression." .. name
+  return Comparison({ operator = OPERATORS[name], left = receiver(self, operation), right = coerce(operation, other, "operand", false) })
 end
 
 --- Returns `self = other` (SQL `=`). `other` is an expression or a literal, bound as a parameter. Compare with NULL through `is_null`.
@@ -273,12 +291,16 @@ function Expression:greater_than_or_equal(other) return compare(self, "greater_t
 --- Returns `self IS NULL`.
 --- Complexity: time O(1), space O(1)
 ---@return hecate.query.Expression is_null  an `is_null` node, `negated` false
-function Expression:is_null() return IsNull({ operand = self, negated = false }) end
+function Expression:is_null()
+  return IsNull({ operand = receiver(self, "query.Expression.is_null", true), negated = false })
+end
 
 --- Returns `self IS NOT NULL`.
 --- Complexity: time O(1), space O(1)
 ---@return hecate.query.Expression is_null  an `is_null` node, `negated` true
-function Expression:is_not_null() return IsNull({ operand = self, negated = true }) end
+function Expression:is_not_null()
+  return IsNull({ operand = receiver(self, "query.Expression.is_not_null", true), negated = true })
+end
 
 --- Returns `self BETWEEN low AND high` (bounds included).
 --- Complexity: time O(1), space O(1)
@@ -287,17 +309,19 @@ function Expression:is_not_null() return IsNull({ operand = self, negated = true
 ---@return hecate.query.Expression between
 function Expression:between(low, high)
   local operation = "query.Expression.between"
+  receiver(self, operation)
   return Between({ operand = self, low = coerce(operation, low, "low bound", false),
     high = coerce(operation, high, "high bound", false) })
 end
 
 --- Returns `self IN (items)`. `items` is a non-empty array, copied; each item is bound as a parameter.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of items
 ---@param items (hecate.query.Expression|boolean|number|string)[]
 ---@return hecate.query.Expression in_list
 function Expression:in_list(items)
   local operation = "query.Expression.in_list"
+  receiver(self, operation)
   if type(items) ~= "table" or core.is_instance_of(items, Node) then
     invalid(operation, "invalid_operand", "items must be an array, got " .. type(items))
   end
@@ -316,6 +340,7 @@ end
 ---@return hecate.query.Expression in_query  an `in_query` node
 function Expression:in_query(query)
   local operation = "query.Expression.in_query"
+  receiver(self, operation)
   query = node.namespace_node(query) or query --[[@as hecate.query.QueryExpression]]
   if not (core.is_instance_of(query, Node) and (query --[[@as hecate.query.Node]]).is_query == true) then
     invalid(operation, "not_a_query", "query must be a query, got " .. (is_expression(query) and "an expression" or type(query)))
@@ -334,15 +359,16 @@ end
 ---@return hecate.query.Expression like
 function Expression:like(pattern, escape)
   local operation = "query.Expression.like"
+  receiver(self, operation)
   if escape ~= nil and (type(escape) ~= "string" or not escape:find("^[\32-\126]$")) then
     invalid(operation, "invalid_operand", "escape must be one ASCII character that is not a control character, got " ..
-      (type(escape) == "string" and node.quote(escape, 8) or type(escape)))
+      node.type_name(escape))
   end
   return Like({ operand = self, pattern = coerce(operation, pattern, "pattern", false), escape = escape })
 end
 
 --- Returns `self AND other ...`: a `conjunction` of this predicate and the others.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of further predicates
 ---@param ... hecate.query.Expression|boolean  further predicates
 ---@return hecate.query.Expression conjunction
@@ -352,7 +378,7 @@ function Expression:conjunction(...)
 end
 
 --- Returns `self OR other ...`: a `disjunction` of this predicate and the others.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of further predicates
 ---@param ... hecate.query.Expression|boolean  further predicates
 ---@return hecate.query.Expression disjunction
@@ -369,7 +395,8 @@ function Expression:negation()
 end
 
 local function calculate(self, name, other)
-  return Arithmetic({ operator = name, left = self, right = coerce("query.Expression." .. name, other, "operand", false) })
+  local operation = "query.Expression." .. name
+  return Arithmetic({ operator = name, left = receiver(self, operation), right = coerce(operation, other, "operand", false) })
 end
 
 --- Returns `self +` `other` (operator `plus`).
@@ -405,9 +432,9 @@ function Expression:modulo(other) return calculate(self, "modulo", other) end
 local function sort(self, direction, nulls)
   local operation = "query.Expression." .. direction
   if nulls ~= nil and nulls ~= "first" and nulls ~= "last" then
-    invalid(operation, "invalid_nulls_order", ("nulls must be \"first\", \"last\" or nil, got %s"):format(node.show(nulls)))
+    invalid(operation, "invalid_nulls_order", ("nulls must be \"first\", \"last\" or nil, got %s"):format(node.type_name(nulls)))
   end
-  return OrderKey({ operand = self, direction = direction, nulls = nulls })
+  return OrderKey({ operand = receiver(self, operation, true), direction = direction, nulls = nulls })
 end
 
 --- Returns an ascending order key. `nulls` is `"first"`, `"last"` or `nil` (the dialect's own placement).
@@ -427,6 +454,7 @@ function Expression:descending(nulls) return sort(self, "descending", nulls) end
 ---@param name string  the output attribute name
 ---@return hecate.query.Expression rename
 function Expression:rename(name)
+  receiver(self, "query.Expression.rename", true)
   M.check_name("query.Expression.rename", "name", name)
   return Rename({ operand = self, name = name })
 end
@@ -598,7 +626,7 @@ end
 
 --- Returns the conjunction (AND) of a list of predicates, given as an array or as arguments; at least one. The method
 --- `a:conjunction(b)` joins two.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of predicates
 ---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression conjunction
@@ -608,7 +636,7 @@ end
 
 --- Returns the disjunction (OR) of a list of predicates, given as an array or as arguments; at least one. The method
 --- `a:disjunction(b)` joins two.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of predicates
 ---@param ... hecate.query.Expression|boolean|(hecate.query.Expression|boolean)[]
 ---@return hecate.query.Expression disjunction

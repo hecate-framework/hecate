@@ -38,7 +38,17 @@ local function quote(value, limit)
   return '"' .. value:gsub(pattern, function(char) return ("\\x%02X"):format(char:byte()) end) .. suffix .. '"'
 end
 
---- Shows `value` in a message or a context, bounded: a string is quoted (`quote`, at most 32 bytes), a number or a boolean is
+--- Names the type of `value` (`a string`, `a number`, `nil`), for a refusal of a **value**: a value often comes from a
+--- request and an error ends in logs, so it is never quoted (CWE-532). `show` is for names and keys.
+---@param value any
+---@return string type_name
+local function type_name(value)
+  local kind = type(value)
+  if kind == "nil" then return kind end
+  return "a " .. kind
+end
+
+--- Shows a name or a key in a message or a context, bounded: a string is quoted (`quote`, at most 32 bytes), a number or a boolean is
 --- written with `tostring`, anything else is shown as its type (never `__tostring` of a caller's object).
 ---@param value any
 ---@return string shown
@@ -59,10 +69,12 @@ end
 --- Raises `too_many_items` when `count` is more than the limit of a list.
 ---@param operation string
 ---@param count integer
-local function check_count(operation, count)
-  if count > MAX_ITEMS then
-    exceeded(operation, "too_many_items", ("a list holds at most %d items, got more (%d)"):format(MAX_ITEMS, count),
-      { limit = MAX_ITEMS, count = count })
+---@param limit? integer  `MAX_ITEMS` by default; the parameters of a plan have the limit of a tree
+local function check_count(operation, count, limit)
+  limit = limit or MAX_ITEMS
+  if count > limit then
+    exceeded(operation, "too_many_items", ("a list holds at most %d items, got more (%d)"):format(limit, count),
+      { limit = limit, count = count })
   end
 end
 
@@ -73,12 +85,13 @@ end
 ---@param operation string
 ---@param array table
 ---@param what string  what the array is, for the message
+---@param limit? integer  the most items; `MAX_ITEMS` by default
 ---@return integer length
-local function sequence_length(operation, array, what)
+local function sequence_length(operation, array, what, limit)
   local count = 0
   while array[count + 1] ~= nil do
     count = count + 1
-    check_count(operation, count)
+    check_count(operation, count, limit)
   end
   for key in pairs(array) do
     if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > count then
@@ -100,8 +113,9 @@ end
 local function argument_count(operation, what, ...)
   local count = select("#", ...)
   check_count(operation, count)
+  local values = { ... }  -- one pass: `select(index, ...)` in the loop would copy the rest each time
   for index = 1, count do
-    if (select(index, ...)) == nil then
+    if values[index] == nil then
       exceeded(operation, "missing_operand", ("%s %d is nil: a NULL is query.null, and an absent value is an error"):format(what, index),
         { limit = MAX_ITEMS, count = count })
     end
@@ -113,18 +127,19 @@ end
 --- a write raises `hecate.core.ConformanceError`. Two lists are equal when their items are.
 ---@class hecate.query.NodeList
 ---@field [integer] any
----@overload fun(items: any[]): hecate.query.NodeList
+---@overload fun(items: any[], limit?: integer): hecate.query.NodeList
 local NodeList = core.value_class("NodeList")
 
 --- Copies `items` into an immutable list.
 --- Complexity: time O(n), space O(n)
 --- n number of items
 ---@param items any[]  copied, never adopted
-function NodeList:init(items)
+---@param limit? integer  the most items; `MAX_ITEMS` by default
+function NodeList:init(items, limit)
   local count = 0
   for index, item in ipairs(items) do
     count = index
-    check_count("query.NodeList", count)
+    check_count("query.NodeList", count, limit)
     self[index] = item
   end
   self.count = count
@@ -352,6 +367,8 @@ end
 --- Calls `visit(node)` for `root` and for every node under it, depth first in walk order, without entering a query node
 --- (`is_query`) other than `root`: the nodes of a sub-query belong to that query, not to the expression that holds it. It
 --- uses a stack, not recursion.
+--- Complexity: time O(n), space O(n)
+--- n number of nodes under `root`, a shared node counted at each use
 ---@param root hecate.query.Node
 ---@param visit fun(node: hecate.query.Node)
 local function walk(root, visit)
@@ -373,6 +390,8 @@ local function walk(root, visit)
 end
 
 --- Returns the first node of `kind` that `walk` reaches under `root`, or `nil`.
+--- Complexity: time O(n), space O(n)
+--- n number of nodes under `root`, a shared node counted at each use
 ---@param root hecate.query.Node
 ---@param kind string
 ---@return hecate.query.Node? found
@@ -399,5 +418,6 @@ return {
   Node = Node, NodeList = NodeList, define = define, register = register, classes = classes, by_kind = by_kind,
   register_namespace = register_namespace, namespace_node = namespace_node,
   is_node = is_node, walk = walk, find_kind = find_kind, initialise = initialise, quote = quote,
-  check_count = check_count, show = show, sequence_length = sequence_length, argument_count = argument_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
+  check_count = check_count, show = show, type_name = type_name, sequence_length = sequence_length, argument_count = argument_count, MAX_DEPTH = MAX_DEPTH, MAX_ITEMS = MAX_ITEMS,
+  MAX_WEIGHT = MAX_WEIGHT,
 }

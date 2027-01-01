@@ -128,7 +128,7 @@ add it to `.gitignore`), and from the variable `HECATE_DATABASE_URL`.
 The scheme picks the driver: `postgresql` (or `postgres`), `mysql` (or `mariadb`), `sqlite`. `--directory=<path>` names
 another migrations directory.
 
-- **`hecate migrate [--to=<id>]`** applies the pending migrations in order, and stops after `--to` when it is given. Any
+- **`hecate migrate [--to=<id>]`** applies the pending migrations in order, none after `--to` when it is given. Any
   other word after `migrate` is refused (`unknown subcommand`).
 - **`hecate migrate status`** lists every migration as `applied`, `pending`, `changed` (the file was edited after it was
   applied) or `missing` (applied, but its file is gone). It exits with `1` when one is `changed` or `missing`.
@@ -142,7 +142,9 @@ The scheme of the URL is checked before anything runs (exit `2` when it is none 
 printed). When a migration fails, the command exits with `1` and says what was done and why it stopped, for example
 `applied 1, 2; 3 failed: ...`, with a hint for the reasons the runner names: `checksum_mismatch` (write a new migration instead
 of editing an applied one), `irreversible` (the migration named has no `down`) and `unknown_target` (see `hecate migrate
-status`). Under `--json` the answer holds `ok: false`, `reason`, `message`, `id`, `name` and the identifiers `applied` (or
+status`). A `cause` (a line of the
+output, a key under `--json`) names the error the migration raised by its class and codes, or by its line in the file, never
+by its message. Under `--json` the answer holds `ok: false`, `reason`, `message`, `id`, `name` and the identifiers `applied` (or
 `rolled_back`). The password never appears in a message. When the driver rock is not a dependency of the project, the error says
 to add `hecate-<driver>` to the dependencies of the manifest and run `hecate install`. The variable `HECATE_DATABASE_URL` is
 read by the command line only: it is not the configuration key `database.url` of the application.

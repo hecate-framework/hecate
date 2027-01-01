@@ -337,14 +337,15 @@ A route such as `/files/{name}` hands the action a name that the client chose. N
 response:
 
 ```lua
-return http.file.response("public", request.params.name, { download_as = request.params.name })
+return http.file.response("public", request.params.name, { download_as = "export.csv" })
 ```
 
 The name must be relative, with no `..`, NUL byte, backslash, colon or Windows device name, and the real path (symbolic
 links followed) must stay inside `root`. A refused name and a missing file give the same `404` problem details, which
 names neither. The response carries `Content-Type` (by extension, or `options.content_type`), `Content-Length` and
 `X-Content-Type-Options: nosniff`; `download_as` adds `Content-Disposition` with `filename` and `filename*`
-([RFC 8187](https://www.rfc-editor.org/rfc/rfc8187)). A name with a segment that starts with a dot (`.env`) also gives `404` unless you pass `allow_hidden = true`, and `html`, `svg`, `js` and `xml` files carry `Content-Security-Policy: sandbox`. The file is read whole and bounded by `max_size` (16 MiB). The
+([RFC 8187](https://www.rfc-editor.org/rfc/rfc8187)). Choose that name in your code: control characters or invalid UTF-8
+in it raise `ArgumentError`. A name with a segment that starts with a dot (`.env`) also gives `404` unless you pass `allow_hidden = true`, and `html`, `svg`, `js` and `xml` files (by extension or by `content_type`) carry `Content-Security-Policy: sandbox`. The file is read whole and bounded by `max_size` (16 MiB). The
 check and the read are two steps: keep `root` out of reach of untrusted writers. To write names taken from an archive,
 test each with `reactor.fs.is_safe_name(name)` first.
 

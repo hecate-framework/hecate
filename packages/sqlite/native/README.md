@@ -66,7 +66,7 @@ Each operation returns nothing at once (but `query`, see Short reads); its resul
 | Call | `take()` result on success |
 |---|---|
 | (after `open`) | `{ version }` |
-| `query(sql, params, count)` | a result (below). `count` is the number of parameters (`params` may hold holes: nil or `constructors.null` is NULL); it must be the number SQLite expects (`sqlite3_bind_parameter_count`), else `"argument"`. One statement, prepared through the statement cache |
+| `query(sql, params, count)` | a result (below). Native `$n` placeholders must first appear in the order `$1`, `$2`, ... (else `"argument"`). `count` is the number of parameters (`params` may hold holes: nil or `constructors.null` is NULL); it must be the number SQLite expects (`sqlite3_bind_parameter_count`), else `"argument"`. One statement, prepared through the statement cache |
 | `prepare(sql)` | the number of parameters. The statement goes into the cache, so that its errors are reported now |
 | `reset()` | 0. Rolls back the transaction left open, if any (`sqlite3_get_autocommit`) |
 
@@ -78,12 +78,12 @@ previous statement did); `last_insert_id` is present after an `INSERT` or `REPLA
 statement; `number` is the extended result code, <https://sqlite.org/rescode.html>), `"connect"` (the database cannot be
 opened), `"argument"` (also an empty statement), `"limit"` (`reason = "max_rows"`: the result has more rows than `max_rows`; the connection stays
 usable), `"closed"` (the worker ended), `"internal"`. The message is the one of SQLite, which names tables and columns and
-holds no row value or parameter, but may quote a fragment of the statement (`near "'x'"`, a `CHECK` expression), so a value written into the text can appear in it (OQ-111); the whole text of the statement is never part of it.
+holds no row value or parameter, but may quote a fragment of the statement (`near "'x'"`, a `CHECK` expression), so a value written into the text can appear in it (OQ-111), and a few messages quote a parameter SQLite could not use (`bad JSON path`, a full-text expression, the file of `ATTACH`); the whole text of the statement is never part of it.
 
 | Call | Meaning |
 |---|---|
 | `port()` | the local port of the completion socket |
-| `cancel()` | `sqlite3_interrupt`: the statement that is running fails with `SQLITE_INTERRUPT` (a transaction it belonged to is rolled back by SQLite); returns whether an operation was running. Never blocks Lua |
+| `cancel()` | `sqlite3_interrupt`, and a flag the progress and busy handlers read, so that a statement the worker has not started yet is ended too: it fails with `SQLITE_INTERRUPT` (a transaction it belonged to is rolled back by SQLite); returns whether an operation was running. Never blocks Lua |
 | `close()` | drops the channel and, while an operation runs, interrupts it; never waits; idempotent; also on garbage collection |
 
 ## Values

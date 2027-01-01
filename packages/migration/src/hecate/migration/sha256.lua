@@ -18,6 +18,8 @@ local MASK <const> = 0xffffffff
 local function rotr(x, n) return ((x >> n) | (x << (32 - n))) & MASK end
 
 --- The SHA-256 digest of `text` as 64 lowercase hexadecimal characters.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the text
 ---@param text string
 ---@return string
 local function sha256(text)

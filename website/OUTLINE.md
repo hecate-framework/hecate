@@ -31,7 +31,8 @@ in stage C of the plan; pages marked (planned) wait for the package they documen
      feature modules, serve and export the contract, before going to production
 4. **Handle real traffic** (`handle-real-traffic/`)
    - Route requests, serve HTTP, filters, encode and decode JSON, handle forms and multipart, stream HTTP content, use
-     the HTTP client, use the container, document your project with `hecate doc` (`document-your-project.md`)
+     the HTTP client, use the container, use SQL, PostgreSQL, SQLite, MySQL and Redis, use the ORM, migrate the schema,
+     document your project with `hecate doc` (`document-your-project.md`)
 5. **Ship it** (`ship-it/`)
    - Limits, timeouts and TLS, deliver to a server, Docker Compose (two guides), multi-process deployment and serving
 6. **Concurrency and processes** (`concurrency-and-processes/`)
@@ -40,8 +41,7 @@ in stage C of the plan; pages marked (planned) wait for the package they documen
    - TCP, UDP, pipes and DNS, TLS client and server, Unicode normalisation, and the essays: the HTTP model, the
      transport model, TLS trust and security, the object model
 
-Planned guides, placed in a part when their package lands: database (connection pools, transactions, raw SQL),
-migrations, ORM, Redis, a CRUD API with PostgreSQL, packaging a library rock, migrating from FastAPI, Symfony or
+Planned guides: a CRUD API with PostgreSQL, packaging a library rock, migrating from FastAPI, Symfony or
 Express, "Lua for hecate developers" (the language essentials the framework needs).
 
 Maintainer site (`website/maintainer/`): Architecture and layers (`explanation/architecture-and-layers.md`),

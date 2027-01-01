@@ -1,5 +1,6 @@
 local test = require("hecate.test")
 local core = require("hecate.core")
+local reactor = require("hecate.reactor")
 local sql = require("hecate.sql")
 local T = test.Case("SqlTransactionTest")
 
@@ -96,6 +97,43 @@ function T:test_a_failing_commit_is_raised_after_the_depth_is_restored()
   end
   self:assert_error(function() sql.transaction(c, function() end) end)
   sql.transaction(fake(), function(tx) self:assert_equal(tx.depth, 1) end)
+end
+
+local function failing_once(refused)
+  local connection = fake()
+  function connection:execute(text)
+    self.log[#self.log + 1] = text
+    if text == refused then error(core.Error("refused"), 0) end
+  end
+  return connection
+end
+
+function T:test_a_failed_commit_is_rolled_back()
+  -- SQLite keeps the transaction open when a deferred constraint refuses the COMMIT
+  local c = failing_once("COMMIT")
+  self:assert_error(function() sql.transaction(c, function() end) end)
+  self:assert_equal(table.concat(c.log, "|"), "BEGIN|COMMIT|ROLLBACK")
+end
+
+function T:test_a_failed_release_rolls_back_to_the_savepoint()
+  local c = failing_once("RELEASE SAVEPOINT hecate_sp_2")
+  sql.transaction(c, function()
+    self:assert_error(function() sql.transaction(c, function() end) end)
+  end)
+  self:assert_equal(table.concat(c.log, "|"), "BEGIN|SAVEPOINT hecate_sp_2|RELEASE SAVEPOINT hecate_sp_2|"
+    .. "ROLLBACK TO SAVEPOINT hecate_sp_2|RELEASE SAVEPOINT hecate_sp_2|COMMIT")
+end
+
+function T:test_the_rollback_of_a_cancelled_transaction_completes()
+  local c = fake()
+  function c:execute(text)
+    reactor.sleep(0.01) -- a statement suspends
+    self.log[#self.log + 1] = text
+  end
+  pcall(reactor.deadline, 0.05, function()
+    sql.transaction(c, function() reactor.sleep(1) end)
+  end)
+  self:assert_equal(table.concat(c.log, "|"), "BEGIN|ROLLBACK")
 end
 
 return core.finalise(T)

@@ -402,7 +402,7 @@ local client = http.Client({
 La vérification a lieu à chaque nouvelle connexion, redirections comprises, et la connexion est faite vers l’adresse qui a été
 vérifiée : un nom qui change de réponse ensuite n’y gagne rien. Une connexion du pool est réutilisée sans nouvel appel. Hecate
 ne fournit pas de liste de plages internes : la politique vous appartient. Pensez aux formes IPv6 mappées sur IPv4 comme
-`::ffff:127.0.0.1`. Seul `true` autorise une adresse ; toute autre valeur la refuse, et une erreur qu’elle lève fait échouer la requête.
+`::ffff:127.0.0.1`, et à `0.0.0.0` et `::`, qui atteignent la machine locale sur plusieurs systèmes. Seul `true` autorise une adresse ; toute autre valeur la refuse, et une erreur qu’elle lève fait échouer la requête.
 
 ## HTTPS, et ce qui n’existe pas encore
 

@@ -137,7 +137,7 @@ end
 --- projection, a translator selects every attribute. An item can be renamed with `rename`.
 ---
 --- Raises `hecate.query.InvalidExpressionError` when there is no item or an item is not a value expression.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of items
 ---@param ... hecate.query.Expression|boolean|number|string  the items; at least one
 ---@return hecate.query.Projection projection  a `projection` node
@@ -153,7 +153,7 @@ end
 --- directly on an ordering is refused (`ordering_of_ordering`): give all the keys to one `ordering(...)` call.
 ---
 --- Raises `hecate.query.InvalidExpressionError` when there is no key or `self` is an ordering.
---- Complexity: time O(n^2), space O(n)
+--- Complexity: time O(n), space O(n)
 --- n number of items
 ---@param ... hecate.query.Expression  order keys (`ascending`, `descending`) or expressions; at least one
 ---@return hecate.query.Ordering ordering  an `ordering` node
@@ -178,7 +178,7 @@ end
 ---@return hecate.query.Limit limit  a `limit` node
 function QueryExpression:limit(count)
   if not is_count(count) then
-    invalid("query.QueryExpression.limit", "invalid_count", "count must be a non-negative integer, got " .. node.show(count))
+    invalid("query.QueryExpression.limit", "invalid_count", "count must be a non-negative integer, got " .. node.type_name(count))
   end
   return Limit({ input = self, count = count })
 end
@@ -192,7 +192,7 @@ end
 ---@return hecate.query.Offset offset  an `offset` node
 function QueryExpression:offset(count)
   if not is_count(count) then
-    invalid("query.QueryExpression.offset", "invalid_count", "count must be a non-negative integer, got " .. node.show(count))
+    invalid("query.QueryExpression.offset", "invalid_count", "count must be a non-negative integer, got " .. node.type_name(count))
   end
   if self.kind == "limit" then
     invalid("query.QueryExpression.offset", "offset_of_limit",
@@ -355,7 +355,7 @@ end
 --- groups with `having`. A key is a value expression and holds no aggregate.
 ---
 --- Raises `hecate.query.InvalidExpressionError` when there is no key or a key holds an aggregate (`aggregate_misplaced`).
---- Complexity: time O(n^2 + m), space O(n)
+--- Complexity: time O(n + m), space O(n)
 --- n number of keys
 --- m number of nodes of the keys, a shared node counted at each use
 ---@param ... hecate.query.Expression|boolean|number|string  the grouping keys; at least one

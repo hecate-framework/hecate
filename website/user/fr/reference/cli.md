@@ -1,7 +1,7 @@
 ---
 description: Les commandes de l’exécutable hecate - ce que fait chacune, ses options et ses codes de sortie.
 order: 5
-source_hash: 973f27e994970fab
+source_hash: f0a9369b7935c7a7
 ---
 
 # La commande `hecate`
@@ -137,7 +137,7 @@ versionné : ajoutez-le à `.gitignore`), puis de la variable `HECATE_DATABASE_U
 choisit le pilote : `postgresql` (ou `postgres`), `mysql` (ou `mariadb`), `sqlite`. `--directory=<chemin>` désigne un autre
 répertoire de migrations.
 
-- **`hecate migrate [--to=<id>]`** applique les migrations en attente dans l’ordre, et s’arrête après `--to` s’il est donné.
+- **`hecate migrate [--to=<id>]`** applique les migrations en attente dans l’ordre, aucune après `--to` s’il est donné.
   Tout autre mot après `migrate` est refusé (`unknown subcommand`).
 - **`hecate migrate status`** liste chaque migration comme `applied`, `pending`, `changed` (le fichier a été modifié après son
   application) ou `missing` (appliquée, mais son fichier a disparu). Elle sort avec `1` quand l’une est `changed` ou `missing`.
@@ -151,7 +151,9 @@ Le schéma de l’URL est vérifié avant toute exécution (sortie `2` s’il n�
 affichée). Quand une migration échoue, la commande sort avec `1` et dit ce qui a été fait et pourquoi elle s’est arrêtée, par
 exemple `applied 1, 2; 3 failed: ...`, avec une piste pour les raisons que nomme l’exécuteur : `checksum_mismatch` (écrire une
 nouvelle migration plutôt que modifier une migration appliquée), `irreversible` (la migration nommée n’a pas de `down`) et
-`unknown_target` (voir `hecate migrate status`). Sous `--json`, la réponse porte `ok: false`, `reason`, `message`, `id`,
+`unknown_target` (voir `hecate migrate status`). Une `cause` (une ligne de la sortie, une clé sous `--json`) désigne
+l’erreur levée par la migration par sa classe et ses codes, ou par sa ligne dans le fichier, jamais par son message.
+Sous `--json`, la réponse porte `ok: false`, `reason`, `message`, `id`,
 `name` et les identifiants `applied` (ou `rolled_back`). Le mot de passe n’apparaît jamais dans un message. Quand le rock du
 pilote n’est pas une dépendance du projet, l’erreur dit d’ajouter `hecate-<pilote>` aux dépendances du manifeste puis
 d’exécuter `hecate install`. La variable `HECATE_DATABASE_URL` n’est lue que par la ligne de commande : ce n’est pas la clé de

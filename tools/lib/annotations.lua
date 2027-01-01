@@ -313,4 +313,24 @@ function M.scan(source, opts)
   return found
 end
 
+--- Functions and methods of a generated reference page that have no "Complexity" row (ADR 0035, "Verification"):
+--- the page of a module function, and each `####` member of a class page but the fields.
+---@param page string Markdown written by `hecate.doc`
+---@return string[] names
+function M.missing_rows(page)
+  page = page:gsub("\r\n", "\n")
+  local missing = {}
+  local function check(name, text)
+    if not text:find("\n**Complexity**: time `", 1, true) then missing[#missing + 1] = name end
+  end
+  local title, head = ("\n" .. page):match("\n# ([^\n]+)\n(.-)\n## Syntax\n")
+  -- A function page: its declaration is a `function`, that of a class page is not.
+  if title and page:find("\n## Syntax\n\n```lua\n.-function [^\n]+ end\n```") then check(title, "\n" .. head) end
+  -- The sentinel closes the last member of the page.
+  for name, body in (page .. "\n## \n"):gsub("\n####? ", "\n## %0"):gmatch("\n#### `([^`]+)`(.-)\n## ") do
+    if not body:find("\nType: ", 1, true) then check(name, body) end
+  end
+  return missing
+end
+
 return M

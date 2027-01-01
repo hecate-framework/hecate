@@ -130,7 +130,11 @@ end
 --- Validates a declaration of an entity and returns it as written, for `orm.of` to read.
 ---
 --- Raises `hecate.core.ArgumentError` when `relation` is not a non-empty string, `attributes` is empty or holds a value
---- that is not a schema, `key` is empty, names an unknown attribute or repeats one, or `generated` names an unknown one.
+--- that is not a schema, `key` is empty, names an unknown attribute or repeats one, `generated` names an unknown one, or
+--- an association is badly declared.
+--- Complexity: time O(a + s), space O(a + s)
+--- a number of declared attribute names (attributes, key, generated, foreign keys)
+--- s number of associations
 ---@param declaration hecate.orm.EntityDeclaration
 ---@return hecate.orm.EntityDeclaration
 local function entity(declaration)
@@ -176,6 +180,12 @@ local function entity(declaration)
   return declaration
 end
 
+--- Builds the metadata of `class` from a validated declaration; `orm.of` is the way to get one.
+---
+--- Raises `hecate.query.InvalidNameError` for a relation or attribute name that `query` refuses.
+--- Complexity: time O(a log a + s log s), space O(a + s)
+--- a number of attributes
+--- s number of associations
 ---@param class table
 ---@param declaration hecate.orm.EntityDeclaration
 function Metadata:init(class, declaration)
@@ -198,6 +208,8 @@ end
 --- The representation schema of the entity: an object schema of its mapped attributes, none of its associations (an
 --- association loaded or not is never serialised implicitly, OQ-99). Use it as the class-level `schema()` of an
 --- entity that implements `schema.Representable`, or extend it; `Schema:represent(entity)` then gives the plain values.
+--- Complexity: time O(a log a), space O(a)
+--- a number of attributes
 ---@return hecate.schema.Schema
 function Metadata:representation()
   local properties = {}
@@ -208,6 +220,7 @@ end
 --- The reference to an attribute of the relation, for the builders of `hecate.query`.
 ---
 --- Raises `hecate.core.ArgumentError` for a name the entity does not declare.
+--- Complexity: time O(1), space O(1)
 ---@param name string
 ---@return hecate.query.Expression
 function Metadata:attribute(name)
@@ -235,6 +248,9 @@ end
 --- `has_many` must exist in the target, and the two keys of a `many_to_many` must have the length of the keys they hold.
 ---
 --- Raises `hecate.core.ArgumentError` for an unknown name or a declaration that does not match its target.
+--- The result is cached; the bound is that of the first call (it may also build the metadata of the target).
+--- Complexity: time O(a log a), space O(a)
+--- a number of attributes of the target and of the foreign keys
 ---@param name string
 ---@return hecate.orm.Association
 function Metadata:association(name)
@@ -287,11 +303,14 @@ function Metadata:association(name)
 end
 
 --- Whether the database generates the attribute on insert.
+--- Complexity: time O(1), space O(1)
 ---@param name string
 ---@return boolean
 function Metadata:is_generated(name) return self._generated[name] == true end
 
 --- The key of an instance: the values of the key attributes, in the order of `key_names`.
+--- Complexity: time O(k), space O(k)
+--- k number of key attributes
 ---@param instance table
 ---@return any[]
 function Metadata:key_of(instance)
@@ -307,6 +326,10 @@ local cache = core.weak_table("k")
 --- The metadata of an entity class, built from its class-level `entity()` at first use and cached.
 ---
 --- Raises `hecate.core.ArgumentError` for a value that is not a class declaring `orm.Entity`.
+--- The bound is that of the first call for a class; later calls are O(1).
+--- Complexity: time O(a log a + s log s), space O(a + s)
+--- a number of attributes
+--- s number of associations
 ---@param class table
 ---@return hecate.orm.Metadata
 local function of(class)
@@ -323,8 +346,23 @@ local function of(class)
 end
 M_of = of
 
+--- The attribute references of the relation of an entity class, for the builders of `hecate.query`
+--- (`orm.relation(Book).title:equals("Dune")`): a closed namespace, so that a name the entity does not declare raises
+--- `hecate.query.InvalidNameError` when it is read. The same value at every call.
+---
+--- Raises `hecate.core.ArgumentError` for a value that is not a class declaring `orm.Entity`.
+--- The bound is that of the first call for a class; later calls are O(1).
+--- Complexity: time O(a log a + s log s), space O(a + s)
+--- a number of attributes
+--- s number of associations
+---@param class table
+---@return hecate.query.RelationNamespace
+local function relation(class) return of(class).relation end
+
 -- The text that identifies a tuple of key values: each part is a type tag and a length before its text, so no value can
 -- imitate the boundary of another (a string holding a NUL or a tag); a float is written exactly (`%a`).
+--- Complexity: time O(n), space O(n)
+--- n total length of the values written as text
 ---@param values any[]
 ---@return string
 local function encode(values)
@@ -336,4 +374,4 @@ local function encode(values)
   return table.concat(parts)
 end
 
-return { Entity = Entity, entity = entity, of = of, Metadata = Metadata, encode = encode }
+return { Entity = Entity, entity = entity, of = of, relation = relation, Metadata = Metadata, encode = encode }

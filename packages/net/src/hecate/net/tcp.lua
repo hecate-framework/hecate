@@ -192,6 +192,8 @@ local MAX_CONNECT_ADDRESSES = 16
 --- first failures are otherwise lost). A malformed host, port or option raises
 --- `hecate.core.ArgumentError` before anything is resolved. Cancellation, and a deadline, propagate
 --- at once instead of trying the next address.
+--- Complexity: time O(n), space O(n)
+--- n number of addresses the name resolves to (`check_address` is called once for each)
 ---@async
 ---@param host string  host name or numeric address
 ---@param port integer  TCP port

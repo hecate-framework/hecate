@@ -70,6 +70,7 @@ local evaluator = require("hecate.sql.evaluator")
 M.SqlEvaluator, M.SqlPlan = evaluator.SqlEvaluator --[[@as any]], evaluator.SqlPlan --[[@as any]]
 
 --- The translator of a dialect as a `hecate.query.Evaluator` (ADR 0036): `compile(tree)` returns a `SqlPlan`.
+--- Complexity: time O(1), space O(1)
 ---@param descriptor { dialect: string, [string]: any }
 ---@return hecate.sql.SqlEvaluator
 function M.evaluator(descriptor) return evaluator.SqlEvaluator(descriptor) end

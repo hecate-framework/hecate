@@ -102,4 +102,13 @@ function T:test_connect_tls_validates_the_option()
   self:assert_true(tostring(err):find("check_address must be a function", 1, true) ~= nil, tostring(err))
 end
 
+function T:test_connect_tls_refuses_before_any_connection()
+  if not net.tls.available() then return end
+  run({ LOOPBACK }, function(connected)
+    local err = self:assert_error(function() net.connect_tls("evil.example", 443, { check_address = deny_loopback }) end)
+    self:assert_equal("check_address", err.context.reason)
+    self:assert_equal(0, #connected)
+  end)
+end
+
 return T

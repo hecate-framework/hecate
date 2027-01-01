@@ -83,6 +83,8 @@ local features = CapabilityValues({
 --- names in the order of `features[current.kind]`. `join` uses the feature named by its `join_type`; an `insert` uses `default`
 --- when a tuple of its `values` holds a `default` node. A kind without a feature gives an empty list. Public API, for the
 --- evaluators that refuse a feature (`hecate.query.evaluator_interface.used_features`).
+--- Complexity: time O(n), space O(1)
+--- n number of items in the tuples of an insert (1 for any other node)
 ---@param current hecate.query.Node
 ---@return string[] used
 local function used_features(current)
@@ -111,6 +113,7 @@ end
 
 --- Checks a table returned by `capabilities()`: every required key is present and has a valid value. Public API, for the
 --- evaluators and their tests (`hecate.query.evaluator_interface.check_capabilities`).
+--- Complexity: time O(1), space O(1)
 ---@param capabilities any
 ---@return boolean ok
 ---@return string? problem  what is wrong, when `ok` is false
@@ -133,6 +136,7 @@ end
 --- The preliminary steps of every `compile`: the root must be a node, and a statement is checked (`statement:check()`)
 --- before anything else, so that an incomplete statement raises `InvalidExpressionError` `incomplete_statement`.
 --- Returns `root`. Public API, for the evaluators (`hecate.query.evaluator_interface.prepare`): call it first in `compile`.
+--- Complexity: time O(1), space O(1)
 ---@param root hecate.query.Node
 ---@return hecate.query.Node root
 local function prepare(root)
@@ -150,6 +154,8 @@ end
 --- parameters belong to the statement that holds them, and a node shared by two parents is visited once for each (the number of
 --- visits is the `weight` of the root, at most 1,000,000). It uses a stack, not recursion. Public API, for the evaluators
 --- (`hecate.query.evaluator_interface.walk_all`).
+--- Complexity: time O(n), space O(n)
+--- n number of nodes under `root`, a shared node counted at each use
 ---@param root hecate.query.Node
 ---@param visit fun(node: hecate.query.Node)
 local function walk_all(root, visit)

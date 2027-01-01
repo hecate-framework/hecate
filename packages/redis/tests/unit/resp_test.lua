@@ -92,6 +92,17 @@ function T:test_decode_an_error_reply_is_a_value_with_its_kind()
   self:assert_true(core.is_instance_of(inside[2], errors.RedisError))
 end
 
+function T:test_the_text_of_an_error_reply_is_cleaned_and_capped()
+  local blob = "ERR\n\27[31mred\r\nforged line\0" .. string.rep("x", 2000)
+  local err = decode("!" .. #blob .. "\r\n" .. blob .. "\r\n")
+  self:assert_equal("ERR", err.context.kind)
+  self:assert_true(err.message:find("%c") == nil)
+  self:assert_equal(512, #err.message)
+  local line = decode("-" .. string.rep("K", 2000) .. "\27 text\r\n")
+  self:assert_equal(512, #line.context.kind)
+  self:assert_equal(512, #line.message)
+end
+
 function T:test_decode_a_push_is_flagged()
   local value, is_push = decode(">3\r\n+message\r\n+news\r\n+hi\r\n")
   self:assert_true(is_push)
@@ -140,6 +151,20 @@ function T:test_decode_enforces_the_limits()
   -- a huge declared length is refused before anything is allocated
   self:assert_error(function() decode("$9999999999\r\n") end, { class = core.ProtocolError })
   self:assert_error(function() decode("*9999999999\r\n") end, { class = core.ProtocolError })
+end
+
+function T:test_the_strings_sent_as_lines_share_the_byte_budget_of_a_reply()
+  for _, tag in ipairs({ "+", "-", "(" }) do
+    local wire = "*3\r\n" .. string.rep(tag .. "123456\r\n", 3)
+    self:assert_error(function() decode(wire, { string_bytes = 10 }) end, { class = core.ProtocolError })
+  end
+end
+
+function T:test_a_protocol_error_does_not_quote_what_the_server_sent()
+  for _, wire in ipairs({ ":canary-secret\r\n", "$canary-secret\r\n", ",canary-secret\r\n" }) do
+    local err = self:assert_error(function() decode(wire) end, { class = core.ProtocolError })
+    self:assert_true(err.message:find("canary", 1, true) == nil)
+  end
 end
 
 return T

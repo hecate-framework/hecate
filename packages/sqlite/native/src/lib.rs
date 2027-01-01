@@ -80,8 +80,9 @@ impl Shared {
     }
 }
 
-/// Whether a statement may insert rows: it starts with `INSERT` or `REPLACE`, or is a `WITH` statement that holds one of
-/// the two words (comments are skipped; a word inside a literal gives a false positive, whose cost is a stale id).
+/// Whether a statement may insert rows: it starts with `INSERT` or `REPLACE`, or is a `WITH` statement that holds the
+/// word `insert`, or `replace into` (the function `replace()` and `UPDATE OR REPLACE` insert nothing). Comments are
+/// skipped; those words inside a literal give a false positive, whose cost is a stale id.
 fn inserts(sql: &str) -> bool {
     let mut rest = sql;
     loop {
@@ -94,15 +95,49 @@ fn inserts(sql: &str) -> bool {
             break;
         }
     }
-    let word = |text: &str| {
-        text.split(|c: char| !c.is_ascii_alphabetic())
-            .any(|w| w.eq_ignore_ascii_case("insert") || w.eq_ignore_ascii_case("replace"))
-    };
-    let first = rest
+    let mut words = rest
         .split(|c: char| !c.is_ascii_alphabetic())
-        .next()
-        .unwrap_or("");
-    word(first) || (first.eq_ignore_ascii_case("with") && word(rest))
+        .filter(|word| !word.is_empty())
+        .peekable();
+    let Some(first) = words.next() else {
+        return false;
+    };
+    if first.eq_ignore_ascii_case("insert") || first.eq_ignore_ascii_case("replace") {
+        return true;
+    }
+    if !first.eq_ignore_ascii_case("with") {
+        return false;
+    }
+    while let Some(word) = words.next() {
+        if word.eq_ignore_ascii_case("insert")
+            || (word.eq_ignore_ascii_case("replace")
+                && words
+                    .peek()
+                    .is_some_and(|next| next.eq_ignore_ascii_case("into")))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// A `$n` placeholder is, for SQLite, a named parameter numbered by first appearance
+/// (<https://sqlite.org/lang_expr.html#varparam>): in another order than `$1`, `$2`, ... the values would be bound to the
+/// wrong places without an error.
+fn numbered_in_order(statement: &Statement) -> Result<(), Failure> {
+    for index in 1..=statement.parameter_count() {
+        let number = statement
+            .parameter_name(index)
+            .and_then(|name| name.strip_prefix('$'))
+            .and_then(|digits| digits.parse::<usize>().ok());
+        if number.is_some_and(|number| number != index) {
+            return Err(Failure::new(
+                "argument",
+                "the $n parameters must first appear in the order $1, $2, ...; use ? or :name",
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn run(
@@ -120,6 +155,7 @@ fn run(
         )
         .into());
     }
+    numbered_in_order(statement)?;
     for (i, value) in params.iter().enumerate() {
         statement.raw_bind_parameter(i + 1, value.as_ref())?;
     }
@@ -238,7 +274,6 @@ fn work(options: &Options, requests: &Receiver<Request>, shared: &Shared) {
         return;
     }
     while let Ok(request) = requests.recv() {
-        shared.cancelled.store(false, Ordering::SeqCst);
         // A panic still ends in a completion, and ends the connection.
         let served = catch_unwind(AssertUnwindSafe(|| {
             match lock(&shared.connection).as_ref() {
@@ -329,7 +364,9 @@ impl Handle {
         };
         let gate = &self.shared.gate;
         gate.arm(BUDGET);
-        let ran = (|| {
+        // A panic (a column name of the file that is not UTF-8) must not leave the gate armed and the handle busy: the
+        // worker runs the statement again, panics there and ends the connection.
+        let ran = catch_unwind(AssertUnwindSafe(|| {
             let options = &self.options;
             if options.statement_cache_size > 0 {
                 let mut statement = connection.prepare_cached(sql)?;
@@ -360,8 +397,11 @@ impl Handle {
                 )
                 .map(Some)
             }
-        })();
+        }));
         gate.disarm();
+        let Ok(ran) = ran else {
+            return Inline::Worker;
+        };
         match ran {
             Ok(Some(data)) => Inline::Done(Ok(Outcome::Set(data))),
             Ok(None) => Inline::Worker,
@@ -385,6 +425,9 @@ impl Handle {
                 "sqlite: an operation is already in progress",
             ));
         }
+        // Cleared here, before the request leaves: a `cancel` or `close` that follows is then never lost, even when the
+        // worker has not started yet (`sqlite3_interrupt` alone does nothing before the statement runs).
+        self.shared.cancelled.store(false, Ordering::SeqCst);
         if let Ok(Request::Query { sql, params }) = &request {
             if let Inline::Done(outcome) = self.inline(sql, params) {
                 self.shared.inline.fetch_add(1, Ordering::Relaxed);

@@ -68,4 +68,10 @@ reactor.run(function()
   -- The identity map gives one instance per row.
   print(authors[1].books[1].id)
   -- Prints: 10
+
+  -- A predicate is built over the attribute references of a class.
+  local name = orm.relation(Author).name
+  uow:repository(Author):where(name:equals("Herbert"))
+  print(driver.connections[1].statements[3].parameters[1])
+  -- Prints: Herbert
 end)

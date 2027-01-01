@@ -40,6 +40,7 @@ local null = resp.null
 ---@overload fun(kind: string, items: any[]): hecate.redis.Push
 local Push = core.class("Push")
 --- Creates a push message.
+--- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@param items any[]
 function Push:init(kind, items)
@@ -60,6 +61,8 @@ end
 
 --- Encodes a command as an array of bulk strings. Arguments are strings, integers or floats; a table, a boolean or
 --- nil is a programmer error (`ArgumentError`).
+--- Complexity: time O(n), space O(n)
+--- n bytes of the arguments
 ---@param args any[]  the command name and its arguments
 ---@return string wire
 function resp.encode(args)
@@ -81,13 +84,24 @@ end
 
 local function parse_integer(text, what)
   local value = text:match("^[+-]?%d+$") and math.tointeger(tonumber(text))
-  if value == nil then protocol(("invalid %s %q"):format(what, text:sub(1, 40))) end
+  -- the line is not quoted: on a malformed reply it may be a stored value
+  if value == nil then protocol("invalid " .. what) end
   return value
 end
 
-local function error_reply(text, command)
-  local kind = text:match("^(%S+)") or "ERR"
-  return RedisError({ message = text, context = { kind = kind, command = command } })
+-- Text of the server made safe to show: no control characters, at most `MAX_TEXT` bytes (as the SQL drivers do).
+local MAX_TEXT = 512
+local function clean(text) return (text:gsub("%c", ""):sub(1, MAX_TEXT)) end
+
+local function error_reply(text)
+  local kind = clean(text:match("^(%S+)") or "ERR")
+  return RedisError({ message = clean(text), context = { kind = kind } })
+end
+
+-- Counts the bytes of one string against the budget of the whole reply.
+local function spend(limits, length)
+  limits.spent_bytes = limits.spent_bytes + length
+  if limits.spent_bytes > limits.string_bytes then protocol("reply exceeds the limit of " .. limits.string_bytes .. " bytes") end
 end
 
 local read_value
@@ -112,6 +126,7 @@ function read_value(reader, limits, depth)
     error(net.EndOfStreamError({ message = "redis: connection closed in the middle of a reply", context = { buffered = 0 } }), 0)
   end
   local tag, rest = line:sub(1, 1), line:sub(2)
+  if tag == "+" or tag == "-" or tag == "(" then spend(limits, #rest) end -- the strings sent as one line
   if tag == "+" then return rest
   elseif tag == "-" then return error_reply(rest)
   elseif tag == ":" then return parse_integer(rest, "integer")
@@ -122,8 +137,7 @@ function read_value(reader, limits, depth)
       protocol("negative length " .. length)
     end
     if length > limits.string_bytes then protocol("string of " .. length .. " bytes exceeds the limit") end
-    limits.spent_bytes = limits.spent_bytes + length
-    if limits.spent_bytes > limits.string_bytes then protocol("reply exceeds the limit of " .. limits.string_bytes .. " bytes") end
+    spend(limits, length)
     local data = reader:read_exact(length + 2, limits.string_bytes + 2)
     if data:sub(-2) ~= "\r\n" then protocol("string not terminated by CRLF") end
     data = data:sub(1, length)
@@ -169,7 +183,7 @@ function read_value(reader, limits, depth)
     elseif rest == "-inf" then return -math.huge
     elseif rest == "nan" or rest == "-nan" then return 0 / 0 end
     local number = tonumber(rest)
-    if number == nil or rest:find("^%s") or rest:find("^0[xX]") then protocol("invalid double " .. ("%q"):format(rest:sub(1, 40))) end
+    if number == nil or rest:find("^%s") or rest:find("^0[xX]") then protocol("invalid double") end
     return number + 0.0
   elseif tag == "(" then
     if not rest:match("^[+-]?%d+$") then protocol("invalid big number") end
@@ -180,6 +194,8 @@ end
 
 --- Reads one reply (*suspends*). Returns the value and `true` when it is a push message.
 --- Raises `ProtocolError` on malformed input and `net.EndOfStreamError` when the stream ends inside a reply.
+--- Complexity: time O(m), space O(m)
+--- m size of the reply, bytes and elements
 ---@async
 ---@param reader hecate.net.BufferedReader
 ---@param limits? { depth?: integer, elements?: integer, string_bytes?: integer }

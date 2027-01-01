@@ -78,6 +78,10 @@ opens a savepoint. The isolation level and the access mode are set with `SET TRA
 transaction. MySQL and MariaDB **commit at each DDL statement**: a schema change inside a transaction is not undone by a
 rollback (`hecate.sql` knows it: its MySQL and MariaDB translators report `transactional_ddl = false`).
 
+Some errors make the server roll back the **whole** transaction, not the failed statement alone: a deadlock, and a lock
+wait timeout when the server sets `innodb_rollback_on_timeout`. Catching such an error does not keep the transaction:
+every later statement raises `TransactionError`, and so does `transaction`. Run the whole transaction again.
+
 <!-- example: packages/mysql/examples/hecate.mysql.Connection.transaction.lua -->
 ```lua
 -- A transaction commits when the function returns and rolls back when it

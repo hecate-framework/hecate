@@ -90,7 +90,9 @@ Deux règles découlent de cet exemple.
   d’au plus 128 octets, sans caractère de contrôle. Tout autre nom est refusé (`invalid_name`). Un arbre a au plus 256
   nœuds de profondeur (`too_deep`), une liste contient au plus 10000 éléments (`too_many_items`), et un arbre compte au plus
   1 000 000 de nœuds lorsqu’un nœud partagé par deux parents est compté à chaque endroit où il sert (`too_large`), ce qui
-  borne tout parcours d’un arbre. Un message qui montre une chaîne de l’appelant la met entre guillemets et la coupe.
+  borne tout parcours d’un arbre. Une valeur refusée (un nombre de tuples, une
+  précision, une action, un texte brut) n’est désignée que par son type (`got a string`), pour qu’aucune donnée d’une requête
+  HTTP n’atteigne un journal ; un nom dans un message est mis entre guillemets et coupé.
 
 La valeur que renvoie `query.relation` est un espace de noms d’attributs et rien d’autre : lire une clé chaîne
 quelconque renvoie l’attribut de ce nom (la même valeur à chaque fois), écrire lève une erreur, et il n’a ni membre, ni
@@ -205,7 +207,9 @@ caractère ASCII qui n’est pas un caractère de contrôle.
 
 Le `nil` de Lua n’est jamais un opérande : c’est une erreur, de raison `missing_operand`. Le NULL de la base de données
 est `query.null`, une expression qui peut être projetée. On ne le compare jamais avec un opérateur, car `x = NULL` n’est
-jamais vrai. Testez-le avec `is_null()` et `is_not_null()`.
+jamais vrai. Testez-le avec `is_null()` et `is_not_null()`. Cela vaut des deux côtés d’un opérateur : `query.null:equals(1)`
+est refusé aussi (`null_operand`). Une clé de tri (`ascending()`, `descending()`) n’appartient qu’à un `ordering` ou à un
+index : aucun opérateur ne s’y applique (`invalid_operand`).
 
 ## Instructions de manipulation de données
 
@@ -504,6 +508,8 @@ Les genres et leurs champs sont listés dans le
   `plan.parameters`. Un dialecte à marqueurs numérotés peut lier dans l’ordre de `walk_all`. Un dialecte positionnel (`?`)
   construit `plan.parameters` dans l’ordre du texte : le parcours donne l’ordre de l’arbre, et le traducteur associe chaque
   nœud `parameter` à sa position.
+- Un plan contient autant de paramètres que l’arbre, jusqu’à 1 000 000 : la limite de 10000 éléments d’une liste ne
+  s’applique pas.
 
 ### Les outils d’un évaluateur
 

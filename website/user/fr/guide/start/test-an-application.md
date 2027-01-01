@@ -1,7 +1,7 @@
 ---
 description: Tester une application avec hecate.test, écrire des cas de test, démarrer l’application avec des fakes, envoyer des requêtes sans socket, voir quelles routes un test n’a jamais atteintes, et vérifier des propriétés sur des valeurs générées.
 order: 6
-source_hash: 54c606dfab270d34
+source_hash: 783fce32b6e1827a
 ---
 
 # Tester une application
@@ -341,13 +341,13 @@ réacteur ne peut pas démarrer dans un autre.
 - Les entiers se réduisent vers zéro, un pas à la fois près d’une borne lointaine.
 - Un message d’échec montre les valeurs qui ont été comparées, et un contre-exemple est affiché en entier : ne donnez
   pas de vrais secrets à un test.
-- Pas encore disponible : des fixtures de base de données avec une transaction annulée à chaque test (elles viennent
-  avec le paquet `sql`).
 - La couverture compte des lignes, pas des branches, et elle ne voit que le code qui s’exécute dans l’état Lua du
   test.
 
 ## Aller plus loin
 
+- [Utiliser SQL](../handle-real-traffic/use-sql.md) : une transaction de base de données par test, annulée après lui
+  (`sql.fixture.transactional`).
 - [Commandes de tous les jours](create-and-run-a-project.md) : `hecate test --filter`, `--jobs` et le reste de la
   boucle quotidienne.
 - [Valider l’entrée avec des schémas](../make-it-serious/validate-with-schemas.md) : quoi tester ensuite, les refus

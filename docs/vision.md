@@ -69,5 +69,6 @@ structure with less weight and more throughput.
 
 Version 0.1.0 delivers the runtime, the HTTP stack, schemas, the container, configuration, the kernel, OpenAPI
 contracts, the test framework, the documentation generator and the `hecate` command (Phases 0 to 3 of the
-[roadmap](roadmap.md)). Data access (drivers, query builder, ORM, migrations) is Phase 4; the criteria above that
-need a database wait for it. The roadmap is the authority on what is built and what comes next.
+[roadmap](roadmap.md)). Data access (drivers, query builder, ORM, migrations) is Phase 4: written, and released with
+0.2.0. The criterion above that compares a CRUD API with FastAPI and SQLAlchemy is not measured yet (the
+[Phase 4 benchmarks](reviews/phase-4-benchmarks.md) compare with Go). The roadmap is the authority on what is built and what comes next.

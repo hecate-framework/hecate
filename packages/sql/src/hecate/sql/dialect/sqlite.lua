@@ -19,21 +19,27 @@ Sqlite.name = "sqlite"
 -- SQLite enforces no limit on a declared type: the names carry an affinity only, and `limits` is empty.
 
 --- ISO/IEC 9075-2, 5.4 (delimited identifier): `"` delimits, `""` stands for one `"`.
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param name string
 ---@return string
 function Sqlite:quote_identifier(name) return '"' .. name:gsub('"', '""') .. '"' end
 
 --- `?1`, `?2`, ...: the number is the one of the parameter, so a node used twice is one parameter.
+--- Complexity: time O(1), space O(1)
 ---@param index integer
 ---@return string
 function Sqlite:placeholder(index) return "?" .. ("%d"):format(index) end
 
 --- ISO/IEC 9075-2, 5.3 (character string literal): the quote is doubled; the backslash is an ordinary character.
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param value string
 ---@return string
 function Sqlite:string_literal(value) return "'" .. value:gsub("'", "''") .. "'" end
 
 --- No `TRUE` and `FALSE` before 3.23: 1 and 0.
+--- Complexity: time O(1), space O(1)
 ---@param value boolean
 ---@return string
 function Sqlite:boolean_literal(value) return value and "1" or "0" end
@@ -47,6 +53,7 @@ local TYPES <const> = {
 }
 local INTEGERS <const> = { small = "SMALLINT", normal = "INTEGER", big = "BIGINT" }
 
+--- Complexity: time O(1), space O(1)
 ---@param node any  a data type node
 ---@return string
 function Sqlite:type_name(node)
@@ -64,6 +71,7 @@ function Sqlite:type_name(node)
 end
 
 --- Written by `create_relation` (an identity is the `INTEGER PRIMARY KEY AUTOINCREMENT` of its column), never here.
+--- Complexity: time O(1), space O(1)
 ---@return string
 function Sqlite:identity_clause()
   refuse(self, "unsupported_shape", "sqlite writes an identity attribute only in CREATE TABLE, as its primary key",
@@ -73,6 +81,8 @@ end
 
 --- No `DEFAULT` in `VALUES`, no `INTERSECT ALL` and no `EXCEPT ALL`; `RIGHT JOIN` and `FULL JOIN` from 3.39 (an unknown
 --- version is not enough); `RETURNING` as `allows_returning`.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@param kind string
 ---@param feature string
 ---@return boolean
@@ -84,6 +94,7 @@ function Sqlite:supports_feature(kind, feature)
 end
 
 --- `DEFAULT` in a `VALUES` tuple does not exist in SQLite.
+--- Complexity: time O(1), space O(1)
 ---@return string
 function Sqlite:default_keyword()
   refuse(self, "unsupported_feature", "sqlite has no DEFAULT in VALUES: leave the attribute out of the insert",
@@ -93,6 +104,8 @@ end
 
 --- `RETURNING` from SQLite 3.35 (`descriptor.version`; a driver that reports `capabilities.returning` as a boolean decides
 --- instead). An unknown version is not enough.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@param kind string
 ---@return boolean
 function Sqlite:allows_returning(kind)
@@ -102,6 +115,8 @@ function Sqlite:allows_returning(kind)
 end
 
 --- `RIGHT JOIN` and `FULL JOIN` from SQLite 3.39.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@param join_type string
 ---@return string
 function Sqlite:join_keyword(join_type)
@@ -114,6 +129,7 @@ function Sqlite:join_keyword(join_type)
 end
 
 --- No `INTERSECT ALL` and no `EXCEPT ALL`.
+--- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string
 function Sqlite:set_operator(node)
@@ -127,6 +143,9 @@ local SET_KINDS <const> = { union = true, intersection = true, difference = true
 
 --- A member of a compound select is a bare `SELECT`: SQLite takes no parentheses around it and no `ORDER BY` or `LIMIT`
 --- inside it, and evaluates the operators from left to right, so only the left member may itself be a set operation.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param operand any
 ---@param left boolean
 ---@return string
@@ -144,6 +163,9 @@ function Sqlite:compound_member(operand, left)
   return self:select(operand)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function Sqlite:set_operation(node)
@@ -152,6 +174,7 @@ function Sqlite:set_operation(node)
 end
 
 --- An offset needs a limit: a negative limit means none (SQLite "SELECT", LIMIT clause).
+--- Complexity: time O(1), space O(1)
 ---@param limit any
 ---@param offset any
 ---@param ordered boolean
@@ -163,6 +186,9 @@ function Sqlite:paging(limit, offset, ordered, is_set)
 end
 
 --- The parent table of a foreign key cannot be qualified.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function Sqlite:constraint(node)
@@ -175,6 +201,9 @@ end
 --- SQLite writes `AUTOINCREMENT` only after `INTEGER PRIMARY KEY` in the column itself: the identity attribute is written
 --- so, its primary key constraint (which must be that attribute alone) is not repeated at the end, and the type is
 --- `INTEGER` (a `BIGINT` would not be the rowid).
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  a `create_relation`
 ---@return string
 function Sqlite:create_relation(node)
@@ -215,6 +244,8 @@ function Sqlite:create_relation(node)
 end
 
 --- No `ALTER COLUMN`, and no primary key column added after creation.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@param alteration any
 ---@return string
@@ -230,6 +261,8 @@ function Sqlite:alteration(node, alteration)
 end
 
 --- The schema qualifies the index, not the table: `CREATE INDEX schema.name ON table (...)`.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@return string
 function Sqlite:create_index(node)

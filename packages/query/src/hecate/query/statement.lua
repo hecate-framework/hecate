@@ -176,7 +176,7 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `arity_mismatch` with
 --- `context.tuple`, `attribute_in_values`, `aggregate_misplaced`, `too_many_items`) or `hecate.query.QueryStateError`
 --- (`source_already_set`).
---- Complexity: time O(n^2 + m + a + r), space O(n * a)
+--- Complexity: time O(n * a + m + r), space O(n * a)
 --- n number of tuples
 --- a number of attribute names of the insert
 --- m number of nodes of the values, a shared node counted at each use
@@ -191,10 +191,10 @@ function Insert:values(...)
   end
   if count == 0 then invalid(operation, "empty_list", "at least one tuple is required") end
   node.argument_count(operation, "tuple", ...)
-  local tuples = {}
+  local given, tuples = { ... }, {}
   local expected = #self.attribute_names
   for index = 1, count do
-    local tuple = select(index, ...)
+    local tuple = given[index]
     if type(tuple) ~= "table" or core.is_instance_of(tuple, Node) then
       invalid(operation, "invalid_operand", ("tuple %d must be an array of values, got %s"):format(index,
         type(tuple) == "table" and "a node" or type(tuple)))
@@ -381,7 +381,7 @@ function Delete:unrestricted() return unrestrict(self) end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `missing_operand`, `aggregate_misplaced`,
 --- `unknown_qualifier`) or `hecate.query.QueryStateError` (`returning_already_set`).
---- Complexity: time O(n^2 + m + k), space O(n)
+--- Complexity: time O(n + m + k), space O(n)
 --- n number of items
 --- m number of nodes of the items, a shared node counted at each use
 --- k number of attribute names and tuples of the insert
@@ -390,7 +390,7 @@ function Delete:unrestricted() return unrestrict(self) end
 function Insert:returning(...) return give_back(self, ...) end
 
 --- Returns this update that gives back the given expressions for each tuple it changes; same rules as `Insert:returning`.
---- Complexity: time O(n^2 + m + k), space O(n)
+--- Complexity: time O(n + m + k), space O(n)
 --- n number of items
 --- m number of nodes of the items, a shared node counted at each use
 --- k number of assignments of the update
@@ -399,7 +399,7 @@ function Insert:returning(...) return give_back(self, ...) end
 function Update:returning(...) return give_back(self, ...) end
 
 --- Returns this deletion that gives back the given expressions for each tuple it removes; same rules as `Insert:returning`.
---- Complexity: time O(n^2 + m), space O(n)
+--- Complexity: time O(n + m), space O(n)
 --- n number of items
 --- m number of nodes of the items, a shared node counted at each use
 ---@param ... hecate.query.Expression|boolean|number|string  the items; at least one

@@ -15,6 +15,7 @@ depends on `hecate.sql`; the driver is chosen by the URL. Every call *suspends* 
 ## Name the database with a URL
 
 A connection URL names the driver, the server and the database. `redact_url` hides the password, so a URL can be logged.
+Percent-encode `/`, `?`, `#` and `@` inside a password: `parse_url` refuses a URL where one of them is left as it is.
 
 <!-- example: packages/sql/examples/hecate.sql.parse_url.lua -->
 ```lua
@@ -43,6 +44,7 @@ A connection serves one task at a time. A `sql.Pool` lends connections and takes
 the acquire deadline, the call fails with `PoolTimeoutError` instead of waiting for ever. The pool checks a connection's
 health before lending it, retires it after its maximum lifetime or idle time, resets its session when it returns, and
 discards one that failed for a reason other than a database error (a cancelled call may have left an answer unread).
+The pool keeps the URL out of its fields, so that a logged pool does not show the password.
 `pool:stats()` counts the idle, lent and waiting ones.
 
 ## Run a transaction
@@ -50,6 +52,9 @@ discards one that failed for a reason other than a database error (a cancelled c
 `sql.transaction(connection, fn)` sends `BEGIN`, runs `fn`, then `COMMIT` if it returns and `ROLLBACK` if it raises (the
 error is raised again). A transaction inside another is a **savepoint**: its failure undoes only its own part. Options give
 the isolation level (`read committed`, `repeatable read`, `serializable`) and `read_only`, on the outermost transaction.
+The rollback is sent even when the task is being cancelled (it has 5 seconds), and a `COMMIT` that fails is followed by a
+`ROLLBACK`, so the connection is not left inside the transaction. `tx:commit()` and `tx:rollback()` only decide how it
+ends: the statement is sent when `fn` returns, and a `fn` that raises rolls back even after `tx:commit()`.
 
 <!-- example: packages/sql/examples/hecate.sql.transaction.lua -->
 ```lua
@@ -90,7 +95,8 @@ at a time.
 Every failure is a `DatabaseError`, and the SQLSTATE code of the server picks the subclass: `IntegrityViolationError`
 (unique, foreign key, not null), `SerializationFailureError` and `DeadlockDetectedError` (retry the transaction),
 `SyntaxError`, `ConnectionError`, `PoolTimeoutError`, `TransactionError`. Catch the class you can act on and let the others
-go up. An error message never contains a parameter value.
+go up. The messages that Hecate writes never contain a parameter value; the message of a database server may quote one
+(a name it does not know, for example), so treat it as untrusted text.
 
 ## Watch what runs
 
@@ -107,7 +113,8 @@ into a statement.
 
 `sql.fixture.transactional(case, { connect = ... })` opens a transaction before each test and rolls it back after it, so a
 test sees a clean database and leaves it clean; the code under test uses savepoints. When test workers run in parallel on
-one database, `worker_schema` gives each worker its own schema. `sql.FakeDriver` answers scripted results and records every
+one database, `worker_schema` gives each worker its own schema name (`create_worker_schema` creates it, with the
+statements of PostgreSQL). `sql.FakeDriver` answers scripted results and records every
 statement and its parameters, for tests that need no server; `sql.conformance.add` is the suite every driver must pass.
 
 ## Translate a query for each dialect

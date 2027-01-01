@@ -53,6 +53,23 @@ function T:test_bad_options_are_refused_before_anything_is_opened()
   end
 end
 
+function T:test_refused_option_values_are_not_repeated_in_the_message()
+  local canary = "CANARY-value"
+  for _, attempt in ipairs({
+    function() sqlite.connect({ native = Double.new(), journal_mode = canary }) end,
+    function() sqlite.parse_url(canary .. "://h/d") end,
+    function()
+      local c = open()
+      local closer <close> = c
+      local wrong = { isolation = canary } ---@type any
+      c:transaction(function() end, wrong)
+    end,
+  }) do
+    local err = self:assert_error(attempt, { class = core.ArgumentError })
+    self:assert_false(tostring(err):lower():find("canary", 1, true) ~= nil, tostring(err))
+  end
+end
+
 function T:test_a_url_gives_the_options()
   local o = sqlite.parse_url("sqlite:///tmp/a.db?readonly=true&busy_timeout=20&max_rows=5&statement_cache_size=0&foreign_keys=0&journal_mode=delete")
   self:assert_equal("/tmp/a.db", o.path)

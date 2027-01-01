@@ -8,7 +8,7 @@
 | Rock | `hecate-sqlite` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | implemented: the `hecate.sql` driver over the Rust binding of `rusqlite` (bundled SQLite 3.55.0), one worker thread per connection, passes the conformance suite against the real module in CI (no server needed); macOS and Windows build and load the module in CI; the `db-*` end-to-end scenarios are not done |
+| Status | alpha — delivered in Phase 4: the `hecate.sql` driver over the Rust binding of `rusqlite` (bundled SQLite 3.55.0), one worker thread per connection, passes the conformance suite against the real module in CI (no server needed); macOS and Windows build and load the module in CI; the `db-*` end-to-end scenarios are not done |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
@@ -40,17 +40,19 @@
 |---|---|
 | `sqlite.connect(target, overrides?, defaults?)` | *Suspends.* Opens a database from `sqlite://:memory:`, `sqlite:///path/to.db?readonly=true` or an options table (`ConnectOptions`: `path` (default `:memory:`), `readonly`, `busy_timeout` (5000 ms), `foreign_keys` (default on), `journal_mode` (default `wal` for a file that is not read-only), `inline` (default true: short reads run on the calling thread, see Short reads; `false` sends every call to the worker), `max_rows` (default unbounded: a call that would return more rows fails, the connection stays usable), `statement_cache_size` (default 100, 0 for none), `connect_timeout` (default 10 s), `logger`, `instrumentation` (a `sql.Instrumentation`, or `false`; default: every statement as `sql.query` at debug severity, parameters never, and `sql.slow_query` from one second, with the text only when debug is enabled), `native`). An unknown option is an `ArgumentError`. |
 | `sqlite.driver(defaults?)`, `sqlite.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()`; what `sql.Pool` takes. |
-| `Connection:query(text, parameters?)`, `:execute(...)` | *Suspend.* Run one statement or an expression tree of `hecate.query`; `$n` (a list) or `:name` (a table) placeholders, bound never interpolated; a `sql.ResultSet` with `affected`, `last_insert_id` and `columns()` (`name` and the declared `type`). |
+| `Connection:query(text, parameters?)`, `:execute(...)` | *Suspend.* Run one statement or an expression tree of `hecate.query`; `?` (a list) or `:name` (a table) placeholders (OQ-178), bound never interpolated; a `sql.ResultSet` with `affected`, `last_insert_id` and `columns()` (`name` and the declared `type`). |
 | `Connection:prepare(text)` | *Suspends.* A `Statement` (`execute`, `query`, `close`), prepared now. |
 | `Connection:transaction(fn, options?)` | `BEGIN`/`COMMIT`/`ROLLBACK`, savepoints when nested; only `serializable` isolation, no `read_only`. |
 | `Connection:ping()`, `:reset()` | *Suspend.* Liveness; rolls back a transaction left open (for the pool). |
 | `Connection:descriptor()`, `:server_version()`, `:is_closed()`, `:close()` | Dialect and capabilities, the SQLite version, state, close (never suspends, idempotent, also on garbage collection). |
 | `sqlite.parse_url(url)` | The options of a URL. |
+| `sqlite.sqlstate_of(code, message)` | The SQLSTATE that stands for an extended result code, or `nil`. |
 
 Errors follow `hecate.sql` (with `context.sqlstate` and `context.native_code`, the extended result code):
 `IntegrityViolationError` (`context.kind`: `unique`, `foreign_key`, `not_null`, `check`), `SyntaxError`,
 `SerializationFailureError` (busy or locked), `ConnectionError`; a statement refused for its number of parameters is an
-`ArgumentError`. A string parameter is bound as text when it is UTF-8 and as a blob otherwise; a NUL is kept.
+`ArgumentError`, and so are native `$n` placeholders that do not first appear in the order `$1`, `$2`, ... (SQLite numbers
+them by appearance, so the values would be bound to the wrong places). A string parameter is bound as text when it is UTF-8 and as a blob otherwise; a NUL is kept.
 
 Guide: [Use SQLite](../../website/user/en/guide/handle-real-traffic/use-sqlite.md).
 
@@ -94,9 +96,12 @@ the native crate has no `unsafe` code and one thread per connection (`SQLITE_OPE
 - A string parameter that is valid UTF-8 (a NUL included) is always bound as TEXT; only a string that is not valid UTF-8 is
   bound as a BLOB, and there is no way to force a BLOB for valid UTF-8 bytes.
 - `last_insert_id` is reported after `INSERT` and `REPLACE` (and a `WITH` statement holding one) only, never after `UPDATE` or
-  `DELETE`.
+  `DELETE`. An upsert that only updated (`ON CONFLICT ... DO UPDATE`) and an insertion into a `WITHOUT ROWID` table report
+  the rowid of an earlier insertion (<https://sqlite.org/c3ref/last_insert_rowid.html>): use `RETURNING` when it matters.
 - The message of a failure names objects, but SQLite may quote a fragment of the statement in it (`near "'x'": syntax error`, a
-  `CHECK` expression): do not write secrets into the text of a statement (OQ-111); parameters never appear.
+  `CHECK` expression): do not write secrets into the text of a statement (OQ-111). A few messages of SQLite also quote a
+  **parameter** that it could not use (`bad JSON path: '...'`, a full-text search expression, the file of `ATTACH`): the
+  driver passes them on as they are, so do not log such an error where the value must not appear.
 - `reset()` rolls back a transaction and nothing else: a `PRAGMA`, a temporary table or an attached database stays.
 - An in-memory database is private to its connection and is lost when it closes.
 - `close()` does not wait for the database to close. Opening a WAL database right after its last connection closed can raise

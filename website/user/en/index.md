@@ -19,15 +19,16 @@ flowchart TD
 ```
 
 It is more than a router. hecate brings its own asynchronous runtime, HTTP server and client, configuration, logging,
-test framework and documentation generator, and a command-line tool that creates and runs projects. They share one
-way of building objects and reporting errors. Database drivers and an object-relational mapper are specified and not
-implemented yet.
+test framework and documentation generator, and a command-line tool that creates and runs projects. It also has a
+query builder, database drivers, an object-relational mapper and migrations. They share one way of building objects
+and reporting errors.
 
 > [!NOTE] Status
 > hecate is in alpha. The runtime, HTTP, router, schemas, configuration, container, kernel, OpenAPI document, test
-> framework and documentation generator are implemented, and the command-line tool is in progress. Data access,
-> security, templates and WebSocket are specified and not implemented. See the [guide](guide/index.md) and the generated
-> [reference](reference/index.md). This site grows with the code.
+> framework, documentation generator, command-line tool and data access (SQL, the PostgreSQL, MySQL, MariaDB, SQLite
+> and Redis drivers, the object-relational mapper and migrations) are implemented. Data access arrives with release
+> 0.2.0. Security, templates and WebSocket are specified and not implemented. See the [guide](guide/index.md) and the
+> generated [reference](reference/index.md). This site grows with the code.
 
 ## Principles
 

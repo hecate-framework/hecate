@@ -2,6 +2,7 @@
 global <const> require, error, type, tostring, tonumber, math, pairs
 
 local core = require("hecate.core")
+local NULL = require("hecate.sql.null")
 
 --- An exact decimal number kept as its text, never as a float.
 ---@class hecate.sql.Decimal
@@ -12,11 +13,13 @@ local Decimal = core.value_class("Decimal")
 --- Initialises a decimal from text (`"-12.50"`) or an integer.
 ---
 --- Raises `hecate.core.ArgumentError` for anything else, floats included.
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param value string|integer
 function Decimal:init(value)
   if math.type(value) == "integer" then value = tostring(value) end
   if type(value) ~= "string" or not value:match("^%-?%d+%.?%d*$") or value:sub(-1) == "." then
-    error(core.ArgumentError("sql.Decimal: expected a decimal string or an integer, got " .. tostring(value)), 2)
+    error(core.ArgumentError("sql.Decimal: expected a decimal string or an integer, got a " .. type(value) .. " that is neither"), 2)
   end
   self.text = value
 end
@@ -41,6 +44,7 @@ local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 local function leap(year) return year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0) end
 
 --- Initialises a date; raises `hecate.core.ArgumentError` when it does not exist.
+--- Complexity: time O(1), space O(1)
 ---@param year integer
 ---@param month integer
 ---@param day integer
@@ -49,17 +53,19 @@ function Date:init(year, month, day)
   if limit and month == 2 and leap(year) then limit = 29 end
   if math.type(year) ~= "integer" or math.type(month) ~= "integer" or math.type(day) ~= "integer"
       or not limit or day < 1 or day > limit then
-    error(core.ArgumentError(("sql.Date: invalid date %s-%s-%s"):format(tostring(year), tostring(month), tostring(day))), 2)
+    error(core.ArgumentError("sql.Date: invalid date (a year, a month and a day of that month, as integers)"), 2)
   end
   self.year, self.month, self.day = year, month, day
 end
 
 --- Parses `YYYY-MM-DD`.
+--- Complexity: time O(n), space O(n)
+--- n length of the text
 ---@param text string
 ---@return hecate.sql.Date
 function Date.parse(text)
   local y, m, d = tostring(text):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
-  if not y then error(core.ArgumentError("sql.Date: invalid date text " .. tostring(text)), 2) end
+  if not y then error(core.ArgumentError("sql.Date: invalid date text (expected YYYY-MM-DD)"), 2) end
   return Date(tonumber(y) // 1, tonumber(m) // 1, tonumber(d) // 1)
 end
 
@@ -78,6 +84,7 @@ function Date:__tostring() return ("%04d-%02d-%02d"):format(self.year, self.mont
 local Timestamp = core.value_class("Timestamp")
 
 --- Initialises a timestamp; raises `hecate.core.ArgumentError` for out-of-range fields.
+--- Complexity: time O(1), space O(1)
 ---@param date hecate.sql.Date
 ---@param hour integer
 ---@param minute integer
@@ -95,15 +102,17 @@ function Timestamp:init(date, hour, minute, second, offset)
 end
 
 --- Parses `YYYY-MM-DD[T ]hh:mm:ss[.fff](Z|±hh[:mm])`; a missing zone means UTC.
+--- Complexity: time O(n), space O(n)
+--- n length of the text
 ---@param text string
 ---@return hecate.sql.Timestamp
 function Timestamp.parse(text)
   local d, h, mi, s, zone = tostring(text):match("^(%d%d%d%d%-%d%d%-%d%d)[T ](%d%d):(%d%d):(%d%d%.?%d*)(.*)$")
-  if not d then error(core.ArgumentError("sql.Timestamp: invalid text " .. tostring(text)), 2) end
+  if not d then error(core.ArgumentError("sql.Timestamp: invalid text (expected YYYY-MM-DD hh:mm:ss[.fff][zone])"), 2) end
   local offset = 0
   if zone ~= "" and zone ~= "Z" then
     local sign, zh, zm = zone:match("^([+-])(%d%d):?(%d?%d?)$")
-    if not sign then error(core.ArgumentError("sql.Timestamp: invalid zone in " .. tostring(text)), 2) end
+    if not sign then error(core.ArgumentError("sql.Timestamp: invalid zone (expected Z or +hh[:mm])"), 2) end
     offset = (tonumber(zh) // 1 * 60 + (tonumber(zm) or 0) // 1) * (sign == "-" and -1 or 1)
   end
   return Timestamp(Date.parse(d), tonumber(h) // 1, tonumber(mi) // 1, tonumber(s) or 0, offset)
@@ -128,10 +137,12 @@ end
 local Uuid = core.value_class("Uuid")
 
 --- Initialises a UUID from its canonical text (any letter case); raises `hecate.core.ArgumentError` otherwise.
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param text string
 function Uuid:init(text)
   if type(text) ~= "string" or not text:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$") then
-    error(core.ArgumentError("sql.Uuid: invalid text " .. tostring(text)), 2)
+    error(core.ArgumentError("sql.Uuid: invalid text (expected 8-4-4-4-12 hexadecimal digits)"), 2)
   end
   self.text = text:lower()
 end
@@ -146,10 +157,11 @@ function Uuid:__tostring() return self.text end
 local TypeMap = core.class("TypeMap")
 
 --- Initialises an empty map.
+--- Complexity: time O(1), space O(1)
 function TypeMap:init() self._decoders, self._encoders = {}, {} end
 
---- Registers the decoder of a database type name (`fun(raw): any`) and, optionally, the encoder of the Lua class
---- (`fun(value): any`) used for parameters of that class.
+--- Registers the decoder of a database type name (`fun(raw): any`); see `register_encoder` for parameters.
+--- Complexity: time O(1), space O(1)
 ---@param type_name string
 ---@param decode fun(raw: any): any
 ---@return hecate.sql.TypeMap self
@@ -159,6 +171,7 @@ function TypeMap:register(type_name, decode)
 end
 
 --- Registers how a Lua class is encoded as a parameter.
+--- Complexity: time O(1), space O(1)
 ---@param class any
 ---@param encode fun(value: any): any
 ---@return hecate.sql.TypeMap self
@@ -168,16 +181,19 @@ function TypeMap:register_encoder(class, encode)
 end
 
 --- Decodes a raw value of the named type; `sql.NULL` and unknown types pass through unchanged.
+--- Complexity: time O(1), space O(1)
 ---@param type_name string|nil
 ---@param raw any
 ---@return any
 function TypeMap:decode(type_name, raw)
   local decoder = type_name and self._decoders[type_name]
-  if decoder and raw ~= nil and tostring(raw) ~= "NULL" then return decoder(raw) end
+  if decoder and raw ~= nil and raw ~= NULL then return decoder(raw) end
   return raw
 end
 
 --- Encodes a parameter: value-class instances registered here are converted, everything else passes through.
+--- Complexity: time O(k), space O(1)
+--- k number of encoders registered
 ---@param value any
 ---@return any
 function TypeMap:encode(value)

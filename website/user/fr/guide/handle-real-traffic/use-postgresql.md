@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: 413d5e4e2481d4a3
+source_hash: 815bc42ac052f889
 ---
 
 # Utiliser PostgreSQL
@@ -36,7 +36,7 @@ print(options.user, options.tls, options.application_name)
 ```
 
 - **TLS.** `sslmode=require` (ainsi que `verify-ca` et `verify-full`, qui ont ici le même sens) demande TLS et vérifie le
-  certificat avec le magasin de confiance du système, complété par `tls = { ca_pem = ... }` pour une autorité de
+  certificat avec le magasin de confiance du système ou, avec `tls = { ca_pem = ... }`, avec cette seule autorité de
   certification privée ; la vérification ne peut pas être désactivée. Sans `sslmode`, TLS est exigé pour tout hôte qui n’est
   pas local. Pour `localhost` et les adresses de bouclage, le choix par défaut est `sslmode=prefer`, qui utilise TLS quand le
   serveur le propose et une connexion en clair sinon ; `sslmode=disable` (`tls = false` dans une table d’options) ne
@@ -46,8 +46,9 @@ print(options.user, options.tls, options.application_name)
   `reactor.deadline(seconds, connection.query, connection, text)` : à l’expiration, il est demandé au serveur d’annuler
   l’instruction et la connexion est fermée (un pool la remplace).
 - **Authentification.** `scram-sha-256` (la méthode par défaut depuis PostgreSQL 14, avec liaison de canal sur TLS), `md5`,
-  `password` et `trust`. Un serveur qui demande le mot de passe en clair le reçoit, même sur une connexion non chiffrée :
-  gardez TLS pour tout serveur dès que vous ne vous fiez pas au réseau. Kerberos, GSSAPI et SSPI ne sont pas pris en charge
+  `password` et `trust`. Un serveur qui demande le mot de passe en clair sur une connexion sans TLS est refusé
+  (`AuthenticationError`, raison `cleartext_refused`) avant tout envoi, sauf avec
+  `allow_cleartext_auth = true`. Kerberos, GSSAPI et SSPI ne sont pas pris en charge
   ([OQ-45](../../../../../docs/open-questions.md)).
 - **Un pool.** `postgresql.Driver()` est un `hecate.sql.Driver` : `sql.Pool({ driver = postgresql.Driver(), url = url })`.
 
@@ -127,6 +128,11 @@ la requête interne du serveur sont abandonnés, car ils citent la ligne ou la v
 exception de données (classe `22` de SQLSTATE) se contente de nommer la condition. Après une erreur du serveur, la session est
 de nouveau utilisable. Un échec du transport, une violation du protocole ou une annulation de l’attente ferment au contraire
 la connexion ; le pool écarte une telle connexion.
+
+Dans une transaction, une instruction qui échoue interrompt la transaction, même si vous interceptez son erreur.
+PostgreSQL répondrait au `COMMIT` en annulant tout sans erreur ; `connection:transaction` lève une erreur à la place
+(SQLSTATE `25P02`), pour que vous ne preniez jamais un travail perdu pour un travail enregistré. Pour continuer après
+un échec, exécutez l’instruction dans une transaction imbriquée (un point de sauvegarde).
 
 ## Envoyer plusieurs instructions à la fois
 

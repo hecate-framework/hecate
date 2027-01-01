@@ -33,6 +33,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - "/docker/build"
+      - "/docker/dev"
       - "/docker/runtime"
     schedule:
       interval: weekly

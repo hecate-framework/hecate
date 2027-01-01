@@ -55,10 +55,24 @@ local function failure_of(err)
       end
     end
   end
+  -- The cause is named by its class and its codes, or by its line in a migration file, never by its message: a
+  -- database message can quote a value of a tuple (OQ-111).
+  local cause, named = type(err) == "table" and err.cause, nil
+  if type(cause) == "table" and type(cause.code) == "string" then
+    local codes, detail = {}, type(cause.context) == "table" and cause.context or {}
+    if detail.reason then codes[#codes + 1] = tostring(detail.reason) end
+    if detail.sqlstate then codes[#codes + 1] = "SQLSTATE " .. tostring(detail.sqlstate) end
+    if detail.native_code then codes[#codes + 1] = "code " .. tostring(detail.native_code) end
+    named = cause.code .. (#codes > 0 and " (" .. table.concat(codes, ", ") .. ")" or "")
+  elseif type(cause) == "string" then
+    local position = cause:match("^(%d[%w_]*%.lua:%d+):")
+    named = position and ("at " .. position) or nil
+  end
   return {
+    cause = named,
     message = type(err) == "table" and err.message or tostring(err),
     reason = context.reason, id = context.id, name = context.name,
-    applied_statements = context.applied_statements, done = done,
+    applied_statements = context.applied_statements and json.array(context.applied_statements), done = json.array(done),
   }
 end
 local ok, failure = pcall(reactor.run, function()
@@ -81,9 +95,9 @@ local ok, failure = pcall(reactor.run, function()
       for _, line in ipairs(migrator:status()) do order[#order + 1] = line.id end
       before = snapshot()
     end
-    if action == "status" then return { migrations = migrator:status() } end
-    if action == "apply" then return { applied = migrator:apply({ to = os.getenv("HECATE_CLI_TO") }) } end
-    return { rolled_back = migrator:rollback({ steps = math.tointeger(tonumber(os.getenv("HECATE_CLI_STEPS"))) }) }
+    if action == "status" then return { migrations = json.array(migrator:status()) } end
+    if action == "apply" then return { applied = json.array(migrator:apply({ to = os.getenv("HECATE_CLI_TO") })) } end
+    return { rolled_back = json.array(migrator:rollback({ steps = math.tointeger(tonumber(os.getenv("HECATE_CLI_STEPS"))) })) }
   end)
   if not ran then result = { failure = failure_of(result) } end
   if connection then pcall(connection.close, connection) end
@@ -112,8 +126,13 @@ local function project_directory(context)
   return (context.runtime.project_dir or "."):gsub("/+$", "")
 end
 
+--- Whether `path` is absolute, on POSIX or on Windows (a drive letter or a leading backslash).
+local function is_absolute(path) return path:match("^[/\\]") ~= nil or path:match("^%a:[/\\]") ~= nil end
+
 --- Reads the database file named by `database_file` in the manifest: a Lua file that returns `{ url = "<URL>" }`,
 --- evaluated in an empty environment. The text is never quoted in an error (it holds a secret).
+--- Complexity: time O(n), space O(n)
+--- n bytes of the source
 ---@param source string
 ---@param name string  the name of the file, for the messages
 ---@return string url
@@ -134,6 +153,8 @@ end
 --- The connection URL, by precedence: `--database`, then the file named by `database_file` in `hecate.project.lua`, then the
 --- variable `HECATE_DATABASE_URL`. Returns nil when there is none; raises `ConfigurationError` when the manifest or the
 --- file is unusable.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the manifest and of the database file
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
 ---@return string? url
@@ -146,7 +167,7 @@ function M.database_url(context, dependencies)
     if text == nil then return nil end
     local file = manifest_module.parse(text).database_file
     if file == nil then return nil end
-    local body = dependencies.read(file:match("^/") and file or (base .. "/" .. file))
+    local body = dependencies.read(is_absolute(file) and file or (base .. "/" .. file))
     if body == nil then
       error(core.ConfigurationError({ message = "hecate.project.lua: database_file '" .. file .. "' does not exist" }), 0)
     end
@@ -165,11 +186,14 @@ local function secrets_of(database)
   local function add(value)
     if value and value ~= "" then found[#found + 1] = value end
   end
-  local authority = database:match("^[%a][%w+.-]*://([^/?#]*)")
-  local userinfo = authority and authority:match("^(.*)@")
-  local password = userinfo and userinfo:match("^[^:]*:(.*)$")
-  add(password)
-  if password then add((password:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))) end
+  local rest = database:match("^[%a][%w+.-]*://(.*)$") or ""
+  -- The second reading covers a password with an unencoded `/`, `?` or `#`, which ends the authority too soon.
+  for _, part in ipairs({ rest:match("^[^/?#]*"), rest }) do
+    local userinfo = part:match("^(.*)@")
+    local password = userinfo and userinfo:match("^[^:]*:(.*)$")
+    add(password)
+    if password then add((password:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))) end
+  end
   for value in database:gmatch("[?&;]password=([^&#;]*)") do add(value) end
   table.sort(found, function(a, b) return #a > #b end)
   return found
@@ -212,6 +236,7 @@ local function describe_failure(failure, verb, command)
   local done = failure.done or {}
   local head = #done > 0 and (verb .. " " .. table.concat(done, ", ") .. "; ") or ""
   local lines = { string.format("hecate %s: %s%s failed: %s", command, head, failure.id and tostring(failure.id) or "the run", failure.message or "") }
+  if failure.cause then lines[#lines + 1] = "cause: " .. tostring(failure.cause) end
   local named = failure.name and (tostring(failure.name) .. " (" .. tostring(failure.id) .. ")") or tostring(failure.id)
   if failure.reason == "checksum_mismatch" then
     lines[#lines + 1] = "hint: write a new migration instead of editing an applied one (`hecate migrate new <name>`)"
@@ -235,7 +260,7 @@ local function report_failure(failure, database, context, verb, key, command)
   end
   if context.json then
     context.emit({ ok = false, reason = failure.reason, message = failure.message, id = failure.id, name = failure.name,
-      [key] = failure.done or {}, applied_statements = failure.applied_statements }, "")
+      cause = failure.cause, [key] = failure.done or {}, applied_statements = failure.applied_statements }, "")
   else
     context.print_error(describe_failure(failure, verb, command))
   end
@@ -294,6 +319,8 @@ local function through_child(name, action, context, dependencies, extra)
 end
 
 --- `hecate migrate status`: every migration with its state; exit 1 when one was edited after it was applied or is gone.
+--- Complexity: time O(n), space O(n)
+--- n number of migrations reported
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
 ---@return integer exit_code
@@ -314,6 +341,8 @@ function M.status(context, dependencies)
 end
 
 --- `hecate migrate [--to=<id>]`: applies the pending migrations in order.
+--- Complexity: time O(n), space O(n)
+--- n number of migrations reported
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
 ---@return integer exit_code
@@ -327,7 +356,7 @@ function M.apply(context, dependencies)
   if not result then return database --[[@as integer]] end
   if result.failure then return report_failure(result.failure, database --[[@as string]], context, "applied", "applied", "migrate") end
   if #result.applied == 0 then
-    context.emit({ ok = true, applied = {} }, "Nothing to apply: the database is up to date.")
+    context.emit({ ok = true, applied = result.applied }, "Nothing to apply: the database is up to date.")
     return 0
   end
   local lines = {}
@@ -338,6 +367,8 @@ function M.apply(context, dependencies)
 end
 
 --- `hecate migrate rollback [--steps=<n>]`: undoes the latest applied migrations (one by default), newest first.
+--- Complexity: time O(n), space O(n)
+--- n number of migrations reported
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
 ---@return integer exit_code
@@ -357,7 +388,7 @@ function M.rollback(context, dependencies)
   if not result then return database --[[@as integer]] end
   if result.failure then return report_failure(result.failure, database --[[@as string]], context, "rolled back", "rolled_back", "migrate rollback") end
   if #result.rolled_back == 0 then
-    context.emit({ ok = true, rolled_back = {} }, "Nothing to roll back: no migration is applied.")
+    context.emit({ ok = true, rolled_back = result.rolled_back }, "Nothing to roll back: no migration is applied.")
     return 0
   end
   local lines = {}
@@ -368,6 +399,8 @@ function M.rollback(context, dependencies)
 end
 
 --- The text of a new migration file.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the class name
 ---@param class_name string
 ---@return string
 function M.template(class_name)
@@ -390,6 +423,7 @@ return core.finalise(%s)
 end
 
 --- `hecate migrate new [<name>]`: writes `migrations/<UTC timestamp>_<name>.lua`, or `<UTC timestamp>.lua` without a name.
+--- Complexity: time O(1), space O(1)
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
 ---@return integer exit_code
@@ -411,7 +445,7 @@ function M.new(context, dependencies)
   local directory = (context.arguments.options.directory --[[@as string?]]) or "migrations"
   local identifier = os.date("!%Y%m%d%H%M%S", dependencies.now())
   local relative = directory .. "/" .. identifier .. (name and ("_" .. name) or "") .. ".lua"
-  local base = directory:match("^/") and "" or (project_directory(context) .. "/")
+  local base = is_absolute(directory) and "" or (project_directory(context) .. "/")
   -- Without a name the class is called after the identifier (`Migration20261224000000`).
   local class_name = name and name:gsub("_?(%l)([%l%d]*)", function(first, rest) return first:upper() .. rest end)
     or ("Migration" .. identifier)
@@ -427,6 +461,8 @@ function M.new(context, dependencies)
 end
 
 --- Runs the command `name` (`migrate`, `migrate status`, ...).
+--- Complexity: time O(n), space O(n)
+--- n number of migrations reported
 ---@param name string
 ---@param context hecate.cli.Context
 ---@param dependencies hecate.cli.MigrateDependencies
@@ -439,6 +475,7 @@ function M.run(name, context, dependencies)
 end
 
 --- The real dependencies: the reactor, the JSON codec and the file system.
+--- Complexity: time O(1), space O(1)
 ---@param context hecate.cli.Context
 ---@return hecate.cli.MigrateDependencies
 function M.real_dependencies(context)

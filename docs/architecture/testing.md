@@ -1,6 +1,7 @@
 # Testing (`hecate.test`)
 
-Status: implemented in `packages/test` (Phase 3; the package is alpha, and database fixtures wait for `sql`); decision in
+Status: implemented in `packages/test` (Phase 3; the package is alpha; the database fixtures are in
+`hecate.sql.fixture`); decision in
 [ADR 0008](../adr/0008-own-test-framework.md) (Accepted).
 
 ## Goals

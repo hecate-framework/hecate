@@ -28,7 +28,7 @@ starts connecting; the outcome is the first `take()` after a completion byte.
 `"require"` means TLS with the certificate verified (ADR 0024: verification cannot be disabled); `"prefer"` uses TLS when the
 server offers it. A request for a clear-text password on a connection without TLS fails with kind `"auth"`, reason
 `"cleartext_refused"`, before anything is sent, unless `allow_cleartext_auth` (the library has no such setting: `src/dial.rs`
-reads the server's answer, so the crate opens the sockets itself; a `CancelRequest` carries no password). Without `ca_pem` the system roots are used (webpki roots are acceptable if the system store cannot be read).
+reads the server's answer, so the crate opens the sockets itself; a `CancelRequest` carries no password). Without `ca_pem` the system roots are used; a system store that cannot be read is a `"tls"` failure.
 
 `constructors`: `null` (a value), `date(year, month, day)`, `timestamp(year, month, day, hour, minute, second, offset_minutes)`
 (`second` an integer when whole, else a float), `decimal(text)`, `uuid(text)`.
@@ -46,6 +46,7 @@ except `pipeline`. The Lua layer holds its own lock.
 | `batch(sql)` | a result: several `;`-separated statements without parameters (simple query protocol; values are strings or null); the result is the last statement's. `COPY ... STDIN/STDOUT` is an `"argument"` error |
 | `copy_in_start(sql)`, `copy_in_send(chunk)`, `copy_in_finish()`, `copy_in_abort()` | `true`, `true`, the row count, `true` |
 | `copy_out_start(sql)`, `copy_out_read()` | `true`, a chunk (string) or `false` at the end |
+| (`copy_*_start`) | a statement that is not a `COPY` with `STDIN` (in) or `STDOUT` (out) is an `"argument"` error |
 | `pipeline(items)` | `items` = list of `{ sql, params, count }`; a list, in order, of `{ result }` or `{ error }` |
 
 A **result** is `{ columns = { { name = , type = } }, tuples = { ... }, affected = n }`. A tuple is a table reachable by position

@@ -40,6 +40,8 @@ end)
 A reply maps to Lua like this: strings and integers as themselves, doubles as floats, booleans as booleans, arrays and
 sets as lists, maps as tables, big numbers as strings. A null inside a list cannot be `nil`, so it is `redis.null`. An
 error of the server (`WRONGTYPE`, `NOAUTH`, ...) is raised as `redis.RedisError`, and `err.context.kind` is its first word.
+The message is the text of the server (without control characters, cut at 512 bytes) and may repeat arguments of your command, so log `err.context.kind` and
+`err.context.command`, not the message.
 
 ## Send a pipeline
 
@@ -116,6 +118,7 @@ end)
 it: open another connection to publish or to run commands. `subscription:next()` waits for the next message and returns
 `{ kind, channel, payload, pattern? }`, or nil when the subscription is closed. `subscription:messages()` iterates them.
 `subscribe`, `psubscribe`, `unsubscribe` and `punsubscribe` change the subscriptions while another computation waits in `next`.
+Computations that wait in `next` at the same time receive one message each.
 
 <!-- example: packages/redis/examples/hecate.redis.Connection.subscribe.lua -->
 ```lua

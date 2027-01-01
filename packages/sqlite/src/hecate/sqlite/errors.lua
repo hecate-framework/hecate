@@ -9,6 +9,8 @@ local sql = require("hecate.sql")
 local MAX_TEXT = 512
 
 --- Text made safe to show: control characters are removed and the length is capped at `MAX_TEXT` bytes.
+--- Complexity: time O(n), space O(n)
+--- n length of the text
 ---@param text any
 ---@return string
 local function clean(text)
@@ -24,6 +26,8 @@ local EXTENDED <const> = {
 }
 
 --- The SQLSTATE that stands for an SQLite result code, or nil when the code has no equivalent.
+--- Complexity: time O(n), space O(1)
+--- n length of the message
 ---@param code integer  an extended result code
 ---@param message string
 ---@return string|nil
@@ -41,7 +45,9 @@ local function sqlstate_of(code, message)
 end
 
 --- The error of a failure as the native module reports it (`native/README.md`). The message is the one of SQLite, which
---- names objects and holds no row value or parameter (OQ-111).
+--- names objects; it may quote a fragment of the statement, or a parameter SQLite could not use (OQ-111).
+--- Complexity: time O(n), space O(n)
+--- n length of the message
 ---@param failure { kind: string, message?: string, reason?: string, number?: integer }
 ---@return hecate.core.Error
 local function of(failure)
@@ -62,6 +68,7 @@ local function of(failure)
 end
 
 --- Whether the connection cannot be used after `failure`: the worker ended.
+--- Complexity: time O(1), space O(1)
 ---@param failure { kind: string }
 ---@return boolean
 local function fatal(failure)

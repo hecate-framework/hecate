@@ -8,7 +8,7 @@
 | Rock | `hecate-query` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions (step 1 of the roadmap item); joins, set operators, aggregates, grouping, sub-queries and common table expressions (step 2); `insert`, `update`, `delete` and `returning` (step 3); the database-schema definition API, grouped under `query.definition`: portable types, `create_relation` with constraints, `alter_relation` (attributes and constraints), indexes and raw definitions (step 4); attribute namespaces separate from the tree node, `statement:check()` and `QueryStateError` (owner decisions of 2026-12-20); the `Evaluator` interface, `Plan` and the conformance suite of evaluators (ADR 0036) |
+| Status | alpha, delivered in Phase 4: relations, selection, projection, rename, ordering, limit, offset, distinct and expressions; joins, set operators, aggregates, grouping, sub-queries and common table expressions; `insert`, `update`, `delete` and `returning`; the database-schema definition API, grouped under `query.definition`: portable types, `create_relation` with constraints, `alter_relation` (attributes and constraints), indexes and raw definitions; attribute namespaces separate from the tree node, `statement:check()` and `QueryStateError` (owner decisions of 2026-12-20); the `Evaluator` interface, `Plan` and the conformance suite of evaluators (ADR 0036) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core) |
 | Used by | `migration`, `orm`, `sql` |
@@ -115,8 +115,11 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   1,000,000 nodes when a node shared by two parents is counted at each place (`node.weight`, computed when the node is built:
   `p = p:conjunction(p)` repeated doubles it; `too_large`). That bounds every walk of the package and of a translator
   (`walk`, `find_kind`, `walk_all`) without deduplicating shared nodes, which the numbering of the parameters needs. A tree is never
-  walked by recursion in the package (`walk` and `find_kind` use a stack). A message or a context that shows a string of the caller
-  quotes it and cuts it at 32 bytes (`node.show`), and shows anything else as its type.
+  walked by recursion in the package (`walk` and `find_kind` use a stack). A refused **value** (a count, a precision,
+  a length, an action, a NULL placement, a `like` escape, a raw text) is named by its type only (`got a string`), never quoted:
+  it often comes from a request and an error ends in logs (CWE-532). A message or a context that shows a **name** or a key
+  (`node.show`) quotes a string and cuts it at 32 bytes. The bound values of a plan are not
+  limited to the 10000 items of a list: their bound is the size of a tree, 1,000,000 (a batch insert binds tuples times attributes).
 - Node classes: `query.nodes.Selection`, `query.nodes.Join`, `query.nodes.Insert`, ... (read-only table) recognise a node with
   `hecate.core.is_instance_of(value, query.nodes.Selection)`; `node.kind` says the same. A node class given `kind`,
   `field_names`, `depth`, `is_query`, ... in its input raises `reserved_field`, so a table cannot pass for a node of another
@@ -308,10 +311,18 @@ database-schema definition, which binds nothing: its literals are `constant` nod
   the order of the text**: the walk gives the tree order, and the translator maps each `parameter` node to its position in the text
   (a `SELECT` item comes before the `WHERE` in the text, while the tree visits its input first).
 
+### Performance
+
+Building a node is linear in the size of its arguments. `lua tools/run.lua bench query/build` measures the trees built per
+second (a selection, an `in_list` of a thousand items, an insert of a thousand tuples) and the walk a translator makes.
+
 ### NULL
 
 Lua `nil` is never an operand (it is an error: `missing_operand`). The NULL of the database is `query.null`, an
 expression that can be projected; it is never compared with an operator (`x = NULL` is never true), test it with `is_null()` and `is_not_null()`.
+This holds on both sides of an operator: `query.null:equals(1)` is refused like `users.id:equals(query.null)` (`null_operand`). An
+order key (`ascending()`, `descending()`) takes part in an `ordering` or an index only: no operator, `is_null` or `rename` applies to it
+(`invalid_operand`).
 
 ### Node kinds
 
@@ -387,6 +398,6 @@ depth-first, left-to-right walk). A `NodeList` is read by index, measured with `
 src/hecate/query/init.lua   public entry point
 src/hecate/query/{errors,node,namespace,expression,aggregate,query_expression,statement,data_type,definition}.lua
 src/hecate/query/{evaluator_interface,plan_value,evaluator_golden,evaluator_conformance}.lua
-tests/unit/  tests/support/  tests/integration/  tests/fixtures/
-examples/    benchmarks/
+tests/unit/  tests/support/
+examples/    benchmarks/build.lua
 ```

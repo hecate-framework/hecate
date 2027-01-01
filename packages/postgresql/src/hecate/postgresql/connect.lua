@@ -1,5 +1,5 @@
 -- `postgresql.connect`: the options of a connection, from a URL or a table, validated before anything is opened.
-global <const> require, type, error, pcall, pairs, ipairs, tostring, tonumber, math, string
+global <const> require, type, error, pcall, pairs, ipairs, tostring, tonumber, math, string, utf8
 
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -60,6 +60,8 @@ local URL_OPTIONS = { sslmode = true, application_name = true, connect_timeout =
 --- `prefer` (TLS when the server offers it, plain otherwise: this driver never starts in plain text and then upgrades).
 ---
 --- Raises `hecate.sql.InvalidUrlError` for a malformed URL and `hecate.core.ArgumentError` for an unknown query option.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@param url string
 ---@return hecate.postgresql.ConnectOptions
 local function parse_url(url)
@@ -72,7 +74,8 @@ local function parse_url(url)
     if not URL_OPTIONS[key] then bad(("unknown URL option %q"):format(key)) end
     if key == "sslmode" then
       local mode = SSLMODES[value]
-      if mode == nil then bad(("unknown sslmode %q"):format(value)) end
+      -- the value is not repeated (OQ-111)
+      if mode == nil then bad("unknown sslmode (disable, allow, prefer, require, verify-ca or verify-full)") end
       options.tls = mode
     elseif key == "connect_timeout" then
       -- a finite decimal only: `tonumber` would also accept hexadecimal, `nan` and `inf`
@@ -94,6 +97,9 @@ local function validate(options)
   if options.port ~= nil and (math.type(options.port) ~= "integer" or options.port < 1 or options.port > 65535) then bad("port must be 1..65535") end
   for _, key in ipairs({ "host", "password", "database", "application_name" }) do
     if options[key] ~= nil and type(options[key]) ~= "string" then bad(key .. " must be a string") end
+  end
+  for _, key in ipairs({ "host", "user", "database", "application_name" }) do
+    if options[key] and not utf8.len(options[key]) then bad(key .. " must be UTF-8") end
   end
   local tls = options.tls
   if tls ~= nil and tls ~= true and tls ~= false and tls ~= "prefer" and type(tls) ~= "table" then
@@ -206,6 +212,8 @@ end
 --- Raises `hecate.sql.ConnectionError` when the server cannot be reached or refuses the session,
 --- `hecate.postgresql.AuthenticationError` (a `ConnectionError`) when the login fails, `hecate.core.ArgumentError` for a
 --- bad option (nothing is opened).
+--- Complexity: time O(n), space O(n)
+--- n size of the target and the options
 ---@async
 ---@param target string|hecate.postgresql.ConnectOptions
 ---@param overrides? hecate.postgresql.ConnectOptions

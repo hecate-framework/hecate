@@ -82,6 +82,15 @@ function T:test_a_pooled_connection_is_reused_without_a_new_call()
   end)
 end
 
+function T:test_an_https_connection_is_checked_too()
+  if not require("hecate.net").tls.available() then return end
+  run(self, function()
+    local client <close> = Client({ check_address = function() return false end })
+    local err = self:assert_error(function() client:get("https://127.0.0.1:1/") end)
+    self:assert_equal("check_address", err.context.reason)
+  end)
+end
+
 function T:test_the_option_must_be_a_function()
   local err = self:assert_error(function() Client({ check_address = true }) end)
   self:assert_true(tostring(err):find("invalid check_address", 1, true) ~= nil, tostring(err))

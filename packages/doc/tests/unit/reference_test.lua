@@ -462,4 +462,12 @@ function T:test_the_meta_package_gets_its_pages_and_its_type_names()
   self:assert_equal(0, #result.problems, table.concat(result.problems, "\n"))
 end
 
+function T:test_every_data_access_package_is_documented_by_default()
+  local documented = {}
+  for _, name in ipairs(require("hecate.doc.reference_site").DEFAULT_PACKAGES) do documented[name] = true end
+  for _, name in ipairs({ "query", "sql", "postgresql", "mysql", "sqlite", "redis", "orm", "migration" }) do
+    self:assert_true(documented[name] == true, name .. " has no code reference")
+  end
+end
+
 return require("hecate.core").finalise(T)

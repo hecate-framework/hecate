@@ -3,11 +3,15 @@
 -- database of their own. Without one they are skipped, and they fail when
 -- HECATE_REQUIRE_DATABASE=1.
 local test = require("hecate.test")
+local core = require("hecate.core")
 local log = require("hecate.log")
+local sql = require("hecate.sql")
 local reactor = require("hecate.reactor")
 local migration = require("hecate.migration")
 local crud = require("crud")
 local database = require("crud.database")
+local Catalogue = require("crud.catalogue")
+local problems = require("crud.problems")
 local settings = require("crud.settings")
 
 local T = test.Case("CrudTest")
@@ -155,6 +159,32 @@ function T:test_the_statements_of_a_repository_are_logged_without_values()
     end
     self:assert_match("SELECT .*books", table.concat(statements, "\n"))
   end)
+end
+
+-- No database needed: the fake driver answers the refusal of the constraint.
+local function refused_book(sqlstate)
+  local driver = sql.FakeDriver({ dialect = "postgresql" })
+  driver:respond('FROM "authors"', sql.ResultSet({
+    columns = { { name = "id" }, { name = "name" } },
+    rows = { { 1, "Frank Herbert" } },
+  }))
+  driver:respond("^INSERT", sql.error_from_sqlstate(sqlstate))
+  local pool = sql.Pool({
+    driver = driver --[[@as hecate.sql.Driver]],
+    url = "fake://",
+  })
+  local new = { title = "Dune", isbn = "x", published = 1965, author_id = 1 }
+  local catalogue = Catalogue(pool)
+  local _, failure = pcall(catalogue.add_book, catalogue, new)
+  pool:close()
+  return failure
+end
+
+function T:test_only_a_unique_violation_is_a_duplicate_isbn()
+  local unique = refused_book("23505")
+  self:assert_true(core.is_instance_of(unique, problems.DuplicateIsbn))
+  local foreign = refused_book("23503")
+  self:assert_true(core.is_instance_of(foreign, sql.IntegrityViolationError))
 end
 
 return T

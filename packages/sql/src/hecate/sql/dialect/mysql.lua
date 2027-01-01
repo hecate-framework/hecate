@@ -28,11 +28,14 @@ MySql.index_if_exists = false
 
 --- MySQL reference manual, "Schema Object Names": a backtick delimits, two backticks stand for one. (Written with the
 --- default `sql_mode`: `ANSI_QUOTES` would make `"` an identifier quote too, which this translator never writes.)
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param name string
 ---@return string
 function MySql:quote_identifier(name) return "`" .. name:gsub("`", "``") .. "`" end
 
 --- Positional: the value is bound in the order of the placeholders in the text.
+--- Complexity: time O(1), space O(1)
 ---@param index integer
 ---@return string
 function MySql:placeholder(index) return "?" end
@@ -42,6 +45,8 @@ function MySql:placeholder(index) return "?" end
 -- driver must not set `NO_BACKSLASH_ESCAPES` (see docs/open-questions.md).
 local ESCAPES <const> = { ["\\"] = "\\\\", ["'"] = "''", ["\n"] = "\\n", ["\r"] = "\\r", ["\26"] = "\\Z" }
 
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param value string
 ---@return string
 function MySql:string_literal(value) return "'" .. value:gsub("[\\'\n\r\26]", ESCAPES) .. "'" end
@@ -55,6 +60,7 @@ local INTEGERS <const> = { small = "SMALLINT", normal = "INT", big = "BIGINT" }
 --- The types whose default must be written as an expression, in parentheses (MySQL 8.0.13; MariaDB 10.2.1).
 local EXPRESSION_DEFAULT <const> = { text_type = true, binary_type = true, json_type = true }
 
+--- Complexity: time O(1), space O(1)
 ---@param node any  a data type node
 ---@return string
 function MySql:type_name(node)
@@ -72,9 +78,12 @@ function MySql:type_name(node)
   return ""
 end
 
+--- Complexity: time O(1), space O(1)
 ---@return string
 function MySql:identity_clause() return "AUTO_INCREMENT" end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param node any
 ---@param type? any
 ---@return string
@@ -85,11 +94,13 @@ function MySql:default_value(node, type)
 end
 
 --- MySQL has no `RETURNING`: read the generated key of an insert from the result (`last_insert_id`).
+--- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@return boolean
 function MySql:allows_returning(kind) return false end
 
 --- No `FULL JOIN`: combine a `LEFT JOIN` and a `RIGHT JOIN` with a union.
+--- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@param feature string
 ---@return boolean
@@ -98,6 +109,7 @@ function MySql:supports_feature(kind, feature)
   return Base.supports_feature(self, kind, feature)
 end
 
+--- Complexity: time O(1), space O(1)
 ---@param join_type string
 ---@return string
 function MySql:join_keyword(join_type)
@@ -109,6 +121,7 @@ function MySql:join_keyword(join_type)
 end
 
 --- An offset needs a limit: the largest unsigned 64-bit integer stands for "no limit" (MySQL reference manual, "LIMIT").
+--- Complexity: time O(1), space O(1)
 ---@param limit any
 ---@param offset any
 ---@param ordered boolean
@@ -119,6 +132,7 @@ function MySql:paging(limit, offset, ordered, is_set)
   return Base.paging(self, limit, offset, ordered, is_set)
 end
 
+--- Complexity: time O(1), space O(1)
 ---@param action string
 ---@return string
 function MySql:referential_action(action)
@@ -130,6 +144,8 @@ end
 
 --- `ALTER COLUMN ... TYPE` and `SET NOT NULL` do not exist: `MODIFY COLUMN` restates the whole definition, which an
 --- alteration does not carry, so a change of type or of nullability is refused; a default is changed with an expression.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@param alteration any
 ---@return string
@@ -151,6 +167,8 @@ function MySql:alteration(node, alteration)
 end
 
 --- `DROP INDEX name ON table`: the index is named within its table.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@return string
 function MySql:drop_index(node)

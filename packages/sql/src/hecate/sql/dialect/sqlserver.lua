@@ -21,21 +21,27 @@ SqlServer.limits = { decimal_precision = 38, varchar_length = 4000 }
 SqlServer.native_nulls_ordering = false
 
 --- Transact-SQL, "Database Identifiers": a delimited identifier is written between `[` and `]`, and `]` is doubled.
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param name string
 ---@return string
 function SqlServer:quote_identifier(name) return "[" .. name:gsub("%]", "]]") .. "]" end
 
 --- `@p1`, `@p2`, ...
+--- Complexity: time O(1), space O(1)
 ---@param index integer
 ---@return string
 function SqlServer:placeholder(index) return "@p" .. ("%d"):format(index) end
 
 --- Transact-SQL, character string constants: the quote is doubled; the `N` prefix makes the constant Unicode (nvarchar).
+--- Complexity: time O(n), space O(n)
+--- n length of the value
 ---@param value string
 ---@return string
 function SqlServer:string_literal(value) return "N'" .. value:gsub("'", "''") .. "'" end
 
 --- There is no boolean type: `bit`, written 1 and 0.
+--- Complexity: time O(1), space O(1)
 ---@param value boolean
 ---@return string
 function SqlServer:boolean_literal(value) return value and "1" or "0" end
@@ -46,6 +52,7 @@ local TYPES <const> = {
 }
 local INTEGERS <const> = { small = "SMALLINT", normal = "INT", big = "BIGINT" }
 
+--- Complexity: time O(1), space O(1)
 ---@param node any  a data type node
 ---@return string
 function SqlServer:type_name(node)
@@ -62,14 +69,17 @@ function SqlServer:type_name(node)
   return ""
 end
 
+--- Complexity: time O(1), space O(1)
 ---@return string
 function SqlServer:identity_clause() return "IDENTITY(1,1)" end
 
+--- Complexity: time O(1), space O(1)
 ---@param recursive boolean
 ---@return string
 function SqlServer:with_keyword(recursive) return "WITH " end -- recursion needs no keyword
 
 --- `INTERSECT` and `EXCEPT` have no `ALL`.
+--- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@param feature string
 ---@return boolean
@@ -78,6 +88,7 @@ function SqlServer:supports_feature(kind, feature)
   return Base.supports_feature(self, kind, feature)
 end
 
+--- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string
 function SqlServer:set_operator(node)
@@ -89,6 +100,7 @@ end
 
 --- `OFFSET n ROWS FETCH NEXT m ROWS ONLY` belongs to `ORDER BY`: a query without ordering is refused (a placeholder ordering
 --- such as `ORDER BY (SELECT NULL)` would return unspecified rows), and so is a set operation, which has no ordering here.
+--- Complexity: time O(1), space O(1)
 ---@param limit any
 ---@param offset any
 ---@param ordered boolean
@@ -112,6 +124,7 @@ function SqlServer:paging(limit, offset, ordered, is_set)
   return text
 end
 
+--- Complexity: time O(1), space O(1)
 ---@param action string
 ---@return string
 function SqlServer:referential_action(action)
@@ -124,12 +137,15 @@ end
 -- OUTPUT ---------------------------------------------------------------------------------------------------------------
 
 --- The statement carries its `returning` items as an `OUTPUT` clause, written by `output_clause`.
+--- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string
 function SqlServer:returning(node) return "" end
 
 --- The attributes of `OUTPUT` are the new tuple (`INSERTED`) or the removed one (`DELETED`), whatever the qualifier:
 --- `query` already checked that they belong to the target.
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param node any
 ---@return string
 function SqlServer:attribute_reference(node)
@@ -137,6 +153,9 @@ function SqlServer:attribute_reference(node)
   return Base.attribute_reference(self, node)
 end
 
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any  an `insert`, `update` or `delete`
 ---@return string
 function SqlServer:output_clause(node)
@@ -150,6 +169,9 @@ end
 
 --- `UPDATE alias SET ... FROM table AS alias WHERE ...` when the relation has an alias (Transact-SQL cannot alias the target
 --- of an `UPDATE` otherwise).
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function SqlServer:update(node)
@@ -165,6 +187,9 @@ function SqlServer:update(node)
 end
 
 --- `DELETE alias FROM table AS alias WHERE ...` when the relation has an alias.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param node any
 ---@return string
 function SqlServer:delete(node)
@@ -180,6 +205,8 @@ end
 --- `ADD` without `COLUMN`; a rename goes through `sp_rename` (the name of the object is a string literal, written with
 --- every part quoted, then escaped); there is no `ALTER COLUMN ... TYPE`/`SET NOT NULL`: `ALTER COLUMN` restates the whole
 --- definition, and a default is a named constraint.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@param alteration any
 ---@return string
@@ -198,6 +225,8 @@ function SqlServer:alteration(node, alteration)
   return Base.alteration(self, node, alteration)
 end
 
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@return string
 function SqlServer:rename_relation(node)
@@ -205,6 +234,8 @@ function SqlServer:rename_relation(node)
 end
 
 --- `DROP INDEX [IF EXISTS] name ON table`.
+--- Complexity: time O(n), space O(n)
+--- n length of the written text
 ---@param node any
 ---@return string
 function SqlServer:drop_index(node)

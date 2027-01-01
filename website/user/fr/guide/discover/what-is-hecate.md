@@ -1,7 +1,7 @@
 ---
 description: Ce qu’est hecate et le besoin auquel il répond - une seule déclaration d’une route et de ses schémas qui donne la validation, les réponses d’erreur et le contrat OpenAPI - ce qu’il contient, ce qu’il n’est pas, à qui il s’adresse et ce qui fonctionne aujourd’hui.
 order: 1
-source_hash: bd93e91262df2391
+source_hash: f8ab61f6ce8dad14
 ---
 
 # Qu’est-ce que hecate ?
@@ -189,6 +189,9 @@ et un même vocabulaire. Les voici par finalité.
 - **Structurer une application.** Configuration, journalisation, un conteneur qui construit vos services, des filtres
   autour de vos actions, et le noyau qui relie tout cela à la requête. Paquets `config`, `log`, `container` et
   `kernel`.
+- **Conserver les données.** Un constructeur de requêtes, des pilotes SQL avec une réserve de connexions et des
+  transactions, un client Redis, un mappeur objet-relationnel et des migrations. Paquets `query`, `sql`, `postgresql`,
+  `mysql`, `sqlite`, `redis`, `orm` et `migration`, que votre projet déclare selon ses besoins (version 0.2.0).
 - **Publier le contrat.** Le document OpenAPI 3.1, avec un lint et une comparaison de deux contrats. Paquet `openapi`.
 - **Tester et documenter.** Un framework de test avec des cas de test et des fakes, et un générateur qui construit le
   site de documentation d’un projet, celui-ci compris. Paquets `test` et `doc`.
@@ -202,14 +205,15 @@ différentes pour les coller ensemble.
 hecate est jeune. Voici ce qui existe maintenant, et ce qui est seulement prévu.
 
 **Implémenté, en alpha :** le runtime, la couche réseau, JSON, la journalisation, HTTP, le routeur, les schémas, la
-configuration, le conteneur, le noyau, le document OpenAPI avec son lint, le framework de test et le générateur de
-documentation. L’outil en ligne de commande est en cours : il crée, lance et teste des projets, et exporte et lint le
-contrat.
+configuration, le conteneur, le noyau, le document OpenAPI avec son lint, le framework de test, le générateur de
+documentation et l’accès aux données : un constructeur de requêtes, des pilotes SQL pour PostgreSQL, MySQL, MariaDB et
+SQLite, un client Redis, un mappeur objet-relationnel et les migrations. L’accès aux données arrive avec la version
+0.2.0. L’outil en ligne de commande crée, lance et teste des projets, exporte et lint le contrat, et exécute les
+migrations.
 
-**Pas encore implémenté :** l’accès aux données (SQL, pilotes de bases de données, mappeur objet-relationnel,
-migrations), la sécurité (l’authentification comme paquet), les gabarits HTML et WebSocket. Vous pouvez écrire vous-même
-un filtre d’authentification, et vous pouvez utiliser n’importe quelle base de données par votre propre code, mais le
-framework ne les fournit pas encore.
+**Pas encore implémenté :** la sécurité (l’authentification comme paquet), les gabarits HTML et WebSocket, et les pilotes
+MongoDB et SQL Server. Vous pouvez écrire vous-même un filtre d’authentification, mais le framework n’en fournit pas
+encore.
 
 **Prévu :** des tests de contrat dérivés de la déclaration, et des générateurs de valeurs d’exemple à partir d’un
 schéma.

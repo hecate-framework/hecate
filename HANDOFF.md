@@ -3,10 +3,12 @@
 
 - roadmap_item: Phase 4 gate: verification of the phase (with the OQ-193 and OQ-197 points)
 - status: in-progress
-- lock_until: 2027-01-01T19:29:36Z
-- last_update: 2027-01-01T17:59:36Z
+- lock_until: 2027-01-01T20:29:35Z
+- last_update: 2027-01-01T18:59:35Z
 
 ## Done
+
+- Package reviews and fixes of all Phase 4 packages, safe-content audit, coherence audit (commit of the fixes). Agent reports were in the session scratchpad: their content goes into `docs/reviews/phase-4.md`.
 
 ## Next steps
 

@@ -54,6 +54,8 @@ end
 
 --- The text of a PostgreSQL array literal for a list of Lua values (nested lists for several dimensions, `sql.NULL` for
 --- a NULL element).
+--- Complexity: time O(n), space O(n)
+--- n size of the list: elements and bytes of its strings
 ---@param list table
 ---@return string
 function M.array_literal(list) return array_literal(list) end
@@ -62,6 +64,8 @@ function M.array_literal(list) return array_literal(list) end
 --- is, a list as an array literal, a value class (`Decimal`, `Date`, `Timestamp`, `Uuid`) as its canonical text.
 ---
 --- Raises `hecate.core.ArgumentError` for a value of another type, without quoting it (OQ-111).
+--- Complexity: time O(n), space O(n)
+--- n size of the value
 ---@param value any
 ---@return any
 function M.encode(value)

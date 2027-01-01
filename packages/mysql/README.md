@@ -8,7 +8,7 @@
 | Rock | `hecate-mysql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | implemented; tested in CI against MySQL (Linux) and, in the integration workflow, MySQL 8.4 and 9.7 and MariaDB 11.4 and 11.8 with verified TLS; macOS and Windows build and load the module without a server; the `db-*` end-to-end scenarios are not done |
+| Status | alpha — delivered in Phase 4; tested in CI against MySQL (Linux) and, in the integration workflow, MySQL 8.4 and 9.7 and MariaDB 11.4 and 11.8 with verified TLS; macOS and Windows build and load the module without a server; the `db-*` end-to-end scenarios are not done |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql) |
 | Used by | — |
@@ -47,6 +47,10 @@ Guide: [Use MySQL and MariaDB](../../website/user/en/guide/handle-real-traffic/u
 
 ## Limitations
 
+- A server error that rolls back the whole transaction (deadlock 1213, lock table full 1206, record changed 1020, lock
+  wait timeout 1205 with `innodb_rollback_on_timeout`) makes the rest of a `transaction` fail with `TransactionError`,
+  even if the error is caught. Not seen: a procedure that handles such an error itself, and a transaction opened by
+  sending `BEGIN` as a statement.
 - One statement per call. Of a `CALL`, the last result set is returned, as `hecate.postgresql` returns the result of the
   last of several statements; a last result set with no rows has no column names.
 - `reset()` rolls back and releases named locks. A session that ran `SET`, `USE`, `CALL`, a temporary table or anything

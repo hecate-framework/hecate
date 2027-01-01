@@ -8,7 +8,7 @@
 | Rock | `hecate-postgresql` |
 | Layer | Data |
 | Roadmap phase | 4 |
-| Status | in progress: written and tested against a double of the native module and against PostgreSQL 16 (TCP and TLS); the integration matrix in CI (two major versions, three platforms) is not done; the `db-*` end-to-end scenarios are in [`benchmarks/`](../../benchmarks/README.md) |
+| Status | alpha — delivered in Phase 4; unit tests on a double of the native module; integration tests in CI against PostgreSQL 18 and 19 on Linux (`integration.yml`) and against the server of the runner image on Linux, macOS and Windows (`ci.yml`); the `db-*` end-to-end scenarios are in [`benchmarks/`](../../benchmarks/README.md) |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net), [`sql`](../sql), [`log`](../log) |
 | Used by | — |
@@ -36,7 +36,7 @@
 | `postgresql.Driver(defaults?)` | The `hecate.sql.Driver`: `connect(target)` and `descriptor()`; what `sql.Pool` takes. |
 | `Connection:query(text, parameters?)`, `:execute(...)` | Run a statement or an expression tree of `hecate.query`; `$n` or `:name` / `?` placeholders, bound never interpolated; a `sql.ResultSet`. |
 | `Connection:prepare(text)` | A `Statement` (`execute`, `query`, `close`) prepared now. |
-| `Connection:transaction(fn, options?)` | `BEGIN`/`COMMIT`/`ROLLBACK`, savepoints when nested (`hecate.sql.transaction`). |
+| `Connection:transaction(fn, options?)` | `BEGIN`/`COMMIT`/`ROLLBACK`, savepoints when nested (`hecate.sql.transaction`). Raises (`25P02`) instead of committing when a failed statement aborted the transaction, even if `fn` caught its error. |
 | `Connection:pipeline(fn)` | Many statements at once, one result or error per statement. |
 | `Connection:copy_from(statement, source)`, `:copy_to(statement, sink?)` | `COPY ... FROM STDIN` and `TO STDOUT`. |
 | `Connection:listen`, `:unlisten`, `:notify`, `:next_notification` | LISTEN/NOTIFY; `on_notification` or a bounded queue (drops are logged). `on_notice` and `on_notification` cannot use their own connection (`StateError`): it is held while they run. |
@@ -56,6 +56,9 @@ Guide: [Use PostgreSQL](../../website/user/en/guide/handle-real-traffic/use-post
 - `timestamptz` comes back in UTC (offset 0).
 - Several statements in one text (and transaction and session commands) use the simple query protocol: their values are strings.
 - A type without a mapping is an error: cast it with `::text`.
+- A statement must be UTF-8 without NUL (`ArgumentError`).
+- A `pipeline` statement whose cached plan became stale (after `ALTER TABLE`) fails once; it is prepared again at its
+  next run.
 - A server that asks for the password in clear text on a connection without TLS is refused
   (`AuthenticationError`, reason `cleartext_refused`) unless `allow_cleartext_auth = true`.
 - `copy_to` returns the number of rows, `nil` in the binary format.

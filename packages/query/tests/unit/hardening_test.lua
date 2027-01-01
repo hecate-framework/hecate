@@ -163,14 +163,14 @@ function T:test_a_message_never_echoes_a_long_string_of_the_caller_in_full_or_un
   check("name", function() query.relation(long) end, NAME, "invalid_name")
   check("raw", function() query.raw(long .. "\255") end, nil, "invalid_text")
   -- a short value is quoted, so a quote or a line break in it cannot forge a line
-  local err = raises(self, EXPRESSION, "invalid_count", function() query.from(users):limit("a\"b") end)
+  local err = raises(self, EXPRESSION, "unknown_option", function() query.relation("t", { ["a\"b"] = 1 }) end)
   self:assert_true(err.message:find('"a\\x22b"', 1, true) ~= nil, err.message)
-  -- what is neither a string nor a number is shown as its type, never through its `__tostring`
+  -- a refused value is shown as its type, never through its `__tostring`
   err = raises(self, EXPRESSION, "invalid_count", function()
     query.from(users):limit(setmetatable({}, { __tostring = function() return "SECRET" end }))
   end)
   self:assert_equal(nil, err.message:find("SECRET", 1, true))
-  self:assert_true(err.message:find("got table", 1, true) ~= nil, err.message)
+  self:assert_true(err.message:find("got a table", 1, true) ~= nil, err.message)
 end
 
 -- The attribute namespace ----------------------------------------------------------------------------------------------
@@ -390,6 +390,92 @@ function T:test_a_default_marker_is_named_by_its_node_kind_in_the_message_of_ret
   err = raises(self, EXPRESSION, "not_a_relation", function() return query.delete(query.from(users)) end)
   self:assert_equal(nil, err.message:find("restrict it with where", 1, true))
   self:assert_true(err.message:find("the target must be a relation made by query.relation(...)", 1, true) ~= nil, err.message)
+end
+
+-- Found at the Phase 4 gate ---------------------------------------------------------------------------------------------
+
+function T:test_a_plan_binds_more_parameters_than_a_list_of_the_tree_holds()
+  -- a tree that every builder accepts must compile: a batch insert binds tuples times attributes
+  local values = {}
+  for index = 1, 25000 do values[index] = index end
+  local plan = query.Plan({ parameters = values, evaluator = "x" })
+  self:assert_equal(25000, #plan.parameters)
+  self:assert_equal(25000, plan.parameters[25000])
+end
+
+function T:test_the_parameters_of_a_plan_are_bounded_by_the_largest_tree()
+  local values = {}
+  for index = 1, 1000001 do values[index] = index end
+  raises(self, EXPRESSION, "too_many_items", function() return query.Plan({ parameters = values, evaluator = "x" }) end)
+end
+
+function T:test_null_is_never_the_receiver_of_an_operator()
+  local operators = {
+    function() return query.null:equals(1) end,
+    function() return query.null:not_equals(1) end,
+    function() return query.null:less_than(1) end,
+    function() return query.null:between(1, 2) end,
+    function() return query.null:in_list({ 1 }) end,
+    function() return query.null:in_query(query.from(users):projection(users.id)) end,
+    function() return query.null:like("a%") end,
+    function() return query.null:plus(1) end,
+  }
+  for _, operator in ipairs(operators) do raises(self, EXPRESSION, "null_operand", operator) end
+  self:assert_equal("is_null", query.null:is_null().kind)
+  self:assert_equal("rename", query.null:rename("nothing").kind)
+end
+
+function T:test_an_order_key_is_never_the_receiver_of_an_operator()
+  local key = users.id:ascending()
+  local operators = {
+    function() return key:equals(1) end,
+    function() return key:between(1, 2) end,
+    function() return key:in_list({ 1 }) end,
+    function() return key:like("a%") end,
+    function() return key:plus(1) end,
+    function() return key:is_null() end,
+    function() return key:is_not_null() end,
+    function() return key:ascending() end,
+    function() return key:descending() end,
+    function() return key:rename("k") end,
+  }
+  for _, operator in ipairs(operators) do raises(self, EXPRESSION, "invalid_operand", operator) end
+end
+
+function T:test_a_refused_value_is_named_by_its_type_and_never_quoted()
+  -- the values of a query often come from a request: a refusal must not carry them into a log (CWE-532)
+  local secret, number = "s3cret-token", -4111111111
+  local function check(label, reason, value, fn)
+    local err = raises(self, EXPRESSION, reason, function() return fn(value) end)
+    local text = err.message .. " " .. tostring(err.context.value)
+    self:assert_equal(nil, text:find("s3cret", 1, true), label .. ": " .. text)
+    self:assert_equal(nil, text:find("4111111111", 1, true), label .. ": " .. text)
+    local expected = type(value) == "string" and "got a string" or "got a number"
+    self:assert_true(err.message:find(expected, 1, true) ~= nil, label .. ": " .. err.message)
+  end
+  local base = query.from(users)
+  for _, value in ipairs({ secret, number }) do
+    check("limit", "invalid_count", value, function(v) return base:limit(v) end)
+    check("offset", "invalid_count", value, function(v) return base:offset(v) end)
+    check("nulls", "invalid_nulls_order", value, function(v) return users.id:ascending(v) end)
+    check("precision", "invalid_data_type", value, function(v) return types.decimal(v) end)
+    check("scale", "invalid_data_type", value, function(v) return types.decimal(10, v) end)
+    check("length", "invalid_data_type", value, function(v) return types.varchar(v) end)
+    check("on_delete", "invalid_action", value, function(v)
+      return query.definition.foreign_key({ "a" }, "t", { "b" }, { on_delete = v })
+    end)
+  end
+  local function silent(reason, fn)
+    local err = raises(self, EXPRESSION, reason, fn)
+    local text = err.message .. " " .. tostring(err.context.value)
+    self:assert_equal(nil, text:find("s3cret", 1, true), text)
+  end
+  silent("invalid_operand", function() return users.email:like("a%", secret) end)
+  silent("invalid_text", function() return query.raw(secret .. "\0") end)
+  silent("invalid_text", function() return query.raw(secret .. "\255") end)
+  silent("invalid_text", function() return query.definition.raw_definition(secret .. "\0") end)
+  local err = raises(self, NAME, "invalid_name", function() return query.relation(number) end)
+  self:assert_equal("a number", err.context.value)
 end
 
 return T

@@ -39,7 +39,8 @@ local VALUE_QUOTING = {
   [1525] = "incorrect value", [1690] = "value out of range", [1586] = "duplicate entry",
   [1105] = "unknown error", [1231] = "wrong value for variable", [1298] = "unknown time zone",
   [1300] = "invalid character string", [1367] = "illegal value", [1526] = "no partition for value",
-  [1918] = "illegal value",
+  [1918] = "illegal value", [1761] = "duplicate entry", [1762] = "duplicate entry", [1916] = "data overflow",
+  [1917] = "data truncated", [3616] = "longitude out of range", [3617] = "latitude out of range",
 }
 
 local LOGIN_REJECTED = { [1045] = true, [1698] = true }

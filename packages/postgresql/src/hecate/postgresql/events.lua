@@ -11,6 +11,7 @@ local core = require("hecate.core")
 ---@overload fun(pid: integer, channel: string, payload: string): hecate.postgresql.Notification
 local Notification = core.value_class("Notification")
 
+--- Complexity: time O(1), space O(1)
 ---@param pid integer
 ---@param channel string
 ---@param payload string
@@ -25,6 +26,7 @@ function Notification:init(pid, channel, payload) self.pid, self.channel, self.p
 ---@overload fun(fields: { severity?: string, sqlstate?: string, message: string, hint?: string }): hecate.postgresql.Notice
 local Notice = core.value_class("Notice")
 
+--- Complexity: time O(1), space O(1)
 ---@param fields { severity?: string, sqlstate?: string, message: string, hint?: string }
 function Notice:init(fields)
   self.severity, self.sqlstate, self.message, self.hint = fields.severity, fields.sqlstate, fields.message, fields.hint

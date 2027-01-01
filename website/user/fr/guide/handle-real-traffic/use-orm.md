@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
-order: 12
-source_hash: 39811d39d2ba0019
+order: 15
+source_hash: 51030086b1632e35
 ---
 
 # Utiliser l’ORM
@@ -115,7 +115,10 @@ end)
 ```
 
 Changer un attribut de clé d’une entité suivie est refusé à `commit` par une `StateError` : une clé est une identité.
-`uow:changes()` montre ce que `commit` écrirait, sans l’écrire.
+`uow:changes()` montre ce que `commit` écrirait, sans l’écrire. L’ordre suit les associations déclarées : une entité qui
+en désigne une autre de l’ensemble des changements par sa clé étrangère est insérée après elle et supprimée avant elle.
+Sinon les insertions gardent l’ordre des `add`, et les suppressions suivent l’ordre inverse. `uow:add` sur une entité
+marquée par `uow:remove` annule la suppression.
 
 ## Lire par un dépôt
 
@@ -123,8 +126,10 @@ Un **dépôt** (*repository*) donne un accès de type collection aux entités d�
 bien que tout ce qu’il lit est suivi et que chaque identité a une seule instance. `uow:repository(Class)` le crée à la
 première utilisation.
 
-- `all(options)`, `where(predicate, options)` avec un prédicat construit sur `orm.of(Class):attribute(name)` ;
-- `find(...)` prend les valeurs de la clé et répond depuis la table d’identités avant d’interroger ;
+- `all(options)`, `where(predicate, options)` avec un prédicat construit sur `orm.relation(Class)`, les références aux
+  attributs de la classe : un nom que l’entité ne déclare pas lève une erreur dès sa lecture ;
+- `find(...)` prend les valeurs de la clé, aucune ne valant `nil`, et répond depuis la table d’identités avant
+  d’interroger ;
 - `find_by(values, options)` et `find_one_by(values)` comparent des attributs par égalité.
 
 Les options sont `order`, `limit`, `offset` et `with`. Un dépôt sur mesure dérive de `orm.Repository` et ajoute les
@@ -212,6 +217,12 @@ reactor.run(function()
   -- The identity map gives one instance per row.
   print(authors[1].books[1].id)
   -- Prints: 10
+
+  -- A predicate is built over the attribute references of a class.
+  local name = orm.relation(Author).name
+  uow:repository(Author):where(name:equals("Herbert"))
+  print(driver.connections[1].statements[3].parameters[1])
+  -- Prints: Herbert
 end)
 ```
 
@@ -227,12 +238,28 @@ toute une liste en un seul appel ne compte jamais.
 Une association ne se charge jamais de façon transparente quand vous la lisez : lire une association non chargée donne
 `nil`, et rien ne se charge dans votre dos. Chargez ce qu’il vous faut avec `with` ou `UnitOfWork:load`.
 
+## Ce que le mappeur ne fait pas encore
+
+- `commit` n’écrit que les attributs des entités. Affecter une entité ou une liste à une association n’écrit rien :
+  renseignez les attributs de clé étrangère. Les lignes d’une relation de liaison `many_to_many` s’écrivent avec
+  `hecate.query`.
+- Un attribut s’écrit comme un booléen, un nombre fini, une chaîne ou NULL. Une valeur qu’un pilote lit comme un objet
+  (`sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid`) ou comme une table peut être lue et laissée telle quelle, mais
+  l’écrire lève une erreur.
+- Un `UPDATE` ou un `DELETE` qui ne touche aucune ligne, parce qu’une autre transaction l’a supprimée, n’est pas signalé :
+  il n’y a pas de verrouillage optimiste.
+- Tant que `commit` n’a pas eu lieu, une requête peut encore renvoyer une entité marquée par `remove`.
+- Un chargement groupé envoie les clés de toute la liste en une seule requête : au-delà de quelques milliers d’entités,
+  chargez par tranches.
+- Sur une base sans `RETURNING`, la seule valeur générée relue est un attribut de clé généré.
+
 ## Montrer une entité à un client
 
 Une association chargée n’est jamais sérialisée implicitement. `orm.of(Class):representation()` renvoie un schéma d’objet
 des attributs mappés, sans aucune association, à utiliser comme `schema()` de classe d’une entité qui implémente
 `schema.Representable`. Le schéma donne alors les valeurs simples de l’entité, et vous choisissez ce qui sort de votre
-code.
+code. Pour inclure une association, nommez-la dans votre propre schéma et chargez-la d’abord : non chargée, elle est
+omise.
 
 ## Une application complète
 

@@ -86,8 +86,9 @@ Two rules follow from this example.
 - A name (relation, attribute, alias, database schema, constraint, index) is a non-empty string of valid UTF-8, of at
   most 128 bytes, without control character. Anything else is refused (`invalid_name`). A tree is at most 256 nodes deep
   (`too_deep`), a list holds at most 10000 items (`too_many_items`), and a tree counts at most 1,000,000 nodes when a
-  node shared by two parents is counted at each place (`too_large`), which bounds every walk of a tree. A message that
-  shows a string of the caller quotes it and cuts it.
+  node shared by two parents is counted at each place (`too_large`), which bounds every walk of a tree. A refused value (a count, a precision, an
+  action, a raw text) is named by its type only (`got a string`), so that no request data reaches a log; a name in a message
+  is quoted and cut.
 
 The value that `query.relation` returns is a namespace of attributes and nothing else: reading any string key returns the
 attribute of that name (the same value every time), writing raises, and it has no member, method or reserved name. So
@@ -201,7 +202,9 @@ that is not a control character.
 
 Lua `nil` is never an operand: it is an error with the reason `missing_operand`. The NULL of the database is
 `query.null`, an expression that can be projected. It is never compared with an operator, because `x = NULL` is never
-true. Test it with `is_null()` and `is_not_null()`.
+true. Test it with `is_null()` and `is_not_null()`. This holds on both sides: `query.null:equals(1)` is refused too
+(`null_operand`). An order key (`ascending()`, `descending()`) belongs to an `ordering` or an index: no operator applies to it
+(`invalid_operand`).
 
 ## Data manipulation statements
 
@@ -497,6 +500,7 @@ The kinds and their fields are listed in the
 - Call `statement:check()` first, then bind every parameter exactly once and document the order of `plan.parameters`. A dialect
   with numbered placeholders may bind in the order of `walk_all`. A positional (`?`) dialect builds `plan.parameters` in the order
   of the text: the walk gives the order of the tree, and the translator maps each parameter node to its position.
+- A plan holds as many parameters as the tree has, up to 1,000,000: the limit of 10000 items of a list does not apply.
 
 ### The helpers of an evaluator
 

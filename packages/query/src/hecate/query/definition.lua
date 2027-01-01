@@ -458,7 +458,7 @@ function public.foreign_key(attribute_names, referenced, referenced_attribute_na
     if action == nil then action = "no_action" end
     if type(action) ~= "string" or not ACTIONS[action] then
       invalid(operation, "invalid_action", ("%s must be no_action, restrict, cascade, set_null or set_default, got %s"):format(
-        key, node.show(action)), { value = node.show(action) })
+        key, node.type_name(action)), { value = node.type_name(action) })
     end
     actions[key] = action
   end
@@ -578,7 +578,7 @@ end
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
 --- `unknown_qualifier`, `multiple_primary_keys`, `invalid_action`) or `hecate.query.InvalidNameError` (`invalid_name`,
 --- `duplicate_name`, `unknown_attribute`).
---- Complexity: time O(n^2 + m), space O(n)
+--- Complexity: time O(n + m), space O(n)
 --- n number of attribute definitions and constraints
 --- m number of attribute names of the constraints and of nodes of the check predicates
 ---@param relation string|hecate.query.RelationNamespace  the name, or a relation node (for its database schema, and to write checks as `users.age`)
@@ -588,9 +588,10 @@ function public.create_relation(relation, ...)
   local operation = "query.definition.create_relation"
   local name, database_schema = target(operation, relation)
   local attributes, constraints, known = {}, {}, {}
-  node.argument_count(operation, "item", ...)
-  for index = 1, select("#", ...) do
-    local part = select(index, ...)
+  local count = node.argument_count(operation, "item", ...)
+  local parts = { ... }
+  for index = 1, count do
+    local part = parts[index]
     if core.is_instance_of(part, AttributeDefinition) then
       if known[part.name] then
         invalid_name(operation, "duplicate_name", ("attribute %q is defined twice"):format(part.name), { value = part.name })
@@ -747,7 +748,7 @@ end
 ---
 --- Raises `hecate.query.InvalidExpressionError` (`empty_list`, `invalid_operand`, `not_a_relation`, `aliased_target`,
 --- `unknown_qualifier`, `multiple_primary_keys`) or `hecate.query.InvalidNameError` (`duplicate_name` for a constraint added twice).
---- Complexity: time O(n^2 + m), space O(n)
+--- Complexity: time O(n + m), space O(n)
 --- n number of alterations
 --- m number of nodes of the check predicates of the constraints added
 ---@param relation string|hecate.query.RelationNamespace
@@ -759,9 +760,9 @@ function public.alter_relation(relation, ...)
   local count = select("#", ...)
   if count == 0 then invalid(operation, "empty_list", "at least one alteration is required") end
   node.argument_count(operation, "alteration", ...)
-  local list = {}
+  local given, list = { ... }, {}
   for index = 1, count do
-    local item = select(index, ...)
+    local item = given[index]
     if not core.is_instance_of(item, Alteration) then
       invalid(operation, "invalid_operand", ("alteration %d must come from add_attribute, drop_attribute, rename_attribute, alter_attribute, add_constraint or drop_constraint, got %s")
         :format(index, core.is_instance_of(item, Node) and ("a " .. (item --[[@as hecate.query.Node]]).kind .. " node") or type(item)))

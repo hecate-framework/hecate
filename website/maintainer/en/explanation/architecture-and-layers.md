@@ -69,8 +69,8 @@ The layers, from the bottom:
 - **Layer 3, Framework**: `config`, `container` (the
   [container](../../../../user/en/reference/glossary/#object-model-and-architecture)), `kernel` (the application),
   `openapi` and, planned, `security` and `template`.
-- **Data**: `query`, `sql`, the database drivers, `orm`, `migration`, `redis` and `mongodb`. They are specified, and
-  none is written yet.
+- **Data**: `query`, `sql`, the database drivers (`postgresql`, `mysql`, `sqlite`), `redis`, `orm` and `migration` are
+  written; `mongodb` and `sqlserver` are planned.
 - **Tooling**: `test`, `doc` and `cli`.
 - **Meta**: `hecate`, the re-exports of the framework surface.
 
@@ -79,7 +79,7 @@ Lua rock.
 
 Not every package exists yet. Phases 0 to 3 of the [roadmap](../roadmap.md) delivered every package up to `cli`, `test`,
 `doc`, `openapi` and `hecate`. The data packages (`sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`,
-`orm`) are Phase 4. `websocket`, `security`, `template`, `mongodb` and `sqlserver` are Phase 5. The README of each
+`orm`) were delivered by Phase 4. `websocket`, `security`, `template`, `mongodb` and `sqlserver` are Phase 5. The README of each
 package opens with its status, and [the catalogue](https://github.com/hecate-framework/hecate/blob/main/packages/README.md)
 lists them all.
 
@@ -100,12 +100,16 @@ needed:
 - TLS uses rustls;
 - the documentation generator uses comrak and syntect, in a Rust module;
 - the `hecate` executable is a C host that embeds Lua 5.5, LuaRocks and the native modules;
-- cryptography will use libsodium, through `luasodium`, when the database drivers need it
-  ([ADR 0030](../adr/0030-luasodium-for-cryptography.md)).
+- the database drivers bind established Rust libraries, each in a native module of its own: `tokio-postgres` for
+  PostgreSQL, `sqlx` for MySQL and MariaDB, `rusqlite` (with SQLite bundled) for SQLite
+  ([ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md), [ADR 0038](../adr/0038-sqlite-binds-rusqlite.md));
+- `luasodium` is the decided dependency for cryptography ([ADR 0030](../adr/0030-luasodium-for-cryptography.md)); no
+  package depends on it yet.
 
-Only `reactor` loads luv. The other packages reach the operating system through it, so they need no native code of
-their own. Database protocols are planned in Lua on top of `hecate.net`, for the same reason: they then cooperate with
-the reactor and need no build per platform.
+Only `reactor` loads luv. The other packages reach the operating system through it. The database drivers are the
+exception: their library does its input and output on threads of its own, and the module wakes the reactor, so that a
+caller suspends as on any other I/O. The Redis client is written in Lua on top of `hecate.net`, as the MongoDB and SQL
+Server drivers are planned to be: they then cooperate with the reactor and need no build per platform.
 
 Each native component has a decision behind it, and a new one needs an ADR. C code is C11, compiled with warnings as
 errors and tested under AddressSanitizer and UndefinedBehaviorSanitizer on Linux. `lua tools/run.lua build-native

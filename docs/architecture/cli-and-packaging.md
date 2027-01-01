@@ -17,7 +17,7 @@ commands marked below as implemented exist, the others are specifications); [ADR
 
 | Command | Purpose |
 |---|---|
-| `hecate new <name> [--template api\|minimal] [--ci github]` | create a project from a template (`crud` waits for the data-access packages); installs no toolchain, the executable is the interpreter (ADR 0029) |
+| `hecate new <name> [--template api\|minimal] [--ci github]` | create a project from a template (a `crud` template is not written yet); installs no toolchain, the executable is the interpreter (ADR 0029) |
 | `hecate init` | add Hecate to an existing directory |
 | `hecate install [--frozen]` | install dependencies from manifest + lockfile (`--frozen` fails if the lockfile is outdated) |
 | `hecate add <rock>[@constraint] [--dev]` / `hecate remove <rock>` | edit manifest, resolve, install, update lockfile |
@@ -367,6 +367,6 @@ Without Docker, a release is a folder that a server can run (owner agreement of 
 `api` (default: a health check and a resource with its schemas, route module and tests; `--ci github` also generates
 the `ci` workflow; `contract`, `docs-pages` and `release` are separate kinds) and `minimal` (the health check alone). Both
 write the manifest with `development_dependencies` (`hecate-test`, `hecate-doc`) and the `doc` section, `main.lua`,
-`config/`, the tests and a first documentation page. `crud` (PostgreSQL, ORM, migrations) waits for the data-access
-packages. Templates are Lua modules in `packages/cli/src/hecate/cli/templates/`, and `tools/tests/cli_e2e_test.lua`
+`config/`, the tests and a first documentation page. A `crud` template (PostgreSQL, ORM, migrations) is not written yet;
+`examples/crud` shows such an application. Templates are Lua modules in `packages/cli/src/hecate/cli/templates/`, and `tools/tests/cli_e2e_test.lua`
 generates, installs and tests a project.

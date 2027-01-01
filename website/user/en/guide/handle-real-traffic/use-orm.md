@@ -1,6 +1,6 @@
 ---
 description: Map classes to relations with hecate.orm - declare an entity next to its class, track changes in a unit of work and write them in one transaction, read through repositories, load associations with one query each, and be warned of the N+1 pattern.
-order: 12
+order: 15
 ---
 
 # Use the ORM
@@ -109,15 +109,19 @@ end)
 ```
 
 Changing a key attribute of a tracked entity is refused at `commit` with a `StateError`: a key is an identity.
-`uow:changes()` shows what `commit` would write, without writing it.
+`uow:changes()` shows what `commit` would write, without writing it. The order follows the declared associations: an
+entity that refers to another one of the change set by its foreign key is inserted after it and deleted before it.
+Otherwise inserts keep the order of `add`, and deletes run in the reverse order. `uow:add` on an entity marked by
+`uow:remove` cancels the removal.
 
 ## Read through a repository
 
 A **repository** gives collection-like access to the entities of one class, through a unit of work, so that everything it
 reads is tracked and every identity has one instance. `uow:repository(Class)` creates it at first use.
 
-- `all(options)`, `where(predicate, options)` with a predicate built over `orm.of(Class):attribute(name)`;
-- `find(...)` takes the key values and answers from the identity map before it queries;
+- `all(options)`, `where(predicate, options)` with a predicate built over `orm.relation(Class)`, the attribute
+  references of the class: a name the entity does not declare raises as soon as it is read;
+- `find(...)` takes the key values, none of them `nil`, and answers from the identity map before it queries;
 - `find_by(values, options)` and `find_one_by(values)` compare attributes for equality.
 
 The options are `order`, `limit`, `offset` and `with`. A custom repository derives from `orm.Repository` and adds the
@@ -204,6 +208,12 @@ reactor.run(function()
   -- The identity map gives one instance per row.
   print(authors[1].books[1].id)
   -- Prints: 10
+
+  -- A predicate is built over the attribute references of a class.
+  local name = orm.relation(Author).name
+  uow:repository(Author):where(name:equals("Herbert"))
+  print(driver.connections[1].statements[3].parameters[1])
+  -- Prints: Herbert
 end)
 ```
 
@@ -218,11 +228,25 @@ turn the detector off with `n_plus_one = false`. Loading a whole list in one cal
 An association is never loaded transparently when you read it: reading one that was not loaded gives `nil`, and nothing
 loads behind your back. Load what you need with `with` or `UnitOfWork:load`.
 
+## What the mapper does not do yet
+
+- `commit` writes the attributes of the entities only. Assigning an entity or a list to an association writes nothing:
+  set the foreign key attributes. The rows of a `many_to_many` link relation are written with `hecate.query`.
+- An attribute is written as a boolean, a finite number, a string or NULL. A value that a driver reads as an object
+  (`sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid`) or as a table can be read and left unchanged, but writing
+  it raises.
+- An `UPDATE` or a `DELETE` that matches no row, because another transaction deleted it, is not reported: there is no
+  optimistic locking.
+- Until the `commit`, a query can still return an entity marked by `remove`.
+- An eager load sends the keys of the whole list in one query: load more than a few thousand entities in slices.
+- On a database without `RETURNING`, the only generated value read back is a generated key attribute.
+
 ## Show an entity to a client
 
 A loaded association is never serialised implicitly. `orm.of(Class):representation()` returns an object schema of the
 mapped attributes, none of the associations, to use as the class-level `schema()` of an entity that implements
-`schema.Representable`. The schema then gives the plain values of the entity, and you choose what leaves your code.
+`schema.Representable`. The schema then gives the plain values of the entity, and you choose what leaves your code. To
+include an association, name it in your own schema and load it first: one that was not loaded is omitted.
 
 ## A complete application
 

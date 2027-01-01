@@ -15,6 +15,7 @@ local Driver = require("hecate.sqlite.driver")
 ---@field connect fun(target: string|hecate.sqlite.ConnectOptions, overrides?: hecate.sqlite.ConnectOptions, defaults?: hecate.sqlite.ConnectOptions): hecate.sqlite.Connection  `@async`, see `hecate.sqlite.connect`
 ---@field driver fun(defaults?: hecate.sqlite.ConnectOptions): hecate.sqlite.Driver
 ---@field parse_url fun(url: string): hecate.sqlite.ConnectOptions
+---@field sqlstate_of fun(code: integer, message: string): string|nil  the SQLSTATE of an extended result code
 local sqlite = {
   version = "0.1.0",
   Connection = Connection,
@@ -24,6 +25,7 @@ local sqlite = {
   connect = connect.connect,
   sqlstate_of = errors.sqlstate_of,
   --- A driver ready to connect.
+  --- Complexity: time O(1), space O(1)
   ---@param defaults? hecate.sqlite.ConnectOptions
   ---@return hecate.sqlite.Driver
   driver = function(defaults) return Driver(defaults) end,

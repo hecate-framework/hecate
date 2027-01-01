@@ -281,7 +281,7 @@ options above.
 
 `log.DEFAULT_REDACT` lists 19 field names: `password`, `passwd`, `secret`, `client_secret`, `token`, `access_token`,
 `refresh_token`, `id_token`, `api_key`, `apikey`, `x-api-key`, `private_key`, `authorization`, `proxy-authorization`,
-`cookie`, `set-cookie`, `session`, `sessionid`, `csrf`. They are matched like any `redact` option: by exact field
+`cookie`, `set-cookie`, `session`, `sessionid`, `csrf`, `database_url`, `dsn`, `connection_string`. They are matched like any `redact` option: by exact field
 name, case-insensitive, never inside free text (a message, or a value under another name). The list is read-only
 (assigning to it raises); to extend it, copy it with `table.move` and pass the copy as the `redact` option of a
 `Logger`. A plain `Logger` has no implicit `redact`.

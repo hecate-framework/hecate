@@ -43,7 +43,7 @@ RUN apt-get update \
 RUN set -eu; \
     case "${TARGETARCH:-amd64}" in amd64) arch=x64; sha="${LUALS_SHA256_AMD64}" ;; arm64) arch=arm64; sha="${LUALS_SHA256_ARM64}" ;; *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; esac; \
     asset="lua-language-server-${LUALS_VERSION}-linux-${arch}.tar.gz"; \
-    curl -fsSLO "https://github.com/LuaLS/lua-language-server/releases/download/${LUALS_VERSION}/${asset}"; \
+    curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/LuaLS/lua-language-server/releases/download/${LUALS_VERSION}/${asset}"; \
     echo "${sha}  ${asset}" | sha256sum -c -; \
     mkdir /opt/luals && tar -xzf "${asset}" -C /opt/luals
 

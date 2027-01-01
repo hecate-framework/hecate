@@ -458,7 +458,8 @@ guarded("test_an_expired_deadline_interrupts_the_statement", function(self)
   reactor.join(timer)
   self:assert_true(err ~= nil)
   self:assert_true(elapsed < 3, "the statement was not interrupted: " .. elapsed .. " s")
-  self:assert_true(ticks >= 5, "the reactor was blocked: " .. ticks .. " ticks")
+  -- a held reactor ticks at most once; a loaded runner can stall for most of the 0.2 s
+  self:assert_true(ticks >= 2, "the reactor was blocked: " .. ticks .. " ticks")
   self:assert_true(c:is_closed())
   -- another connection is unaffected
   self:assert_equal(1, self.db:query("SELECT 1"):scalar())
@@ -572,6 +573,75 @@ guarded("test_a_call_that_waits_for_a_lock_ends_at_its_deadline", function(self)
   self:assert_true(waited >= 0.15 and waited < 2, "waited " .. waited .. " s")
   second:execute("ROLLBACK")
   second:close()
+  other:close()
+end)
+
+guarded("test_dollar_parameters_out_of_order_are_refused_not_misbound", function(self)
+  -- SQLite numbers `$n` by first appearance, so any other order would bind silently the wrong value
+  self:assert_error(function() self.db:query("SELECT $2 AS x, $1 AS y", { "a", "b" }) end,
+    { class = core.ArgumentError, pattern = "order" })
+  local row = self.db:query("SELECT $1 AS x, $2 AS y, $1 AS z", { "a", "b" }):first()
+  self:assert_equal("a,b,a", row.x .. "," .. row.y .. "," .. row.z)
+end)
+
+guarded("test_last_insert_id_is_not_reported_for_an_update_that_calls_replace", function(self)
+  self.db:execute("INSERT INTO t (id, name) VALUES (1, 'a'), (4, 'b')")
+  for _, text in ipairs({
+    "WITH s(i) AS (SELECT 1) UPDATE t SET name = replace(name, 'a', 'z') WHERE id IN s",
+    "WITH s(i) AS (SELECT 4) UPDATE OR REPLACE t SET n = 1 WHERE id IN s",
+  }) do
+    local updated = self.db:execute(text)
+    self:assert_equal(1, updated:affected())
+    self:assert_equal(nil, updated:last_insert_id(), text)
+  end
+  local replaced = self.db:execute("WITH s(i) AS (SELECT 7) REPLACE INTO t (id) SELECT i FROM s")
+  self:assert_equal(7, replaced:last_insert_id())
+end)
+
+guarded("test_a_failed_commit_does_not_leave_the_transaction_open", function(self)
+  self.db:execute("CREATE TABLE p (id INTEGER PRIMARY KEY)")
+  self.db:execute("CREATE TABLE c (p INTEGER REFERENCES p(id) DEFERRABLE INITIALLY DEFERRED)")
+  -- the deferred constraint is checked by COMMIT, which then leaves SQLite's transaction open
+  local err = self:assert_error(function()
+    self.db:transaction(function() self.db:execute("INSERT INTO c VALUES (1)") end)
+  end, { class = sql.IntegrityViolationError })
+  self:assert_equal("foreign_key", err.context.kind)
+  self.db:transaction(function() self.db:execute("INSERT INTO p VALUES (2)") end)
+  self:assert_equal(0, self.db:query("SELECT count(*) FROM c"):scalar())
+  self:assert_equal(1, self.db:query("SELECT count(*) FROM p"):scalar())
+end)
+
+guarded("test_a_column_name_that_is_not_utf8_ends_the_connection_cleanly", function(self)
+  -- written by another program: SQLite does not check the encoding of the schema
+  local path = temporary()
+  os.remove(path)
+  local db = connect({ path = path, journal_mode = "delete" })
+  db:execute('CREATE TABLE t ("aZZ" INTEGER)')
+  db:execute("INSERT INTO t VALUES (1)")
+  db:close()
+  local file = assert(io.open(path, "rb"))
+  local bytes = file:read("a"):gsub("aZZ", "a\xff\xfe")
+  file:close()
+  file = assert(io.open(path, "wb"))
+  file:write(bytes)
+  file:close()
+  local broken = connect({ path = path, journal_mode = "delete" })
+  self:assert_error(function() broken:query("SELECT * FROM t") end, { class = sql.ConnectionError })
+  self:assert_true(broken:is_closed())
+end)
+
+guarded("test_closing_right_after_a_statement_is_sent_still_interrupts_it", function(self)
+  local path = temporary()
+  os.remove(path)
+  local running = connect({ path = path, journal_mode = "delete" })
+  running:execute("CREATE TABLE w (a)")
+  -- sent and closed without suspending: the worker may not have started the statement yet
+  running._handle:query("INSERT INTO w " .. recursive(100000000000, "count(*)"), nil, 0)
+  running:close()
+  local other = connect({ path = path, journal_mode = "delete", busy_timeout = 5000 })
+  reactor.sleep(0.05)
+  other:execute("INSERT INTO w VALUES (1)")
+  self:assert_equal(1, other:query("SELECT count(*) FROM w"):scalar())
   other:close()
 end)
 

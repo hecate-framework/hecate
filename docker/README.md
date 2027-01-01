@@ -15,8 +15,8 @@ Tags: `<version>-lua<lua line>-<variant>` (e.g. `0.3.0-lua5.5-debian`), `<major.
 Requirements:
 
 - Reproducible: Lua and LuaRocks downloaded with pinned versions and verified checksums.
-- Small: runtime image without compilers; multi-stage builds in the generated
-  Dockerfile (`hecate docker init`).
+- Small: runtime image without compilers; the application image is a stage
+  `FROM hecateframework/runtime` (see `compose/compose.prod.yaml`).
 - Out-of-the-box TLS: the runtime, build and dev images install the system CA certificates, because the default trust store of `net` is the operating system's ([ADR 0024](../docs/adr/0024-tls-trust-store.md)); a release check fails otherwise.
 - Secure: non-root user, Trivy scan in CI (the weekly rebuild for the security updates of the base images is not implemented yet).
 - Labelled: OCI labels including `org.hecate.lua-version`.

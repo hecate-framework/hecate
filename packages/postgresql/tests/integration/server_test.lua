@@ -434,4 +434,49 @@ function T:test_an_impersonator_asking_for_the_password_receives_nothing()
   self:assert_equal("", table.concat(received))
 end
 
+function T:test_copy_with_the_wrong_statement_is_refused_and_the_session_continues()
+  with_server(self, function(c)
+    c:execute("CREATE TEMP TABLE k (a int)")
+    local calls = {
+      function() c:copy_from("SELECT 1", {}) end,
+      function() c:copy_from("COPY (SELECT 1) TO STDOUT", {}) end,
+      function() c:copy_to("SELECT 1") end,
+      function() c:copy_to("COPY k FROM STDIN") end,
+    }
+    for _, call in ipairs(calls) do
+      self:assert_error(call, { class = core.ArgumentError })
+      self:assert_equal(1, c:query("SELECT 1"):scalar())
+    end
+    -- comments nest (PostgreSQL documentation, "Lexical Structure")
+    self:assert_equal(1, c:copy_from("/* a /* b */ c */ COPY k FROM STDIN", { "1\n" }))
+    self:assert_error(function() c:query("/* a /* b */ c */ COPY k TO STDOUT") end, { class = core.ArgumentError })
+    self:assert_equal(1, c:query("SELECT 1"):scalar())
+  end)
+end
+
+function T:test_a_transaction_whose_failed_statement_was_caught_does_not_report_success()
+  with_server(self, function(c)
+    c:execute("CREATE TEMP TABLE kept (n int)")
+    local ok, err = pcall(c.transaction, c, function()
+      c:execute("INSERT INTO kept VALUES (1)")
+      pcall(c.query, c, "SELECT 1 / 0")
+    end)
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, sql.DatabaseError))
+    self:assert_equal("25P02", err.context.sqlstate)
+    self:assert_equal(0, c:query("SELECT count(*) FROM kept"):scalar())
+    -- the same through a pipeline, whose errors are values
+    self:assert_false(pcall(c.transaction, c, function()
+      c:execute("INSERT INTO kept VALUES (2)")
+      c:pipeline(function(p) p:query("SELECT 1 / 0") end)
+    end))
+    -- and through a savepoint, which alone is rolled back
+    c:transaction(function()
+      c:execute("INSERT INTO kept VALUES (3)")
+      self:assert_false(pcall(c.transaction, c, function() pcall(c.query, c, "SELECT 1 / 0") end))
+    end)
+    self:assert_equal(3, c:query("SELECT sum(n) FROM kept"):scalar())
+  end)
+end
+
 return core.finalise(T)

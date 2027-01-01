@@ -108,15 +108,20 @@ function fs.realpath(path)
 end
 
 --- Windows device names, which name a device whatever the extension (`CON`, `con.txt`, `COM1.log`).
-local DEVICES <const> = { CON = true, PRN = true, AUX = true, NUL = true }
+local DEVICES <const> = { CON = true, PRN = true, AUX = true, NUL = true, ["CONIN$"] = true, ["CONOUT$"] = true }
+
+--- What follows `COM` or `LPT` in a device name: a digit, or a superscript 1, 2 or 3 (UTF-8).
+local PORTS <const> = { ["\u{B9}"] = true, ["\u{B2}"] = true, ["\u{B3}"] = true }
+for digit = 0, 9 do PORTS[tostring(digit)] = true end
 
 ---@param segment string
 ---@return boolean
 local function is_device(segment)
-  local stem = segment:match("^([^.]*)"):upper():gsub("[ ]+$", "")
+  -- The trailing spaces of the stem do not count; `.*[^ ]` trims them in linear time (`[ ]+$` would be quadratic).
+  local stem = segment:match("^[^.]*"):upper():match("^.*[^ ]") or ""
   if DEVICES[stem] then return true end
-  local family, digit = stem:match("^(%a%a%a)(%d)$")
-  return (family == "COM" or family == "LPT") and digit ~= "0"
+  local family = stem:sub(1, 3)
+  return (family == "COM" or family == "LPT") and PORTS[stem:sub(4)] == true
 end
 
 --- Why `name` is not a safe relative name, or nil when it is (the rules of `resolve_within`, without touching the file system).
@@ -138,6 +143,8 @@ end
 --- Tells whether `name` passes the name rules of `resolve_within`: relative, no NUL byte, backslash or colon, no `..`
 --- segment, no segment Windows reads as a device or that ends with a dot or a space. It is the rule for a name taken
 --- from an archive or any untrusted listing before it is written under a directory; it does not touch the file system.
+--- Complexity: time O(n), space O(n)
+--- n length of `name` in bytes
 ---@param name any
 ---@return boolean
 function fs.is_safe_name(name)
@@ -170,6 +177,8 @@ end
 --- A file that does not exist raises `IoError` (`ENOENT`). The check and the later open are two steps: a link swapped
 --- between them (by another process able to write inside `root`) defeats the check, so keep `root` out of reach of
 --- untrusted writers; `read_file_within` narrows the gap but cannot close it.
+--- Complexity: time O(n), space O(n)
+--- n combined length of `root`, `name` and the returned path, in bytes
 ---@async
 ---@param root string  a directory the caller trusts
 ---@param name string  untrusted, relative, with `/` separators
@@ -188,6 +197,9 @@ function fs.resolve_within(root, name)
 end
 
 --- Reads the file `name` inside `root` (see `resolve_within` for the rules and the limit of the check).
+--- Complexity: time O(n + s), space O(n + s)
+--- n combined length of `root`, `name` and the real path, in bytes
+--- s size of the file in bytes
 ---@async
 ---@param root string
 ---@param name string

@@ -43,10 +43,16 @@ you have. The order below is the order in which the questions usually come.
   unknown, too slow, broken, moved, gone.
 - [Use the container](use-the-container.md): the lookup needs a client, a URL and a timeout. Let the container build them
   once, give each request its own audit, and refuse a wrong wiring at boot.
+- [Use SQL](use-sql.md): keep the books in a database: one pool for many requests, a transaction with savepoints,
+  parameters passed safely.
+- [Use PostgreSQL](use-postgresql.md), [SQLite](use-sqlite.md), [MySQL and MariaDB](use-mysql.md): connect to your
+  database, and know how its values and its errors reach your code.
 - [Use Redis](use-redis.md): a cache and a notification when a book changes. Commands, pipelines, transactions and
   subscriptions, and what a cancelled call does to the connection.
 - [Use the ORM](use-orm.md): the bookshelf gets authors and books. Map classes to relations without teaching them about the database, write
   the changes of a business transaction at once, and load an association with one query instead of one per book.
+- [Migrate the schema](migrate-the-schema.md): change the database schema with reversible migration files, applied in
+  order.
 - [Document your project](document-your-project.md): build a documentation site for the people who call the API and one for the
   team, with the tool that builds this one.
 

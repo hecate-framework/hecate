@@ -47,7 +47,8 @@ end
 local function commit(uow)
   local ok, failure = pcall(uow.commit, uow)
   if ok then return end
-  if core.is_instance_of(failure, sql.IntegrityViolationError) then
+  if core.is_instance_of(failure, sql.IntegrityViolationError)
+    and failure.context.kind == "unique" then
     error(problems.DuplicateIsbn({
       detail = "A book with this ISBN is already in the catalogue.",
     }))

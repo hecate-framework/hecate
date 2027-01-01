@@ -49,4 +49,17 @@ function T:test_the_limits_are_bounded_by_default_and_tls_cannot_be_weakened()
   self:assert_error(function() redis.connect({ host = "h", tls = { verify = false } }) end)
 end
 
+function T:test_the_flags_and_the_limits_are_checked_before_connecting()
+  for _, bad in ipairs({ { allow_cleartext_auth = "false" }, { nodelay = 1 }, { keepalive = "yes" }, { limits = 1 },
+    { limits = { depth = 0 } }, { limits = { elements = "10" } }, { limits = { bytes = 10 } }, { username = "alice" } }) do
+    self:assert_error(function() redis.connect(bad) end, { class = core.ArgumentError })
+  end
+end
+
+function T:test_overrides_also_apply_to_an_options_table_and_leave_it_unchanged()
+  local options = { host = "127.0.0.1" }
+  self:assert_error(function() redis.connect(options, { port = 0 }) end, { class = core.ArgumentError })
+  self:assert_nil(options.port)
+end
+
 return T

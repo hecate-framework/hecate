@@ -59,7 +59,7 @@ end
 log.DEFAULT_REDACT = {
   "password", "passwd", "secret", "client_secret", "token", "access_token", "refresh_token", "id_token",
   "api_key", "apikey", "x-api-key", "private_key", "authorization", "proxy-authorization", "cookie",
-  "set-cookie", "session", "sessionid", "csrf",
+  "set-cookie", "session", "sessionid", "csrf", "database_url", "dsn", "connection_string",
 }
 
 local default_logger = nil

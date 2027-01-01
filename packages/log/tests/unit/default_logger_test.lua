@@ -72,7 +72,8 @@ end
 function T:test_default_redact_lists_the_tier_1_names()
   local names = {}
   for _, name in ipairs(log.DEFAULT_REDACT) do names[name] = true end
-  for _, name in ipairs({ "password", "authorization", "cookie", "set-cookie", "access_token", "api_key", "csrf" }) do
+  for _, name in ipairs({ "password", "authorization", "cookie", "set-cookie", "access_token", "api_key", "csrf",
+    "database_url", "dsn", "connection_string" }) do
     self:assert_true(names[name], name)
   end
 end

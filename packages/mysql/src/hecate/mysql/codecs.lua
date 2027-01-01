@@ -25,6 +25,8 @@ end
 --- `Date`, `Timestamp` (in UTC) and `Uuid` as their text.
 ---
 --- Raises `hecate.core.ArgumentError` for any other value.
+--- Complexity: time O(n), space O(n)
+--- n length of the written value (a string is returned as it is)
 ---@param value any
 ---@return any
 function M.encode(value)

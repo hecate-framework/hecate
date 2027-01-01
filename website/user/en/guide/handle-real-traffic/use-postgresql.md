@@ -33,8 +33,8 @@ print(options.user, options.tls, options.application_name)
 ```
 
 - **TLS.** `sslmode=require` (and `verify-ca`, `verify-full`, which mean the same here) asks for TLS and verifies the
-  certificate against the system store, plus `tls = { ca_pem = ... }` for a private authority; verification cannot be
-  switched off. Without `sslmode`, TLS is required for any host that is not local. For `localhost` and the loopback
+  certificate against the system store, or, with `tls = { ca_pem = ... }`, against that private authority instead;
+  verification cannot be switched off. Without `sslmode`, TLS is required for any host that is not local. For `localhost` and the loopback
   addresses the default is `sslmode=prefer`, which uses TLS when the server offers it and a plain connection otherwise;
   `sslmode=disable` (`tls = false` in an options table) never uses it. The certificate is verified there too: a local
   server with a self-signed certificate (the default of several Linux distributions) is refused, and `sslmode=disable` is
@@ -44,8 +44,9 @@ print(options.user, options.tls, options.application_name)
   `reactor.deadline(seconds, connection.query, connection, text)`: when it expires, the server is asked to cancel the
   statement and the connection is closed (a pool replaces it).
 - **Login.** `scram-sha-256` (the default of PostgreSQL 14 and later, with channel binding over TLS), `md5`, `password` and
-  `trust`. A server that asks for the password in clear text receives it, also over an unencrypted connection: keep TLS on
-  for any server you do not trust the network to. Kerberos, GSSAPI and SSPI are not supported
+  `trust`. A server that asks for the password in clear text on a connection without TLS is refused
+  (`AuthenticationError`, reason `cleartext_refused`) before anything is sent, unless you set
+  `allow_cleartext_auth = true`. Kerberos, GSSAPI and SSPI are not supported
   ([OQ-45](../../../../../docs/open-questions.md)).
 - **A pool.** `postgresql.Driver()` is a `hecate.sql.Driver`: `sql.Pool({ driver = postgresql.Driver(), url = url })`.
 
@@ -123,6 +124,10 @@ internal query of the server are dropped because they quote the row or the value
 exception (SQLSTATE class `22`) names the condition only. After a server error the session is usable again. A failure of the
 transport, a protocol violation or a cancellation of the wait closes the connection instead; the pool discards such a
 connection.
+
+Inside a transaction, a failed statement aborts the transaction, even when you catch its error. PostgreSQL would answer
+the `COMMIT` by rolling back without an error; `connection:transaction` raises instead (SQLSTATE `25P02`), so that you
+never take lost work for kept work. To go on after a failure, run the statement in a nested transaction (a savepoint).
 
 ## Send many statements at once
 

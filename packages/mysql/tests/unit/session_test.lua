@@ -186,13 +186,16 @@ end
 
 function T:test_a_session_whose_state_changed_is_given_up_at_reset()
   for _, statement in ipairs({ "SET foreign_key_checks = 0", "/* x */ use other", "CALL p()", "SELECT @a := 1",
-    "SELECT 1 INTO @a", "CREATE TEMPORARY TABLE t (i INT)", "/*!40000 SET x = 1 */ SELECT 1" }) do
+    "SELECT 1 INTO @a", "CREATE TEMPORARY TABLE t (i INT)", "/*!40000 SET x = 1 */ SELECT 1",
+    "BEGIN NOT ATOMIC SET SESSION div_precision_increment = 9; END", "begin /* a */ not atomic set @a = 1; end" }) do
     local c = open()
     c:query(statement)
     self:assert_error(function() c:reset() end, { class = core.StateError })
     self:assert_true(c:is_closed(), statement)
   end
   local c = open()
+  c:query("BEGIN")
+  c:query("begin work;")
   c:transaction(function() end, { isolation = "serializable" })
   c:reset()
   self:assert_false(c:is_closed())
@@ -219,13 +222,99 @@ function T:test_a_ca_without_a_certificate_is_refused()
 end
 
 function T:test_messages_that_quote_a_value_name_the_condition_only()
-  for _, number in ipairs({ 1062, 1105, 1231, 1298, 1300, 1367, 1526, 1918 }) do
+  for _, number in ipairs({ 1062, 1105, 1231, 1298, 1300, 1367, 1526, 1761, 1762, 1916, 1917, 1918, 3616, 3617 }) do
     local c = open(function(name)
       if name == "query" then return nil, { kind = "server", number = number, sqlstate = "HY000", message = "'4111111111111111'" } end
     end)
     local ok, err = pcall(c.query, c, "SELECT 1")
     self:assert_false(ok)
     self:assert_true(tostring(err):find("4111", 1, true) == nil, tostring(number))
+    c:close()
+  end
+end
+
+function T:test_the_driver_keeps_its_default_password_out_of_its_fields()
+  local defaults = { user = "bob", password = "s3cret", native = Double.new(), tls = { key_pem = "k3y" } }
+  local driver = mysql.Driver(defaults)
+  local seen = {}
+  local function walk(value)
+    self:assert_true(value ~= "s3cret" and value ~= "k3y")
+    if type(value) ~= "table" or seen[value] then return end
+    seen[value] = true
+    for key, item in next, value do
+      walk(key)
+      walk(item)
+    end
+  end
+  walk(driver)
+  -- the defaults still reach the connections
+  defaults.tls = nil
+  local c <close> = driver:connect({})
+  self:assert_equal("s3cret", defaults.native.config.password)
+  self:assert_false(c:is_closed())
+end
+
+-- A session whose statement `FAIL` fails with the server error `number`.
+local function failing(number, rollback_on_timeout)
+  return open(function(name, text)
+    if name ~= "query" then return nil end
+    if text == "FAIL" then return nil, { kind = "server", number = number, sqlstate = "HY000", message = "no" } end
+    if text == "SELECT @@innodb_rollback_on_timeout" then
+      return Double.result({ "v" }, { { rollback_on_timeout or 0 } })
+    end
+  end)
+end
+
+local function sent(native)
+  local texts = {}
+  for i, call in ipairs(native.calls) do texts[i] = call[2] end
+  return table.concat(texts, "|")
+end
+
+function T:test_a_transaction_the_server_rolled_back_fails_and_runs_nothing_more()
+  for _, case in ipairs({ { 1213 }, { 1206 }, { 1020 }, { 1205, 1 } }) do
+    local c, native = failing(case[1], case[2])
+    local ok, err = pcall(c.transaction, c, function()
+      self:assert_false((pcall(c.query, c, "FAIL")))
+      self:assert_error(function() c:query("INSERT later") end, { class = sql.TransactionError })
+      -- a rollback written by hand does not make the transaction usable again
+      c:query("ROLLBACK")
+      self:assert_error(function() c:query("INSERT again") end, { class = sql.TransactionError })
+    end)
+    self:assert_false(ok, tostring(case[1]))
+    self:assert_true(core.is_instance_of(err, sql.TransactionError))
+    self:assert_true(sent(native):find("INSERT", 1, true) == nil)
+    self:assert_true(sent(native):find("COMMIT", 1, true) == nil)
+    self:assert_match("|ROLLBACK$", sent(native))
+    self:assert_false(c:is_closed())
+    c:query("SELECT 1")
+    c:transaction(function() c:query("DELETE") end)
+    self:assert_match("|BEGIN|DELETE|COMMIT$", sent(native))
+    c:close()
+  end
+end
+
+function T:test_a_rollback_by_the_server_reaches_the_outer_transaction()
+  local c, native = failing(1213)
+  local ok, err = pcall(c.transaction, c, function()
+    local inner_ok, inner = pcall(c.transaction, c, function() c:query("FAIL") end)
+    self:assert_false(inner_ok)
+    self:assert_true(core.is_instance_of(inner, sql.DeadlockDetectedError))
+  end)
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(err, sql.TransactionError))
+  self:assert_true(sent(native):find("COMMIT", 1, true) == nil)
+  c:close()
+end
+
+function T:test_a_failed_statement_that_keeps_the_transaction_lets_it_commit()
+  for _, number in ipairs({ 1062, 1205 }) do
+    local c, native = failing(number, 0)
+    c:transaction(function()
+      pcall(c.query, c, "FAIL")
+      c:query("DELETE")
+    end)
+    self:assert_match("|DELETE|COMMIT$", sent(native))
     c:close()
   end
 end

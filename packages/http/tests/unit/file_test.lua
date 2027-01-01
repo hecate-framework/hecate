@@ -121,6 +121,40 @@ function T:test_hidden_names_long_names_and_loops_answer_404_and_active_types_ar
   end)
 end
 
+function T:test_a_media_type_given_by_the_caller_that_runs_script_is_sandboxed()
+  with_tree(function(root)
+    for _, content_type in ipairs({ "text/html", "Image/SVG+XML", "application/xhtml+xml; charset=utf-8",
+      "application/javascript", "text/xml", "application/rss+xml" }) do
+      local response = http.file.response(root, "data.bin", { content_type = content_type })
+      self:assert_equal("sandbox; default-src 'none'", response.fields:get("Content-Security-Policy"), content_type)
+    end
+    local plain = http.file.response(root, "data.bin", { content_type = "application/pdf" })
+    self:assert_nil(plain.fields:get("Content-Security-Policy"))
+  end)
+end
+
+-- NTFS gives `.env` a short name such as `ENV~1`; a symbolic link stands for it here.
+function T:test_a_short_name_does_not_reach_a_hidden_file()
+  with_tree(function(root)
+    reactor.fs.write_file(root .. "/.env", "k=v")
+    local linked = uv.fs_symlink(root .. "/.env", root .. "/ENV~1")
+    if linked then
+      self:assert_equal(404, http.file.response(root, "ENV~1").status)
+      self:assert_equal(200, http.file.response(root, "ENV~1", { allow_hidden = true }).status)
+      pcall(uv.fs_unlink, root .. "/ENV~1")
+    end
+    pcall(reactor.fs.remove, root .. "/.env")
+  end)
+end
+
+function T:test_a_root_that_does_not_exist_is_a_failure_of_the_server_not_a_404()
+  reactor.run(function()
+    local ok, err = pcall(http.file.response, tmp("no-such-root"), "a.txt")
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, reactor.IoError))
+  end)
+end
+
 function T:test_unknown_and_misused_options_are_refused()
   with_tree(function(root)
     for _, options in ipairs({ { maxsize = 1 }, { disposition = "inline" }, { content_type = "a\r\nb: c" }, { content_type = 1 } }) do

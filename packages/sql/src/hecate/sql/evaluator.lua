@@ -26,6 +26,7 @@ core.finalise(SqlPlan)
 ---@overload fun(descriptor: table): hecate.sql.SqlEvaluator
 local SqlEvaluator = core.class("SqlEvaluator", nil, { implements = { query.Evaluator } })
 
+--- Complexity: time O(1), space O(1)
 ---@param descriptor { dialect: string, [string]: any }
 function SqlEvaluator:init(descriptor)
   self.descriptor = descriptor
@@ -36,11 +37,13 @@ function SqlEvaluator:init(descriptor)
 end
 
 --- The dialect name (`"postgresql"`).
+--- Complexity: time O(1), space O(1)
 ---@return string
 function SqlEvaluator:name() return self._name end
 
 --- What the dialect leaves to the database: the collation and the case sensitivity of `like` depend on the server and the
 --- column, and an integer overflow is the database's.
+--- Complexity: time O(1), space O(1)
 ---@return table<string, any>
 function SqlEvaluator:capabilities()
   return { collation = "database", like_case_sensitive = "database", integer_overflow = "database" }
@@ -49,6 +52,8 @@ end
 --- Whether the translators write the node kind, and, with `feature` (`query.features`), whether this dialect on this server
 --- writes that feature of it. `supports(kind)` stays true for a kind that the dialect writes in part. The feature answer is the
 --- rule that the translation itself applies (`Translator:supports_feature`), so that it and `compile` cannot disagree.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@param kind string
 ---@param feature? string
 ---@return boolean
@@ -66,7 +71,9 @@ end
 --- server (`supports(kind, feature)` false), raises `UnsupportedNodeError` with `context.kind` and, for a feature,
 --- `context.feature`. `sql.dialect.translate` called directly raises `TranslationError` (`unsupported_feature`) for the same
 --- refusal: the evaluator reports it in the vocabulary of the evaluators, before translating.
---- Complexity: O(n) in the size of the tree.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param root hecate.query.Node
 ---@param options? table  none yet; accepted for the interface
 ---@return hecate.sql.SqlPlan

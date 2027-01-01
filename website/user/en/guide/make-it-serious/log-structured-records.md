@@ -407,7 +407,7 @@ print(json.decode(lines[#lines]).message)
   In the first record, `password` and `Authorization` (nested in `headers`) are hidden, and `user` is not.
   The list `log.DEFAULT_REDACT` has the names that nearly every application needs: `password`, `passwd`, `secret`,
   `client_secret`, `token`, `access_token`, `refresh_token`, `id_token`, `api_key`, `apikey`, `x-api-key`,
-  `private_key`, `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `session`, `sessionid` and `csrf`.
+  `private_key`, `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `session`, `sessionid`, `csrf`, `database_url`, `dsn` and `connection_string`.
   The logger the kernel builds from the configuration uses it. To add your own names, put them in the key
   `logging.redact` (variable `HECATE_LOGGING__REDACT`, comma separated): they are added to the list, which is never
   replaced. For a logger of your own, copy the list as the script does, because the list itself cannot be modified.

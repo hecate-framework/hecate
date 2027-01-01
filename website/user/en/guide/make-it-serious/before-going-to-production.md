@@ -1,5 +1,5 @@
 ---
-description: A checklist to go through before real users reach the bookshelf - the environment, error details, logging and redaction, secrets, the access log, listening and limits, workers and shutdown - with a script that checks the production configuration, and the pages of Ship it that carry each item further.
+description: A checklist to go through before real users reach the bookshelf - the environment, error details, logging and redaction, secrets, the access log, listening and limits, workers and shutdown, the database, files and outgoing requests - with a script that checks the production configuration, and the pages of Ship it that carry each item further.
 order: 8
 ---
 
@@ -21,7 +21,8 @@ flowchart TD
     S --> A["The access log<br/>and the query string"]
     A --> N["Listening and limits<br/>who may connect, how much"]
     N --> W["Workers and shutdown<br/>several processes, a clean stop"]
-    W --> G["Ship it<br/>the next part of the guide"]
+    W --> B["Database, files, outgoing requests<br/>TLS, secrets, bounds"]
+    B --> G["Ship it<br/>the next part of the guide"]
 ```
 
 Two words first. A **key** is read from the [configuration](../../reference/glossary.md#configuration), the validated
@@ -195,7 +196,7 @@ The [environment](../../reference/glossary.md#configuration) is the name of the 
   message and the traceback.
 
   - While `errors.expose_details` is false, the `traceback` field names each cause of the error by its class and code
-    only (`caused by: hecate.postgresql.QueryError (23505)`), never by its message.
+    only (`caused by: IntegrityViolationError (hecate.sql.IntegrityViolationError)`), never by its message.
   - With the key true (development and test), it carries the message of each cause too. A wrapped driver error then
     brings its text into the logs.
   - With the key true, an error that carries violations (a failed `check`) also logs the JSON Pointer of the first one
@@ -352,6 +353,60 @@ The items below apply to that hook.
   `docker stop` waits 10 seconds before it kills the process, Kubernetes 30 seconds by default. With the defaults of
   both, the platform kills the process before hecate is done. Set the key a few seconds below the platform's timeout,
   or raise the platform's.
+
+## 9. The database, files and outgoing requests
+
+Skip what your application does not use. The pages of [Handle real traffic](../handle-real-traffic/index.md) show
+each package; these are the items to check before production.
+
+### Connections
+
+- [ ] **The connection URL is a secret.** It holds the password. Keep it in a key listed in `secrets`, and call
+  `reveal()` only where the pool is created. A field named `url` or `database_url` is **not** in
+  `log.DEFAULT_REDACT`: never log it, or add its name to `logging.redact`. A `sql.Pool` keeps its URL in a field, so
+  never log the pool object either.
+- [ ] **Percent-encode the password in the URL.** `/`, `?`, `#`, `@` and `%` are written `%2F`, `%3F`, `%23`, `%40`
+  and `%25`.
+- [ ] **`hecate migrate` gets the URL from a file or the environment.** Use `database_file` in `hecate.project.lua`
+  (keep that file out of the repository) or `HECATE_DATABASE_URL`. A `--database` option shows in the process list.
+- [ ] **TLS is on for a database on another host.** [PostgreSQL](../handle-real-traffic/use-postgresql.md) and
+  [MySQL or MariaDB](../handle-real-traffic/use-mysql.md) require a verified certificate for any host that is not
+  local. Check that no URL carries `sslmode=disable`, `sslmode=prefer` or `tls=false`.
+  [Redis](../handle-real-traffic/use-redis.md) is the opposite: it connects **without** TLS unless you write
+  `rediss://` or set `tls`.
+- [ ] **The application's database user has only the rights it needs.** Run the migrations with another user, one that
+  may change the database schema.
+
+### Bounds
+
+- [ ] **Bound the time of a statement.** The drivers set no statement timeout. Use `reactor.deadline` around the work,
+  or a limit of the server (for PostgreSQL, the `statement_timeout` entry of the `parameters` connection option).
+- [ ] **Size the pools together.** `max_size` (default 10) is per pool, and each worker has its own pools. Workers
+  multiplied by `max_size` must stay below the connection limit of the server. `acquire_timeout` (default 30 seconds)
+  raises `PoolTimeoutError` when no connection is free.
+- [ ] **Bound the size of a result.** `max_rows`, a connection option of the three SQL drivers, is unbounded by
+  default. Page every list a client can ask for.
+
+### What reaches the logs
+
+- [ ] **Never write a value into the text of a statement.** Bind it. At `debug` severity every statement is logged
+  (`sql.query`, its text, never its parameters), so a literal written into the text is logged with it. From one second
+  a statement also gives `sql.slow_query` (`warning`), which holds the text only at `debug`. The drivers log through
+  `log.default()`: with a `logger` option of `Application`, give the drivers that logger too.
+- [ ] **A database error message can quote what was sent.** It is then in the record of an unhandled error. SQLite
+  quotes a bound JSON path or full-text query that it cannot read, PostgreSQL quotes the name of a role or of a
+  configuration parameter that does not exist, and Redis quotes the arguments of an unknown command and the text of a
+  script error. Validate such a value before you send it, or catch the error.
+- [ ] **Validate a value before you build a query with it.** The error of a query operation that refuses an argument,
+  such as `limit`, can quote that argument.
+
+### Files and outgoing requests
+
+- [ ] **Send a file named by a client with `http.file.response`**, from a directory that untrusted users cannot write
+  to. It reads the file whole, up to `max_size` (16 MiB by default), and refuses hidden names unless `allow_hidden` is
+  set. Send an upload as an attachment.
+- [ ] **A URL chosen by a client gets `check_address`.** Without it the HTTP client connects anywhere, your own
+  network included. See [Refuse internal addresses](../handle-real-traffic/use-the-http-client.md#refuse-internal-addresses).
 
 ## What you have now
 

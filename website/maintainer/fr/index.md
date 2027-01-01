@@ -1,6 +1,6 @@
 ---
 description: La documentation pour les personnes qui modifient hecate lui-même - comment le projet est organisé, où vivent ses spécifications, ses décisions, sa feuille de route, ses questions ouvertes et ses revues, comment la performance est mesurée, et comment commencer à contribuer.
-source_hash: 406d1d7693685629
+source_hash: 750844792824792e
 ---
 
 # hecate pour les mainteneurs
@@ -34,8 +34,8 @@ hecate est en version 0.1.0 (Lua 5.5). Les phases 0 à 3 de la feuille de route 
 par une porte dont le rapport est dans les [revues](reviews/index.md) : le runtime, la pile HTTP, le routeur, les
 schémas, le conteneur, la configuration, le noyau, les contrats OpenAPI, le framework de test, le générateur de
 documentation et la commande `hecate` existent et sont testés sous Linux, macOS et Windows. La phase 4, l’accès aux
-données (pilotes, constructeur de requêtes, ORM, migrations), vient ensuite. Consultez la
-[feuille de route](roadmap.md) pour l’état exact : elle fait autorité.
+données (pilotes, constructeur de requêtes, ORM, migrations), est écrite et sera livrée avec la 0.2.0, après sa porte.
+Consultez la [feuille de route](roadmap.md) pour l’état exact : elle fait autorité.
 
 ## Ce que contient ce site
 

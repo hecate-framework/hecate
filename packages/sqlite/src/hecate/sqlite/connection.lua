@@ -2,7 +2,7 @@
 -- keeps the SQLite connection on a worker thread of its own; each operation is started, its end announced by one byte on
 -- the completion stream, its result taken. One operation at a time (the lock of the connection). A call that is cancelled
 -- or whose deadline expires interrupts the statement (https://sqlite.org/c3ref/interrupt.html) and closes the connection.
-global <const> require, type, error, pcall, next, math, tostring
+global <const> require, type, error, pcall, next, math
 
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -38,14 +38,17 @@ function Connection:init(handle, completion, info, instrumentation)
 end
 
 --- The version of the SQLite library (`3.51.0`).
+--- Complexity: time O(1), space O(1)
 ---@return string
 function Connection:server_version() return self._version end
 
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_closed() return self._closed end
 
 --- Closes the connection (idempotent, never suspends). The worker interrupts the statement it runs, if any, and closes the
 --- database; SQLite rolls back a transaction left open.
+--- Complexity: time O(1), space O(1)
 function Connection:close()
   if self._closed then return end
   self._closed = true
@@ -54,6 +57,7 @@ function Connection:close()
 end
 
 --- Closes the connection when a `<close>` variable goes out of scope.
+--- Complexity: time O(1), space O(1)
 function Connection:__close() self:close() end
 
 -- A connection dropped without `close` would keep its wake-up stream: libuv holds it until it is closed.
@@ -172,7 +176,7 @@ end
 ---@return integer count
 local function bound(order, parameters)
   if #order > 0 then
-    -- the parameters are a list for `$n` and a table for `:name`
+    -- the parameters are a list for `?` and a table for `:name`
     return sql.bind(order, parameters), #order
   end
   return parameters, #parameters
@@ -239,12 +243,15 @@ function Connection:_translate(text)
 end
 
 --- Runs one statement and returns its result set (*suspends*). The statement is prepared on first use and kept in the
---- bounded statement cache of the connection; the parameters are bound, never interpolated. The placeholders are `$n`
+--- bounded statement cache of the connection; the parameters are bound, never interpolated. The placeholders are `?`
 --- (a list) or `:name` (a table of names); `sql.NULL` binds NULL. An expression tree of `hecate.query` is translated first
 --- (`hecate.sql.dialect`).
 ---
 --- Raises the `hecate.sql` error of the failure of SQLite, `hecate.core.ArgumentError` for a wrong number of parameters or a
 --- value that cannot be bound, and closes the connection when the call is cancelled.
+--- Complexity: time O(n), space O(n + m)
+--- n length of the statement and number of parameters
+--- m number of values of the result
 ---@async
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]|table<string, any>
@@ -262,6 +269,9 @@ function Connection:query(text, parameters)
 end
 
 --- As `query`; the name says the statement is run for its effect (`affected()` of the result).
+--- Complexity: time O(n), space O(n + m)
+--- n length of the statement and number of parameters
+--- m number of values of the result
 ---@async
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]|table<string, any>
@@ -277,6 +287,8 @@ end
 ---@overload fun(connection: hecate.sqlite.Connection, text: string, order: (integer|string)[]): hecate.sqlite.Statement
 local Statement = core.class("Statement", nil, { implements = { sql.Statement } })
 
+--- Creates a statement of `connection`; prefer `Connection:prepare`.
+--- Complexity: time O(1), space O(1)
 ---@param connection hecate.sqlite.Connection
 ---@param text string  with `?` placeholders
 ---@param order (integer|string)[]
@@ -284,7 +296,10 @@ function Statement:init(connection, text, order)
   self._connection, self._text, self._order, self._closed = connection, text, order, false
 end
 
---- Executes the statement with `parameters` (*suspends*): a list for `$n`, a table for `:name`.
+--- Executes the statement with `parameters` (*suspends*): a list for `?`, a table for `:name`.
+--- Complexity: time O(n), space O(n + m)
+--- n number of parameters
+--- m number of values of the result
 ---@async
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
@@ -296,19 +311,27 @@ function Statement:execute(parameters)
 end
 
 --- As `execute`.
+--- Complexity: time O(n), space O(n + m)
+--- n number of parameters
+--- m number of values of the result
 ---@async
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
 function Statement:query(parameters) return self:execute(parameters) end
 
 --- Closes the statement: it cannot be executed afterwards.
+--- Complexity: time O(1), space O(1)
 function Statement:close() self._closed = true end
 
+--- Closes the statement when a `<close>` variable goes out of scope.
+--- Complexity: time O(1), space O(1)
 function Statement:__close() self:close() end
 
 Connection.Statement = core.finalise(Statement)
 
 --- Prepares `text` now (*suspends*), so that a syntax error is raised here, and returns the statement.
+--- Complexity: time O(n), space O(n)
+--- n length of the statement
 ---@async
 ---@param text string
 ---@return hecate.sqlite.Statement
@@ -321,6 +344,7 @@ end
 
 --- Runs `fn(tx)` in a transaction (a savepoint when nested). SQLite is always serializable: `isolation = "serializable"`
 --- is accepted, any other level raises `ArgumentError`, and so does `read_only` (open the database read-only instead).
+--- Complexity: time O(1), space O(1)
 ---@async
 ---@param fn fun(tx: hecate.sql.TransactionHandle): any
 ---@param options? hecate.sql.TransactionOptions
@@ -328,8 +352,7 @@ end
 function Connection:transaction(fn, options)
   options = options or {}
   if options.isolation ~= nil and options.isolation ~= "serializable" then
-    error(ArgumentError("sqlite.transaction: SQLite is serializable; isolation " .. tostring(options.isolation)
-      .. " is not available"), 2)
+    error(ArgumentError("sqlite.transaction: SQLite is serializable; no other isolation level is available"), 2)
   end
   if options.read_only then
     error(ArgumentError("sqlite.transaction: read_only is not available; open the database with readonly = true"), 2)
@@ -337,6 +360,7 @@ function Connection:transaction(fn, options)
   return sql.transaction(self, fn, {})
 end
 
+--- Complexity: time O(1), space O(1)
 ---@return { dialect: string, version: string, capabilities: table }
 function Connection:descriptor()
   return { dialect = "sqlite", version = self._version, capabilities = { savepoints = true } }
@@ -344,6 +368,7 @@ end
 
 --- Restores the connection for the next user (the pool calls it when the connection comes back): a transaction left open
 --- is rolled back. What a statement changed outside a transaction (`PRAGMA`, temporary tables, attached databases) stays.
+--- Complexity: time O(1), space O(1)
 ---@async
 function Connection:reset()
   self:_check_open()
@@ -351,6 +376,7 @@ function Connection:reset()
 end
 
 --- Whether the connection answers (*suspends*). Never raises.
+--- Complexity: time O(1), space O(1)
 ---@async
 ---@return boolean
 function Connection:ping()

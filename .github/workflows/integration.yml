@@ -1,7 +1,7 @@
 name: integration
 
 # The drivers against real databases (docs/architecture/automation.md): PostgreSQL (its two latest major versions), MySQL
-# and MariaDB (two long-term versions each), and SQLite (a file), on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
+# and MariaDB (two long-term versions each), Redis and Valkey, and SQLite (a file), on Linux (the other platforms have no server containers; ci.yml runs the driver there against the server
 # of the runner image).
 on:
   pull_request:
@@ -13,6 +13,7 @@ on:
       - "packages/query/**"
       - "packages/postgresql/**"
       - "packages/mysql/**"
+      - "packages/redis/**"
       - "packages/sqlite/**"
       - "packages/orm/**"
       - "packages/migration/**"
@@ -207,6 +208,67 @@ jobs:
       - name: Server log
         if: failure()
         run: docker logs server
+
+  redis:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["redis:7", "redis:8", "valkey/valkey:8", "valkey/valkey:9"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .hecate/toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/bootstrap/**') }}
+
+      - name: Bootstrap
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+
+      - name: Add toolchain to PATH
+        run: echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Rocks
+        run: luarocks --tree .hecate/rocks install luv 1.53.0-1
+
+      - name: Native modules
+        run: |
+          set -e
+          for package in json net; do
+            (cd "packages/$package/native" && rustup toolchain install)
+            lua tools/run.lua build-native "$package"
+          done
+
+      - name: Start ${{ matrix.image }}
+        run: |
+          set -e
+          docker run -d --name redis -p 6379:6379 "${{ matrix.image }}"
+          for _ in $(seq 1 60); do
+            if docker exec redis sh -c 'command -v valkey-cli >/dev/null && c=valkey-cli || c=redis-cli; $c ping' | grep -q PONG; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs redis
+          exit 1
+
+      - name: Test
+        env:
+          HECATE_REQUIRE_REDIS: "1"
+          HECATE_REDIS_URL: redis://127.0.0.1:6379
+        run: lua tools/run.lua test redis
+
+      - name: Server log
+        if: failure()
+        run: docker logs redis
 
   sqlite:
     name: sqlite

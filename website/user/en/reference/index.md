@@ -59,6 +59,13 @@ documents Lua modules, classes and functions, and no HTTP route.
 - [`hecate.router`](router/index.md): the radix-tree router, path templates, matching, reverse routing and route table errors.
 - [`hecate.schema`](schema/index.md): refinement types, validation, coercion and JSON Schema emission.
 - [`hecate.query`](query/index.md): the dialect-free query builder: relational-algebra operators, statements, database-schema definitions and the node contract of translators.
+- [`hecate.sql`](sql/index.md): driver interfaces, connection pool, transactions and savepoints, type mapping, instrumentation and the translators to each SQL dialect.
+- [`hecate.postgresql`](postgresql/index.md): the PostgreSQL driver: TLS, prepared statements, `COPY`, `LISTEN`/`NOTIFY` and cancellation.
+- [`hecate.mysql`](mysql/index.md): the MySQL and MariaDB driver.
+- [`hecate.sqlite`](sqlite/index.md): the SQLite driver.
+- [`hecate.redis`](redis/index.md): the Redis client: commands, pipelining, transactions and publish/subscribe.
+- [`hecate.orm`](orm/index.md): the data mapper: entities, unit of work, identity map, associations and repositories.
+- [`hecate.migration`](migration/index.md): versioned, reversible migrations and their runner.
 - [`hecate.openapi`](openapi/index.md): the OpenAPI 3.1 document assembled from the route table, its canonical encoding, lint and breaking-change diff.
 - [`hecate.container`](container/index.md): the inversion-of-control container, lifetimes, constructor injection, boot validation and disposal.
 - [`hecate.config`](config/index.md): layered configuration validated by schemas, environment variables, secrets and the immutable `Configuration`.

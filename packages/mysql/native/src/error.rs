@@ -75,7 +75,15 @@ impl From<Error> for Failure {
                     Failure::new("closed", text)
                 }
             }
-            Error::Tls(tls) => tls_failure(clean(&tls.to_string())),
+            Error::Tls(tls) => {
+                let text = tls.to_string();
+                // The library's message repeats the whole of `tls.ca_pem`, which may be a bundle with a private key.
+                if text.starts_with("Invalid certificate ") {
+                    tls_failure("a certificate of tls.ca_pem cannot be read".to_string())
+                } else {
+                    tls_failure(clean(&text))
+                }
+            }
             Error::Configuration(cause) => {
                 let text = cause.to_string();
                 if text.contains("RSA") {
@@ -118,5 +126,18 @@ fn tls_reason(text: &str) -> &'static str {
         "revoked"
     } else {
         "handshake"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_certificate_the_library_refuses_is_not_repeated() {
+        let error = Error::Tls("Invalid certificate -----BEGIN PRIVATE KEY-----MIIEv".into());
+        let failure = Failure::from(error);
+        assert_eq!(failure.kind, "tls");
+        assert!(!failure.message.contains("MIIEv"), "{}", failure.message);
     }
 }

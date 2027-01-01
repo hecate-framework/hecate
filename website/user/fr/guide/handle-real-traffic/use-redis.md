@@ -1,7 +1,7 @@
 ---
 description: Parler à Redis, Valkey ou KeyDB avec hecate.redis - se connecter depuis une URL, exécuter des commandes, envoyer un pipeline en une seule écriture, exécuter une transaction avec MULTI et EXEC, s’abonner à des canaux, et savoir ce qu’il advient de la connexion quand un appel est annulé.
 order: 10
-source_hash: 97017d8f01bb0ff8
+source_hash: 587fd0ddc07b2d2d
 ---
 
 # Utiliser Redis
@@ -41,6 +41,8 @@ end)
 Une réponse se traduit ainsi en Lua : chaînes et entiers tels quels, doubles en flottants, booléens en booléens, tableaux et
 ensembles en listes, dictionnaires en tables, grands nombres en chaînes. Un nul dans une liste ne peut pas être `nil` : c’est
 `redis.null`. Une erreur du serveur (`WRONGTYPE`, `NOAUTH`, ...) est levée comme `redis.RedisError`, et `err.context.kind` en est le premier mot.
+Le message est le texte du serveur (sans caractères de contrôle, coupé à 512 octets) et peut reprendre des arguments de votre commande : journalisez `err.context.kind` et
+`err.context.command`, pas le message.
 
 ## Envoyer un pipeline
 
@@ -117,6 +119,7 @@ end)
 autre connexion pour publier ou exécuter des commandes. `subscription:next()` attend le message suivant et rend
 `{ kind, channel, payload, pattern? }`, ou nil quand l’abonnement est fermé. `subscription:messages()` les itère.
 `subscribe`, `psubscribe`, `unsubscribe` et `punsubscribe` modifient les abonnements pendant qu’une autre coroutine attend dans `next`.
+Des coroutines qui attendent en même temps dans `next` reçoivent chacune un message.
 
 <!-- example: packages/redis/examples/hecate.redis.Connection.subscribe.lua -->
 ```lua

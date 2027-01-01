@@ -2,7 +2,7 @@
 -- protocol on its own thread; each operation is started, its end announced by one byte on the completion stream, its
 -- result taken. One operation at a time (the lock of the connection). A call that is cancelled or whose deadline expires
 -- cancels the statement on the server and closes the connection.
-global <const> require, type, error, pcall, ipairs, table, next, coroutine
+global <const> require, type, error, pcall, ipairs, table, next, coroutine, utf8
 
 local core = require("hecate.core")
 local reactor = require("hecate.reactor")
@@ -54,21 +54,26 @@ end
 -- State ------------------------------------------------------------------------------------------------------------
 
 --- The version of the server as it reports it (`16.2`, `15.5 (Debian 15.5-1.pgdg120+1)`).
+--- Complexity: time O(1), space O(1)
 ---@return string|nil
 function Connection:server_version() return self._version end
 
 --- The process identifier of the backend serving this session.
+--- Complexity: time O(1), space O(1)
 ---@return integer|nil
 function Connection:backend_pid() return self._pid end
 
 --- Whether the connection is encrypted with TLS.
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_secure() return self._secure end
 
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_closed() return self._closed end
 
 --- Closes the connection (idempotent, never suspends). The server rolls back a transaction left open.
+--- Complexity: time O(1), space O(1)
 function Connection:close()
   if self._closed then return end
   self._closed = true
@@ -78,9 +83,11 @@ function Connection:close()
 end
 
 --- As `close` (the native module says goodbye to the server when it drops the session).
+--- Complexity: time O(1), space O(1)
 function Connection:terminate() self:close() end
 
 --- Closes the connection when a `<close>` variable goes out of scope.
+--- Complexity: time O(1), space O(1)
 function Connection:__close() self:close() end
 
 -- A connection dropped without `close` would keep its two wake-up streams: libuv holds them until they are closed.
@@ -133,10 +140,6 @@ function Connection:_drain_events(queue_all)
     if not ok and failure == nil then failure = err end
   end
   local list = self._handle:events()
-  if #list > 0 then
-    if not self._signalled and not self._closed then self._wake:read(1) end
-    self._signalled = false
-  end
   for _, event in ipairs(list) do
     if event.kind == "notification" then
       local notification = Notification(event.pid, event.channel, event.payload)
@@ -150,6 +153,11 @@ function Connection:_drain_events(queue_all)
     elseif event.kind == "closed" then
       self._lost = true
     end
+  end
+  -- after the events are kept: a wait cancelled here loses none of them
+  if #list > 0 then
+    if not self._signalled and not self._closed then self._wake:read(1) end
+    self._signalled = false
   end
   if self._lost then self:close() end
   if failure ~= nil then error(failure, 0) end
@@ -299,6 +307,15 @@ local function translate(text)
   return translated, order, highest
 end
 
+-- A text the module cannot send would end the session (an embedded NUL) or raise an error of the binding (bytes that
+-- are not UTF-8): both are refused here, without quoting the text (OQ-111).
+local function statement_text(text)
+  if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 3) end
+  if text:find("\0", 1, true) or not utf8.len(text) then
+    error(ArgumentError("postgresql: the statement must be UTF-8 without NUL"), 3)
+  end
+end
+
 local function wrong_count(expected, given)
   return ArgumentError(("postgresql: the statement takes %d parameter(s), %d given"):format(expected, given))
 end
@@ -332,13 +349,17 @@ end
 ---
 --- Raises the `hecate.sql` error of the SQLSTATE the server reported, `hecate.core.ArgumentError` for a wrong count or a
 --- value that does not fit, and closes the connection on a failure of the transport or a cancellation.
+--- Complexity: time O(n), space O(n + m)
+--- n length of the statement and size of the parameters
+--- m number of values of the result
 ---@async
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
 function Connection:query(text, parameters)
   if sql.dialect.is_expression(text) then return sql.dialect.run(self, text --[[@as hecate.query.Node]], "query") end
-  if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  statement_text(text)
+  ---@cast text string
   local values, count = {}, 0
   if parameters ~= nil and next(parameters) ~= nil then
     local translated, order, highest = translate(text)
@@ -346,13 +367,19 @@ function Connection:query(text, parameters)
     values, text = encode(values, count), translated
   else
     if needs_batch(text) then
-      return self:_statement(text, function() return result_set(self:_call("batch", text)) end)
+      -- A `COMMIT` of a transaction that a failed statement aborted succeeds and rolls back: the statement ahead of
+      -- it is refused there (`25P02`), so that the caller is not told its work was kept. One round trip.
+      local sent = text == "COMMIT" and "SELECT 1; COMMIT" or text
+      return self:_statement(text, function() return result_set(self:_call("batch", sent)) end)
     end
   end
   return self:_statement(text, function() return result_set(self:_call("query", text, values, count)) end)
 end
 
 --- As `query`; the name says the statement is run for its effect (`affected()` of the result).
+--- Complexity: time O(n), space O(n + m)
+--- n length of the statement and size of the parameters
+--- m number of values of the result
 ---@async
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]|table<string, any>
@@ -370,6 +397,7 @@ end
 ---@overload fun(connection: hecate.postgresql.Connection, text: string, order: (integer|string)[], highest: integer): hecate.postgresql.Statement
 local Statement = core.class("Statement", nil, { implements = { sql.Statement } })
 
+--- Complexity: time O(1), space O(1)
 ---@param connection hecate.postgresql.Connection
 ---@param text string  with `$n` placeholders
 ---@param order (integer|string)[]
@@ -379,6 +407,9 @@ function Statement:init(connection, text, order, highest)
 end
 
 --- Executes the statement with `parameters` (*suspends*).
+--- Complexity: time O(n), space O(n + m)
+--- n length of the statement and size of the parameters
+--- m number of values of the result
 ---@async
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
@@ -392,24 +423,31 @@ function Statement:execute(parameters)
 end
 
 --- As `execute`.
+--- Complexity: time O(n), space O(n + m)
+--- n length of the statement and size of the parameters
+--- m number of values of the result
 ---@async
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
 function Statement:query(parameters) return self:execute(parameters) end
 
 --- Closes the statement: it cannot be executed afterwards.
+--- Complexity: time O(1), space O(1)
 function Statement:close() self._closed = true end
 
+--- Complexity: time O(1), space O(1)
 function Statement:__close() self:close() end
 
 core.finalise(Statement)
 
 --- Prepares `text` now (*suspends*), so that a syntax error is raised here, and returns the statement.
+--- Complexity: time O(n), space O(n)
+--- n length of the statement
 ---@async
 ---@param text string
 ---@return hecate.postgresql.Statement
 function Connection:prepare(text)
-  if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  statement_text(text)
   local translated, order, highest = translate(text)
   self:_guarded(function() return self:_call("prepare", translated) end)
   return Statement(self, translated, order, highest)
@@ -417,6 +455,7 @@ end
 
 --- Runs `fn(tx)` in a transaction: `BEGIN`, then `COMMIT`, or `ROLLBACK` when `fn` raises; a nested call is a savepoint
 --- (`hecate.sql.transaction`).
+--- Complexity: time O(1), space O(1)
 ---@async
 ---@param fn fun(tx: hecate.sql.TransactionHandle): any
 ---@param options? hecate.sql.TransactionOptions
@@ -425,6 +464,7 @@ function Connection:transaction(fn, options) return transactions(self, fn, optio
 
 --- The descriptor of the session: `{ dialect = "postgresql", version, capabilities }`. `version` is the server's
 --- `server_version`.
+--- Complexity: time O(1), space O(1)
 ---@return { dialect: string, version: string|nil, capabilities: table }
 function Connection:descriptor()
   return { dialect = "postgresql", version = self._version,
@@ -432,6 +472,7 @@ function Connection:descriptor()
 end
 
 --- Whether the server answers (*suspends*): an empty query. Never raises.
+--- Complexity: time O(1), space O(1)
 ---@async
 ---@return boolean
 function Connection:ping()
@@ -449,6 +490,8 @@ local RESET = "RESET ALL; SET SESSION AUTHORIZATION DEFAULT; CLOSE ALL; UNLISTEN
 --- Restores the state of the session for the next user (the pool calls it when the connection comes back): rolls back a
 --- transaction left open, closes cursors, listeners, advisory locks, temporary tables and session parameters. Prepared
 --- statements are kept.
+--- Complexity: time O(q), space O(1)
+--- q number of events waiting to be handled
 ---@async
 function Connection:reset()
   self:_check_open()
@@ -468,12 +511,14 @@ end
 --- returns the next chunk (a string, any length, rows may be split anywhere) and `nil` at the end. Returns the number of
 --- rows the server reports. If the source raises, the load is aborted on the server (nothing is loaded), the session
 --- stays usable and the source's error is raised. The format of the chunks is the one of the statement.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the statement and of the chunks
 ---@async
 ---@param statement string  `COPY table (a, b) FROM STDIN` and its options
 ---@param source string[]|fun(): string|nil
 ---@return integer rows
 function Connection:copy_from(statement, source)
-  if type(statement) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  statement_text(statement)
   local next_chunk = source
   if type(source) == "table" then
     local index = 0
@@ -528,22 +573,26 @@ end
 ---@return boolean binary
 local function copy_format(statement)
   local lowered = statement:lower()
-  local options = (lowered:match(".*%f[%w_]stdout%f[^%w_](.*)$") or ""):gsub("'[^']*'", "''")
+  -- a boolean may be quoted (`HEADER 'false'`): unquoted before the other literals are emptied
+  local options = (lowered:match(".*%f[%w_]stdout%f[^%w_](.*)$") or ""):gsub("header%s+'(%a+)'", "header %1")
+    :gsub("'[^']*'", "''")
   local header = options:match("%f[%w_]header%f[^%w_]%s*([%w_]*)")
-  local off = header == "false" or header == "off"
+  local off = header == "false" or header == "off" or header == "0"
   return header ~= nil and not off, options:find("%f[%w_]binary%f[^%w_]") ~= nil or lowered:find("^%s*copy%s+binary%s") ~= nil
 end
 
 --- Reads a table or a query with `COPY ... TO STDOUT` (*suspends*): `sink(chunk)` is called with each chunk the server
 --- sends (a chunk is one row in the text and CSV formats). Without a sink the chunks are returned in a list. Returns the
 --- number of rows copied (the header line is not one), or `nil` in the binary format, whose chunks are not rows. If the sink raises, the rest of the stream is read and dropped, the session stays usable and the sink's error is raised.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the statement and of the data copied
 ---@async
 ---@param statement string  `COPY table TO STDOUT` or `COPY (SELECT ...) TO STDOUT`
 ---@param sink? fun(chunk: string)
 ---@return integer|nil rows
 ---@return string[]|nil chunks  when no sink was given
 function Connection:copy_to(statement, sink)
-  if type(statement) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  statement_text(statement)
   if sink ~= nil and type(sink) ~= "function" then error(ArgumentError("postgresql: the sink of copy_to is a function"), 2) end
   local chunks = not sink and {} or nil
   local outcome = self:_statement(statement, function()
@@ -585,17 +634,23 @@ end
 --- Subscribes the session to a channel (`LISTEN`, *suspends*). The notifications arrive in `on_notification` or,
 --- without it, in the queue read by `next_notification`. Use a connection of its own for listening:
 --- `next_notification` holds it while it waits.
+--- Complexity: time O(n), space O(n)
+--- n length of the channel name
 ---@async
 ---@param channel string
 function Connection:listen(channel) self:query("LISTEN " .. identifier(channel)) end
 
 --- Ends a subscription (`UNLISTEN`, *suspends*).
+--- Complexity: time O(n), space O(n)
+--- n length of the channel name
 ---@async
 ---@param channel string
 function Connection:unlisten(channel) self:query("UNLISTEN " .. identifier(channel)) end
 
 --- Sends a notification (`pg_notify`, *suspends*): the channel and the payload are bound parameters, so the payload is
 --- never written into SQL. The payload is at most 7999 bytes (the server's limit).
+--- Complexity: time O(n), space O(n)
+--- n length of the channel name and the payload
 ---@async
 ---@param channel string
 ---@param payload? string
@@ -609,6 +664,8 @@ end
 --- the connection usable.
 ---
 --- Raises `hecate.sql.ConnectionError` when the server ends the session during the wait.
+--- Complexity: time O(q), space O(q)
+--- q number of notifications waiting
 ---@async
 ---@return hecate.postgresql.Notification|nil
 function Connection:next_notification()
@@ -617,6 +674,8 @@ function Connection:next_notification()
   if self._closed then return nil end
   self:_check_callback()
   local permit <close> = self._lock:lock()
+  -- a `reset` that ran while this waited for the connection started a new queue
+  queue = self._notifications
   while true do
     if not self._closed then self:_drain_events(true) end
     if #queue > 0 then return table.remove(queue, 1) end
@@ -643,6 +702,7 @@ end
 --- Progress"). Call it from another computation while this one waits; the statement then fails with SQLSTATE `57014` (the
 --- session stays usable). The request travels as the session does (encrypted when it is) and is best effort: the server
 --- never answers it. Returns whether it could be started.
+--- Complexity: time O(1), space O(1)
 ---@return boolean sent
 function Connection:cancel()
   if self._closed then return false end
@@ -657,14 +717,17 @@ end
 local Pipeline = core.class("Pipeline")
 
 --- Creates an empty pipeline (made by `Connection:pipeline`).
+--- Complexity: time O(1), space O(1)
 function Pipeline:init() self._items = {} end
 
 --- Queues a statement with its parameters (as `Connection:query`).
+--- Complexity: time O(n), space O(n)
+--- n length of the statement and size of the parameters
 ---@param text string
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.postgresql.Pipeline self
 function Pipeline:query(text, parameters)
-  if type(text) ~= "string" then error(ArgumentError("postgresql: the statement must be a string"), 2) end
+  statement_text(text)
   local values, count = {}, 0
   if parameters ~= nil and next(parameters) ~= nil then
     local translated, order, highest = translate(text)
@@ -676,12 +739,15 @@ function Pipeline:query(text, parameters)
 end
 
 --- As `query`.
+--- Complexity: time O(n), space O(n)
+--- n length of the statement and size of the parameters
 ---@param text string
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.postgresql.Pipeline self
 function Pipeline:execute(text, parameters) return self:query(text, parameters) end
 
 --- Number of queued statements.
+--- Complexity: time O(1), space O(1)
 ---@return integer
 function Pipeline:length() return #self._items end
 
@@ -691,6 +757,9 @@ core.finalise(Pipeline)
 --- stops its statement only (inside a transaction, a failed statement makes the following ones fail with SQLSTATE
 --- `25P02` until the rollback). Returns the list of the results in order: a `ResultSet`, or the error the statement
 --- raised (a value, not raised). A failure of the transport closes the connection and is raised.
+--- Complexity: time O(n), space O(n + m)
+--- n total length of the statements and size of the parameters
+--- m number of values of the results
 ---@async
 ---@param fn fun(pipeline: hecate.postgresql.Pipeline)
 ---@return (hecate.sql.ResultSet|hecate.sql.DatabaseError|hecate.core.Error)[] results

@@ -2,7 +2,7 @@
 description: Un framework d’API web modulaire, fondé sur le contrat, pour Lua 5.5.
 layout: home
 actions: ["Commencer ici | guide/ | primary", "Lire la référence | reference/", "Site des mainteneurs | ../maintainer/{locale}/index.html", "Code source | https://github.com/hecate-framework/hecate"]
-source_hash: 9238a19b53d53b1a
+source_hash: c81193c913027541
 ---
 
 # hecate
@@ -21,14 +21,17 @@ flowchart TD
 
 hecate est plus qu’un routeur. Il apporte son propre runtime asynchrone, son serveur et son client HTTP, sa
 configuration, sa journalisation, son framework de test et son générateur de documentation, ainsi qu’un outil en ligne
-de commande qui crée et lance des projets. Tous partagent une même façon de construire des objets et de signaler des
-erreurs. Les pilotes de bases de données et un mappeur objet-relationnel sont spécifiés, mais pas encore implémentés.
+de commande qui crée et lance des projets. Il apporte aussi un constructeur de requêtes, des pilotes de bases de
+données, un mappeur objet-relationnel et des migrations. Tous partagent une même façon de construire des objets et de
+signaler des erreurs.
 
 > [!NOTE] État du projet
 > hecate est en alpha. Le runtime, HTTP, le routeur, les schémas, la configuration, le conteneur, le noyau, le document
-> OpenAPI, le framework de test et le générateur de documentation sont implémentés, et l’outil en ligne de commande est
-> en cours. L’accès aux données, la sécurité, les gabarits et WebSocket sont spécifiés, mais pas implémentés. Voyez le
-> [guide](guide/index.md) et la [référence](reference/index.md) générée. Ce site grandit avec le code.
+> OpenAPI, le framework de test, le générateur de documentation, l’outil en ligne de commande et l’accès aux données
+> (SQL, les pilotes PostgreSQL, MySQL, MariaDB, SQLite et Redis, le mappeur objet-relationnel et les migrations) sont
+> implémentés. L’accès aux données arrive avec la version 0.2.0. La sécurité, les gabarits et WebSocket sont spécifiés,
+> mais pas implémentés. Voyez le [guide](guide/index.md) et la [référence](reference/index.md) générée. Ce site grandit
+> avec le code.
 
 ## Principes
 

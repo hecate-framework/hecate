@@ -87,4 +87,20 @@ function T:test_create_worker_schema()
   self:assert_equal(texts(connection), "CREATE SCHEMA app_7|SET search_path TO app_7|DROP SCHEMA app_7 CASCADE")
 end
 
+function T:test_a_failing_set_up_rolls_back_and_releases()
+  -- the runner calls no tear_down after a set_up that failed
+  local driver = sql.FakeDriver()
+  local Case = test.Case("Inner")
+  function Case:set_up() error("seed failed", 0) end
+  sql.fixture.transactional(Case, { connect = function(self) return self.driver:connect("fake") end })
+  core.finalise(Case)
+  local instance = Case()
+  instance.driver = driver
+  local ok, failure = pcall(Case.set_up, instance)
+  self:assert_true(not ok)
+  self:assert_equal(failure, "seed failed")
+  self:assert_equal(texts(driver.connections[1]), "BEGIN|ROLLBACK")
+  self:assert_true(driver.connections[1].closed)
+end
+
 return T

@@ -1,7 +1,7 @@
 ---
-description: Une liste de vérifications à parcourir avant que de vrais utilisateurs atteignent l’étagère - l’environnement, les détails d’erreur, la journalisation et le masquage, les secrets, le journal d’accès, l’écoute et les limites, les workers et l’arrêt - avec un script qui contrôle la configuration de production, et les pages de Livrer qui prolongent chaque point.
+description: Une liste de vérifications à parcourir avant que de vrais utilisateurs atteignent l’étagère - l’environnement, les détails d’erreur, la journalisation et le masquage, les secrets, le journal d’accès, l’écoute et les limites, les workers et l’arrêt, la base de données, les fichiers et les requêtes sortantes - avec un script qui contrôle la configuration de production, et les pages de Livrer qui prolongent chaque point.
 order: 8
-source_hash: 91651a32559d17ed
+source_hash: 160e1596b8f40119
 ---
 
 # Avant la mise en production
@@ -23,7 +23,8 @@ flowchart TD
     S --> A["Le journal d'accès<br/>et la chaîne de requête"]
     A --> N["Écoute et limites<br/>qui peut se connecter, combien"]
     N --> W["Workers et arrêt<br/>plusieurs processus, un arrêt propre"]
-    W --> G["Livrer<br/>la partie suivante du guide"]
+    W --> B["Base de données, fichiers, requêtes sortantes<br/>TLS, secrets, bornes"]
+    B --> G["Livrer<br/>la partie suivante du guide"]
 ```
 
 Deux mots d’abord. Une **clé** est lue dans la [configuration](../../reference/glossary.md#configuration), l’arbre validé
@@ -205,7 +206,7 @@ vérifier.
   code, son message et la trace d’appels.
 
   - Tant que `errors.expose_details` est faux, le champ `traceback` nomme chaque cause de l’erreur par sa classe et son
-    code seulement (`caused by: hecate.postgresql.QueryError (23505)`), jamais par son message.
+    code seulement (`caused by: IntegrityViolationError (hecate.sql.IntegrityViolationError)`), jamais par son message.
   - Avec la clé vraie (développement et test), il porte aussi le message de chaque cause. Une erreur de pilote enveloppée
     amène alors son texte dans les journaux.
   - Avec la clé vraie, une erreur qui porte des violations (un `check` échoué) journalise aussi le JSON Pointer de la
@@ -374,6 +375,63 @@ Les points ci-dessous s’appliquent à ce crochet.
   `docker stop` attend 10 secondes avant de tuer le processus, Kubernetes 30 secondes par défaut. Avec les valeurs par
   défaut des deux, la plateforme tue le processus avant que hecate ait fini. Fixez la clé quelques secondes sous le
   délai de la plateforme, ou relevez celui de la plateforme.
+
+## 9. La base de données, les fichiers et les requêtes sortantes
+
+Passez ce que votre application n’utilise pas. Les pages de [Gérer le trafic réel](../handle-real-traffic/index.md)
+montrent chaque paquet ; voici les points à vérifier avant la production.
+
+### Les connexions
+
+- [ ] **L’URL de connexion est un secret.** Elle contient le mot de passe. Gardez-la dans une clé listée dans
+  `secrets`, et n’appelez `reveal()` que là où le pool est créé. Un champ nommé `url` ou `database_url` **n’est pas**
+  dans `log.DEFAULT_REDACT` : ne le journalisez jamais, ou ajoutez son nom à `logging.redact`. Un `sql.Pool` garde son
+  URL dans un champ : ne journalisez donc jamais l’objet pool non plus.
+- [ ] **Encodez le mot de passe dans l’URL.** `/`, `?`, `#`, `@` et `%` s’écrivent `%2F`, `%3F`, `%23`, `%40` et `%25`.
+- [ ] **`hecate migrate` reçoit l’URL d’un fichier ou de l’environnement.** Utilisez `database_file` dans
+  `hecate.project.lua` (gardez ce fichier hors du dépôt) ou `HECATE_DATABASE_URL`. Une option `--database` apparaît
+  dans la liste des processus.
+- [ ] **TLS est actif pour une base de données sur un autre hôte.**
+  [PostgreSQL](../handle-real-traffic/use-postgresql.md) et [MySQL ou MariaDB](../handle-real-traffic/use-mysql.md)
+  exigent un certificat vérifié pour tout hôte qui n’est pas local. Vérifiez qu’aucune URL ne porte `sslmode=disable`,
+  `sslmode=prefer` ou `tls=false`. [Redis](../handle-real-traffic/use-redis.md) fait l’inverse : il se connecte **sans**
+  TLS, sauf si vous écrivez `rediss://` ou fixez `tls`.
+- [ ] **L’utilisateur de base de données de l’application n’a que les droits nécessaires.** Exécutez les migrations avec
+  un autre utilisateur, autorisé à modifier le schéma de la base.
+
+### Les bornes
+
+- [ ] **Bornez la durée d’une instruction.** Les pilotes ne fixent aucun délai d’instruction. Entourez le travail de
+  `reactor.deadline`, ou utilisez une limite du serveur (pour PostgreSQL, l’entrée `statement_timeout` de l’option de
+  connexion `parameters`).
+- [ ] **Dimensionnez les pools ensemble.** `max_size` (10 par défaut) vaut pour un pool, et chaque worker a ses propres
+  pools. Le nombre de workers multiplié par `max_size` doit rester sous la limite de connexions du serveur.
+  `acquire_timeout` (30 secondes par défaut) lève `PoolTimeoutError` quand aucune connexion n’est libre.
+- [ ] **Bornez la taille d’un résultat.** `max_rows`, une option de connexion des trois pilotes SQL, n’a pas de borne
+  par défaut. Paginez toute liste qu’un client peut demander.
+
+### Ce qui arrive dans les journaux
+
+- [ ] **N’écrivez jamais une valeur dans le texte d’une instruction.** Liez-la. À la sévérité `debug`, chaque
+  instruction est journalisée (`sql.query`, son texte, jamais ses paramètres) : un littéral écrit dans le texte l’est
+  donc avec lui. À partir d’une seconde, une instruction donne aussi `sql.slow_query` (`warning`), qui ne contient le
+  texte qu’en `debug`. Les pilotes journalisent par `log.default()` : avec une option `logger` de `Application`, donnez
+  aussi ce logger aux pilotes.
+- [ ] **Un message d’erreur de base de données peut citer ce qui a été envoyé.** Il figure alors dans l’enregistrement
+  d’une erreur non gérée. SQLite cite un chemin JSON ou une requête plein texte liés qu’il ne sait pas lire, PostgreSQL
+  cite le nom d’un rôle ou d’un paramètre de configuration qui n’existe pas, et Redis cite les arguments d’une commande
+  inconnue et le texte d’une erreur de script. Validez une telle valeur avant de l’envoyer, ou attrapez l’erreur.
+- [ ] **Validez une valeur avant d’en construire une requête.** L’erreur d’une opération de requête qui refuse un
+  argument, comme `limit`, peut citer cet argument.
+
+### Les fichiers et les requêtes sortantes
+
+- [ ] **Envoyez un fichier nommé par un client avec `http.file.response`**, depuis un répertoire où les utilisateurs non
+  fiables ne peuvent pas écrire. Le fichier est lu en entier, jusqu’à `max_size` (16 Mio par défaut), et les noms cachés
+  sont refusés sauf si `allow_hidden` est fixé. Envoyez un téléversement en pièce jointe.
+- [ ] **Une URL choisie par un client reçoit `check_address`.** Sans elle, le client HTTP se connecte n’importe où, y
+  compris sur votre propre réseau. Voir
+  [Refuser les adresses internes](../handle-real-traffic/use-the-http-client.md#refuser-les-adresses-internes).
 
 ## Ce que vous avez maintenant
 

@@ -20,6 +20,8 @@ end
 
 --- The corpus of trees, built anew by each call: two calls give trees that share no node (an evaluator whose plan depends on
 --- the identity of the nodes, not on the tree, is caught by comparing the plans of the two).
+--- Complexity: time O(1), space O(1)
+---@return { name: string, root: hecate.query.Node }[] trees
 local function corpus()
   local users, orders, people = relations()
   local trees = {}
@@ -116,6 +118,8 @@ end
 
 --- Statements that are not complete: an `insert` without source, an `update` and a `delete` that say neither `where` nor
 --- `unrestricted`. `check` raises `incomplete_statement` for each.
+--- Complexity: time O(1), space O(1)
+---@return { name: string, root: hecate.query.Node, missing: string, kind: string }[] statements
 local function incomplete()
   local users = relations()
   return {

@@ -112,6 +112,37 @@ function T:test_a_url_gives_the_options()
   end
 end
 
+function T:test_the_driver_does_not_hold_its_default_password_in_a_field()
+  local native = Double.new()
+  local driver = postgresql.Driver({ user = "bob", password = "hunter2", native = native })
+  local seen = {}
+  local function holds(value)
+    if value == "hunter2" then return true end
+    if type(value) ~= "table" or seen[value] then return false end
+    seen[value] = true
+    for key, item in next, value do
+      if holds(key) or holds(item) then return true end
+    end
+    return false
+  end
+  self:assert_false(holds(driver))
+  local c <close> = driver:connect({})
+  self:assert_equal("hunter2", native.config.password)
+end
+
+function T:test_commit_is_sent_behind_a_statement_that_an_aborted_transaction_refuses()
+  local c, native = open()
+  c:transaction(function() end)
+  self:assert_equal("SELECT 1; COMMIT", native.calls[#native.calls][2])
+  c:close()
+end
+
+function T:test_a_refused_url_option_value_is_not_repeated()
+  local ok, err = pcall(postgresql.parse_url, "postgresql://u@h/d?sslmode=hunter2")
+  self:assert_false(ok)
+  self:assert_false(tostring(err):find("hunter2", 1, true) ~= nil)
+end
+
 function T:test_bad_options_are_refused_before_anything_is_opened()
   for _, options in ipairs({ {}, { user = "u", port = 0 }, { user = "u", bogus = 1 }, { user = "u", tls = "disable" },
     { user = "u", tls = { system_roots = false } }, { user = "u", connect_timeout = -1 }, { user = "u", max_rows = 0 },
@@ -415,6 +446,70 @@ end
 
 function T:test_a_bad_instrumentation_option_is_refused()
   self:assert_error(function() open(nil, { instrumentation = true }) end, { class = core.ArgumentError })
+end
+
+function T:test_a_wait_queued_behind_a_reset_still_gets_the_next_notification()
+  local c, native = open(function(name) if name == "query" then return Double.HANG end end)
+  local received
+  reactor.scope(function(scope)
+    scope:fork(function() pcall(c.query, c, "SELECT 1") end)
+    reactor.sleep(0.02)
+    scope:fork(function() c:reset() end)
+    reactor.sleep(0.02)
+    scope:fork(function() received = select(2, pcall(reactor.deadline, 1, c.next_notification, c)) end)
+    reactor.sleep(0.02)
+    c:cancel()
+    reactor.sleep(0.05)
+    native.emit(notification("after"))
+  end)
+  self:assert_equal("after", received.payload)
+  c:close()
+end
+
+function T:test_events_are_kept_when_the_wait_for_their_wake_byte_is_cancelled()
+  local c, native = open()
+  -- queued without the byte that announces them, as when it is still on its way
+  native.queued = { notification("kept") }
+  self:assert_false(pcall(reactor.deadline, 0.05, c.query, c, "SELECT 1"))
+  self:assert_false(c:is_closed())
+  self:assert_equal("kept", assert(c:next_notification()).payload)
+  c:close()
+end
+
+function T:test_a_text_that_cannot_be_sent_is_an_argument_error_and_the_session_stays()
+  local c, native = open()
+  for _, text in ipairs({ "SELECT '\255'", "SELECT 1\0" }) do
+    local calls_of = {
+      function() c:query(text) end, function() c:query(text, { 1 }) end, function() c:prepare(text) end,
+      function() c:copy_from(text, {}) end, function() c:copy_to(text) end,
+      function() c:pipeline(function(p) p:query(text) end) end,
+    }
+    for _, call in ipairs(calls_of) do self:assert_error(call, { class = core.ArgumentError }) end
+  end
+  self:assert_false(c:is_closed())
+  self:assert_equal("", calls(native))
+  c:close()
+  for _, key in ipairs({ "host", "user", "database", "application_name" }) do
+    self:assert_error(function() open(nil, { [key] = "a\255" }) end, { class = core.ArgumentError })
+  end
+end
+
+function T:test_the_header_option_of_copy_to_in_its_other_spellings()
+  local function rows(options)
+    local sent = false
+    local c = open(function(name)
+      if name == "copy_out_read" and not sent then sent = true return "a\n" end
+    end)
+    local count = c:copy_to("COPY t TO STDOUT " .. options)
+    c:close()
+    return count
+  end
+  for _, options in ipairs({ "(HEADER 0)", "(HEADER 'false')", "(HEADER 'off', DELIMITER 'x')" }) do
+    self:assert_equal(1, rows(options), options)
+  end
+  for _, options in ipairs({ "(HEADER 1)", "(HEADER 'true')", "(DELIMITER ';', HEADER)" }) do
+    self:assert_equal(0, rows(options), options)
+  end
 end
 
 return core.finalise(T)
