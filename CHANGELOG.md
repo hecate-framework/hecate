@@ -15,6 +15,7 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- bench: the CRUD and database scenarios compared with FastAPI and SQLAlchemy (report in `docs/reviews/phase-4-benchmarks.md`).
 - test(orm): the ORM is tested against PostgreSQL, MySQL, MariaDB and SQLite in `integration.yml` (ADR 0011).
 - feat(orm, query, sql, drivers): entities write the dates, timestamps, decimals, UUIDs and arrays (PostgreSQL) that they read; `orm.entity { types = ... }` declares them and `orm.relation` is typed by them (`query.TypedValue`, `attribute_types`, `query.definition.types.array`, `sql.Array`).
 - docs: correct stale statements about data access, sample generators, `---@meta` files, the release workflow, arm64 packages, signatures and log redaction (English and French).

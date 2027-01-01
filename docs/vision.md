@@ -70,5 +70,7 @@ structure with less weight and more throughput.
 Version 0.1.0 delivers the runtime, the HTTP stack, schemas, the container, configuration, the kernel, OpenAPI
 contracts, the test framework, the documentation generator and the `hecate` command (Phases 0 to 3 of the
 [roadmap](roadmap.md)). Data access (drivers, query builder, ORM, migrations) is Phase 4: written, and released with
-0.2.0. The criterion above that compares a CRUD API with FastAPI and SQLAlchemy is not measured yet (the
-[Phase 4 benchmarks](reviews/phase-4-benchmarks.md) compare with Go). The roadmap is the authority on what is built and what comes next.
+0.2.0. The criterion above that compares a CRUD API
+with FastAPI and SQLAlchemy was measured on 2027-01-01 and is not met: with the ORM, Hecate serves fewer requests per
+second on two of three database scenarios, and the CRUD example is 37 % longer
+([Phase 4 benchmarks](reviews/phase-4-benchmarks.md#the-comparison-of-the-vision-fastapi-and-sqlalchemy)). The roadmap is the authority on what is built and what comes next.
