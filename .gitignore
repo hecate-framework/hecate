@@ -103,3 +103,6 @@ benchmarks/results/
 
 # libFuzzer findings of the C targets
 /packages/*/csrc/fuzz/artifacts/
+
+# A Redis server run from the checkout writes its snapshot here.
+dump.rdb
