@@ -2,8 +2,8 @@
 
 Roadmap item "Benchmarks: database scenarios", and the performance condition of
 [ADR 0014](../adr/0014-wire-protocol-drivers-in-lua.md) (the drivers of PostgreSQL, MySQL and MariaDB now bind Rust
-libraries, [ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md); the comparison is still asked for). What to
-do about the results is [OQ-202](../open-questions.md), the owner's decision.
+libraries, [ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md); the comparison is still asked for). The owner
+judged the results acceptable for `0.2.0` ([OQ-202](../open-questions.md), 2027-01-01).
 
 ## Summary
 
