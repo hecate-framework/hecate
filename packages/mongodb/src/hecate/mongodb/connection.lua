@@ -86,13 +86,27 @@ end
 ---@return table<string, any> reply
 function Connection:command(database, command)
   local body, name = body_of(database, command)
+  return self:_exchange(body, name)
+end
+
+-- A command whose `documents`, already encoded and concatenated, travel in a section of their own, named
+-- `identifier`: they count against the size of the message, not against that of the command.
+---@async
+function Connection:_command(database, command, identifier, documents)
+  local body, name = body_of(database, command)
+  local section = string.pack("<i4z", 4 + #identifier + 1 + #documents, identifier) .. documents
+  return self:_exchange(body, name, section)
+end
+
+---@async
+function Connection:_exchange(body, name, sequence)
   if self._closed then error(StateError("mongodb: the connection is closed"), 0) end
   local permit <close> = self._lock:lock()
   if self._closed then error(StateError("mongodb: the connection is closed"), 0) end
   local request_id = self._request_id % 0x7fffffff + 1
   self._request_id = request_id
   local ok, result = pcall(function()
-    self._stream:write(wire.request(request_id, body))
+    self._stream:write(wire.request(request_id, body, sequence))
     local reply = bson.decode(wire.read_reply(self._reader, request_id, self._max_message_bytes))
     if type(reply.ok) ~= "number" then error(ProtocolError("mongodb: a reply without its `ok` field"), 0) end
     return reply

@@ -3,21 +3,24 @@
 
 - roadmap_item: `mongodb`: OP_MSG protocol, BSON, document mapper.
 - status: in-progress
-- lock_until: 2027-01-02T19:07:31Z
-- last_update: 2027-01-02T17:37:31Z
+- lock_until: 2027-01-02T19:16:23Z
+- last_update: 2027-01-02T17:46:23Z
 
 ## Done
 
 - Design: [ADR 0040](docs/adr/0040-mongodb-design.md) (Proposed).
 - BSON codec `hecate.mongodb.bson` with tests, example, benchmark, README and changelog (`feat(mongodb)`).
 - `OP_MSG` framing, `mongodb.connect` with `hello`, `Connection:command`, `CommandError`, TLS (`feat(mongodb)`).
+- `mongodb.Client` with its pool, CRUD, cursors, aggregation; integration tests (passed locally against 8.0 and 9.0)
+  and the `mongodb` job of `integration.yml` (`feat(mongodb)`).
 
 ## Next steps
 
 1. SCRAM-SHA-256 (`luasodium`; PR #399 adds its installation to CI and `tools/cloud/setup.sh`: reuse it once merged).
-2. Client, pool, CRUD, cursors, transactions, aggregation.
+2. Sessions and transactions (they need a replica set in `integration.yml`).
 3. Document mapper, change streams.
-4. Integration tests against two server versions (`integration.yml`), docs (English, French), examples, benchmarks, review.
+4. Docs (website guide and reference, English and French), tested example of the client, benchmark, API and security
+   review before the item is ticked.
 
 ## Decisions taken (and where they are recorded)
 
@@ -27,8 +30,8 @@
 ## Doubts and questions for the owner
 
 - The codec has had no reviewer agent yet: security review (untrusted input) and API review before the item is ticked.
-- The connection has run against a scripted server only: no `mongod` in the cloud environment; the integration
-  tests (step 4) are the first check against a real server, so bring them forward if a server can be installed.
+- Docker runs in the cloud session once `dockerd` is started, and `mongo:8.0` and `9.0` can be pulled. Run the
+  integration tests with `HECATE_MONGODB_PORT=27017`.
 
 ## Commands to re-run
 

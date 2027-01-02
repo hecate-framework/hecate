@@ -68,6 +68,12 @@ Option 2.
 - Authentication: SCRAM-SHA-256 only, with `luasodium` called directly (ADR 0030, OQ-45). TLS through `hecate.net`.
 - A client holds a bounded pool of connections; cursors and sessions are `<close>` objects.
 - The document mapper and change streams come after the client and transactions.
+- The client is `Client` > `Database` > `Collection`, with the operation names of MongoDB (`insert_one`, `find`, ...). Writes
+  raise `CommandError` for write errors and write concern errors, not only for a refused command. Nothing is retried.
+- A write that could lose data by omission is refused: a deletion or an update without a filter, and an update that holds no
+  update operator (`replace_one` replaces).
+- `insert_many` sends its documents in a section of kind 1 (the message limit of the server, not the document limit, bounds
+  a batch). It is the only use of that section.
 
 ## Consequences
 

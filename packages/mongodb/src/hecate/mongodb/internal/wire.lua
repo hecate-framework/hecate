@@ -1,5 +1,5 @@
 -- OP_MSG framing (https://www.mongodb.com/docs/manual/reference/mongodb-wire-protocol/). The only opcode sent or
--- accepted; one section of kind 0 (the body) in each direction.
+-- accepted; a request may add one section of kind 1 (documents) to its body, a reply is one section of kind 0.
 global <const> require, error, string
 
 local core = require("hecate.core")
@@ -17,14 +17,16 @@ local wire = {}
 
 local function malformed(message) error(ProtocolError("mongodb: " .. message), 0) end
 
---- Frames `body`, an encoded document, as the request `request_id`.
+--- Frames `body`, an encoded document, as the request `request_id`, followed by a section of kind 1 when given.
 --- Complexity: time O(n), space O(n)
 --- n bytes of the body
 ---@param request_id integer
 ---@param body string
+---@param sequence? string  the size, identifier and documents of a section of kind 1
 ---@return string message
-function wire.request(request_id, body)
-  return string.pack("<i4i4i4i4I4B", HEADER_BYTES + 5 + #body, request_id, 0, OP_MSG, 0, 0) .. body
+function wire.request(request_id, body, sequence)
+  local tail = sequence and "\1" .. sequence or ""
+  return string.pack("<i4i4i4i4I4B", HEADER_BYTES + 5 + #body + #tail, request_id, 0, OP_MSG, 0, 0) .. body .. tail
 end
 
 --- Reads the reply to `request_id` and returns its body (*suspends*). A checksum is not verified.
