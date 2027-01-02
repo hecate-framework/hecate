@@ -3,8 +3,8 @@
 
 - roadmap_item: `mongodb`: OP_MSG protocol, BSON, document mapper.
 - status: in-progress
-- lock_until: 2027-01-02T14:49:51Z
-- last_update: 2027-01-02T13:19:51Z
+- lock_until: 2027-01-02T13:49:21Z
+- last_update: 2027-01-02T13:49:21Z
 
 ## Done
 
