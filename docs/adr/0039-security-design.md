@@ -44,7 +44,14 @@ Option 1.
 
 ## Consequences
 
-- `security` depends on `core` and `kernel` now; `schema` and `json` come with JWT. Bearer authentication and policies
+- Password hashing uses the interactive cost of libsodium by default (2 passes, 64 MiB); a password is at most 4096
+  bytes; `verify` without a stored hash costs one hash, so that the time of a refusal does not name existing accounts.
+- The function run on the pool requires `luasodium` from `LUA_PATH`; when only `package.path` has it (`hecate test`),
+  it takes the search paths of the caller.
+- The verification asked by ADR 0030 passed on Linux, macOS and Windows (2027-01-02, Lua 5.5.1, `luasodium` 2.4.1;
+  Windows with libsodium of vcpkg). CI installs both with `.github/actions/libsodium`. How libsodium is provided in
+  Docker images and binary rocks is still to be decided.
+- `security` depends on `core`, `kernel` and `reactor`; `schema` and `json` come with JWT. Bearer authentication and policies
   need no native library.
 - The route field `security` stays a declaration of the contract: it does not install a filter. Linking the two is part
   of the OpenAPI step.

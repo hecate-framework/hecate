@@ -8,7 +8,7 @@
 set -euo pipefail
 
 apt-get update -qq
-apt-get install -y -qq libreadline-dev libssl-dev unzip >/dev/null || true
+apt-get install -y -qq libreadline-dev libssl-dev libsodium-dev unzip >/dev/null || true
 
 # This script is pasted into the environment, so it cannot know its own commit. It pins
 # the bootstrap it was written for by commit and SHA-256: the same bootstrap behaviour
@@ -35,5 +35,7 @@ else
   echo "digest not installed: hecate.cli.digest and the tests of cli need it"
 fi
 rm -rf "$DIGEST_DIR"
+# luasodium: the password hashing of hecate.security (ADR 0030).
+luarocks install luasodium 2.4.1-2 >/dev/null 2>&1 || echo "luasodium not installed: the tests of security need it"
 
 exit 0

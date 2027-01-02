@@ -2,20 +2,22 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T10:44:00Z
-- last_update: 2027-01-02T10:44:00Z
+- lock_until: 2027-01-02T13:50:00Z
+- last_update: 2027-01-02T12:20:00Z
 
 ## Done
 
 - Design: [ADR 0039](docs/adr/0039-security-design.md) (Proposed).
 - `Principal`, `BearerAuthentication`, `Authorisation` with unit tests, package README, changelog (`feat(security)`).
 - `net.is_internal_address` (OQ-206), tests and README (`feat(net)`).
+- ADR 0030 verification on Linux, macOS and Windows (throwaway workflow, removed): passed.
+- `PasswordHashing` (argon2id on the pool), tests, README, changelog, CI action `.github/actions/libsodium`.
 - Security review of both: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
   address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 
-1. Password hashing (argon2id, `luasodium`, ADR 0030): libsodium on the three CI platforms.
+1. Check the CI of the password hashing on the three platforms.
 2. JWT verifier (`HS256`, `EdDSA`; asymmetric RSA/ECDSA waits on OQ-209).
 3. Sessions.
 4. OpenAPI `securitySchemes` emission and the link with the route field `security`.
@@ -30,6 +32,8 @@
 
 ## Doubts and questions for the owner
 
+- `tools/cloud/setup.sh` now installs libsodium and `luasodium`: paste it again into the cloud environment.
+- How libsodium is provided in the Docker images and binary rocks is not decided (ADR 0030, ADR 0039).
 - One command of this run was denied by the permission rules: a combined read command that included
   `gh release list -L 5` (rule `Bash(gh release:*)`). It was not retried; release data was not needed.
 
@@ -38,5 +42,6 @@
 ```sh
 lua tools/run.lua setup-luals   # once per session: pinned LuaLS into spikes/luals
 lua tools/run.lua build-native json  # and http, net: before the security tests, after eval "$(luarocks path)"
+luarocks --tree .hecate/rocks install luasodium 2.4.1-2  # after apt-get install libsodium-dev
 lua tools/run.lua typecheck     # required before every push (CI fails on any warning)
 ```

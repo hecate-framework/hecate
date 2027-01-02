@@ -8,11 +8,11 @@
 | Rock | `hecate-security` |
 | Layer | 3 — Framework |
 | Roadmap phase | 5 |
-| Status | in progress: bearer authentication and authorisation; password hashing, JWT, sessions and the OpenAPI emission are not built |
+| Status | in progress: bearer authentication, authorisation and password hashing; JWT, sessions and the OpenAPI emission are not built |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
-| Depends on | [`core`](../core), [`kernel`](../kernel) |
+| Depends on | [`core`](../core), [`kernel`](../kernel), [`reactor`](../reactor) |
 | Used by | — |
-| Native code | none yet (`luasodium` for the cryptography to come, ADR 0030) |
+| Native code | `luasodium` (libsodium, which must be installed), ADR 0030 |
 | Specification | [roadmap.md](../../docs/roadmap.md) |
 | Decisions | [ADR 0030](../../docs/adr/0030-luasodium-for-cryptography.md), [ADR 0039](../../docs/adr/0039-security-design.md) (Proposed) |
 | Agent | [`pkg-security`](../../.claude/agents/pkg-security.md) |
@@ -45,6 +45,14 @@
   `request.principal`. `optional = true` lets a request without bearer token pass; a refused token never passes.
 - `security.Authorisation({ scopes?, policy?, realm? })`: a filter that requires every scope and then asks
   `policy(principal, request)`; only `true` grants.
+- `security.PasswordHashing({ passes?, memory? })`: argon2id (libsodium), run on a pool thread. `hashing:hash(password)`
+  (*suspends*) returns the string to store; `hashing:verify(password, stored)` (*suspends*) answers true only for the
+  password of the hash, and with `stored = nil` (unknown account) costs one hash and answers false;
+  `hashing:needs_rehash(stored)` tells that the cost changed. Defaults: 2 passes over 64 MiB. Passwords of at most
+  4096 bytes.
+
+Password hashing needs the libsodium library: `libsodium-dev` (Debian, Ubuntu), `brew install libsodium` (macOS),
+`vcpkg install libsodium:x64-windows` (Windows).
 
 ```lua
 local authentication = security.BearerAuthentication({ realm = "orders", verify = verify_token })
@@ -56,7 +64,7 @@ local routes = kernel.routes("orders", { filters = { authentication, writes } })
 
 ```text
 src/hecate/security/init.lua   public entry point
-src/hecate/security/           principal, bearer, authorisation, internal/challenge
+src/hecate/security/           principal, bearer, authorisation, password, internal/challenge
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```
