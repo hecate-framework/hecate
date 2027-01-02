@@ -75,7 +75,7 @@
   4096 bytes.
 
 Security events are logged through `log.default()` with a `code`, a `reason`, the method, the path and, when known, the
-subject, never a credential: `hecate.security.authentication_refused` (a refused bearer token: `warning`; a session
+subject, never a credential (a secret that a path carries, as a reset link does, is logged with the path): `hecate.security.authentication_refused` (a refused bearer token: `warning`; a session
 cookie without live session: `informational`), `authorisation_refused` and `request_refused` (cross-origin), both
 `warning`, and `session_started` (`informational`). A request with no credential is not logged. `PasswordHashing` logs
 nothing: the application knows the account.

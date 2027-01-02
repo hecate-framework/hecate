@@ -57,7 +57,9 @@ public:post("/session", {
       })
     end
     if hashing:needs_rehash(stored) then
-      accounts[input.name] = hashing:hash(input.password)
+      local renewed = hashing:hash(input.password)
+      -- `hash` suspends: do not write over a password changed meanwhile.
+      if accounts[input.name] == stored then accounts[input.name] = renewed end
     end
     local principal = security.Principal({ subject = input.name })
     return with_cookie(sessions:start(request, principal))

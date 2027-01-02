@@ -10,6 +10,8 @@ local principals = {
   reader = security.Principal({ subject = "ada" }),
   writer = security.Principal({ subject = "ada",
     scopes = { "books.write" } }),
+  impostor = security.Principal({ subject = "gr%61ce",
+    scopes = { "books.write" } }),
 }
 
 local authentication = security.BearerAuthentication({
@@ -25,7 +27,8 @@ local writes = security.Authorisation({
 -- A policy reads the principal and the request. Only `true` grants.
 local own_shelf = security.Authorisation({
   policy = function(principal, request)
-    return request.path == "/shelves/" .. principal.subject
+    -- The decoded value the action receives, never the raw `request.path`.
+    return request.parameters.path.owner == principal.subject
   end,
 })
 
@@ -60,4 +63,8 @@ print(response.fields:get("WWW-Authenticate"):match('error="[^"]*"'))
 
 -- The scope is there, the policy refuses.
 print(put("writer", "/shelves/grace").status)
+-- Prints: 403
+
+-- A path that spells the subject is not the same owner: it decodes to grace.
+print(put("impostor", "/shelves/gr%61ce").status)
 -- Prints: 403

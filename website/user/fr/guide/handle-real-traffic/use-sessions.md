@@ -1,7 +1,7 @@
 ---
 description: Connecter les utilisateurs avec des sessions côté serveur - routes d’inscription, de connexion et de déconnexion, cookie de session, Cache-Control no-store, filtre SessionAuthentication, protection entre origines et magasins de sessions.
 order: 18
-source_hash: 31c4e28aca328418
+source_hash: d2ee9ce8684cb220
 ---
 
 # Connecter les utilisateurs avec des sessions
@@ -98,7 +98,9 @@ public:post("/session", {
       })
     end
     if hashing:needs_rehash(stored) then
-      accounts[input.name] = hashing:hash(input.password)
+      local renewed = hashing:hash(input.password)
+      -- `hash` suspends: do not write over a password changed meanwhile.
+      if accounts[input.name] == stored then accounts[input.name] = renewed end
     end
     local principal = security.Principal({ subject = input.name })
     return with_cookie(sessions:start(request, principal))

@@ -1,7 +1,7 @@
 ---
 description: Décider qui a le droit de faire quoi avec hecate.security - portées requises et politiques dans le filtre Authorisation, ordre des filtres et schémas de sécurité du document OpenAPI.
 order: 20
-source_hash: cfd36ee336bd9dab
+source_hash: 42bbff2f0cdfc15c
 ---
 
 # Autoriser les requêtes
@@ -32,6 +32,8 @@ local principals = {
   reader = security.Principal({ subject = "ada" }),
   writer = security.Principal({ subject = "ada",
     scopes = { "books.write" } }),
+  impostor = security.Principal({ subject = "gr%61ce",
+    scopes = { "books.write" } }),
 }
 
 local authentication = security.BearerAuthentication({
@@ -47,7 +49,8 @@ local writes = security.Authorisation({
 -- A policy reads the principal and the request. Only `true` grants.
 local own_shelf = security.Authorisation({
   policy = function(principal, request)
-    return request.path == "/shelves/" .. principal.subject
+    -- The decoded value the action receives, never the raw `request.path`.
+    return request.parameters.path.owner == principal.subject
   end,
 })
 
@@ -83,6 +86,10 @@ print(response.fields:get("WWW-Authenticate"):match('error="[^"]*"'))
 -- The scope is there, the policy refuses.
 print(put("writer", "/shelves/grace").status)
 -- Prints: 403
+
+-- A path that spells the subject is not the same owner: it decodes to grace.
+print(put("impostor", "/shelves/gr%61ce").status)
+-- Prints: 403
 ```
 
 `security.Authorisation` prend `scopes`, une `policy`, ou les deux. Il exige d’abord toutes les portées de la liste, puis
@@ -94,7 +101,9 @@ interroge la politique. Seule la valeur `true` accorde : un `return` oublié ref
 | une portée manque | `403`, `insufficient_scope` avec un jeton, aucun défi avec une session |
 | la politique n’accorde pas | `403` |
 
-Une politique s’exécute avant la validation des entrées. Lisez `request.path` ou les champs, pas `request.parameters`.
+Une politique s’exécute avant la validation des entrées. `request.parameters.path` contient les paramètres de
+chemin décodés, sous forme de chaînes ; ceux de la requête (query), des champs et des cookies ne sont pas encore
+remplis. Ne décidez jamais en comparant `request.path` : il n’est pas décodé.
 Une politique peut suspendre, par exemple pour demander à la base de données à qui appartient le rayon.
 
 ## Respecter l’ordre
