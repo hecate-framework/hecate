@@ -2,8 +2,8 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T13:50:00Z
-- last_update: 2027-01-02T12:20:00Z
+- lock_until: 2027-01-02T12:58:00Z
+- last_update: 2027-01-02T12:58:00Z
 
 ## Done
 
@@ -12,17 +12,17 @@
 - `net.is_internal_address` (OQ-206), tests and README (`feat(net)`).
 - ADR 0030 verification on Linux, macOS and Windows (throwaway workflow, removed): passed.
 - `PasswordHashing` (argon2id on the pool), tests, README, changelog, CI action `.github/actions/libsodium`.
-- Security review of both: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
+- CI of the password hashing green on Linux, macOS and Windows (`41212af`).
+- Security review of `Principal`/filters and `is_internal_address`: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
   address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 
-1. Check the CI of the password hashing on the three platforms.
-2. JWT verifier (`HS256`, `EdDSA`; asymmetric RSA/ECDSA waits on OQ-209).
-3. Sessions.
-4. OpenAPI `securitySchemes` emission and the link with the route field `security`.
-5. Logging of refused authentications and authorisations (ASVS), without any credential value.
-6. Docs (guide, how-to, generated reference, French), tested example, security review.
+1. JWT verifier (`HS256`, `EdDSA`; asymmetric RSA/ECDSA waits on OQ-209).
+2. Sessions.
+3. OpenAPI `securitySchemes` emission and the link with the route field `security`.
+4. Logging of refused authentications and authorisations (ASVS), without any credential value.
+5. Docs (guide, how-to, generated reference, French), tested example, security review.
 
 ## Decisions taken (and where they are recorded)
 
