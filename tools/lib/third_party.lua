@@ -3,6 +3,7 @@
 -- the generated `LICENSES-rust.md` of each native module, the vendored C libraries from `VENDORED.md`, and the tooling
 -- and fonts from `THIRD_PARTY_NOTICES`.
 local sbom = require("lib.sbom")
+local translations = require("lib.translations")
 
 local M = {}
 
@@ -137,6 +138,60 @@ function M.check_components(components, pins, font_files)
     end
   end
   return problems
+end
+
+-- The crate sections of a page (`### ... `<module>``): the rows and the count of crates of each module, and the page
+-- without them (the skeleton), which is what a translator wrote.
+local function crate_sections(text)
+  local sections, skeleton, current = {}, {}, nil
+  for line in (text:gsub("\r\n", "\n") .. "\n"):gmatch("([^\n]*)\n") do
+    if line:find("^##") then
+      local module = line:match("^### .-`([^`]+)`")
+      current = module and { rows = {} } or nil
+      if module then sections[module] = current end
+    end
+    if current and line:find("^| `") then
+      current.rows[#current.rows + 1] = line
+    elseif current and line:find("^%d+ crates") then
+      current.count = line:match("^%d+")
+      skeleton[#skeleton + 1] = line:gsub("^%d+", "")
+    else
+      skeleton[#skeleton + 1] = line
+    end
+  end
+  return sections, table.concat(skeleton, "\n")
+end
+
+--- The translated page with the crate rows and counts of the new English page, which need no translation. It is stamped
+--- as current only when it was current with the old English page and nothing else of that page changed.
+---@param translated string
+---@param old_english string
+---@param new_english string
+---@return string translated
+function M.sync_translation(translated, old_english, new_english)
+  local new, new_skeleton = crate_sections(new_english)
+  local _, old_skeleton = crate_sections(old_english)
+  local out, current, written = {}, nil, false
+  for line in (translated:gsub("\r\n", "\n")):gmatch("([^\n]*\n?)") do
+    if line:find("^##") then
+      current, written = new[line:match("^### .-`([^`]+)`") or ""], false
+    end
+    if current and line:find("^| `") then
+      if not written then
+        out[#out + 1] = table.concat(current.rows, "\n") .. "\n"
+        written = true
+      end
+    elseif current and current.count and line:find("^%d+ crates") then
+      out[#out + 1] = line:gsub("^%d+", current.count)
+    else
+      out[#out + 1] = line
+    end
+  end
+  local text = table.concat(out)
+  if old_skeleton ~= new_skeleton or translations.source_hash(translated) ~= translations.content_hash(old_english) then
+    return text
+  end
+  return translations.stamp(text, translations.content_hash(new_english)) or text
 end
 
 --- The page.
