@@ -40,6 +40,14 @@ function SessionAuthentication:init(options)
   self._optional = options.optional == true
 end
 
+--- The OpenAPI Security Scheme Object of this authentication, that of its sessions.
+---
+--- Complexity: time O(1), space O(1)
+---@return table
+function SessionAuthentication:security_scheme()
+  return self._sessions:security_scheme()
+end
+
 --- Serves the request: sets `request.principal` and calls `next`. Answers `403` to an unsafe request of another origin,
 --- and `401` without a live session.
 ---
@@ -50,11 +58,11 @@ end
 ---@param next async fun(request: hecate.kernel.Request): any
 ---@return any
 function SessionAuthentication:handle(request, next)
-  request.principal, request.authentication = nil, nil
+  request.principal, request._authentication = nil, "session"
   self._sessions:check_origin(request)
   local principal = self._sessions:principal(request)
   if principal then
-    request.principal, request.authentication = principal, "session"
+    request.principal = principal
   elseif not self._optional then
     if request:cookies()[self._sessions:security_scheme().name] then
       audit.record("informational", "authentication_refused", request, "no_session")

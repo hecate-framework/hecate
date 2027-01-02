@@ -107,7 +107,7 @@ for public APIs, documentation and internal code.
 | evaluator | What turns a tree into something runnable (`hecate.query.Evaluator`): an SQL translator, later one over lists; it names itself, reports its `capabilities()`, says what it `supports` and `compile`s a tree into a plan | [ADR 0036](adr/0036-query-evaluators.md) | engine, driver; "translator" stays correct for the SQL evaluators |
 | plan | The immutable result of `compile`: the bound values in the order in which the evaluator binds them and what the evaluator needs to run them (for SQL, the text; over lists, a closure pipeline); compiled once, run many times | [ADR 0036](adr/0036-query-evaluators.md) | prepared statement (in general), query (for the result) |
 | data mapper | Moves data between objects and a database, keeping them independent | Fowler, *PoEAA* (2002) | — |
-| unit of work | Tracks changes during a business transaction and commits them atomically | Fowler, *PoEAA* (2002) | session, entity manager |
+| unit of work | Tracks changes during a business transaction and commits them atomically | Fowler, *PoEAA* (2002) | session (a session of `security` is something else), entity manager |
 | identity map | Ensures each tuple is loaded once per unit of work | Fowler, *PoEAA* (2002) | cache |
 | repository | Collection-like access to aggregates | Evans (2003); Fowler (2002) | DAO |
 | database schema | The relations, constraints and indexes of a database (SQL DDL); not a `hecate.schema` type declaration | ISO/IEC 9075 | schema (alone, in data access) |
@@ -126,6 +126,18 @@ for public APIs, documentation and internal code.
 | `grouping` (γ), `having` | `GROUP BY`, `HAVING` |
 
 This table appears at the top of the `query` and `orm` reference pages.
+
+## Security
+
+| Term | Meaning | Reference | Instead of |
+|---|---|---|---|
+| authentication | Establishing which party a request comes from | RFC 9110, section 11 | login (as a noun for the mechanism) |
+| authorisation | Deciding whether that party may do what it asks | NIST SP 800-162 | permission check, guard |
+| principal | The identity a request was authenticated as | — | user, identity object |
+| scope | A named permission granted to a principal | RFC 6749, section 3.3 | — |
+| claim | A statement about a principal, as a token carries it | RFC 7519 | — |
+| policy | A function of the principal and the request that grants or refuses | NIST SP 800-162 | rule, voter, guard |
+| session | State the server keeps for a principal between requests, named by a cookie | OWASP ASVS V7 | — |
 
 ## Types and validation
 

@@ -182,6 +182,18 @@ function T:test_a_missing_scope_of_a_session_is_forbidden_without_a_bearer_chall
   self:assert_nil(response.fields:get("WWW-Authenticate"))
 end
 
+function T:test_an_anonymous_request_of_a_session_application_is_not_challenged_for_a_bearer_token()
+  local sessions = security.Sessions({ store = security.MemorySessionStore() })
+  local filter = security.SessionAuthentication({ sessions = sessions, optional = true })
+  self:assert_equal("__Host-session", filter:security_scheme().name)
+  local routes = kernel.routes("any", { filters = { filter, security.Authorisation({ scopes = { "read" } }) } })
+  routes:get("/any", { name = "any", action = function() return {} end })
+  local serve = kernel.Application({ routes = { routes } }):boot()
+  local response = serve(http.Request({ method = "GET", target = "/any" }))
+  self:assert_equal(401, response.status)
+  self:assert_equal("Cookie", response.fields:get("WWW-Authenticate"))
+end
+
 function T:test_a_change_to_a_principal_does_not_reach_the_session()
   local call = application()
   local cookie = cookie_of(call("POST", "/bare-login"))
@@ -200,7 +212,7 @@ function T:test_a_login_or_logout_of_another_origin_is_refused_without_the_filte
 end
 
 function T:test_one_subject_holds_a_bounded_number_of_sessions()
-  local store = security.MemorySessionStore({ per_subject = 2, clock = function() return NOW end })
+  local store = security.MemorySessionStore({ max_sessions_per_subject = 2, clock = function() return NOW end })
   store:put("other", { subject = "bob", seen_at = NOW - 50, expires_at = NOW + 100 })
   for index, id in ipairs({ "a", "b", "c" }) do
     store:put(id, { subject = "ada", seen_at = NOW + index, expires_at = NOW + 100 })
@@ -212,7 +224,7 @@ function T:test_one_subject_holds_a_bounded_number_of_sessions()
 end
 
 function T:test_the_memory_store_drops_the_least_recently_used_session_when_full()
-  local store = security.MemorySessionStore({ limit = 2, clock = function() return NOW end })
+  local store = security.MemorySessionStore({ max_sessions = 2, clock = function() return NOW end })
   store:put("a", { subject = "a", seen_at = NOW - 10, expires_at = NOW + 30 })
   store:put("b", { subject = "b", seen_at = NOW, expires_at = NOW + 10 })
   store:put("c", { subject = "c", seen_at = NOW, expires_at = NOW + 30 })
@@ -245,8 +257,8 @@ function T:test_invalid_options_are_refused()
     self:assert_error(function() security.Sessions({ store = store, trusted_origins = { origin } }) end,
       core.ArgumentError)
   end
-  self:assert_error(function() security.MemorySessionStore({ limit = 0 }) end, core.ArgumentError)
-  self:assert_error(function() security.MemorySessionStore({ per_subject = 0 }) end, core.ArgumentError)
+  self:assert_error(function() security.MemorySessionStore({ max_sessions = 0 }) end, core.ArgumentError)
+  self:assert_error(function() security.MemorySessionStore({ max_sessions_per_subject = 0 }) end, core.ArgumentError)
 end
 
 return T

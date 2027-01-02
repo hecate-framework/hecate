@@ -19,32 +19,37 @@ local core = require("hecate.core")
 ---@field touch async fun(self, id: string, seen_at: number)  sets `seen_at` of a session it holds, else does nothing
 ---@field delete async fun(self, id: string)
 
+---@class hecate.security.MemorySessionStoreOptions
+---@field max_sessions? integer  most sessions held (default 10000)
+---@field max_sessions_per_subject? integer  most sessions of one subject (default 10)
+---@field clock? fun(): number  the time in seconds since the epoch (default `os.time`)
+
 --- A store in the memory of the process: its sessions end with the process and are not seen by other processes. It
---- holds at most `limit` sessions, and `per_subject` of one subject, so that one account cannot push the others out.
+--- holds at most `max_sessions` sessions, and `max_sessions_per_subject` of one subject, so that one account cannot push the others out.
 --- Beyond that it drops the least recently used session (of the subject, or of all once those past their lifetime are
 --- gone).
 ---@class hecate.security.MemorySessionStore : hecate.security.SessionStore
----@overload fun(options?: { limit?: integer, per_subject?: integer, clock?: fun(): number }): hecate.security.MemorySessionStore
+---@overload fun(options?: hecate.security.MemorySessionStoreOptions): hecate.security.MemorySessionStore
 local MemorySessionStore = core.class("MemorySessionStore")
 
---- Builds the store, of at most `limit` sessions (default 10000) and `per_subject` of one subject (default 10).
+--- Builds the store, of at most `max_sessions` sessions (default 10000) and `max_sessions_per_subject` of one subject (default 10).
 ---
---- Raises `hecate.core.ArgumentError` for an unknown option, a `limit` or `per_subject` that is not a positive integer or a `clock` that
+--- Raises `hecate.core.ArgumentError` for an unknown option, a `max_sessions` or `max_sessions_per_subject` that is not a positive integer or a `clock` that
 --- is not a function.
----@param options? { limit?: integer, per_subject?: integer, clock?: fun(): number }
+---@param options? hecate.security.MemorySessionStoreOptions
 function MemorySessionStore:init(options)
   if options == nil then options = {} end
   local function refuse(message) error(core.ArgumentError("hecate.security.MemorySessionStore: " .. message), 5) end
   if type(options) ~= "table" then refuse("options must be a table, got " .. type(options)) end
   for key in pairs(options) do
-    if key ~= "limit" and key ~= "per_subject" and key ~= "clock" then
-      refuse("unknown option (valid: limit, per_subject, clock)")
+    if key ~= "max_sessions" and key ~= "max_sessions_per_subject" and key ~= "clock" then
+      refuse("unknown option (valid: max_sessions, max_sessions_per_subject, clock)")
     end
   end
-  local limit = options.limit or 10000
-  if math.type(limit) ~= "integer" or limit < 1 then refuse("limit must be a positive integer") end
-  local per_subject = options.per_subject or 10
-  if math.type(per_subject) ~= "integer" or per_subject < 1 then refuse("per_subject must be a positive integer") end
+  local limit = options.max_sessions or 10000
+  if math.type(limit) ~= "integer" or limit < 1 then refuse("max_sessions must be a positive integer") end
+  local per_subject = options.max_sessions_per_subject or 10
+  if math.type(per_subject) ~= "integer" or per_subject < 1 then refuse("max_sessions_per_subject must be a positive integer") end
   if options.clock ~= nil and type(options.clock) ~= "function" then refuse("clock must be a function") end
   self._limit = limit
   self._clock = options.clock or os.time

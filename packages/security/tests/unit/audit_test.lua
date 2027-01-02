@@ -84,6 +84,19 @@ function T:test_a_session_that_is_not_live_and_a_request_of_another_origin_are_l
     "warning", "request_refused", "cross_origin")
 end
 
+function T:test_a_refused_json_web_token_logs_why_and_nothing_of_it()
+  local sink = log.MemorySink()
+  log.set_default(log.Logger({ sinks = { sink } }))
+  local verifier = security.JwtVerifier({ algorithm = "HS256", key = ("k"):rep(32), issuer = "i", audience = "a" })
+  self:assert_nil(verifier:verify(TOKEN))
+  log.set_default(nil)
+  local record = sink:records()[1]
+  self:assert_equal("informational", record.severity.name)
+  self:assert_equal("hecate.security.token_refused", record.fields.code)
+  self:assert_equal("malformed", record.fields.reason)
+  for _, value in pairs(record.fields) do self:assert_nil(tostring(value):find(TOKEN, 1, true)) end
+end
+
 function T:test_the_start_of_a_session_is_logged()
   local record = self:one({ method = "POST", target = "/start" }, "informational", "session_started", nil)
   self:assert_equal("ada", record.fields.subject)

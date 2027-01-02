@@ -75,14 +75,15 @@ end
 function Authorisation:handle(request, next)
   local principal = request.principal
   if not core.is_instance_of(principal, Principal) then
-    error(kernel.problem.Unauthorized({ fields = { ["WWW-Authenticate"] = challenge.bearer(self._realm) } }), 0)
+    local value = request._authentication == "session" and "Cookie" or challenge.bearer(self._realm)
+    error(kernel.problem.Unauthorized({ fields = { ["WWW-Authenticate"] = value } }), 0)
   end
   ---@cast principal hecate.security.Principal
   for _, scope in ipairs(self._scopes) do
     if not principal:has_scope(scope) then
       audit.record("warning", "authorisation_refused", request, "insufficient_scope", principal.subject)
       -- The challenge of RFC 6750 speaks of a token: a session has none.
-      if request.authentication == "session" then error(kernel.problem.Forbidden(), 0) end
+      if request._authentication == "session" then error(kernel.problem.Forbidden(), 0) end
       local value = challenge.bearer(self._realm, "insufficient_scope", self._scope_attribute)
       error(kernel.problem.Forbidden({ fields = { ["WWW-Authenticate"] = value } }), 0)
     end

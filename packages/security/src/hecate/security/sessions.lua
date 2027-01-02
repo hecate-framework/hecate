@@ -165,7 +165,7 @@ function Sessions:check_origin(request)
   error(kernel.problem.Forbidden(), 0)
 end
 
---- The OpenAPI Security Scheme Object of the session cookie, for the `security_schemes` setting of the document.
+--- The OpenAPI Security Scheme Object of the session cookie, for the `security_schemes` option of the document.
 --- Declaring it protects no route: a route is protected by `SessionAuthentication`.
 ---
 --- Complexity: time O(1), space O(1)

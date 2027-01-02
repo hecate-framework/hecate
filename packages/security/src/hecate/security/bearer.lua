@@ -10,7 +10,7 @@ local Principal = require("hecate.security.principal")
 --- A request as the filters of this package see it: authentication adds the principal.
 ---@class hecate.kernel.Request
 ---@field principal hecate.security.Principal?  set by an authentication filter; nil for an anonymous request
----@field authentication "session"?  set by `SessionAuthentication`: the principal came with no bearer token
+---@field _authentication "session"?  internal: set by `SessionAuthentication`, which has no bearer challenge
 
 --- Turns a token into the principal it stands for, or nil to refuse it. An error it raises is logged with its
 --- message: do not put the token in it.
@@ -67,7 +67,7 @@ function BearerAuthentication:_refuse(request, class, code)
   self:_challenge(class, code)
 end
 
---- The OpenAPI Security Scheme Object of this authentication, for the `security_schemes` setting of the document.
+--- The OpenAPI Security Scheme Object of this authentication, for the `security_schemes` option of the document.
 --- Declaring it protects no route: a route is protected by the filter.
 ---
 --- Complexity: time O(1), space O(1)
@@ -97,7 +97,7 @@ end
 ---@return any
 function BearerAuthentication:handle(request, next)
   -- Whatever an outer filter left is not this filter's answer.
-  request.principal, request.authentication = nil, nil
+  request.principal, request._authentication = nil, nil
   local values = request.fields:get_all("authorization")
   if #values > 1 then self:_refuse(request, kernel.problem.BadRequest, "invalid_request") end
   local value = values[1]

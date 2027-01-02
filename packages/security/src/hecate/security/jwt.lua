@@ -3,6 +3,7 @@ global <const> require, type, pairs, ipairs, error, pcall, os, math
 
 local core = require("hecate.core")
 local json = require("hecate.json")
+local log = require("hecate.log")
 local jws = require("hecate.security.internal.jws")
 local Principal = require("hecate.security.principal")
 
@@ -163,7 +164,8 @@ end
 --- `scope` (RFC 8693, section 4.2), `claims` the whole payload. `iss`, `aud`, `exp` and `sub` are required; `nbf` is
 --- honoured when present.
 ---
---- A refused token answers nil, as the verifier of `BearerAuthentication` expects; nothing of a token is read as true
+--- A refused token answers nil, as the verifier of `BearerAuthentication` expects, and is logged with the reason
+--- (`hecate.security.token_refused`, `informational`) and nothing of the token; nothing of a token is read as true
 --- before its signature is verified. Raises `hecate.core.ArgumentError` when `token` is not a string. Does not suspend.
 ---
 --- Complexity: time O(n), space O(n)
@@ -172,7 +174,10 @@ end
 ---@return hecate.security.Principal?
 function JwtVerifier:verify(token)
   if type(token) ~= "string" then refuse("token must be a string, got " .. type(token), 3) end
-  local principal = self:_read(token)
+  local principal, reason = self:_read(token)
+  if reason then
+    log.default():informational("security: token refused", { code = "hecate.security.token_refused", reason = reason })
+  end
   return principal
 end
 
