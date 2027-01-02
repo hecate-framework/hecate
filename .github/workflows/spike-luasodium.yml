@@ -1,0 +1,67 @@
+# Throwaway verification of ADR 0030 on the three platforms. Removed before review.
+name: spike-luasodium
+on:
+  push:
+    branches: [claude/relay-security]
+    paths: [.github/workflows/spike-luasodium.yml, tools/spike-luasodium.lua]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: MSVC environment
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/msvc-env
+      - name: Bootstrap
+        if: runner.os != 'Windows'
+        run: |
+          tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+          echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+      - name: Bootstrap (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          tools/bootstrap/bootstrap.ps1
+          $tc = Join-Path $env:GITHUB_WORKSPACE '.hecate/toolchain'
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $tc 'bin')
+          Add-Content -Path $env:GITHUB_ENV -Value "LUAROCKS_CONFIG=$(Join-Path $tc 'luarocks-config.lua')"
+      - name: libsodium and luasodium (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsodium-dev
+          luarocks --tree .hecate/rocks install luasodium 2.4.1-2
+      - name: libsodium and luasodium (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew list libsodium >/dev/null 2>&1 || brew install libsodium
+          luarocks --tree .hecate/rocks install luasodium 2.4.1-2 SODIUM_DIR="$(brew --prefix libsodium)"
+      - name: libsodium and luasodium (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install libsodium:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg failed' }
+          $p = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
+          Get-ChildItem "$p/lib", "$p/bin" | Where-Object Name -like '*sodium*' | ForEach-Object FullName
+          # LuaRocks looks for sodium.lib; vcpkg names the import library libsodium.lib.
+          Copy-Item "$p/lib/libsodium.lib" "$p/lib/sodium.lib"
+          luarocks --tree .hecate/rocks install luasodium 2.4.1-2 SODIUM_DIR="$p"
+          if ($LASTEXITCODE -ne 0) { throw 'luarocks failed' }
+          Add-Content -Path $env:GITHUB_PATH -Value "$p/bin"
+      - name: Check
+        shell: bash
+        run: |
+          eval "$(luarocks --tree .hecate/rocks path)" 2>/dev/null || true
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export LUA_PATH="$(luarocks --tree .hecate/rocks path --lr-path);;"
+            export LUA_CPATH="$(luarocks --tree .hecate/rocks path --lr-cpath);;"
+          fi
+          lua tools/spike-luasodium.lua
