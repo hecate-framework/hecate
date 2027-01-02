@@ -10,13 +10,14 @@ Authentication (bearer tokens, JWT, sessions), authorisation policies, password 
 ## Read before changing anything
 
 - Specification: `docs/roadmap.md`
-- Decisions: none specific
+- Decisions: ADR 0030, ADR 0039 (Proposed)
 - Glossary: `docs/glossary.md` · Coding standards: `docs/architecture/coding-standards.md`
 - This package's `README.md` (scope, dependencies, status)
 
 ## Boundaries
 
-- Allowed dependencies: `hecate.core`, `hecate.kernel`, `hecate.schema`, `hecate.json`.
+- Allowed dependencies: `hecate.core`, `hecate.kernel`, `hecate.schema`, `hecate.json` (`reactor` for the
+  password hashing to come, ADR 0039).
   Anything else requires an ADR; `check-boundaries` fails otherwise.
 - Native code: crypto via TLS binding.
 - Out of scope: identity provider.
@@ -27,6 +28,8 @@ Authentication (bearer tokens, JWT, sessions), authorisation policies, password 
 
 - constant-time comparisons
 - secure defaults
+- fail closed: only a `Principal` authenticates, only `true` grants
+- no value of a credential in a response, a message or a log
 
 ## Test strategy
 

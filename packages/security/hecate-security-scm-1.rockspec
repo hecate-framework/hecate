@@ -16,11 +16,15 @@ dependencies = {
   "lua >= 5.5, < 5.6",
   "hecate-core",
   "hecate-kernel",
-  "hecate-schema",
-  "hecate-json",
 }
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.security"] = "src/hecate/security/init.lua",
+    ["hecate.security.authorisation"] = "src/hecate/security/authorisation.lua",
+    ["hecate.security.bearer"] = "src/hecate/security/bearer.lua",
+    ["hecate.security.internal.challenge"] = "src/hecate/security/internal/challenge.lua",
+    ["hecate.security.principal"] = "src/hecate/security/principal.lua",
+  },
 }

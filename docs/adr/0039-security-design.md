@@ -35,7 +35,7 @@ Option 1.
   server error: the filter never lets a request pass on a doubtful answer.
 - **Authorisation.** A policy is a function `(principal, request) -> boolean` (attribute-based: it reads the principal
   and the request). Only the value `true` grants. `security.Authorisation` is a filter that applies one policy: `401`
-  without a principal, `403` when the policy refuses, with `insufficient_scope` (section 3.1) when it is a scope policy.
+  without a principal, `403` when the policy refuses, with `insufficient_scope` (section 3.1) when a required scope is missing. The filter takes a list of required `scopes`, a `policy`, or both.
 - **No value of a credential** appears in a response, an error message or a log (OQ-111).
 - **Later steps of the item**, under the same decision: password hashing is argon2id through `luasodium`, in the string
   format of libsodium, run outside the reactor thread; a JWT verifier takes its algorithm from its own configuration and

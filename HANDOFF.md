@@ -2,22 +2,23 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T11:39:42Z
-- last_update: 2027-01-02T10:09:42Z
+- lock_until: 2027-01-02T11:59:02Z
+- last_update: 2027-01-02T10:29:02Z
 
 ## Done
 
 - Design: [ADR 0039](docs/adr/0039-security-design.md) (Proposed).
+- `Principal`, `BearerAuthentication`, `Authorisation` with unit tests, package README, changelog (`feat(security)`).
 
 ## Next steps
 
-1. `Principal`, `BearerAuthentication`, policies and `Authorisation` (tests first), pure Lua.
-2. Password hashing (argon2id, `luasodium`, ADR 0030): libsodium on the three CI platforms.
-3. JWT verifier (waits on OQ-209 for asymmetric algorithms; HS256 and EdDSA can be built).
-4. Sessions.
-5. OpenAPI `securitySchemes` emission and the link with the route field `security`.
-6. `net`: test that an address is internal (OQ-206), to give to `check_address`.
-7. Docs (guide, how-to, reference), package README, security review.
+1. Password hashing (argon2id, `luasodium`, ADR 0030): libsodium on the three CI platforms.
+2. JWT verifier (`HS256`, `EdDSA`; asymmetric RSA/ECDSA waits on OQ-209).
+3. Sessions.
+4. OpenAPI `securitySchemes` emission and the link with the route field `security`.
+5. `net`: test that an address is internal (OQ-206), to give to `check_address`.
+6. Logging of refused authentications and authorisations (ASVS), without any credential value.
+7. Docs (guide, how-to, generated reference, French), tested example, security review.
 
 ## Decisions taken (and where they are recorded)
 
@@ -34,5 +35,6 @@
 
 ```sh
 lua tools/run.lua setup-luals   # once per session: pinned LuaLS into spikes/luals
+lua tools/run.lua build-native json  # and http, net: before the security tests, after eval "$(luarocks path)"
 lua tools/run.lua typecheck     # required before every push (CI fails on any warning)
 ```
