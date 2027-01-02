@@ -37,10 +37,14 @@ Option 1.
   and the request). Only the value `true` grants. `security.Authorisation` is a filter that applies one policy: `401`
   without a principal, `403` when the policy refuses, with `insufficient_scope` (section 3.1) when a required scope is missing. The filter takes a list of required `scopes`, a `policy`, or both.
 - **No value of a credential** appears in a response, an error message or a log (OQ-111).
-- **Later steps of the item**, under the same decision: password hashing is argon2id through `luasodium`, in the string
-  format of libsodium, run outside the reactor thread; a JWT verifier takes its algorithm from its own configuration and
-  never from the token header, and `none` does not exist (RFC 8725 sections 3.1 and 3.2); sessions and the OpenAPI
-  `securitySchemes` emission are designed when built. The package may depend on `reactor` for the offload.
+- **Password hashing** is argon2id through `luasodium`, in the string format of libsodium, run outside the reactor
+  thread (the package depends on `reactor` for the offload).
+- **JWT.** `security.JwtVerifier` verifies and does not sign. It takes one algorithm (`HS256` or `EdDSA`) and one key
+  from its configuration, never from the token header, and `none` does not exist (RFC 8725 sections 3.1 and 3.2). It
+  requires `iss`, `aud`, `exp` and `sub`, so that a token of another issuer or audience, or one that never expires, is
+  refused; `issuer` and `audience` have no default. A refused token is nil (ADR 0018), as `verify` of the filter expects.
+- **Later steps of the item**, under the same decision: sessions and the OpenAPI `securitySchemes` emission are
+  designed when built.
 
 ## Consequences
 
@@ -51,11 +55,13 @@ Option 1.
 - The verification asked by ADR 0030 passed on Linux, macOS and Windows (2027-01-02, Lua 5.5.1, `luasodium` 2.4.1;
   Windows with libsodium of vcpkg). CI installs both with `.github/actions/libsodium`. How libsodium is provided in
   Docker images and binary rocks is still to be decided.
-- `security` depends on `core`, `kernel` and `reactor`; `schema` and `json` come with JWT. Bearer authentication and policies
+- `security` depends on `core`, `json`, `kernel` and `reactor`. Bearer authentication and policies
   need no native library.
 - The route field `security` stays a declaration of the contract: it does not install a filter. Linking the two is part
   of the OpenAPI step.
-- libsodium has no RSA or ECDSA: which JWT algorithms exist is OQ-209.
+- libsodium has no RSA or ECDSA: which JWT algorithms exist is OQ-209. `luasodium` gives HMAC-SHA-256 for a key of
+  32 bytes only, so a longer `HS256` secret is refused (no HMAC of our own, ADR 0030).
+- Key rotation (`kid`, JWK sets) is not built: one verifier has one key.
 - The principal is not bound in the ambient context yet (ADR 0025 names it as a candidate).
 
 ## Verification

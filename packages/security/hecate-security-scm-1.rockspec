@@ -15,6 +15,7 @@ description = {
 dependencies = {
   "lua >= 5.5, < 5.6",
   "hecate-core",
+  "hecate-json",
   "hecate-kernel",
   "hecate-reactor",
   "luasodium >= 2.4.1, < 2.5",
@@ -27,6 +28,8 @@ build = {
     ["hecate.security.authorisation"] = "src/hecate/security/authorisation.lua",
     ["hecate.security.bearer"] = "src/hecate/security/bearer.lua",
     ["hecate.security.internal.challenge"] = "src/hecate/security/internal/challenge.lua",
+    ["hecate.security.internal.jws"] = "src/hecate/security/internal/jws.lua",
+    ["hecate.security.jwt"] = "src/hecate/security/jwt.lua",
     ["hecate.security.password"] = "src/hecate/security/password.lua",
     ["hecate.security.principal"] = "src/hecate/security/principal.lua",
   },
