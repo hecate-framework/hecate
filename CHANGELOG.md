@@ -16,6 +16,9 @@ Each release heading states the supported Lua version.
 
 ### Added
 
+- feat(mongodb): the BSON codec (`hecate.mongodb.bson`): all current types, ordered documents, round trip of a document read; no client yet.
+- feat(mongodb): connections over `OP_MSG` (`mongodb.connect`, `Connection:command`, `CommandError`), with TLS; no authentication yet.
+- feat(mongodb): the client (`mongodb.Client`): a bounded pool of connections, collections with insertion, search, update, replacement, deletion, counting and aggregation, and cursors; tested against MongoDB 8.0 and 9.0.
 - ci: a Dependabot update of a Rust lockfile regenerates the licence pages on its pull request (`rust-licences.yml`).
 - bench: the CRUD and database scenarios compared with FastAPI and SQLAlchemy (report in `docs/reviews/phase-4-benchmarks.md`).
 - test(orm): the ORM is tested against PostgreSQL, MySQL, MariaDB and SQLite in `integration.yml` (ADR 0011).

@@ -50,3 +50,4 @@ Use [`template.md`](template.md) or the `/new-adr` command.
 | [0036](0036-query-evaluators.md) | Evaluators: the interface between the query expression tree and what runs it | Accepted |
 | [0037](0037-database-drivers-bind-rust-libraries.md) | Database drivers bind established Rust libraries | Accepted |
 | [0038](0038-sqlite-binds-rusqlite.md) | The SQLite driver binds `rusqlite` | Accepted |
+| [0040](0040-mongodb-design.md) | Design of the `mongodb` package | Proposed |

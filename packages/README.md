@@ -37,7 +37,7 @@ agent in `.claude/agents/pkg-<name>.md`.
 | [`websocket`](websocket) | `hecate-websocket` | 2 — Protocol | 5 | planned | WebSocket protocol (RFC 6455) server and client integrated with the kernel. |
 | [`security`](security) | `hecate-security` | 3 — Framework | 5 | planned | Authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. |
 | [`template`](template) | `hecate-template` | 3 — Framework | 5 | planned | Compiled templates with contextual auto-escaping, for HTML and text responses. |
-| [`mongodb`](mongodb) | `hecate-mongodb` | Data | 5 | planned | MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work vocabulary. |
+| [`mongodb`](mongodb) | `hecate-mongodb` | Data | 5 | in progress | MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work vocabulary. |
 | [`sqlserver`](sqlserver) | `hecate-sqlserver` | Data | 5 | planned | Microsoft SQL Server driver implementing TDS in Lua. |
 | [`reactor`](reactor) | `hecate-reactor` | 1 — Runtime | 1 (the transport primitives of ADR 0023: phase 2) | alpha | The reactor over libuv (luv): coroutine scheduler, futures, structured concurrency, synchronisation primitives, timers, signals, processes, file system, network transport, ambient context, `offload` to the libuv thread pool. |
 

@@ -10,7 +10,7 @@ MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work voca
 ## Read before changing anything
 
 - Specification: `docs/architecture/data-access.md`
-- Decisions: `docs/adr/0014-wire-protocol-drivers-in-lua.md`
+- Decisions: `docs/adr/0014-wire-protocol-drivers-in-lua.md`, `docs/adr/0040-mongodb-design.md`
 - Glossary: `docs/glossary.md` · Coding standards: `docs/architecture/coding-standards.md`
 - This package's `README.md` (scope, dependencies, status)
 
@@ -25,7 +25,9 @@ MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work voca
 
 ## Invariants (must hold after every change)
 
-- BSON round-trip fidelity
+- BSON round-trip fidelity (types and key order of a decoded document)
+- a reply is matched to its request, or the connection is closed
+- every length received is checked against the bytes present before it is used
 
 ## Test strategy
 
