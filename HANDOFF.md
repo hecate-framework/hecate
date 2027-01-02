@@ -2,8 +2,8 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T12:58:00Z
-- last_update: 2027-01-02T12:58:00Z
+- lock_until: 2027-01-02T17:11:09Z
+- last_update: 2027-01-02T15:41:09Z
 
 ## Done
 
