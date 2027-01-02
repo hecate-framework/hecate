@@ -237,6 +237,7 @@ literal of another type (`type_mismatch`; an integer is a decimal, only `true` a
     | `insert` | `default`: a `default` in a tuple of `values`; `returning`: `returning_items` |
     | `update`, `delete` | `returning`: `returning_items` |
     | `drop_relation`, `drop_index` | `if_exists`: `if_exists = true` |
+    | `alter_attribute` | `type`: a change of type; `not_null`: a change of nullability |
 
     A kind that is not in the table has no feature: it is supported or it is not. A new feature is added to `query.features`, to
     `used_features` and to the corpus together.

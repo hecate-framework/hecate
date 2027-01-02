@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 2799cfeba98f44b5
+source_hash: 4a106b3c8261034d
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -376,7 +376,7 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 |---|---|
 | `evaluator:name()` | un nom stable, `"postgresql"` ou `"lists"` |
 | `evaluator:capabilities()` | ce que l’évaluateur a choisi là où la sémantique de référence laisse le choix |
-| `evaluator:supports(kind, feature?)` | s’il traite un genre de nœud, ou une fonctionnalité optionnelle nommée d’un genre (`query.features` : une jointure `full`, le `all` d’un opérateur ensembliste, un `returning`, un `default` dans `values`, `if_exists`) ; `false` pour un genre ou une fonctionnalité inconnus |
+| `evaluator:supports(kind, feature?)` | s’il traite un genre de nœud, ou une fonctionnalité optionnelle nommée d’un genre (`query.features` : une jointure `full`, le `all` d’un opérateur ensembliste, un `returning`, un `default` dans `values`, `if_exists`, un changement de type ou de nullabilité d’un attribut) ; `false` pour un genre ou une fonctionnalité inconnus |
 | `evaluator:compile(root, options)` | parcourt l’arbre une fois et renvoie un plan |
 
 `compile` accepte tout nœud de requête, d’instruction ou de définition. Il appelle d’abord `statement:check()` sur une instruction :

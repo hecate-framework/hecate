@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
 order: 16
-source_hash: 4a1961e2e6e7a767
+source_hash: 0087704d9fcb7552
 ---
 
 # Migrer le schéma
@@ -46,6 +46,11 @@ print(file.id, file.name)
 print(#file.checksum, file:is_reversible())
 -- Prints: 64	true
 ```
+
+`query.definition` propose `add_constraint` et `drop_constraint`, dans `alter_relation`, pour PostgreSQL, MySQL, MariaDB et
+SQL Server. SQLite ne sait ni ajouter ni supprimer les contraintes d’une relation existante, et une migration qui le demande
+est refusée : recréez la relation avec les contraintes voulues, copiez les tuples, supprimez l’ancienne relation et renommez
+la nouvelle. `drop_constraint` prend le nom que connaît la base : MySQL et MariaDB nomment toute clé primaire `PRIMARY`.
 
 ## Appliquer et annuler
 

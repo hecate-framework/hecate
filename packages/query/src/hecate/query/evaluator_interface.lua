@@ -88,6 +88,7 @@ local features = CapabilityValues({
   delete = { "returning" },
   drop_relation = { "if_exists" },
   drop_index = { "if_exists" },
+  alter_attribute = { "type", "not_null" },  -- a change of type; a change of nullability
 })
 
 --- The features, listed in `features`, that `current` itself uses (its own fields, not those of its children), as a list of
@@ -116,6 +117,9 @@ local function used_features(current)
     if current.returning_items ~= nil then used[#used + 1] = "returning" end
   elseif kind == "update" or kind == "delete" then
     if current.returning_items ~= nil then used[1] = "returning" end
+  elseif kind == "alter_attribute" then
+    if current.type ~= nil then used[#used + 1] = "type" end
+    if current.not_null ~= nil then used[#used + 1] = "not_null" end
   elseif kind == "drop_relation" or kind == "drop_index" then
     if current.if_exists then used[1] = "if_exists" end
   end

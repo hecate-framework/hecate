@@ -88,6 +88,15 @@ function SqlServer:supports_feature(kind, feature)
   return Base.supports_feature(self, kind, feature)
 end
 
+--- An alteration of an attribute is refused wherever it stands (`alteration`).
+--- Complexity: time O(1), space O(1)
+---@param kind string
+---@return boolean
+function SqlServer:writes(kind)
+  if kind == "alter_attribute" then return false end
+  return Base.writes(self, kind)
+end
+
 --- Complexity: time O(1), space O(1)
 ---@param node any
 ---@return string

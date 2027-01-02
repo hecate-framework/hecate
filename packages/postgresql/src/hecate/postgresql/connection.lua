@@ -98,12 +98,26 @@ function Connection:_check_open()
   if self._closed then error(core.StateError("postgresql: the connection is closed"), 0) end
 end
 
--- The connection is held while `on_notice` and `on_notification` run: a call that waits for it would never return.
+-- The connection is held while `on_notice`, `on_notification` and the source or sink of a `COPY` run: a call that waits
+-- for it would never return.
 ---@private
 function Connection:_check_callback()
   if self._callback and self._callback == coroutine.running() then
-    error(core.StateError("postgresql: on_notice and on_notification cannot use their own connection"), 0)
+    error(core.StateError("postgresql: a callback (on_notice, on_notification, a COPY source or sink) cannot use its own connection"), 0)
   end
+end
+
+--- Calls `fn`, a function of the application that runs while the connection is held, marked so that it cannot use it.
+---@param fn function
+---@return boolean ok
+---@return any result
+---@private
+function Connection:_in_callback(fn, ...)
+  local previous = self._callback
+  self._callback = coroutine.running()
+  local ok, result = pcall(fn, ...)
+  self._callback = previous
+  return ok, result
 end
 
 -- Events -----------------------------------------------------------------------------------------------------------
@@ -134,9 +148,7 @@ end
 function Connection:_drain_events(queue_all)
   local failure
   local function call(fn, value)
-    self._callback = coroutine.running()
-    local ok, err = pcall(fn, value)
-    self._callback = nil
+    local ok, err = self:_in_callback(fn, value)
     if not ok and failure == nil then failure = err end
   end
   local list = self._handle:events()
@@ -537,7 +549,7 @@ function Connection:copy_from(statement, source)
     end
     local failure
     while true do
-      local ok, chunk = pcall(next_chunk --[[@as function]])
+      local ok, chunk = self:_in_callback(next_chunk --[[@as function]])
       if not ok then
         -- a cancellation is not a failure of the source: the guard abandons the session
         if interrupted(chunk) then error(chunk, 0) end
@@ -605,7 +617,7 @@ function Connection:copy_to(statement, sink)
       if chunks then
         chunks[#chunks + 1] = chunk
       elseif failure == nil then
-        local ok, err = pcall(sink --[[@as function]], chunk)
+        local ok, err = self:_in_callback(sink --[[@as function]], chunk)
         if not ok then
           if interrupted(err) then error(err, 0) end
           failure = err

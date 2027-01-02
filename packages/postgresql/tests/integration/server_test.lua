@@ -511,4 +511,44 @@ function T:test_typed_values_are_written_and_queried()
   end)
 end
 
+-- `add_constraint` and `drop_constraint` (ISO/IEC 9075-2, 11.4): each constraint refuses the tuple while it exists only.
+function T:test_constraints_are_added_and_dropped()
+  with_server(self, function(c)
+    local query = require("hecate.query")
+    local d = query.definition
+    local column = d.attribute_definition
+    local function drop()
+      c:execute(d.drop_relation("hecate_child", { if_exists = true }))
+      c:execute(d.drop_relation("hecate_parent", { if_exists = true }))
+    end
+    drop()
+    c:execute(d.create_relation("hecate_parent", column("id", d.types.integer, { not_null = true }),
+      column("code", d.types.integer)))
+    c:execute(d.create_relation("hecate_child", column("parent", d.types.integer), column("size", d.types.integer)))
+    c:execute("INSERT INTO hecate_parent (id, code) VALUES (1, 1)")
+    local child = query.relation("hecate_child", { attribute_names = { "size" } })
+    -- the relation, the constraint, the name to drop it by, and a tuple that it refuses
+    local cases = {
+      { "hecate_parent", d.primary_key({ "id" }, { name = "hecate_pk" }), "hecate_pk",
+        "INSERT INTO hecate_parent (id, code) VALUES (1, 2)" },
+      { "hecate_parent", d.unique({ "code" }, { name = "hecate_uq" }), "hecate_uq",
+        "INSERT INTO hecate_parent (id, code) VALUES (2, 1)" },
+      { "hecate_child", d.foreign_key({ "parent" }, "hecate_parent", { "id" }, { name = "hecate_fk" }), "hecate_fk",
+        "INSERT INTO hecate_child (parent, size) VALUES (9, 1)" },
+      { "hecate_child", d.check(child.size:greater_than(0), { name = "hecate_ck" }), "hecate_ck",
+        "INSERT INTO hecate_child (parent, size) VALUES (NULL, -1)" },
+    }
+    -- the foreign key refers to the primary key: it is added after it and dropped before it
+    for _, case in ipairs(cases) do c:execute(d.alter_relation(case[1], d.add_constraint(case[2]))) end
+    for _, case in ipairs(cases) do self:assert_error(function() c:execute(case[4]) end) end
+    for index = #cases, 1, -1 do
+      local case = cases[index]
+      c:execute(d.alter_relation(case[1], d.drop_constraint(case[3])))
+      c:execute(case[4])
+      c:execute("DELETE FROM hecate_child")
+    end
+    drop()
+  end)
+end
+
 return core.finalise(T)

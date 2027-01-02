@@ -99,13 +99,15 @@ end
 ---@return boolean
 function MySql:allows_returning(kind) return false end
 
---- No `FULL JOIN`: combine a `LEFT JOIN` and a `RIGHT JOIN` with a union.
+--- No `FULL JOIN` (combine a `LEFT JOIN` and a `RIGHT JOIN` with a union) and no change of the type or of the nullability of
+--- an attribute (`alteration`).
 --- Complexity: time O(1), space O(1)
 ---@param kind string
 ---@param feature string
 ---@return boolean
 function MySql:supports_feature(kind, feature)
   if kind == "join" and feature == "full" then return false end
+  if kind == "alter_attribute" then return false end
   return Base.supports_feature(self, kind, feature)
 end
 
@@ -151,7 +153,8 @@ end
 ---@return string
 function MySql:alteration(node, alteration)
   if alteration.kind ~= "alter_attribute" then return Base.alteration(self, node, alteration) end
-  if alteration.type ~= nil or alteration.not_null ~= nil then
+  if (alteration.type ~= nil and not self:supports_feature("alter_attribute", "type"))
+    or (alteration.not_null ~= nil and not self:supports_feature("alter_attribute", "not_null")) then
     refuse(self, "unsupported_feature",
       self.name .. " changes a type or a nullability with MODIFY COLUMN, which needs the whole definition: drop and add the attribute, or use raw_definition",
       { feature = "alter_attribute" })

@@ -78,6 +78,8 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(sql, query): `add_constraint` and `drop_constraint` are translated (SQLite cannot alter constraints and refuses with advice); the SQL evaluators compile definition statements, `update` and `with`, and `supports` matches what each dialect writes.
+- fix(postgresql): a `copy_from` source or `copy_to` sink that uses its own connection raises `StateError` instead of waiting for ever.
 - fix(orm, query): an attribute declared `types.boolean` reads as a Lua boolean on every database; other values are refused.
 - fix(orm): decimal keys of the same value at different scales (`1.5`, `1.50`) are one identity.
 - fix(postgresql): `transaction` raises (`25P02`) instead of reporting success when a failed statement, even caught, aborted the transaction.

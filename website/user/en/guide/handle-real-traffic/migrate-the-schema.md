@@ -45,6 +45,11 @@ print(#file.checksum, file:is_reversible())
 -- Prints: 64	true
 ```
 
+`query.definition` has `add_constraint` and `drop_constraint`, inside `alter_relation`, for PostgreSQL, MySQL, MariaDB and
+SQL Server. SQLite cannot add or drop the constraints of an existing relation, and a migration that asks for it is refused:
+create the relation again with the constraints wanted, copy the tuples, drop the old relation and rename the new one.
+`drop_constraint` takes the name that the database knows: MySQL and MariaDB name every primary key `PRIMARY`.
+
 ## Apply and roll back
 
 A `Migrator` takes a connection and the migrations. `status()` lists what is applied and what is pending, `apply{ to? }`

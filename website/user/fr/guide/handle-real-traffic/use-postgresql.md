@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: e8f66d31e49d5688
+source_hash: 5121ed7e8f3e9315
 ---
 
 # Utiliser PostgreSQL
@@ -148,6 +148,8 @@ lignes ; si la source lève une erreur, le chargement est annulé sur le serveur
 `connection:copy_to(statement, sink)` appelle la destination (`sink`) pour chaque fragment et rend le nombre de lignes
 (la ligne d’en-tête n’en est pas une), ou `nil` au format binaire. Le format (texte, CSV, binaire)
 est celui de l’instruction.
+La source et la destination s’exécutent pendant que la connexion est occupée : un appel sur cette même connexion lève
+`StateError`.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua

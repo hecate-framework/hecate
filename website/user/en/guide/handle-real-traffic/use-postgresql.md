@@ -142,6 +142,7 @@ value; inside a transaction the following statements fail with SQLSTATE `25P02` 
 if the source raises, the load is cancelled on the server and the error is raised again. `connection:copy_to(statement,
 sink)` calls the sink for each chunk and returns the number of rows (the header line is not one), or `nil` in the binary format.
 The format (text, CSV, binary) is the one of the statement.
+The source and the sink run while the connection is held: a call on that same connection raises `StateError`.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua

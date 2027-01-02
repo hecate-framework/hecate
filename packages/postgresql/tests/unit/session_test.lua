@@ -378,6 +378,23 @@ function T:test_a_callback_cannot_use_its_connection()
   c:close()
 end
 
+function T:test_a_copy_source_or_sink_cannot_use_its_connection()
+  local chunks = { "a\n" }
+  local c = open(function(name)
+    if name == "copy_out_read" then return table.remove(chunks, 1) or false end
+  end)
+  local function use() c:query("SELECT 1") end
+  local ok, failure = pcall(reactor.deadline, 1, c.copy_from, c, "COPY t FROM STDIN", use)
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(failure, core.StateError))
+  ok, failure = pcall(reactor.deadline, 1, c.copy_to, c, "COPY t TO STDOUT", use)
+  self:assert_false(ok)
+  self:assert_true(core.is_instance_of(failure, core.StateError))
+  self:assert_false(c:is_closed())
+  c:query("SELECT 2")
+  c:close()
+end
+
 function T:test_callbacks_get_notifications_and_safe_notices()
   local got, notices = {}, {}
   local c, native = open(nil, { on_notification = function(n) got[#got + 1] = n end,

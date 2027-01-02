@@ -805,7 +805,9 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       built in, `winget install`; a manifest proposed to `microsoft/winget-pkgs`, automated with `wingetcreate`), the AUR
       (`PKGBUILD`), signed apt, yum and apk repositories (keys and hosting), the macOS
       `.pkg` (needs signing and notarisation, an Apple account), a Windows installer. **Not wanted (owner):** AppImage,
-      Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks.
+      Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks. Also, with the
+      Windows packaging work (OQ-207): only Linux keeps the `sqlite` module loaded while a worker thread runs; check
+      that closing the interpreter at that moment is safe on Windows and macOS.
 - [ ] `security`: authentication (bearer tokens, JWT, sessions), authorisation
       policies, password hashing. Also (owner, 2027-01-01, OQ-206): a ready-made test in `net` that an address is internal, to
       give to `check_address`.
@@ -863,8 +865,11 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       [measured](spikes/OQ-185.md)), implementing `hecate.query.Evaluator` with generated Lua source. First a `Proposed`
       ADR for where it lives (a package of its own is recommended), `NULL` and its ordering, arithmetic, typed values and
       rebinding of parameters.
+- [ ] `orm`: writable associations (link writes and the foreign key of an assigned association), optimistic locking and
+      an eager load in chunks (OQ-207, owner, 2027-01-02: needed, not by demand).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
+      Also (OQ-207): decide whether `query` refuses `rename` used as an operand (today `sql` refuses it at translation).
 
 ## Phase 6 — Lua 5.4 support
 

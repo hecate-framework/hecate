@@ -370,7 +370,7 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 |---|---|
 | `evaluator:name()` | a stable name, `"postgresql"` or `"lists"` |
 | `evaluator:capabilities()` | what the evaluator chose where the reference semantics leave the choice open |
-| `evaluator:supports(kind, feature?)` | whether it handles a node kind, or a named optional feature of a kind (`query.features`: a `full` join, the `all` of a set operator, a `returning`, a `default` in `values`, `if_exists`); `false` for a kind or feature it does not know |
+| `evaluator:supports(kind, feature?)` | whether it handles a node kind, or a named optional feature of a kind (`query.features`: a `full` join, the `all` of a set operator, a `returning`, a `default` in `values`, `if_exists`, a change of type or nullability of an attribute); `false` for a kind or feature it does not know |
 | `evaluator:compile(root, options)` | walks the tree once and returns a plan |
 
 `compile` accepts any query, statement or definition node. It calls `statement:check()` on a statement first, so an incomplete

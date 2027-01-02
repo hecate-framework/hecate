@@ -71,7 +71,7 @@ Known limitations: OQ-207.
 
 All decided by the owner on 2027-01-01 (`docs/open-questions.md`, "Resolved"): OQ-70 (with the `websocket` item),
 OQ-185 (worth building, Phase 5), OQ-204 (built in this gate, booleans included), OQ-205 (messages kept), OQ-206
-(documents updated), OQ-208 (typed values confirmed). OQ-207 records known limitations and blocks nothing.
+(documents updated), OQ-208 (typed values confirmed). OQ-207 (known limitations) was decided on 2027-01-02.
 
 Built after the first verdict, at the owner's request: the ORM writes and reads dates, timestamps, decimals, UUIDs,
 booleans and arrays; ORM tests run on PostgreSQL, MySQL, MariaDB and SQLite (ADR 0011). The vision's comparison with
@@ -82,7 +82,7 @@ FastAPI and SQLAlchemy was measured and is not met ([benchmarks](phase-4-benchma
 | Check | Result (Linux, on the gate branch) |
 |---|---|
 | Static gates (`check-*`, `lint`, `gen-* --check`, `validate-openapi`), `typecheck` | ok |
-| Tests of every package, `tools`, the ten examples | pass: core 174, reactor 395, net 235, json 180, log 96, doc 535, http 480, router 105, schema 349, container 88, config 134, kernel 456, hecate 6, openapi 92, test 290, cli 352, unicode 40, unicode-data 11, sql 220, query 277, sqlite 154, postgresql 79, mysql 61, redis 44, orm 55, migration 23, tools 640 |
+| Tests of every package, `tools`, the examples (2027-01-02) | 5013 tests, 5009 passed; the 4 errors are the `digest` rock, absent from this machine and installed in CI. core 174, reactor 395, net 235, json 180, log 96, doc 535, http 480, router 105, schema 349, container 88, config 134, kernel 456, hecate 6, openapi 92, test 290, cli 349 run, unicode 40, unicode-data 11, sql 236, query 284, sqlite 156, postgresql 82, mysql 63, redis 44, orm 110, migration 23, tools 640 |
 | Exit criterion: `examples/crud` with `hecate migrate` (apply, rollback, status) | PostgreSQL 16, MariaDB 10.11 and SQLite locally; MySQL 8.4 and 9.7, MariaDB 11.4 and 11.8, PostgreSQL 18 and 19 in `integration.yml` run 53172622899 (head of #382, same tree as `main`) |
 | CI of `main` (4a51476) | `ci` green on Linux, macOS and Windows; `benchmarks`, `docs`, `website`, `split` green |
 
@@ -95,6 +95,13 @@ The drivers no longer copy rows (they hand `sql.ResultSet` ready tuples, ADR 003
 are built 17 to 18 % faster (`Date` 228 to 190 ms, `Timestamp` with its `Date` 514 to 422 ms per 100 000, indicative). The
 rest comes from the representation of value objects and is deferred to the roadmap. `sqlx` has not released its TLS rework
 (newest release: 0.9.1), so `hecate.mysql` is unchanged and the upgrade is a Phase 5 item.
+
+### Found after the first verdict (2027-01-02)
+
+The first verdict said that no gap was open, which was too early. Fixed since, each with a test: `add_constraint` and
+`drop_constraint` were translated by no dialect, so a migration that used them failed; the SQL evaluators refused to
+compile definition statements, `update` and `with`; a `COPY` source or sink that used its own connection waited for ever.
+Kept as limits (OQ-207 and the `orm` README). Open: whether `sql.Decimal` values that differ only in scale are equal.
 
 ## 8. Verdict
 

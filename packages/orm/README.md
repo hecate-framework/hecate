@@ -60,6 +60,7 @@ Known limits:
 - An association path nests at most 4 levels (`"a.b.c.d"`) and one call takes at most 64 paths; more raises `hecate.core.ArgumentError`.
 - Eager loading sends the keys of the whole list in one query, not chunked: more than 10000 keys (the list limit of `hecate.query`), or than the parameter limit of the database, fail. Load large lists in slices.
 - Associations are read only: `commit` writes attributes, never a link of a `many_to_many` or the foreign key of an assigned association.
+- A `commit` writes inserts before deletes, so it cannot remove an entity and add another with the same key: commit the removal first.
 - A timestamp to write or compare has offset 0. Arrays exist in PostgreSQL only. SQLite refuses a decimal of more than 15
   significant digits; MySQL and MariaDB compare a decimal column with a bound value as floating-point numbers. A typed
   value is not converted by `representation()`. An attribute without `types` that holds a table cannot be written.

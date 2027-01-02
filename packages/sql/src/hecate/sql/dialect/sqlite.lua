@@ -93,6 +93,15 @@ function Sqlite:supports_feature(kind, feature)
   return Base.supports_feature(self, kind, feature)
 end
 
+--- No `ALTER COLUMN`, no `ADD`/`DROP CONSTRAINT` and no `DEFAULT` in `VALUES`: the kinds are refused wherever they stand.
+--- Complexity: time O(1), space O(1)
+---@param kind string
+---@return boolean
+function Sqlite:writes(kind)
+  if kind == "alter_attribute" or kind == "default" or kind == "add_constraint" or kind == "drop_constraint" then return false end
+  return Base.writes(self, kind)
+end
+
 --- `DEFAULT` in a `VALUES` tuple does not exist in SQLite.
 --- Complexity: time O(1), space O(1)
 ---@return string
@@ -243,7 +252,7 @@ function Sqlite:create_relation(node)
   return "CREATE TABLE " .. self:qualified(node.name, node.database_schema) .. " (" .. table.concat(parts, ", ") .. ")"
 end
 
---- No `ALTER COLUMN`, and no primary key column added after creation.
+--- No `ALTER COLUMN`, no `ADD`/`DROP CONSTRAINT`, and no identity attribute added after creation.
 --- Complexity: time O(n), space O(n)
 --- n length of the written text
 ---@param node any
@@ -253,6 +262,11 @@ function Sqlite:alteration(node, alteration)
   if alteration.kind == "alter_attribute" then
     refuse(self, "unsupported_feature", "sqlite has no ALTER COLUMN: create the relation again, or use raw_definition",
       { feature = "alter_attribute" })
+  end
+  if alteration.kind == "add_constraint" or alteration.kind == "drop_constraint" then
+    refuse(self, "unsupported_feature",
+      "sqlite cannot add or drop a constraint of an existing relation: create the relation again with the constraints wanted, copy the tuples and rename it",
+      { feature = alteration.kind })
   end
   if alteration.kind == "add_attribute" and alteration.attribute.identity then
     refuse(self, "unsupported_feature", "sqlite cannot add an identity attribute to an existing relation", { feature = "identity" })

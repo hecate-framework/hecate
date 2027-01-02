@@ -760,6 +760,11 @@ function Translator:alteration(node, alteration)
       actions[#actions + 1] = column .. "DROP DEFAULT"
     end
     return prefix .. table.concat(actions, ", ")
+  elseif kind == "add_constraint" then
+    -- ISO/IEC 9075-2, 11.4: <add table constraint definition> and <drop table constraint definition>
+    return prefix .. "ADD " .. self:constraint(alteration.constraint)
+  elseif kind == "drop_constraint" then
+    return prefix .. "DROP CONSTRAINT " .. self:identifier(alteration.name)
   end
   refuse(self, "unsupported_shape", "unknown alteration " .. tostring(kind), { kind = kind })
   return ""
@@ -989,6 +994,25 @@ function HANDLERS.raw_definition(self, node)
   return node.text
 end
 
+--- The node kinds that have no handler: the statement that holds one writes it itself.
+local PARTS <const> = {
+  attribute_definition = true, primary_key = true, unique = true, foreign_key = true, check = true, index_key = true,
+  add_attribute = true, drop_attribute = true, rename_attribute = true, alter_attribute = true, add_constraint = true,
+  drop_constraint = true, assignment = true, common_table = true, integer_type = true, decimal_type = true, varchar_type = true, timestamp_type = true,
+  array_type = true, text_type = true, boolean_type = true, binary_type = true, date_type = true, time_type = true,
+  uuid_type = true, json_type = true,
+}
+
+--- Whether the dialect writes the node kind, in whole or in part: the rule of `SqlEvaluator:supports(kind)`. A kind that it
+--- refuses wherever it stands answers `false`; a dialect overrides this, calling this one for the rest.
+--- Complexity: time O(1), space O(1)
+---@param kind string
+---@return boolean
+function Translator:writes(kind)
+  if kind == "array_type" then return self.arrays end
+  return HANDLERS[kind] ~= nil or PARTS[kind] == true
+end
+
 --- `descriptor` is what the driver reports (`{ dialect, version, capabilities }`); a dialect reads the version and the
 --- capabilities from it (`returning`).
 --- Complexity: time O(1), space O(1)
@@ -1034,9 +1058,4 @@ function Translator:translate(expression)
   return statements
 end
 
---- Whether the translators have a handler for the node kind.
----@param kind string
----@return boolean
-local function handles(kind) return HANDLERS[kind] ~= nil end
-
-return { Translator = core.finalise(Translator), refuse = refuse, handles = handles }
+return { Translator = core.finalise(Translator), refuse = refuse }

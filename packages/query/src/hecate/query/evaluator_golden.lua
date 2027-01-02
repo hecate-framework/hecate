@@ -110,6 +110,10 @@ local function corpus()
     definition.alter_attribute("ratio", { type = types.big_integer, not_null = true, default = 1 }),
     definition.alter_attribute("flag", { drop_default = true }),
     definition.add_constraint(definition.unique({ "memo" })), definition.drop_constraint("uq_name")))
+  add("alter attribute type", definition.alter_relation("accounts",
+    definition.alter_attribute("ratio", { type = types.big_integer })))
+  add("alter attribute nullability", definition.alter_relation("accounts",
+    definition.alter_attribute("ratio", { not_null = false })))
   add("create index", definition.create_index("ix_owner", "accounts", { "owner", query.relation("accounts").name:descending() },
     { unique = true }))
   add("drop index", definition.drop_index("ix_owner", "accounts"))
