@@ -1,0 +1,126 @@
+name: rust-licences
+
+# A Dependabot update of a Cargo.lock makes the licence page of the native module stale, and `gen-rust-licences --check`
+# (ci.yml) fails on it, as does `gen-third-party-page --check`, whose public page lists the crates of those pages. This
+# workflow regenerates both and commits them to the pull request. A licence outside the
+# allow list of deny.toml still fails: that stays the owner's decision.
+#
+# Two jobs, because generating compiles third-party crates: `generate` runs them with a read-only token and no secret,
+# `commit` holds the token of the App and runs nothing from the crates. The commit is pushed with that token so that
+# it starts CI (a push with the default token does not). A run that Dependabot starts reads the *Dependabot* secrets:
+# MIRROR_APP_CLIENT_ID and MIRROR_APP_PRIVATE_KEY must be set there too.
+
+on:
+  pull_request:
+    paths:
+      - "packages/*/native/Cargo.lock"
+      - ".github/workflows/rust-licences.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-licences-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    # Only Dependabot's own branches: a person's branch is not committed to behind their back.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Bootstrap Lua
+        run: |
+          tools/bootstrap/bootstrap.sh --prefix .hecate/toolchain
+          echo "$GITHUB_WORKSPACE/.hecate/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Regenerate the licence pages
+        run: |
+          set -eo pipefail
+          for crate in packages/*/native; do
+            (cd "$crate" && rustup toolchain install)
+          done
+          lua tools/run.lua gen-rust-licences
+          lua tools/run.lua gen-third-party-page
+
+      - name: Collect the pages that changed
+        id: diff
+        run: |
+          set -eo pipefail
+          mkdir -p "$RUNNER_TEMP/pages"
+          changed=false
+          for page in $(git diff --name-only -- 'packages/*/native/LICENSES-rust.md' 'website/user/*/reference/third-party-dependencies.md'); do
+            mkdir -p "$RUNNER_TEMP/pages/$(dirname "$page")"
+            cp "$page" "$RUNNER_TEMP/pages/$page"
+            changed=true
+          done
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: licence-pages
+          path: ${{ runner.temp }}/pages
+          retention-days: 1
+
+  commit:
+    needs: generate
+    if: needs.generate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check that the App secrets are there
+        env:
+          CLIENT_ID: ${{ secrets.MIRROR_APP_CLIENT_ID }}
+        run: |
+          if [ -z "$CLIENT_ID" ]; then
+            echo "::error::set MIRROR_APP_CLIENT_ID and MIRROR_APP_PRIVATE_KEY in the Dependabot secrets, or run: lua tools/run.lua gen-rust-licences"
+            exit 1
+          fi
+
+      - name: Mint the token of the App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.MIRROR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: licence-pages
+          path: ${{ runner.temp }}/pages
+
+      # The artifact comes from the job that ran third-party code: only a page that already exists is replaced.
+      # `[dependabot skip]` lets Dependabot rebase over the commit; the next run then writes it again.
+      - name: Commit and push the pages
+        run: |
+          set -eo pipefail
+          for page in packages/*/native/LICENSES-rust.md website/user/*/reference/third-party-dependencies.md; do
+            file="$RUNNER_TEMP/pages/$page"
+            if [ -f "$file" ] && [ ! -L "$file" ] && [ -f "$page" ] && [ ! -L "$page" ]; then
+              cp "$file" "$page"
+              git add -- "$page"
+            fi
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(deps): regenerate the Rust licence pages [dependabot skip]"
+          git push origin HEAD

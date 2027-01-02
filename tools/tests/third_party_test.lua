@@ -1,5 +1,6 @@
 local test = require("hecate.test")
 local third_party = require("lib.third_party")
+local translations = require("lib.translations")
 local T = test.Case("ThirdPartyTest")
 
 function T:test_external_rocks_leave_out_lua_and_our_rocks()
@@ -106,6 +107,44 @@ function T:test_a_font_family_without_a_component_is_a_problem()
   })
   self:assert_equal(1, #problems)
   self:assert_true(problems[1]:find("lora", 1, true) ~= nil)
+end
+
+local function page(heading, count, version, prose)
+  return table.concat({
+    "---", "order: 8", "---", "", prose, "", "| `outside` | 1 |", "",
+    heading, "", count, "", "| Crate | Version |", "|---|---|", "| `comrak` | " .. version .. " |", "", "## End", "",
+  }, "\n")
+end
+
+local function french(version, stamp)
+  local text = page("### Crates de `doc`", "1 crates, compilés.", version, "Texte.")
+  return (text:gsub("order: 8", "order: 8\nsource_hash: " .. stamp))
+end
+
+function T:test_the_translation_takes_the_new_crate_rows_and_is_stamped()
+  local old = page("### Crates of `doc`", "1 crates, compiled.", "1.4.0", "Text.")
+  local new = page("### Crates of `doc`", "2 crates, compiled.", "1.5.0", "Text.")
+  local out = third_party.sync_translation(french("1.4.0", translations.content_hash(old)), old, new)
+  self:assert_true(out:find("| `comrak` | 1.5.0 |", 1, true) ~= nil)
+  self:assert_true(out:find("2 crates, compilés.", 1, true) ~= nil)
+  self:assert_true(out:find("| `outside` | 1 |", 1, true) ~= nil)
+  self:assert_equal(translations.content_hash(new), translations.source_hash(out))
+end
+
+function T:test_a_change_of_prose_leaves_the_translation_stale()
+  local old = page("### Crates of `doc`", "1 crates, compiled.", "1.4.0", "Text.")
+  local new = page("### Crates of `doc`", "1 crates, compiled.", "1.5.0", "Other text.")
+  local stamp = translations.content_hash(old)
+  local out = third_party.sync_translation(french("1.4.0", stamp), old, new)
+  self:assert_true(out:find("| `comrak` | 1.5.0 |", 1, true) ~= nil)
+  self:assert_equal(stamp, translations.source_hash(out))
+end
+
+function T:test_a_stale_translation_is_not_stamped()
+  local old = page("### Crates of `doc`", "1 crates, compiled.", "1.4.0", "Text.")
+  local new = page("### Crates of `doc`", "1 crates, compiled.", "1.5.0", "Text.")
+  local out = third_party.sync_translation(french("1.4.0", "0000000000000000"), old, new)
+  self:assert_equal("0000000000000000", translations.source_hash(out))
 end
 
 return require("hecate.core").finalise(T)
