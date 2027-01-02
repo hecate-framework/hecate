@@ -133,7 +133,7 @@ local nodes = NodeClasses(node.classes)
 ---@field required_capabilities hecate.query.NodeList  the keys that every `capabilities()` must have: `collation`, `like_case_sensitive`, `integer_overflow`
 ---@field capability_values hecate.query.CapabilityValues  the valid values of each required capability key
 local query = {}
-query.version = "0.1.0"
+query.version = "0.2.0rc1"
 
 query.nodes = nodes
 query.Node = node.Node

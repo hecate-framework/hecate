@@ -25,7 +25,7 @@ local codecs = require("hecate.mysql.codecs")
 ---@field AuthenticationError hecate.mysql.AuthenticationError
 ---@field ProtocolViolationError hecate.mysql.ProtocolViolationError
 local mysql = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   Connection = Connection,
   Driver = Driver,
   Statement = Connection.Statement,

@@ -44,7 +44,7 @@ local native = require("hecate.core.native")
 ---@field require_native fun(name: string): any
 ---@field Problem table  marker interface of a problem class (RFC 9457): declares no member; the class attributes `status` (integer 400..599) and `title` (string) are its documented contract
 local core = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   Error = errors.Error --[[@as hecate.core.Error]],
   compat = compat,
   status = status,

@@ -29,7 +29,7 @@ local events = require("hecate.postgresql.events")
 ---@field AuthenticationError hecate.postgresql.AuthenticationError
 ---@field ProtocolViolationError hecate.postgresql.ProtocolViolationError
 local postgresql = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   Connection = Connection,
   Driver = Driver,
   codecs = codecs,

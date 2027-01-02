@@ -17,7 +17,7 @@ local ArgumentError = core.ArgumentError
 ---@field TransactionAbortedError hecate.redis.TransactionAbortedError
 ---@field Connection hecate.redis.Connection
 local redis = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   null = resp.null,
   RedisError = errors.RedisError,
   TransactionAbortedError = errors.TransactionAbortedError,

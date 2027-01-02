@@ -9,10 +9,12 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+## [0.2.0rc1] — 2027-01-02 — Lua 5.5
+
 ### Changed
 
 - `doc`: comrak 1.4.0 → 1.5.0 (Markdown), which fixes a memory exhaustion when writing CommonMark (GHSA-qgmf-w5x9-43cp).
-- `core`: value objects (`sql.Date`, `sql.Timestamp` and every `value_class`) are constructed about 18 % faster.
+- `core`: value objects (`sql.Date`, `sql.Timestamp` and every `value_class`) are constructed about 18 %% faster.
 
 ### Added
 
