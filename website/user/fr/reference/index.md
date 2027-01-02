@@ -2,7 +2,7 @@
 title: Référence
 description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, le constructeur de requêtes, l’outillage de documentation, les jetons de thème et le glossaire.
 order: 0
-source_hash: 624ca0eb19f5d16d
+source_hash: a079add39c7cbf80
 ---
 
 # Référence
@@ -71,6 +71,8 @@ documente des modules, des classes et des fonctions Lua, et aucune route HTTP.
 - [`hecate.migration`](migration/index.md) : les migrations versionnées et réversibles et leur exécuteur.
 - [`hecate.openapi`](openapi/index.md) : le document OpenAPI 3.1 assemblé à partir de la table de routes, son encodage
   canonique, son analyse statique et la différence entre deux versions, avec ses ruptures de compatibilité.
+- [`hecate.security`](security/index.md) : l’authentification par jeton porteur et par session, la vérification des JSON Web
+  Tokens, l’autorisation par portées et politiques, et le hachage des mots de passe.
 - [`hecate.container`](container/index.md) : le conteneur d’inversion de contrôle, les durées de vie, l’injection par
   constructeur, la validation au démarrage et la libération.
 - [`hecate.config`](config/index.md) : la configuration en couches validée par des schémas, les variables

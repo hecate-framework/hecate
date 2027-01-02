@@ -1,7 +1,7 @@
 ---
 description: Protéger les routes d’écriture de la bibliothèque avec un filtre d’authentification et laisser un navigateur l’appeler depuis un autre site avec un filtre CORS - ce qu’est un filtre, les quatre couches et leur ordre, ce que voit chaque couche, et ce qui n’existe pas encore.
 order: 3
-source_hash: 7c1d3f0d1b97f7e7
+source_hash: 75ec1ec49878302e
 ---
 
 # Filtres
@@ -226,13 +226,13 @@ Une dernière chose, facile à manquer. Le filtre s’est exécuté *avant que l
 
 > [!WARNING] La recherche dans la table est une illustration
 > `tokens[token]` compare des textes d’une façon qui peut révéler, par le temps de réponse, combien de premiers caractères étaient justes. Dans une vraie
-> application, ne gardez que des empreintes de jetons et comparez en temps constant. Le paquet `security`, qui fournira
-> des filtres d’authentification, n’existe pas encore.
+> application, utilisez l’[authentification porteuse de `hecate.security`](use-bearer-tokens.md) avec un vrai
+> vérificateur, ou ne gardez que des empreintes de jetons et comparez en temps constant.
 
 Pour refuser avec un corps seulement, sans champ à ajouter, un filtre peut aussi renvoyer un problème tel que
 `hecate.problem.Forbidden { detail = "..." }` : la sérialisation après la chaîne y répond.
 
-## Répondre à CORS avec un filtre
+## Répondre à CORS avec un filtre {#answer-cors-with-a-filter}
 
 Un navigateur exécute une page depuis une **origine** (schéma, hôte et port), et par défaut il interdit à cette page de lire la réponse d’un serveur d’une autre origine. C’est la *politique de même origine* (*same-origin policy*), et elle protège les utilisateurs. **CORS** (*cross-origin resource sharing*, partage de ressources entre origines) est la façon dont un serveur dit « cette autre origine a le droit ». La page de `https://shelf.example` appelle l’API à une autre adresse, donc l’API doit dire oui.
 

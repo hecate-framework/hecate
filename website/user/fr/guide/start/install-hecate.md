@@ -1,7 +1,7 @@
 ---
 description: Installer l’exécutable hecate à partir d’une livraison - les archives et la vérification de leur somme de contrôle, les paquets Linux (deb, rpm, Arch, Alpine), le zip Windows, l’archive macOS, le plancher de la glibc et les versions préliminaires.
 order: 2
-source_hash: 34f7e1e4deb97d1e
+source_hash: df748730ae658f2c
 ---
 
 # Installer hecate
@@ -187,6 +187,23 @@ d’abord un compilateur C et CMake :
   MinGW n’est pas utilisé.
 
 Une machine qui n’en a pas reçoit un message qui le dit, avec le nom de ce qui manque.
+
+## libsodium, pour `hecate.security` {#libsodium-for-hecatesecurity}
+
+Un projet qui dépend de `hecate-security` a aussi besoin de la bibliothèque libsodium, et d’un compilateur C pour
+construire le rock `luasodium`. Les autres projets n’ont besoin ni de l’une ni de l’autre.
+
+- **Debian, Ubuntu :** `sudo apt install libsodium-dev`.
+- **Fedora, RHEL :** `sudo dnf install libsodium-devel`.
+- **macOS :** `brew install libsodium`.
+- **Windows :** `vcpkg install libsodium:x64-windows`.
+
+Sous macOS et Windows, il faut indiquer à LuaRocks où se trouve la bibliothèque, avec `SODIUM_DIR=<prefix>`.
+`hecate install` n’a pas d’option qui la transmette, et il n’a pas été vérifié qu’il y trouve la bibliothèque de
+lui-même. Sous Windows, la DLL de libsodium doit aussi être dans le `PATH` quand l’application s’exécute, et LuaRocks
+cherche `sodium.lib`, alors que vcpkg nomme le fichier `libsodium.lib`.
+
+Le paquet Alpine ne peut pas charger `luasodium`, parce que son exécutable est statique.
 
 ## Linux et glibc
 
