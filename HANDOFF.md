@@ -2,8 +2,8 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T17:21:54Z
-- last_update: 2027-01-02T15:51:54Z
+- lock_until: 2027-01-02T17:33:58Z
+- last_update: 2027-01-02T16:03:58Z
 
 ## Done
 
@@ -14,15 +14,15 @@
 - `PasswordHashing` (argon2id on the pool), tests, README, changelog, CI action `.github/actions/libsodium`.
 - CI of the password hashing green on Linux, macOS and Windows (`41212af`).
 - `JwtVerifier` (`HS256` with 32-byte secrets, `EdDSA`), tests, README, changelog, ADR 0039, OQ-209 and #400 (`6ca1222`).
+- `Sessions`, `SessionAuthentication`, `MemorySessionStore`, tests, README, changelog, ADR 0039.
 - Security review of `Principal`/filters and `is_internal_address`: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
   address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 
-1. Sessions.
-2. OpenAPI `securitySchemes` emission and the link with the route field `security`.
-3. Logging of refused authentications and authorisations (ASVS), without any credential value.
-4. Docs (guide, how-to, generated reference, French), tested example, security review (`JwtVerifier` has had none).
+1. OpenAPI `securitySchemes` emission and the link with the route field `security`.
+2. Logging of refused authentications and authorisations (ASVS), without any credential value.
+3. Docs (guide, how-to, generated reference, French), tested example, security review (`JwtVerifier` and the sessions have had none).
 
 ## Decisions taken (and where they are recorded)
 

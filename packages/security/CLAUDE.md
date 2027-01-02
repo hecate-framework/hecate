@@ -16,8 +16,8 @@ Authentication (bearer tokens, JWT, sessions), authorisation policies, password 
 
 ## Boundaries
 
-- Allowed dependencies: `hecate.core`, `hecate.kernel`, `hecate.schema`, `hecate.json` (`reactor` for the
-  password hashing to come, ADR 0039).
+- Allowed dependencies: `hecate.core`, `hecate.http`, `hecate.kernel`, `hecate.schema`, `hecate.json` and
+  `hecate.reactor` (ADR 0039).
   Anything else requires an ADR; `check-boundaries` fails otherwise.
 - Native code: crypto via TLS binding.
 - Out of scope: identity provider.

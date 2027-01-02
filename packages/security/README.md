@@ -8,9 +8,9 @@
 | Rock | `hecate-security` |
 | Layer | 3 — Framework |
 | Roadmap phase | 5 |
-| Status | in progress: bearer authentication, authorisation, JWT verification and password hashing; sessions and the OpenAPI emission are not built |
+| Status | in progress: bearer authentication, authorisation, JWT verification, sessions and password hashing; the OpenAPI emission is not built |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
-| Depends on | [`core`](../core), [`json`](../json), [`kernel`](../kernel), [`reactor`](../reactor) |
+| Depends on | [`core`](../core), [`http`](../http), [`json`](../json), [`kernel`](../kernel), [`reactor`](../reactor) |
 | Used by | — |
 | Native code | `luasodium` (libsodium, which must be installed), ADR 0030 |
 | Specification | [roadmap.md](../../docs/roadmap.md) |
@@ -51,6 +51,16 @@
   `Principal` (`sub`, the space-separated `scope`, the payload as `claims`), or nil to refuse: signature, `iss`, `aud`,
   `exp` and `sub` are required, `nbf` is honoured, `typ` is checked when `type` is given, a `crit` header refuses, and a
   token is at most 8192 bytes. It signs nothing, and reads neither `kid` nor a key set.
+- `security.Sessions({ store, idle_timeout?, lifetime?, cookie_name?, same_site?, clock? })`: server-side sessions.
+  `sessions:start(request, principal)` (*suspends*), after the application has authenticated someone, and
+  `sessions:finish(request)` (*suspends*) return the `http.SetCookie` to set on the response;
+  `sessions:principal(request)` (*suspends*) reads it. The cookie (`__Host-session`, `Secure`, `HttpOnly`,
+  `SameSite=Lax`) holds a random token only. Idle timeout 30 minutes, lifetime 12 hours.
+- `security.SessionAuthentication({ sessions, optional?, trusted_origins? })`: the filter. It sets `request.principal`,
+  answers `401` without a live session (unless `optional`) and `403` to an unsafe request of another origin.
+- `security.MemorySessionStore({ limit?, clock? })`: the sessions of one process (at most 10000 by default). With
+  several processes, write a store: `get(id)`, `put(id, record)`, `touch(id, seen_at)` (never re-creates) and
+  `delete(id)`.
 - `security.PasswordHashing({ passes?, memory? })`: argon2id (libsodium), run on a pool thread. `hashing:hash(password)`
   (*suspends*) returns the string to store; `hashing:verify(password, stored)` (*suspends*) answers true only for the
   password of the hash, and with `stored = nil` (unknown account) costs one hash and answers false;
@@ -76,7 +86,7 @@ local routes = kernel.routes("orders", { filters = { authentication, writes } })
 
 ```text
 src/hecate/security/init.lua   public entry point
-src/hecate/security/           principal, bearer, authorisation, jwt, password, internal/
+src/hecate/security/           principal, bearer, authorisation, jwt, password, sessions, session_authentication, session_store, internal/
 tests/unit/  tests/integration/  tests/fixtures/
 examples/    benchmarks/
 ```
