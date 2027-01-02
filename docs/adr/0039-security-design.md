@@ -1,0 +1,57 @@
+# 0039 — Design of the `security` package
+
+- **Status:** Proposed
+- **Date:** 2027-01-02
+- **Deciders:** project owner
+- **Packages:** security
+- **Related:** [ADR 0018](0018-error-signalling.md), [ADR 0025](0025-ambient-context.md), [ADR 0030](0030-luasodium-for-cryptography.md), OQ-209
+
+## Context
+
+The `security` item of Phase 5 has a scope (authentication with bearer tokens, JWT and sessions, authorisation policies,
+password hashing) and an accepted cryptography dependency (ADR 0030), but no specification of its public behaviour.
+Standards: RFC 6750 (bearer tokens), RFC 7519 (JWT), RFC 8725 (JWT best current practices), RFC 9106 (Argon2).
+
+## Options considered
+
+1. **Filters over a verification function.** The package reads the credential and answers the protocol errors; the
+   application (or a verifier shipped by the package) turns a credential into a principal. Works with opaque tokens, JWT
+   and test doubles alike. Consequence: the application writes a few lines to choose the verifier.
+2. **A JWT-centred component** configured by keys. Shorter for JWT, but opaque tokens and sessions need a second
+   mechanism, and the choice of algorithm spreads into the filter.
+
+## Decision
+
+Option 1.
+
+- **Principal.** `security.Principal` is the identity a request was authenticated as: a `subject` (non-empty string), a
+  list of `scopes` and a table of `claims`. An authentication filter stores it in `request.principal`.
+- **Bearer tokens.** `security.BearerAuthentication` is a `kernel` filter. It reads the token from the `Authorization`
+  header field only (RFC 6750 section 2.1); the form and query methods of sections 2.2 and 2.3 are not offered (a token
+  in a URI ends in logs). It answers as section 3: no credential, `401` with a challenge without `error`; a malformed or
+  repeated `Authorization` field, `400` `invalid_request`; a refused token, `401` `invalid_token`. Authentication is
+  required unless `optional = true`; a refused token is refused either way.
+- **Verifier.** `verify(token, request)` returns a `Principal`, or nil to refuse. Anything else, or a raised error, is a
+  server error: the filter never lets a request pass on a doubtful answer.
+- **Authorisation.** A policy is a function `(principal, request) -> boolean` (attribute-based: it reads the principal
+  and the request). Only the value `true` grants. `security.Authorisation` is a filter that applies one policy: `401`
+  without a principal, `403` when the policy refuses, with `insufficient_scope` (section 3.1) when it is a scope policy.
+- **No value of a credential** appears in a response, an error message or a log (OQ-111).
+- **Later steps of the item**, under the same decision: password hashing is argon2id through `luasodium`, in the string
+  format of libsodium, run outside the reactor thread; a JWT verifier takes its algorithm from its own configuration and
+  never from the token header, and `none` does not exist (RFC 8725 sections 3.1 and 3.2); sessions and the OpenAPI
+  `securitySchemes` emission are designed when built. The package may depend on `reactor` for the offload.
+
+## Consequences
+
+- `security` depends on `core` and `kernel` now; `schema` and `json` come with JWT. Bearer authentication and policies
+  need no native library.
+- The route field `security` stays a declaration of the contract: it does not install a filter. Linking the two is part
+  of the OpenAPI step.
+- libsodium has no RSA or ECDSA: which JWT algorithms exist is OQ-209.
+- The principal is not bound in the ambient context yet (ADR 0025 names it as a candidate).
+
+## Verification
+
+Unit tests of the challenges against RFC 6750, of fail-closed behaviour and of the absence of the token in messages;
+security review before the item is ticked.
