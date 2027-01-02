@@ -2,8 +2,8 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T17:56:28Z
-- last_update: 2027-01-02T16:26:28Z
+- lock_until: 2027-01-02T18:14:15Z
+- last_update: 2027-01-02T16:44:15Z
 
 ## Done
 
@@ -18,13 +18,13 @@
 - `security_schemes` of the OpenAPI document (`openapi`, `kernel`) and `security_scheme()` on the authentications.
 - Security review of `JwtVerifier` and the sessions: no critical or high finding; the two medium and three low ones
   fixed with tests.
+- Log records of refused authentications and authorisations, cross-origin refusals and session starts.
 - Security review of `Principal`/filters and `is_internal_address`: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
   address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 
-1. Logging of refused authentications and authorisations (ASVS), without any credential value.
-2. Docs (guide, how-to, generated reference, French), tested example, API and security review of the whole package before the item is ticked.
+1. Docs (guide, how-to, generated reference, French), tested example, API and security review of the whole package before the item is ticked.
 
 ## Decisions taken (and where they are recorded)
 

@@ -18,6 +18,7 @@ dependencies = {
   "hecate-http",
   "hecate-json",
   "hecate-kernel",
+  "hecate-log",
   "hecate-reactor",
   "luasodium >= 2.4.1, < 2.5",
 }
@@ -28,6 +29,7 @@ build = {
     ["hecate.security"] = "src/hecate/security/init.lua",
     ["hecate.security.authorisation"] = "src/hecate/security/authorisation.lua",
     ["hecate.security.bearer"] = "src/hecate/security/bearer.lua",
+    ["hecate.security.internal.audit"] = "src/hecate/security/internal/audit.lua",
     ["hecate.security.internal.challenge"] = "src/hecate/security/internal/challenge.lua",
     ["hecate.security.internal.copy"] = "src/hecate/security/internal/copy.lua",
     ["hecate.security.internal.jws"] = "src/hecate/security/internal/jws.lua",

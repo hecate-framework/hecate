@@ -57,6 +57,9 @@ Option 1.
   `https://` and `Host` (plain HTTP on a loopback host only); an origin of `trusted_origins` passes, as does a request with neither field (not a browser). No
   anti-forgery token is issued. Without a live session it answers `401` with the challenge `Cookie` (no scheme is
   registered for cookies); `Authorisation` then refuses without a Bearer challenge.
+- **Logging** (OWASP ASVS V16). Refusals and the start of a session are records of `log.default()` with a code, a
+  reason, the method, the path and the subject when known; a request without any credential is not logged. The subject
+  may be personal data: an application that must not log it gives principals an opaque one.
 - **OpenAPI.** `openapi.build`, and the `openapi` option of the application, take `security_schemes` (Security Scheme
   Objects by name), which `BearerAuthentication:security_scheme()` and `Sessions:security_scheme()` provide; a route
   names them in its `security` field, and a name that is not declared is refused. The field installs no filter and no

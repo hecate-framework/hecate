@@ -4,6 +4,7 @@ global <const> require, type, pairs, ipairs, error, math, os, pcall
 local core = require("hecate.core")
 local http = require("hecate.http")
 local kernel = require("hecate.kernel")
+local audit = require("hecate.security.internal.audit")
 local copy = require("hecate.security.internal.copy")
 local utils = require("luasodium.utils")
 local randombytes = require("luasodium.randombytes")
@@ -160,6 +161,7 @@ function Sessions:check_origin(request)
       return
     end
   end
+  audit.record("warning", "request_refused", request, "cross_origin")
   error(kernel.problem.Forbidden(), 0)
 end
 
@@ -217,6 +219,7 @@ function Sessions:start(request, principal)
     subject = principal.subject, scopes = copy(principal.scopes), claims = copy(principal.claims),
     seen_at = now, expires_at = now + self._lifetime,
   })
+  audit.record("informational", "session_started", request, nil, principal.subject)
   return self:_cookie(token)
 end
 

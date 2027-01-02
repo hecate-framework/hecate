@@ -17,7 +17,7 @@ Before any work:
 Working rules:
 - Stay inside `packages/security` unless the task explicitly spans packages; report needed
   changes elsewhere instead of making them.
-- Allowed dependencies: `hecate.core`, `hecate.http`, `hecate.kernel`, `hecate.schema`, `hecate.json`, `hecate.reactor`.
+- Allowed dependencies: `hecate.core`, `hecate.http`, `hecate.kernel`, `hecate.log`, `hecate.schema`, `hecate.json`, `hecate.reactor`.
 - Preserve the invariants listed in `packages/security/CLAUDE.md`; add a test for each one
   you touch.
 - Relevant standards: RFC 7519 (JWT); RFC 6750 (bearer tokens); RFC 9106 (Argon2); OWASP ASVS. Cite section numbers in code

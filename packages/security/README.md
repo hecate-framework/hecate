@@ -10,7 +10,7 @@
 | Roadmap phase | 5 |
 | Status | in progress: bearer authentication, authorisation, JWT verification, sessions, password hashing and the OpenAPI security schemes; documentation and review remain |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
-| Depends on | [`core`](../core), [`http`](../http), [`json`](../json), [`kernel`](../kernel), [`reactor`](../reactor) |
+| Depends on | [`core`](../core), [`http`](../http), [`json`](../json), [`kernel`](../kernel), [`log`](../log), [`reactor`](../reactor) |
 | Used by | — |
 | Native code | `luasodium` (libsodium, which must be installed), ADR 0030 |
 | Specification | [roadmap.md](../../docs/roadmap.md) |
@@ -72,6 +72,12 @@
   password of the hash, and with `stored = nil` (unknown account) costs one hash and answers false;
   `hashing:needs_rehash(stored)` tells that the cost changed. Defaults: 2 passes over 64 MiB. Passwords of at most
   4096 bytes.
+
+Security events are logged through `log.default()` with a `code`, a `reason`, the method, the path and, when known, the
+subject, never a credential: `hecate.security.authentication_refused` (a refused bearer token: `warning`; a session
+cookie without live session: `informational`), `authorisation_refused` and `request_refused` (cross-origin), both
+`warning`, and `session_started` (`informational`). A request with no credential is not logged. `PasswordHashing` logs
+nothing: the application knows the account.
 
 Password hashing needs the libsodium library: `libsodium-dev` (Debian, Ubuntu), `brew install libsodium` (macOS),
 `vcpkg install libsodium:x64-windows` (Windows).

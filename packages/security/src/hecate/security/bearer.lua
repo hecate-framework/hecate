@@ -3,6 +3,7 @@ global <const> require, type, pairs, error
 
 local core = require("hecate.core")
 local kernel = require("hecate.kernel")
+local audit = require("hecate.security.internal.audit")
 local challenge = require("hecate.security.internal.challenge")
 local Principal = require("hecate.security.principal")
 
@@ -56,6 +57,16 @@ function BearerAuthentication:init(options)
   self._optional = options.optional == true
 end
 
+-- A credential was presented and is refused: logged, then challenged with the same code.
+---@private
+---@param request hecate.kernel.Request
+---@param class hecate.kernel.problem.ProblemDetails
+---@param code string
+function BearerAuthentication:_refuse(request, class, code)
+  audit.record("warning", "authentication_refused", request, code)
+  self:_challenge(class, code)
+end
+
 --- The OpenAPI Security Scheme Object of this authentication, for the `security_schemes` setting of the document.
 --- Declaring it protects no route: a route is protected by the filter.
 ---
@@ -88,7 +99,7 @@ function BearerAuthentication:handle(request, next)
   -- Whatever an outer filter left is not this filter's answer.
   request.principal, request.authentication = nil, nil
   local values = request.fields:get_all("authorization")
-  if #values > 1 then self:_challenge(kernel.problem.BadRequest, "invalid_request") end
+  if #values > 1 then self:_refuse(request, kernel.problem.BadRequest, "invalid_request") end
   local value = values[1]
   local scheme = value and value:match("^[^ ]*")
   if not scheme or scheme:lower() ~= "bearer" then
@@ -96,9 +107,9 @@ function BearerAuthentication:handle(request, next)
     return next(request)
   end
   local token = value:match(CREDENTIAL)
-  if not token then self:_challenge(kernel.problem.BadRequest, "invalid_request") end
+  if not token then self:_refuse(request, kernel.problem.BadRequest, "invalid_request") end
   local principal = self._verify(token, request)
-  if principal == nil then self:_challenge(kernel.problem.Unauthorized, "invalid_token") end
+  if principal == nil then self:_refuse(request, kernel.problem.Unauthorized, "invalid_token") end
   if not core.is_instance_of(principal, Principal) then
     error(core.StateError("hecate.security.BearerAuthentication.handle: verify must return a Principal or nil, got " .. type(principal)), 0)
   end

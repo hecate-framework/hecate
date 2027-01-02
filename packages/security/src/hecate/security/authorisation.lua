@@ -3,6 +3,7 @@ global <const> require, type, pairs, ipairs, error, table
 
 local core = require("hecate.core")
 local kernel = require("hecate.kernel")
+local audit = require("hecate.security.internal.audit")
 local challenge = require("hecate.security.internal.challenge")
 local Principal = require("hecate.security.principal")
 
@@ -79,13 +80,17 @@ function Authorisation:handle(request, next)
   ---@cast principal hecate.security.Principal
   for _, scope in ipairs(self._scopes) do
     if not principal:has_scope(scope) then
+      audit.record("warning", "authorisation_refused", request, "insufficient_scope", principal.subject)
       -- The challenge of RFC 6750 speaks of a token: a session has none.
       if request.authentication == "session" then error(kernel.problem.Forbidden(), 0) end
       local value = challenge.bearer(self._realm, "insufficient_scope", self._scope_attribute)
       error(kernel.problem.Forbidden({ fields = { ["WWW-Authenticate"] = value } }), 0)
     end
   end
-  if self._policy and self._policy(principal, request) ~= true then error(kernel.problem.Forbidden(), 0) end
+  if self._policy and self._policy(principal, request) ~= true then
+    audit.record("warning", "authorisation_refused", request, "policy", principal.subject)
+    error(kernel.problem.Forbidden(), 0)
+  end
   return next(request)
 end
 

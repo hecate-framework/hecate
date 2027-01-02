@@ -2,6 +2,7 @@
 global <const> require, type, pairs, error
 
 local core = require("hecate.core")
+local audit = require("hecate.security.internal.audit")
 local kernel = require("hecate.kernel")
 local Sessions = require("hecate.security.sessions")
 
@@ -55,6 +56,9 @@ function SessionAuthentication:handle(request, next)
   if principal then
     request.principal, request.authentication = principal, "session"
   elseif not self._optional then
+    if request:cookies()[self._sessions:security_scheme().name] then
+      audit.record("informational", "authentication_refused", request, "no_session")
+    end
     -- No authentication scheme is registered for cookies; RFC 9110, section 15.5.2 still requires a challenge.
     error(kernel.problem.Unauthorized({ fields = { ["WWW-Authenticate"] = "Cookie" } }), 0)
   end
