@@ -32,6 +32,7 @@ in stage C of the plan; pages marked (planned) wait for the package they documen
 4. **Handle real traffic** (`handle-real-traffic/`)
    - Route requests, serve HTTP, filters, encode and decode JSON, handle forms and multipart, stream HTTP content, use
      the HTTP client, use the container, use SQL, PostgreSQL, SQLite, MySQL and Redis, use the ORM, migrate the schema,
+     hash passwords, sign users in with sessions, accept bearer tokens, authorise requests,
      document your project with `hecate doc` (`document-your-project.md`)
 5. **Ship it** (`ship-it/`)
    - Limits, timeouts and TLS, deliver to a server, Docker Compose (two guides), multi-process deployment and serving

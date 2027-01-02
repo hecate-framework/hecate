@@ -203,8 +203,11 @@ data access: a query builder, SQL drivers for PostgreSQL, MySQL, MariaDB and SQL
 object-relational mapper and migrations. Data access arrives with release 0.2.0. The command-line tool creates, runs
 and tests projects, exports and lints the contract, and runs migrations.
 
-**Not implemented yet:** security (authentication as a package), HTML templates and WebSocket, and the MongoDB and SQL
-Server drivers. You can write an authentication filter yourself, but the framework does not provide one yet.
+**Written, not in a release yet:** `hecate.security`, with [bearer tokens](../handle-real-traffic/use-bearer-tokens.md),
+[sessions](../handle-real-traffic/use-sessions.md), [authorisation](../handle-real-traffic/authorise-requests.md) and
+[password hashing](../handle-real-traffic/hash-passwords.md). It arrives with a release after 0.1.0.
+
+**Not implemented yet:** HTML templates and WebSocket, and the MongoDB and SQL Server drivers.
 
 **Planned:** contract tests generated from the declaration. Today a test boots the application and checks each answer
 against the declared schemas, and `hecate.test` generates sample values from a schema.

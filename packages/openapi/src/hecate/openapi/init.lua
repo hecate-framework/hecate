@@ -73,6 +73,7 @@ local problem_details = require("hecate.openapi.internal.problem_details")
 ---@field servers? hecate.openapi.Server[]
 ---@field tags? hecate.openapi.Tag[]  ordered: the display order is the list order; tags that routes use and the list omits are appended alphabetically
 ---@field external_docs? hecate.openapi.ExternalDocs  rendered as `externalDocs`
+---@field security_schemes? table<string, table>  Security Scheme Objects (section 4.8.27) by name, written as the specification names their fields; when given, a route requirement may only name one of them
 
 --- Document assembly and encoding.
 ---@class hecate.openapi
@@ -244,6 +245,54 @@ local function responses_of(entry, components, where)
   return responses
 end
 
+-- The fields of each type of Security Scheme Object (section 4.8.27): true when required.
+local SCHEME_FIELDS <const> = {
+  apiKey = { name = true, ["in"] = true },
+  http = { scheme = true, bearerFormat = false },
+  mutualTLS = {},
+  oauth2 = { flows = true },
+  openIdConnect = { openIdConnectUrl = true },
+}
+
+--- The `securitySchemes` component, a copy of the declared objects, or nil when none are declared.
+local function security_schemes_of(declared)
+  if declared == nil then return nil end
+  if type(declared) ~= "table" then refuse("options.security_schemes must be a table of names to objects, got " .. describe(declared)) end
+  local schemes = {}
+  for name, scheme in pairs(declared) do
+    -- The keys of `components` (section 4.8.7).
+    if type(name) ~= "string" or not string.match(name, "^[A-Za-z0-9%.%-_]+$") then
+      refuse("options.security_schemes names hold letters, digits, '.', '-' and '_' only")
+    end
+    local where = "options.security_schemes." .. name
+    if type(scheme) ~= "table" then refuse(where .. " must be a table, got " .. describe(scheme)) end
+    local fields = SCHEME_FIELDS[scheme.type]
+    if fields == nil then refuse(where .. ".type must be apiKey, http, mutualTLS, oauth2 or openIdConnect") end
+    local copy = {}
+    ---@cast fields table<string, boolean>
+    for key, value in pairs(scheme) do
+      if key ~= "type" and key ~= "description" and fields[key] == nil then
+        refuse(("unknown field %s in %s"):format(describe(key), where))
+      end
+      if key == "flows" then
+        if type(value) ~= "table" then refuse(where .. ".flows must be a table") end
+      else
+        check_string(value, where .. "." .. key, true)
+      end
+      copy[key] = value
+    end
+    for key, required in pairs(fields) do
+      if required and scheme[key] == nil then refuse(where .. "." .. key .. " is required") end
+    end
+    if scheme.type == "apiKey" and scheme["in"] ~= "query" and scheme["in"] ~= "header" and scheme["in"] ~= "cookie" then
+      refuse(where .. '.in must be "query", "header" or "cookie"')
+    end
+    schemes[name] = copy
+  end
+  if next(schemes) == nil then return nil end
+  return schemes
+end
+
 local function operation_of(entry, components)
   local where = ("route %q"):format(entry.name)
   local operation = {
@@ -347,12 +396,14 @@ end
 ---@param options hecate.openapi.BuildOptions
 ---@return table document
 function openapi.build(options)
-  check_table(options, "options", { info = true, routes = true, servers = true, tags = true, external_docs = true })
+  check_table(options, "options", { info = true, routes = true, servers = true, tags = true, external_docs = true,
+    security_schemes = true })
   if options.info == nil then refuse("options.info is required") end
   if type(options.routes) ~= "table" then refuse("options.routes must be a list of route entries, got " .. describe(options.routes)) end
   local document = { openapi = openapi.VERSION, info = info_object(options.info), servers = servers_list(options.servers),
     externalDocs = external_docs_object(options.external_docs, "external_docs") }
   local tags, listed = listed_tags(options.tags)
+  local security_schemes = security_schemes_of(options.security_schemes)
 
   local components = Components()
   components:define(problem_details.NAME, problem_details.schema(), "the built-in problem details schema")
@@ -361,6 +412,15 @@ function openapi.build(options)
   local operations, names = {}, {}
   for index, entry in ipairs(options.routes) do
     check_entry(entry, index)
+    if options.security_schemes ~= nil then
+      for _, requirement in ipairs(entry.security or {}) do
+        for scheme in pairs(requirement) do
+          if options.security_schemes[scheme] == nil then
+            refuse(("route %q requires the security scheme %q, which options.security_schemes does not declare"):format(entry.name, scheme))
+          end
+        end
+      end
+    end
     local key = entry.method .. " " .. openapi_path(entry.path)
     if operations[key] then refuse(("two routes document the operation %s (%q and %q)"):format(key, operations[key], entry.name), { operation = key }) end
     if names[entry.name] then refuse(("two routes are named %q"):format(entry.name), { name = entry.name }) end
@@ -387,7 +447,7 @@ function openapi.build(options)
     if not listed[name] then tags[#tags + 1] = { name = name } end
   end
   if #tags > 0 then document.tags = tags end
-  document.components = { schemas = components.schemas }
+  document.components = { schemas = components.schemas, securitySchemes = security_schemes }
   return document
 end
 

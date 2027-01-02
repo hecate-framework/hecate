@@ -35,7 +35,7 @@ agent in `.claude/agents/pkg-<name>.md`.
 | [`sql`](sql) | `hecate-sql` | Data | 4 | alpha | Driver-agnostic SQL interfaces (drivers, connections, prepared statements, transactions and savepoints, connection pool, type mapping, instrumentation) and the translators from the query expression tree to each SQL dialect. |
 | [`sqlite`](sqlite) | `hecate-sqlite` | Data | 4 | alpha | SQLite driver: hecate.sql over the Rust library rusqlite, one worker thread per connection. |
 | [`websocket`](websocket) | `hecate-websocket` | 2 — Protocol | 5 | planned | WebSocket protocol (RFC 6455) server and client integrated with the kernel. |
-| [`security`](security) | `hecate-security` | 3 — Framework | 5 | planned | Authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. |
+| [`security`](security) | `hecate-security` | 3 — Framework | 5 | alpha | Authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. |
 | [`template`](template) | `hecate-template` | 3 — Framework | 5 | planned | Compiled templates with contextual auto-escaping, for HTML and text responses. |
 | [`mongodb`](mongodb) | `hecate-mongodb` | Data | 5 | planned | MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work vocabulary. |
 | [`sqlserver`](sqlserver) | `hecate-sqlserver` | Data | 5 | planned | Microsoft SQL Server driver implementing TDS in Lua. |

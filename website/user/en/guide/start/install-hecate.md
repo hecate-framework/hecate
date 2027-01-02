@@ -185,6 +185,23 @@ C compiler and CMake first:
 
 A machine without them gets a message that says so, with the name of what is missing.
 
+## libsodium, for `hecate.security`
+
+A project that depends on `hecate-security` also needs the libsodium library, and a C compiler to build the rock
+`luasodium`. Other projects need neither.
+
+- **Debian, Ubuntu:** `sudo apt install libsodium-dev`.
+- **Fedora, RHEL:** `sudo dnf install libsodium-devel`.
+- **macOS:** `brew install libsodium`.
+- **Windows:** `vcpkg install libsodium:x64-windows`.
+
+On macOS and Windows, LuaRocks must be told where the library is, with `SODIUM_DIR=<prefix>`. `hecate install` has no
+option that passes it, and it has not been checked that it finds the library by itself there. On Windows, the DLL of
+libsodium must also be on `PATH` when the application runs, and LuaRocks looks for `sodium.lib`, while vcpkg names the
+file `libsodium.lib`.
+
+The Alpine package cannot load `luasodium`, because its executable is static.
+
 ## Linux and glibc
 
 The Linux executable links dynamically against glibc, and needs glibc 2.28 or later: it runs on RHEL 8 and later, Debian

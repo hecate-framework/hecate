@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_hash: 6c211295cd219ed2
+source_hash: 493a7e65756311bc
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never
@@ -140,6 +140,25 @@ termes de « À la place de » restent en anglais.
   *Source :* Hoare (1974) ; Brinch Hansen (1973).
 - **condition** (*condition*) : variable de condition attachée à un moniteur.
   *Source :* Hoare (1974). *À la place de :* event, signal.
+
+## Sécurité {#security}
+
+- **authentification** (*authentication*) : établir de quelle partie vient une requête.
+  *Source :* RFC 9110, section 11. *À la place de :* login (comme nom du mécanisme).
+- **autorisation** (*authorisation*) : décider si cette partie a le droit de faire ce qu’elle demande.
+  *Source :* NIST SP 800-162. *À la place de :* permission check, guard.
+- **principal** (*principal*) : l’identité sous laquelle une requête a été authentifiée.
+  *À la place de :* user, identity object.
+- **portée (d’un principal)** (*scope*) : une permission nommée accordée à un principal. L’autre sens de *portée* est
+  celui de la concurrence structurée.
+  *Source :* RFC 6749, section 3.3.
+- **revendication** (*claim*) : une affirmation sur un principal, telle qu’un jeton la porte.
+  *Source :* RFC 7519.
+- **politique** (*policy*) : une fonction du principal et de la requête qui accorde ou refuse.
+  *Source :* NIST SP 800-162. *À la place de :* rule, voter, guard.
+- **session** (*session*) : un état que le serveur conserve pour un principal d’une requête à l’autre, désigné par un
+  cookie.
+  *Source :* OWASP ASVS V7.
 
 ## Modèle objet et architecture {#object-model-and-architecture}
 

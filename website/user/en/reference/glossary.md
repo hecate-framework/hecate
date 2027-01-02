@@ -104,6 +104,23 @@ for public APIs, documentation and internal code.
 - **condition**: Condition variable attached to a monitor.
   *Source:* Hoare (1974). *Instead of:* event, signal.
 
+## Security
+
+- **authentication**: Establishing which party a request comes from.
+  *Source:* RFC 9110, section 11. *Instead of:* login (as a noun for the mechanism).
+- **authorisation**: Deciding whether that party may do what it asks.
+  *Source:* NIST SP 800-162. *Instead of:* permission check, guard.
+- **principal**: The identity a request was authenticated as.
+  *Instead of:* user, identity object.
+- **scope (of a principal)**: A named permission granted to a principal. The other meaning of *scope* is that of structured concurrency.
+  *Source:* RFC 6749, section 3.3.
+- **claim**: A statement about a principal, as a token carries it.
+  *Source:* RFC 7519.
+- **policy**: A function of the principal and the request that grants or refuses.
+  *Source:* NIST SP 800-162. *Instead of:* rule, voter, guard.
+- **session**: State the server keeps for a principal between requests, named by a cookie.
+  *Source:* OWASP ASVS V7.
+
 ## Object model and architecture
 
 - **class**: Template for objects with shared behaviour.

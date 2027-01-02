@@ -181,6 +181,7 @@ jobs:
 
       # The tests of every package need the native modules: `net` (TLS), `json` (decoder and encoder),
       # `doc` (Markdown), `postgresql`, `mysql` and `sqlite`, as in ci.yml, and the downloaded test data. The Rust build is cached.
+      - uses: ./.github/actions/libsodium
       - name: Cache native build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:

@@ -40,6 +40,7 @@ theme.
 
 | Rock | Required by | Constraint |
 |---|---|---|
+| `luasodium` | `hecate-security` | `>= 2.4.1, < 2.5` |
 | `luv` | `hecate-reactor` | `>= 1.53.0, < 1.54` |
 
 ## Vendored C libraries

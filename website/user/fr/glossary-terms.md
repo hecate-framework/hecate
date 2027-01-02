@@ -214,3 +214,12 @@ page (avec un lien vers le glossaire), puis le terme français seul.
 | project script | script de projet | une commande déclarée dans le manifeste ou un fichier Lua du projet, lancé par `hecate run` |
 | driver (database) | pilote | `hecate.sql.Driver`, `postgresql.Driver()` en code |
 | channel binding (SCRAM) | liaison de canal (*channel binding*) | `SCRAM-SHA-256-PLUS` |
+| authentication, authorisation | authentification, autorisation | jamais « login » pour le mécanisme |
+| principal | principal | `security.Principal` en code |
+| scope (of a principal) | portée | permission nommée (OAuth) ; à distinguer de la portée de la concurrence structurée ; `scopes` en code |
+| claim | revendication (*claim*) | RFC 7519 ; `principal.claims` en code |
+| policy | politique | option `policy` en code |
+| session, session store | session, magasin de sessions | `security.Sessions`, `store` en code |
+| password hash, to hash | empreinte de mot de passe ; hacher, hachage | « sel » pour salt |
+| verifier, challenge | vérificateur, défi | fonction `verify` ; `WWW-Authenticate` |
+| security scheme | schéma de sécurité | OpenAPI ; toujours qualifié, car « schéma » seul désigne une déclaration de type |

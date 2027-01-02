@@ -808,9 +808,10 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks. Also, with the
       Windows packaging work (OQ-207): only Linux keeps the `sqlite` module loaded while a worker thread runs; check
       that closing the interpreter at that moment is safe on Windows and macOS.
-- [ ] `security`: authentication (bearer tokens, JWT, sessions), authorisation
+- [x] `security`: authentication (bearer tokens, JWT, sessions), authorisation
       policies, password hashing. Also (owner, 2027-01-01, OQ-206): a ready-made test in `net` that an address is internal, to
-      give to `check_address`.
+      give to `check_address`. JWT is verified with `HS256` and `EdDSA`; RSA and ECDSA wait on OQ-209, libsodium in images and
+      binary rocks on OQ-210.
 - [ ] `mongodb`: OP_MSG protocol, BSON, document mapper.
 - [ ] `sqlserver`: TDS protocol.
 - [ ] `template`: compiled templates with contextual auto-escaping.

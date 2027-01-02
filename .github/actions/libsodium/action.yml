@@ -1,0 +1,49 @@
+name: libsodium and luasodium
+description: >-
+  Installs the libsodium library of the runner and the luasodium rock (ADR 0030) into a rocks tree, for the password
+  hashing of hecate.security. On Windows it needs the MSVC environment and puts the DLL of libsodium on PATH.
+inputs:
+  tree:
+    description: The rocks tree
+    default: .hecate/rocks
+runs:
+  using: composite
+  steps:
+    - name: libsodium and luasodium (Linux, macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        TREE: ${{ inputs.tree }}
+      run: |
+        set -eo pipefail
+        prefix=/usr
+        if [ "$RUNNER_OS" = "Linux" ]; then
+          dpkg -s libsodium-dev >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq libsodium-dev; }
+        else
+          brew list libsodium >/dev/null 2>&1 || brew install libsodium
+          prefix="$(brew --prefix libsodium)"
+        fi
+        if ! luarocks --tree "$TREE" show luasodium >/dev/null 2>&1; then
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            luarocks --tree "$TREE" install luasodium 2.4.1-2
+          else
+            luarocks --tree "$TREE" install luasodium 2.4.1-2 SODIUM_DIR="$prefix"
+          fi
+        fi
+    - name: libsodium and luasodium (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        TREE: ${{ inputs.tree }}
+      run: |
+        & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install libsodium:x64-windows
+        if ($LASTEXITCODE -ne 0) { throw 'vcpkg could not install libsodium' }
+        $p = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
+        # LuaRocks looks for sodium.lib; vcpkg names the import library libsodium.lib.
+        Copy-Item "$p/lib/libsodium.lib" "$p/lib/sodium.lib"
+        luarocks --tree $env:TREE show luasodium *> $null
+        if ($LASTEXITCODE -ne 0) {
+          luarocks --tree $env:TREE install luasodium 2.4.1-2 SODIUM_DIR="$p"
+          if ($LASTEXITCODE -ne 0) { throw 'luarocks could not install luasodium' }
+        }
+        Add-Content -Path $env:GITHUB_PATH -Value "$p/bin"

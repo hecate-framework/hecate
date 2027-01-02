@@ -1,7 +1,7 @@
 ---
 description: Que se passe-t-il quand de vrais clients l’utilisent ?
 order: 4
-source_hash: a845493144dceb16
+source_hash: d47536eb9711f407
 ---
 
 # Encaisser le trafic réel
@@ -40,6 +40,13 @@ Cette partie n’est pas faite pour être lue d’une traite. Chaque page répon
 - [Utiliser l’ORM](use-orm.md) : la bibliothèque a des auteurs et des livres. Faire correspondre des classes à des relations sans leur apprendre l’existence de la base, écrire d’un coup les changements d’une transaction métier, et charger une association avec une requête au lieu d’une par livre.
 - [Migrer le schéma](migrate-the-schema.md) : changer le schéma de la base avec des fichiers de migration réversibles,
   appliqués dans l’ordre.
+- [Hacher les mots de passe](hash-passwords.md) : la bibliothèque reçoit des comptes. Que conserver, pour qu’une base de
+  données volée ne livre pas les mots de passe ?
+- [Connecter les utilisateurs avec des sessions](use-sessions.md) : inscription, connexion et déconnexion pour un
+  navigateur.
+- [Accepter des jetons porteurs](use-bearer-tokens.md) : vérifier le JSON Web Token qu’envoie un programme.
+- [Autoriser les requêtes](authorise-requests.md) : exiger des portées, appliquer une politique, et déclarer les deux
+  dans le contrat.
 - [Documenter votre projet](document-your-project.md) : construire un site de documentation pour les personnes qui appellent l’API et un pour l’équipe, avec l’outil qui construit celui-ci.
 
 Quand votre application rencontre le trafic réel, continuez avec [La mise en service](../ship-it/index.md) : limites, TLS, conteneurs et

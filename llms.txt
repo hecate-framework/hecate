@@ -6,7 +6,8 @@
 > version 0.1.0 (runtime, HTTP stack, router, schemas, configuration, container,
 > kernel, OpenAPI, test framework, documentation generator and the `hecate` command);
 > data access (query builder, SQL drivers, Redis client, ORM, migrations) is written
-> and ships with 0.2.0; WebSocket, security and templates are still specifications.
+> and ships with 0.2.0; security is written and not yet released; WebSocket and templates
+> are still specifications.
 
 ## Start here
 
@@ -77,6 +78,10 @@
 - [Use Redis](website/user/en/guide/handle-real-traffic/use-redis.md): commands, pipelines, `MULTI`/`EXEC`, publish/subscribe
 - [Use the ORM](website/user/en/guide/handle-real-traffic/use-orm.md): entities, unit of work, repositories, associations
 - [Migrate the schema](website/user/en/guide/handle-real-traffic/migrate-the-schema.md): reversible migration files and `hecate migrate`
+- [Hash passwords](website/user/en/guide/handle-real-traffic/hash-passwords.md): argon2id at sign-up and login with `hecate.security`
+- [Sign users in with sessions](website/user/en/guide/handle-real-traffic/use-sessions.md): login, logout, the cookie, cross-origin protection, session stores
+- [Accept bearer tokens](website/user/en/guide/handle-real-traffic/use-bearer-tokens.md): the bearer filter and `JwtVerifier`
+- [Authorise requests](website/user/en/guide/handle-real-traffic/authorise-requests.md): scopes, policies and the OpenAPI security schemes
 - [Glossary (public copy)](website/user/en/reference/glossary.md): the vocabulary, kept in step with `docs/glossary.md`
 - [Schema keywords and formats](website/user/en/reference/schema-keywords-and-formats.md): every `hecate.schema` option, its JSON Schema keyword, the `format` values and the violation codes
 - [The query builder](website/user/en/reference/query-builder.md): relational algebra and SQL correspondence, operators, statements, definitions, NULL and errors of `hecate.query`

@@ -60,5 +60,6 @@ net.bind_udp = udp.bind_udp
 net.connect_pipe = pipe.connect_pipe
 net.listen_pipe = pipe.listen_pipe
 net.connect_tls = tls.connect_tls
+net.is_internal_address = require("hecate.net.address").is_internal_address
 
 return net

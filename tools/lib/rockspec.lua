@@ -243,7 +243,7 @@ function M.license(name) return M.exempt[name] and M.exempt[name].license or "MI
 --- dependency of the reactor (ADR 0002, OQ-153); without it a published `hecate-reactor` installs and fails at
 --- `require "luv"`.
 ---@type table<string, string[]>
-M.external = { reactor = { "luv >= 1.53.0, < 1.54" } }
+M.external = { reactor = { "luv >= 1.53.0, < 1.54" }, security = { "luasodium >= 2.4.1, < 2.5" } }
 
 --- The external dependency strings of a package (`M.external`).
 ---@param name string

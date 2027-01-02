@@ -317,6 +317,9 @@ jobs:
         shell: pwsh
         run: luarocks --tree .hecate/rocks install digest 0.0.1-1
 
+      # libsodium (a system library, needed at run time) and luasodium: the password hashing of `security` (ADR 0030).
+      - uses: ./.github/actions/libsodium
+
       # Built native modules, one cache per module (a run builds only the modules it needs, so one shared cache
       # would be saved with whatever subset the first run built and then hit by a run that needs more). Each key
       # is the hash of every input of the build: the sources of the module (C sources, vendored libraries, Rust

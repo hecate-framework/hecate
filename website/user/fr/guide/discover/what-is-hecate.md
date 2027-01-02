@@ -1,7 +1,7 @@
 ---
 description: Ce qu’est hecate et le besoin auquel il répond - une seule déclaration d’une route et de ses schémas qui donne la validation, les réponses d’erreur et le contrat OpenAPI - ce qu’il contient, ce qu’il n’est pas, à qui il s’adresse et ce qui fonctionne aujourd’hui.
 order: 1
-source_hash: 10a1de38691a2d9a
+source_hash: 36c3e41ceda855de
 ---
 
 # Qu’est-ce que hecate ?
@@ -211,9 +211,13 @@ SQLite, un client Redis, un mappeur objet-relationnel et les migrations. L’acc
 0.2.0. L’outil en ligne de commande crée, lance et teste des projets, exporte et lint le contrat, et exécute les
 migrations.
 
-**Pas encore implémenté :** la sécurité (l’authentification comme paquet), les gabarits HTML et WebSocket, et les pilotes
-MongoDB et SQL Server. Vous pouvez écrire vous-même un filtre d’authentification, mais le framework n’en fournit pas
-encore.
+**Écrit, pas encore dans une livraison :** `hecate.security`, avec les
+[jetons porteurs](../handle-real-traffic/use-bearer-tokens.md), les
+[sessions](../handle-real-traffic/use-sessions.md), l’[autorisation](../handle-real-traffic/authorise-requests.md) et le
+[hachage des mots de passe](../handle-real-traffic/hash-passwords.md). Il arrive avec une livraison postérieure à la
+0.1.0.
+
+**Pas encore implémenté :** les gabarits HTML et WebSocket, et les pilotes MongoDB et SQL Server.
 
 **Prévu :** des tests de contrat générés à partir de la déclaration. Aujourd’hui un test démarre l’application et
 vérifie chaque réponse contre les schémas déclarés, et `hecate.test` génère des valeurs d’exemple à partir d’un schéma.

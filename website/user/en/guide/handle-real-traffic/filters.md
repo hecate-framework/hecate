@@ -237,8 +237,8 @@ happens after the last filter, just before the action, so a request refused by a
 
 > [!WARNING] The table lookup is an illustration
 > `tokens[token]` compares texts in a way that can leak, by timing, how many leading characters were right. In a real
-> application, keep only hashes of tokens and compare in constant time. The `security` package, which will provide
-> authentication filters, does not exist yet.
+> application, use the [bearer authentication of `hecate.security`](use-bearer-tokens.md) with a real verifier, or keep
+> only hashes of tokens and compare in constant time.
 
 To refuse with a body only, with no field to add, a filter can also return a problem such as
 `hecate.problem.Forbidden { detail = "..." }`: the serialisation after the chain answers it.
