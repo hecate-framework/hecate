@@ -236,6 +236,56 @@ function T:test_a_subscription_works_in_resp2_and_survives_a_cancelled_wait()
   end)
 end
 
+function T:test_push_messages_between_replies_do_not_shift_pipelined_replies()
+  with_server(self, function(url)
+    local pushes = {}
+    local c <close> = redis.connect(url, { on_push = function(push) pushes[#pushes + 1] = push.kind end })
+    local other <close> = redis.connect(url)
+    c:command("SET", K("tracked"), "1")
+    c:command("CLIENT", "TRACKING", "ON")
+    c:command("GET", K("tracked"))
+    other:command("SET", K("tracked"), "2") -- the server pushes `invalidate` to `c`
+    local replies = c:pipeline(function(p)
+      p:command("ECHO", "first")
+      p:command("ECHO", "second")
+    end)
+    self:assert_equal("first", replies[1])
+    self:assert_equal("second", replies[2])
+    self:assert_equal("invalidate", pushes[1])
+  end)
+end
+
+function T:test_two_computations_waiting_on_one_subscription_each_get_a_whole_message()
+  with_server(self, function(url)
+    local publisher <close> = redis.connect(url)
+    local channel = K("two")
+    local subscription <close> = redis.connect(url):subscribe({ channel })
+    local first = reactor.fork(function() return subscription:next() end)
+    local second = reactor.fork(function() return subscription:next() end)
+    local deadline = reactor.now() + 5
+    while reactor.now() < deadline do
+      if publisher:command("PUBLISH", channel, "a") > 0 then break end
+      reactor.sleep(0.01)
+    end
+    publisher:command("PUBLISH", channel, "b")
+    local payloads = { reactor.join(first).payload, reactor.join(second).payload }
+    table.sort(payloads)
+    self:assert_equal("a", payloads[1])
+    self:assert_equal("b", payloads[2])
+  end)
+end
+
+function T:test_closing_a_subscription_ends_a_pending_wait_with_nil()
+  with_server(self, function(url)
+    local subscription <close> = redis.connect(url):subscribe({ K("closing") })
+    local waiting = reactor.fork(function() return { message = subscription:next() } end)
+    reactor.sleep(0.05)
+    subscription:close()
+    self:assert_nil(reactor.join(waiting).message)
+    self:assert_nil(subscription:next())
+  end)
+end
+
 function T:test_a_cancelled_command_closes_the_connection_so_replies_never_mismatch()
   with_server(self, function(url)
     local c <close> = redis.connect(url)
@@ -262,8 +312,9 @@ end
 
 function T:test_a_database_is_selected_from_the_url()
   with_server(self, function(url)
-    local a <close> = redis.connect(url .. "/1")
-    local b <close> = redis.connect(url .. "/2")
+    -- overrides, not a path appended to the URL: `url` may already name a database
+    local a <close> = redis.connect(url, { database = 1 })
+    local b <close> = redis.connect(url, { database = 2 })
     a:command("SET", K("d"), "one")
     self:assert_nil(b:command("GET", K("d")))
   end)

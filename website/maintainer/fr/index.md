@@ -1,6 +1,6 @@
 ---
 description: La documentation pour les personnes qui modifient hecate lui-même - comment le projet est organisé, où vivent ses spécifications, ses décisions, sa feuille de route, ses questions ouvertes et ses revues, comment la performance est mesurée, et comment commencer à contribuer.
-source_hash: 406d1d7693685629
+source_hash: 750844792824792e
 ---
 
 # hecate pour les mainteneurs
@@ -34,8 +34,8 @@ hecate est en version 0.1.0 (Lua 5.5). Les phases 0 à 3 de la feuille de route 
 par une porte dont le rapport est dans les [revues](reviews/index.md) : le runtime, la pile HTTP, le routeur, les
 schémas, le conteneur, la configuration, le noyau, les contrats OpenAPI, le framework de test, le générateur de
 documentation et la commande `hecate` existent et sont testés sous Linux, macOS et Windows. La phase 4, l’accès aux
-données (pilotes, constructeur de requêtes, ORM, migrations), vient ensuite. Consultez la
-[feuille de route](roadmap.md) pour l’état exact : elle fait autorité.
+données (pilotes, constructeur de requêtes, ORM, migrations), est écrite et sera livrée avec la 0.2.0, après sa porte.
+Consultez la [feuille de route](roadmap.md) pour l’état exact : elle fait autorité.
 
 ## Ce que contient ce site
 
@@ -68,7 +68,7 @@ ici, modifiez la source dans `docs/`.
 - **Les revues** ([reviews](reviews/index.md), issues de `docs/reviews/`) sont les rapports des portes de phase et des
   revues de paquet, avec la disposition donnée à chaque constat.
 
-Deux pages sont écrites à la main :
+Trois pages ne sont pas copiées de `docs/` :
 
 - [Architecture et couches](explanation/architecture-and-layers.md), la vue d’ensemble ci-dessus.
 - [Mesurer la performance](how-to/measure-performance.md) : comment les benchmarks sont exécutés, lus et comparés à une
@@ -90,8 +90,10 @@ documents vers lesquels il renvoie.
 3. **Choisissez un élément.** Prenez le prochain élément non coché de la feuille de route, ou celui qu’on vous a donné.
    Lisez sa spécification, le README du paquet et les ADR qu’ils citent. Si l’élément exige une décision qui manque,
    consignez-la d’abord : un nouvel ADR au statut `Proposed`, ou une entrée dans les questions ouvertes.
-4. **Écrivez les tests d’abord, puis le code.** Lancez les portes avant de pousser : `lua tools/run.lua lint`,
-   `typecheck`, `test <package>` et les vérifications du catalogue (`lua tools/run.lua --list`).
+4. **Écrivez les tests d’abord, puis le code.** Les tests s’exécutent sous `hecate test` : `lua tools/run.lua test <package>`
+   exécute ceux d’un paquet. Lancez les portes avant de pousser : `lua tools/run.lua lint`, `typecheck` (après
+   `setup-luals`) et les vérifications du catalogue (`lua tools/run.lua --list`) ; `affected --base origin/main` dit
+   quels paquets un changement atteint.
 5. **Terminez le travail.** La définition de « terminé » comprend les tests, les annotations, la référence et le README du
    paquet, l’entrée de `CHANGELOG.md` sous `[Unreleased]`, et les benchmarks quand un chemin critique change.
 6. **Travaillez sur une branche et ouvrez une pull request.** Les commits suivent Conventional Commits, avec le paquet

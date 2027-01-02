@@ -2,7 +2,7 @@
 title: Référence
 description: Où chercher une information dans hecate - la référence de code générée de chaque paquet, les codes d’erreur, les clés de configuration, la ligne de commande, les mots-clés de schéma, le constructeur de requêtes, l’outillage de documentation, les jetons de thème et le glossaire.
 order: 0
-source_hash: 3ee876ba8ae53d5b
+source_hash: 624ca0eb19f5d16d
 ---
 
 # Référence
@@ -62,6 +62,13 @@ documente des modules, des classes et des fonctions Lua, et aucune route HTTP.
   routage inverse et les erreurs de table de routes.
 - [`hecate.schema`](schema/index.md) : types raffinés, validation, coercition et émission de JSON Schema.
 - [`hecate.query`](query/index.md) : le constructeur de requêtes sans dialecte : opérateurs de l’algèbre relationnelle, instructions, définitions de schéma de base de données et contrat des nœuds pour les traducteurs.
+- [`hecate.sql`](sql/index.md) : les interfaces des pilotes, le pool de connexions, les transactions et points de sauvegarde, la correspondance des types, l’instrumentation et les traducteurs vers chaque dialecte SQL.
+- [`hecate.postgresql`](postgresql/index.md) : le pilote PostgreSQL : TLS, instructions préparées, `COPY`, `LISTEN`/`NOTIFY` et annulation.
+- [`hecate.mysql`](mysql/index.md) : le pilote MySQL et MariaDB.
+- [`hecate.sqlite`](sqlite/index.md) : le pilote SQLite.
+- [`hecate.redis`](redis/index.md) : le client Redis : commandes, pipelines, transactions et publication/abonnement.
+- [`hecate.orm`](orm/index.md) : le mapping de données : entités, unité de travail, table d’identité, associations et dépôts.
+- [`hecate.migration`](migration/index.md) : les migrations versionnées et réversibles et leur exécuteur.
 - [`hecate.openapi`](openapi/index.md) : le document OpenAPI 3.1 assemblé à partir de la table de routes, son encodage
   canonique, son analyse statique et la différence entre deux versions, avec ses ruptures de compatibilité.
 - [`hecate.container`](container/index.md) : le conteneur d’inversion de contrôle, les durées de vie, l’injection par

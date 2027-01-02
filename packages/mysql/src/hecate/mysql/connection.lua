@@ -39,9 +39,22 @@ local function changes_session(text)
     end
   end
   local word = text:match("^%a+", i)
-  if not word or not CLEAN[word:lower()] then return true end
+  word = word and word:lower()
+  if not word or not CLEAN[word] then return true end
+  -- `BEGIN NOT ATOMIC ... END` of MariaDB is a compound statement that may run anything: only a transaction's
+  -- `BEGIN [WORK]` is clean
+  if word == "begin" then
+    local rest = text:sub(i + #word):lower():gsub("[%s;]+", " ")
+    return rest ~= "" and rest ~= " " and rest ~= " work" and rest ~= " work "
+  end
   return text:find(":=", i, true) ~= nil or text:lower():find("into%s+@") ~= nil
 end
+
+-- Server errors after which InnoDB has rolled back the whole transaction, not the failed statement alone (MariaDB and
+-- MySQL, "InnoDB Error Handling"): deadlock (1213), lock table full (1206), a record changed since the snapshot of
+-- MariaDB (1020). A lock wait timeout (1205) does so only with `innodb_rollback_on_timeout`.
+local ROLLS_BACK = { [1213] = true, [1206] = true, [1020] = true }
+local LOCK_WAIT_TIMEOUT = 1205
 
 -- Seconds allowed to the server to stop the statement of a call that was cancelled.
 local CANCEL_TIMEOUT = 5
@@ -72,27 +85,34 @@ function Connection:init(handle, completion, info, instrumentation)
   self._version, self._id, self._secure = info.server_version, info.connection_id, info.secure == true
   self._lock = reactor.Mutex()
   self._closed, self._pending, self._dirty = false, false, false
+  self._rolled_back = false -- the error number, once the server has rolled back the transaction in progress
 end
 
 --- The version of the server as it reports it (`8.4.3`, `10.11.6-MariaDB`).
+--- Complexity: time O(1), space O(1)
 ---@return string
 function Connection:server_version() return self._version end
 
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_mariadb() return self._version:find("MariaDB", 1, true) ~= nil end
 
 --- The identifier the server gave the session (`CONNECTION_ID()`).
+--- Complexity: time O(1), space O(1)
 ---@return integer
 function Connection:connection_id() return self._id end
 
 --- Whether the connection is encrypted with TLS.
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_secure() return self._secure end
 
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_closed() return self._closed end
 
 --- Closes the connection (idempotent, never suspends). The server rolls back a transaction left open.
+--- Complexity: time O(1), space O(1)
 function Connection:close()
   if self._closed then return end
   self._closed = true
@@ -101,6 +121,7 @@ function Connection:close()
 end
 
 --- Closes the connection when a `<close>` variable goes out of scope.
+--- Complexity: time O(1), space O(1)
 function Connection:__close() self:close() end
 
 -- A connection dropped without `close` would keep its wake-up stream: libuv holds it until it is closed.
@@ -172,6 +193,39 @@ function Connection:_guarded(body)
   return result
 end
 
+--- Remembers that the server rolled back the transaction of `hecate.sql` in progress, if `failure` means so: what runs
+--- next would be committed at once, outside any transaction.
+---@async
+---@param failure any
+---@private
+function Connection:_note_rollback(failure)
+  if self._closed or transactions.depth(self) == 0 or not core.is_instance_of(failure, sql.DatabaseError) then return end
+  local number = failure.context and failure.context.native_code or failure.native_code
+  if number == LOCK_WAIT_TIMEOUT then
+    local asked, result = pcall(self._call, self, "query", "SELECT @@innodb_rollback_on_timeout", {}, 0)
+    -- without an answer, the transaction is taken for lost
+    if asked and result.tuples[1][1] == 0 then return end
+  elseif not ROLLS_BACK[number] then
+    return
+  end
+  self._rolled_back = number
+end
+
+--- Refuses `text` while the transaction the server rolled back is not over: only the `ROLLBACK` of the outermost
+--- transaction ends it.
+---@param text string
+---@private
+function Connection:_check_transaction(text)
+  local number = self._rolled_back
+  if not number then return end
+  if text == "ROLLBACK" then
+    if transactions.depth(self) == 0 then self._rolled_back = false end
+    return
+  end
+  error(sql.TransactionError({ message = ("mysql: the server rolled back the transaction (error %d); nothing more "
+    .. "runs in it"):format(number), context = { native_code = number } }), 0)
+end
+
 ---@param value { columns: hecate.sql.Column[], tuples: table[], affected: integer, last_insert_id?: integer }
 ---@return hecate.sql.ResultSet
 local function result_set(value)
@@ -203,7 +257,15 @@ function Connection:_run(text, values, count)
   -- refused here: the module could only fail, and the session would be closed for it
   if not utf8.len(text) then error(ArgumentError("mysql: the statement must be UTF-8 text (bind bytes as parameters)"), 0) end
   if changes_session(text) then self._dirty = true end
-  local function run() return result_set(self:_call("query", text, values, count)) end
+  local function run()
+    self:_check_transaction(text)
+    local ok, result = pcall(self._call, self, "query", text, values, count)
+    if not ok then
+      self:_note_rollback(result)
+      error(result, 0)
+    end
+    return result_set(result)
+  end
   local instrumentation = self._instrumentation
   if not instrumentation then return self:_guarded(run) end
   -- inside the lock: the wait for the connection is not counted
@@ -216,6 +278,10 @@ end
 ---
 --- Raises the `hecate.sql` error of the server's error, `hecate.core.ArgumentError` for a wrong count or a value that
 --- cannot be bound, and closes the connection on a failure of the transport or a cancellation.
+--- Complexity: time O(n + p + r), space O(n + p + r)
+--- n length of the statement
+--- p total size of the parameters
+--- r size of the result
 ---@async
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]|table<string, any>
@@ -234,6 +300,10 @@ function Connection:query(text, parameters)
 end
 
 --- As `query`; the name says the statement is run for its effect (`affected()` of the result).
+--- Complexity: time O(n + p + r), space O(n + p + r)
+--- n length of the statement
+--- p total size of the parameters
+--- r size of the result
 ---@async
 ---@param text string|hecate.query.Node
 ---@param parameters? any[]|table<string, any>
@@ -249,6 +319,8 @@ end
 ---@overload fun(connection: hecate.mysql.Connection, text: string, order: (integer|string)[]): hecate.mysql.Statement
 local Statement = core.class("Statement", nil, { implements = { sql.Statement } })
 
+--- The statement `text` of `connection`, whose placeholders stand for `order`.
+--- Complexity: time O(1), space O(1)
 ---@param connection hecate.mysql.Connection
 ---@param text string  with `?` placeholders
 ---@param order (integer|string)[]
@@ -257,6 +329,10 @@ function Statement:init(connection, text, order)
 end
 
 --- Executes the statement with `parameters` (*suspends*).
+--- Complexity: time O(n + p + r), space O(n + p + r)
+--- n length of the statement
+--- p total size of the parameters
+--- r size of the result
 ---@async
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
@@ -268,19 +344,27 @@ function Statement:execute(parameters)
 end
 
 --- As `execute`.
+--- Complexity: time O(n + p + r), space O(n + p + r)
+--- n length of the statement
+--- p total size of the parameters
+--- r size of the result
 ---@async
 ---@param parameters? any[]|table<string, any>
 ---@return hecate.sql.ResultSet
 function Statement:query(parameters) return self:execute(parameters) end
 
 --- Closes the statement: it cannot be executed afterwards.
+--- Complexity: time O(1), space O(1)
 function Statement:close() self._closed = true end
 
+--- Complexity: time O(1), space O(1)
 function Statement:__close() self:close() end
 
 Connection.Statement = core.finalise(Statement)
 
 --- Prepares `text` now (*suspends*), so that a syntax error is raised here, and returns the statement.
+--- Complexity: time O(n), space O(n)
+--- n length of the statement
 ---@async
 ---@param text string
 ---@return hecate.mysql.Statement
@@ -295,6 +379,11 @@ end
 --- Runs `fn(tx)` in a transaction (`hecate.sql.transaction`): a savepoint when nested. MySQL has no
 --- `BEGIN ISOLATION LEVEL`: the isolation level and the access mode of an outermost transaction are set with
 --- `SET TRANSACTION` just before it.
+---
+--- When a statement fails and the server rolls back the whole transaction with it (a deadlock, for one), catching the
+--- error does not keep the transaction: every later statement raises `hecate.sql.TransactionError`, and so does
+--- `transaction` when `fn` returns.
+--- Complexity: time O(1), space O(1)
 ---@async
 ---@param fn fun(tx: hecate.sql.TransactionHandle): any
 ---@param options? hecate.sql.TransactionOptions
@@ -318,6 +407,7 @@ end
 
 --- The descriptor of the session: the dialect (`mysql` or `mariadb`), the server's version and the capabilities;
 --- `RETURNING` is one of MariaDB 10.5 and later.
+--- Complexity: time O(1), space O(1)
 ---@return { dialect: string, version: string, capabilities: table }
 function Connection:descriptor()
   local mariadb = self:is_mariadb()
@@ -328,6 +418,7 @@ function Connection:descriptor()
 end
 
 --- Whether the server answers (*suspends*). Never raises.
+--- Complexity: time O(1), space O(1)
 ---@async
 ---@return boolean
 function Connection:ping()
@@ -342,6 +433,7 @@ local RESET = "ROLLBACK; DO RELEASE_ALL_LOCKS()"
 --- Restores the session for the next user (the pool calls it when the connection comes back): rolls back a transaction
 --- left open and releases named locks. A session that ran anything else that stays (`SET`, `USE`, `CALL`, a temporary
 --- table, a user variable) cannot be restored: it is closed and `StateError` is raised, so that the pool opens a new one.
+--- Complexity: time O(1), space O(1)
 ---@async
 function Connection:reset()
   self:_check_open()
@@ -350,6 +442,7 @@ function Connection:reset()
     error(core.StateError("mysql: the state of the session was changed, the connection is closed"), 0)
   end
   self:_guarded(function() return self:_call("batch", RESET) end)
+  self._rolled_back = false
 end
 
 return core.finalise(Connection)

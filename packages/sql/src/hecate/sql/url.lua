@@ -5,7 +5,7 @@ local core = require("hecate.core")
 local errors = require("hecate.sql.errors")
 
 --- Connection URL parsing.
----@class hecate.sql.url
+---@class hecate.sql.urls
 local M = {}
 
 --- The parts of a connection URL.
@@ -20,34 +20,57 @@ local M = {}
 
 local function decode(text) return (text:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)) end
 
-local function invalid(url, reason)
+local function invalid(url, reason, shown)
   -- The URL goes through `redact_url` first: an error never carries a password.
-  local shown = M.redact_url(url)
+  shown = shown or M.redact_url(url)
   error(errors.InvalidUrlError({ message = "invalid connection URL: " .. reason,
     context = { url = shown, reason = reason } }), 3)
 end
 
---- Replaces the password of a URL by `***`, for messages and logs. A string that is not a URL is returned as it is
---- when it holds no `@`, and with everything before the last `@` reduced to the scheme otherwise.
+--- A query option whose name says that its value is a secret.
+local function secret_option(name)
+  local lower = decode(name):lower()
+  return lower:find("password", 1, true) ~= nil or lower:find("secret", 1, true) ~= nil
+    or lower:find("token", 1, true) ~= nil
+end
+
+--- Replaces the password of a URL, and the value of a query option that names a password, a secret or a token, by
+--- `***`, for messages and logs. The credentials of a URL end at its last `@`, so that a password with an unencoded
+--- `/`, `?`, `#` or `@` is hidden too (an `@` further in a URL then hides more than needed). A string that is not a
+--- URL is returned as it is when it holds no `@`, and with everything before the last `@` reduced to the scheme
+--- otherwise.
+--- Complexity: time O(n), space O(n)
+--- n length of the string
 ---@param url string
 ---@return string
 function M.redact_url(url)
   if type(url) ~= "string" then return tostring(url) end
   local scheme, rest = url:match("^([%w+.-]+://)(.*)$")
-  if not scheme then return url end
-  local authority_end = rest:find("[/?#]") or (#rest + 1)
-  local authority = rest:sub(1, authority_end - 1)
-  local at = authority:match("^.*()@")
-  if not at then return url end
-  local credentials = authority:sub(1, at - 1)
-  local user = credentials:match("^([^:]*):")
-  if not user then return url end
-  return scheme .. user .. ":***" .. rest:sub(at)
+  if not scheme then
+    local tail = url:match("^.*(@.*)$")
+    if not tail then return url end
+    return (url:match("^[%a][%w+.-]*:") or "") .. "***" .. tail
+  end
+  local at = rest:match("^.*()@")
+  if at then
+    local user = rest:sub(1, at - 1):match("^([^:]*):")
+    if user then rest = user .. ":***" .. rest:sub(at) end
+  end
+  rest = rest:gsub("([?&]([^?=&#]*)=)([^&#]*)", function(prefix, name)
+    if secret_option(name) then return prefix .. "***" end
+    return nil
+  end)
+  return scheme .. rest
 end
 
 --- Parses a connection URL.
 ---
---- Raises `hecate.sql.InvalidUrlError` (without the password in the message) when the URL is malformed.
+--- Raises `hecate.sql.InvalidUrlError` (without the password in the message) when the URL is malformed, and when an
+--- `@` follows an authority that has none (in the query or the fragment, or in the path behind a `:`): it is the
+--- unencoded `/`, `?` or `#` of a password, whose tail would otherwise be read as a database or an option and quoted
+--- by an error. Write such a character, and a literal `@` there, percent-encoded.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@param url string
 ---@return hecate.sql.Url
 function M.parse_url(url)
@@ -57,6 +80,14 @@ function M.parse_url(url)
   local scheme, rest = url:match("^([%a][%w+.-]*)://(.*)$")
   if not scheme then invalid(url, "expected scheme://...") end
   local result = { scheme = scheme:lower(), options = {} }
+  local before_at = rest:match("^[^/?#]*")
+  if not before_at:find("@", 1, true) then
+    local after = rest:sub(#before_at + 1)
+    if after:find("[?#].*@") or (before_at:find(":[^:%]]*$") and before_at ~= ":memory:" and after:find("@", 1, true)) then
+      -- which part of the text is secret is not known: none of it is shown
+      invalid(url, "percent-encode the password (an @ follows an authority without one)", result.scheme .. "://***")
+    end
+  end
   local query
   rest, query = rest:match("^([^?#]*)%??([^#]*)")
   local authority, path = rest:match("^([^/]*)(.*)$")

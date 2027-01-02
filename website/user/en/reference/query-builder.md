@@ -86,8 +86,9 @@ Two rules follow from this example.
 - A name (relation, attribute, alias, database schema, constraint, index) is a non-empty string of valid UTF-8, of at
   most 128 bytes, without control character. Anything else is refused (`invalid_name`). A tree is at most 256 nodes deep
   (`too_deep`), a list holds at most 10000 items (`too_many_items`), and a tree counts at most 1,000,000 nodes when a
-  node shared by two parents is counted at each place (`too_large`), which bounds every walk of a tree. A message that
-  shows a string of the caller quotes it and cuts it.
+  node shared by two parents is counted at each place (`too_large`), which bounds every walk of a tree. A refused value (a count, a precision, an
+  action, a raw text) is named by its type only (`got a string`), so that no request data reaches a log; a name in a message
+  is quoted and cut.
 
 The value that `query.relation` returns is a namespace of attributes and nothing else: reading any string key returns the
 attribute of that name (the same value every time), writing raises, and it has no member, method or reserved name. So
@@ -197,11 +198,26 @@ caller's responsibility; the values are always bound. Prefer `conjunction(a, b)`
 a trailing `nil` of an array is read as its end, and the vararg form refuses every `nil`. The `escape` of `like` is one ASCII character
 that is not a control character.
 
+### Typed values and typed attributes
+
+A literal is a boolean, a finite number, a string or a **typed value**: a value object of a class that implements
+`query.TypedValue` (`data_type_kind()` names its portable type). `query` defines none; `hecate.sql` does: `sql.Date`,
+`sql.Timestamp`, `sql.Decimal`, `sql.Uuid` and `sql.Array`. It is bound as a parameter like any literal. A plain Lua table
+is not a literal. A definition writes no typed value inline: a default is a boolean, a number or a string.
+
+The option `attribute_types` of `query.relation` (names to types of `query.definition.types`) gives a namespace **typed**
+attributes. A comparison, `between` or `in_list` on an attribute of type `boolean`, `date`, `timestamp`, `decimal`, `uuid` or array
+then takes an expression or a typed value of that type (an integer is also a decimal, and only `true` or `false` is a boolean); anything else raises
+`InvalidExpressionError` with the reason `type_mismatch`. Other types are not checked. The type is not part of the tree.
+`orm.relation(Class)` is such a namespace.
+
 ### NULL
 
 Lua `nil` is never an operand: it is an error with the reason `missing_operand`. The NULL of the database is
 `query.null`, an expression that can be projected. It is never compared with an operator, because `x = NULL` is never
-true. Test it with `is_null()` and `is_not_null()`.
+true. Test it with `is_null()` and `is_not_null()`. This holds on both sides: `query.null:equals(1)` is refused too
+(`null_operand`). An order key (`ascending()`, `descending()`) belongs to an `ordering` or an index: no operator applies to it
+(`invalid_operand`).
 
 ## Data manipulation statements
 
@@ -276,7 +292,7 @@ altered.
 
 | Group | Functions of `query.definition` |
 |---|---|
-| Portable types, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)` |
+| Portable types, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)`, `array(element)` (PostgreSQL only) |
 | Attribute | `attribute_definition(name, type, { not_null?, default?, identity? })` |
 | Constraints | `primary_key`, `unique`, `foreign_key` (actions `no_action`, `restrict`, `cascade`, `set_null`, `set_default`), `check` |
 | Relations | `create_relation`, `drop_relation` (`if_exists`), `rename_relation`, `alter_relation` with `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`, `drop_constraint` |
@@ -354,7 +370,7 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 |---|---|
 | `evaluator:name()` | a stable name, `"postgresql"` or `"lists"` |
 | `evaluator:capabilities()` | what the evaluator chose where the reference semantics leave the choice open |
-| `evaluator:supports(kind, feature?)` | whether it handles a node kind, or a named optional feature of a kind (`query.features`: a `full` join, the `all` of a set operator, a `returning`, a `default` in `values`, `if_exists`); `false` for a kind or feature it does not know |
+| `evaluator:supports(kind, feature?)` | whether it handles a node kind, or a named optional feature of a kind (`query.features`: a `full` join, the `all` of a set operator, a `returning`, a `default` in `values`, `if_exists`, a change of type or nullability of an attribute); `false` for a kind or feature it does not know |
 | `evaluator:compile(root, options)` | walks the tree once and returns a plan |
 
 `compile` accepts any query, statement or definition node. It calls `statement:check()` on a statement first, so an incomplete
@@ -497,6 +513,7 @@ The kinds and their fields are listed in the
 - Call `statement:check()` first, then bind every parameter exactly once and document the order of `plan.parameters`. A dialect
   with numbered placeholders may bind in the order of `walk_all`. A positional (`?`) dialect builds `plan.parameters` in the order
   of the text: the walk gives the order of the tree, and the translator maps each parameter node to its position.
+- A plan holds as many parameters as the tree has, up to 1,000,000: the limit of 10000 items of a list does not apply.
 
 ### The helpers of an evaluator
 

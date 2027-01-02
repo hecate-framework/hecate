@@ -372,7 +372,7 @@ Une réponse dont le contenu est une fonction (un flux) est écrite après le re
 - **Identifiants de requête.** Lier un identifiant de requête dans le [contexte ambiant](../../reference/glossary.md#concurrency) (*ambient context*), pour que chaque enregistrement de journal d’une requête le porte, est conçu (ADR 0025) et différé. Un filtre global peut lire ou créer un champ `X-Request-Id` et le poser sur la réponse, et `log.bind({ request_id = id }, next, request)` le lie pour les enregistrements écrits pendant que le reste de la chaîne s’exécute (voir
   [Journaliser des enregistrements structurés](../make-it-serious/log-structured-records.md)).
 - **Filtres intégrés.** Aucun filtre de journal d’accès, de limitation de débit ou d’authentification n’est fourni avec le noyau. Le journal d’accès est
-  le crochet `on_response` du serveur (voir `examples/hello`).
+  la fonction `on_response` du serveur (voir `examples/hello`).
 
 ## Aller plus loin
 

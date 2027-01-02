@@ -24,6 +24,7 @@ build = {
   type = "builtin",
   modules = {
     ["hecate.sqlite"] = "src/hecate/sqlite/init.lua",
+    ["hecate.sqlite.codecs"] = "src/hecate/sqlite/codecs.lua",
     ["hecate.sqlite.connect"] = "src/hecate/sqlite/connect.lua",
     ["hecate.sqlite.connection"] = "src/hecate/sqlite/connection.lua",
     ["hecate.sqlite.driver"] = "src/hecate/sqlite/driver.lua",

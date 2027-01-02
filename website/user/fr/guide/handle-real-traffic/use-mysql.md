@@ -1,7 +1,7 @@
 ---
 description: Parler à MySQL et MariaDB avec hecate.mysql - se connecter avec une URL et TLS, s’authentifier avec caching_sha2_password, lier des paramètres, savoir comment les valeurs sont converties, exécuter des transactions et se remettre des erreurs.
 order: 14
-source_hash: 9be1c38d7aff9a27
+source_hash: 58c0706dba93b0be
 ---
 
 # Utiliser MySQL et MariaDB
@@ -73,6 +73,9 @@ exécutez plusieurs fois.
 
 Un `Timestamp` de décalage non nul est refusé comme paramètre, car un `DATETIME` n’a pas de fuseau : convertissez-le
 d’abord en UTC.
+`sql.Decimal`, `sql.Date`, `sql.Timestamp` et `sql.Uuid` sont liés comme leur texte. Il n’y a pas de tableaux : un
+`sql.Array` est refusé. Une colonne `BOOLEAN` est un `TINYINT(1)`, relu sous la forme 0 ou 1 ; l’ORM le lit comme un
+booléen quand l’attribut déclare `types.boolean`.
 
 ## Exécuter une transaction
 
@@ -81,6 +84,11 @@ transaction, elle ouvre un point de sauvegarde. Le niveau d’isolation et le mo
 `SET TRANSACTION` juste avant une transaction la plus externe. MySQL et MariaDB **valident à chaque instruction DDL** :
 un changement de schéma dans une transaction n’est pas défait par une annulation (`hecate.sql` le sait : ses traducteurs
 MySQL et MariaDB rapportent `transactional_ddl = false`).
+
+Certaines erreurs font annuler par le serveur **toute** la transaction, et pas la seule instruction en échec : un
+interblocage, et l’expiration de l’attente d’un verrou quand le serveur active `innodb_rollback_on_timeout`. Capturer une
+telle erreur ne conserve pas la transaction : chaque instruction suivante lève `TransactionError`, et `transaction` aussi.
+Relancez la transaction entière.
 
 <!-- example: packages/mysql/examples/hecate.mysql.Connection.transaction.lua -->
 ```lua

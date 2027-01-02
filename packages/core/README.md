@@ -91,5 +91,5 @@ defines the member or one entry excludes it.
 src/hecate/core/init.lua   public entry point (class, allocate, instantiate_value, weak_table, trait, interface,
                            introspection, error, value_class, enumeration, compat; internal/)
 tests/unit/
-examples/    benchmarks/dispatch.lua
+examples/    benchmarks/dispatch.lua, value.lua
 ```

@@ -6,11 +6,9 @@ dependencies allow. Each phase ends with explicit exit criteria. Tick items as t
 Versions: Phases 0–2 produce no release. Phase 3 ends with `0.1.0` (alpha), Phase 4 with
 `0.2.0`. All packages share one version ([ADR 0005](adr/0005-single-brand-monorepo-lockstep-versioning.md)).
 
-Status (2026-12-15): Phases 0 to 3 are done and their gates are ticked (the Phase 3 report is
-[reviews/phase-3.md](reviews/phase-3.md)). The release candidates `0.1.0rc1` to `0.1.0rc8` were published, and `0.1.0`
-is prepared (`VERSION` and the changelog section; the tag, the draft and the publication follow
-[the release procedure](architecture/cli-and-packaging.md#releases)). The data-access packages of Phase 4 are still
-specifications.
+Status (2027-01-01): Phases 0 to 4 are done and their gates are ticked (the latest report is
+[reviews/phase-4.md](reviews/phase-4.md)). `0.1.0` was released on 2026-12-15. The data-access packages of Phase 4 ship
+with `0.2.0`, whose release has not been prepared yet.
 
 ## Phase gates
 
@@ -791,10 +789,11 @@ in under five minutes; tutorial reproducible verbatim.
       - check what logs and artefacts publish (the input of a fuzzer crash in particular);
       - ordinary tests, leak tests included, fail everywhere; a leak that an outsider can trigger is handled as a vulnerability.
       Tools whose results code scanning can show are preferred (SARIF or CodeQL).
-- [ ] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
+- [x] **Phase 4 gate**: verification of the phase, as described in [Phase gates](#phase-gates). **Also (from OQ-193):** measure the
       construction of value objects (`core`: `Date`, `Timestamp`) and the row copy of `sql.ResultSet`, the two largest costs of a
       large result that every driver shares ([spike](spikes/OQ-193.md)), and fix or defer what they show. **Also (from OQ-197):** if `sqlx` has released its TLS rework (its pull request
       4553), upgrade `hecate.mysql` so that `tls.ca_pem` replaces the system's authorities, as in `hecate.postgresql`.
+      Done (2027-01-01): [report](reviews/phase-4.md); `sqlx` 0.9.1 was still the newest release, so the upgrade is a Phase 5 item.
 
 Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 
@@ -806,15 +805,19 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       built in, `winget install`; a manifest proposed to `microsoft/winget-pkgs`, automated with `wingetcreate`), the AUR
       (`PKGBUILD`), signed apt, yum and apk repositories (keys and hosting), the macOS
       `.pkg` (needs signing and notarisation, an Apple account), a Windows installer. **Not wanted (owner):** AppImage,
-      Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks.
+      Flatpak, Snap, Scoop and Chocolatey (winget is enough for Windows). MacPorts only if someone asks. Also, with the
+      Windows packaging work (OQ-207): only Linux keeps the `sqlite` module loaded while a worker thread runs; check
+      that closing the interpreter at that moment is safe on Windows and macOS.
 - [ ] `security`: authentication (bearer tokens, JWT, sessions), authorisation
-      policies, password hashing.
+      policies, password hashing. Also (owner, 2027-01-01, OQ-206): a ready-made test in `net` that an address is internal, to
+      give to `check_address`.
 - [ ] `mongodb`: OP_MSG protocol, BSON, document mapper.
 - [ ] `sqlserver`: TDS protocol.
 - [ ] `template`: compiled templates with contextual auto-escaping.
 - [ ] `websocket` (RFC 6455). **Also:** the upgrade takeover with the parser leftover offset, as decided in OQ-76 c (including
-      `Connection: close` when an upgrade request is not upgraded, and a security review of that path); the reader
-      restructuring of OQ-70 (a client that disconnects during an action) is separate work, not needed by upgrades.
+      `Connection: close` when an upgrade request is not upgraded, and a security review of that path); and the reader
+      restructuring of OQ-70 (owner, 2027-01-01: done with this item): one task always reads each connection, so that a client
+      that disconnects during an action cancels its request scope; a half-close does not cancel.
 - [ ] HTTP/2.
 - [ ] Further NoSQL drivers by demand (e.g. Cassandra/ScyllaDB CQL).
 - [ ] `openapi`, `cli`: YAML output of the contract (OQ-137, owner decision of 2026-11-15), by demand: `hecate contract
@@ -832,6 +835,8 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       `generate <kind> <name>` (scaffolds), `self update`; `migrate` belongs to the `migration` package (Phase 4) and
       `toolchain` stays later (owner direction of 2026-11-24, OQ-7). Each command follows the rules of the Phase 3 commands
       (`--help`, `--json`, exit codes), with tests first; the specification table gets its status cells at the same time.
+      Also the `crud` project template of `cli-and-packaging.md`, and (Phase 4 gate, `migration` review) a lock against
+      two concurrent `hecate migrate` runs (an advisory lock per dialect).
 
 - [ ] `doc`: Pagefind search and the Lua 5.5 wasm component for runnable examples (ADR 0022, OQ-39; owner decision C of OQ-36: the in-house search index is what ships until then).
 - [ ] `migration`, `cli`: a `hecate migrate` command that records a migration as applied without running it (OQ-191,
@@ -841,9 +846,34 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
 
 - [ ] `orm`, `query`, `sql`: profile the CPU time of the ORM (unit of work, translation of expression trees) and reduce
       it (OQ-202, owner decision of 2027-01-01). On the database scenarios it roughly doubles the CPU of a request that reads
-      or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)).
+      or writes 20 rows ([Phase 4 benchmarks](reviews/phase-4-benchmarks.md)). Also (Phase 4 gate, `sql` review): each
+      translation builds a translator and its visitor closures (about 60 microseconds for a small selection).
+- [ ] `http`, `reactor`: send a large file in chunks (Phase 4 gate, `http` review): `file.response` reads the file whole,
+      and a file that grows during the read is refused only afterwards. Needs chunked reads in `reactor.fs` and a
+      measurement.
+- [ ] `redis`: Lua scripts helper, connection pool, cluster and sentinel, client-side caching (deferred by the Phase 4
+      item of `redis`).
+- [ ] `mysql`: take the `sqlx` release that replaces the system's authorities when `tls.ca_pem` is given (OQ-197;
+      0.9.1 was still the newest release at the Phase 4 gate).
+- [ ] `ci`: sanitizer, fuzz and leak coverage of the database drivers (Phase 4 gate, coherence review): the crates of
+      `postgresql`, `mysql` and `sqlite` are not sanitized or fuzzed, and the nightly `--leaks` run does not cover the
+      data packages.
+- [ ] `core`: a lighter representation of value objects (Phase 4 gate, OQ-193): each instance costs three tables and two
+      weak-keyed entries (about 4 microseconds for a `Timestamp` with its `Date`). Check that a class stays unforgeable
+      (`is_instance_of`, `class_of`) and measure with `packages/core/benchmarks/value.lua`.
+- [ ] `query`: an evaluator of the expression tree over Lua lists (OQ-185, owner, 2027-01-01: worth building;
+      [measured](spikes/OQ-185.md)), implementing `hecate.query.Evaluator` with generated Lua source. First a `Proposed`
+      ADR for where it lives (a package of its own is recommended), `NULL` and its ordering, arithmetic, typed values and
+      rebinding of parameters.
+- [ ] `orm`: writable associations (link writes and the foreign key of an assigned association), optimistic locking and
+      an eager load in chunks (OQ-207, owner, 2027-01-02: needed, not by demand).
+- [ ] `tools`, all packages: the complexity blocks of [ADR 0035](adr/0035-complexity-annotation.md) on every package
+      that lacks them (`cli`, `config`, `container`, `doc`, `http`, `json`, `kernel`, `log`, `net`, `openapi`, `reactor`,
+      `router`, `schema`, `test`, `unicode`, `unicode-data`), then `check-annotations` enforces them everywhere (owner,
+      2027-01-02: a dedicated pull request, so that it does not flood the review of another one).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
+      Also (OQ-207): decide whether `query` refuses `rename` used as an operand (today `sql` refuses it at translation).
 
 ## Phase 6 — Lua 5.4 support
 

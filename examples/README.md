@@ -13,15 +13,13 @@ Reference applications, tested in CI, used by tutorials.
 | `bookshelf-shipped` | server limits and timeouts, HTTPS, workers, a Dockerfile and Compose files for the guide "Ship it" |  3 |
 | `bookshelf-concurrent` | not an HTTP application: the bookshelf's background work (fork and join, select, channels, deadlines, offload, child processes) |  3 |
 | `bookshelf-network` | a line protocol over TCP, a local socket and TLS, HTTP as bytes, Unicode names, classes and traits |  3 |
-| `controllers` | controllers, services, container, configuration, filters | 3 |
 | `crud` | PostgreSQL, MySQL, MariaDB or SQLite, ORM, migrations, transactions, pagination; tested against each by `integration.yml` | 4 |
-| `concurrency` | fork/join, select, deadlines, channels, external HTTP calls | 3 |
-| `auth` | bearer tokens, JWT, policies | 5 |
-| `realtime` | Redis publish/subscribe, WebSocket | 5 |
+
+Planned for Phase 5, not written: `auth` (bearer tokens, JWT, policies) and `realtime` (Redis publish/subscribe,
+WebSocket).
 
 From Phase 3 on, each example is a complete Hecate project (`hecate.project.lua`, `tests/`) and
-must pass `hecate test` and `hecate contract lint` in CI. Until the `cli`, `test` and `openapi`
-packages exist (Phase 3), an example is a plain Lua program run with `lua main.lua` and tested by
-the repository harness: `lua tools/run.lua test examples/<name>`. The `bookshelf-*` examples (one directory per stage of the guide) continue one another; the guide on the website includes their files verbatim, and they are plain Hecate projects (`hecate test`, `hecate run tour/violations.lua`). CI runs `hello` on Linux, macOS
+must pass `hecate test` and `hecate contract lint` in CI. In a checkout, `lua tools/run.lua test examples/<name>`
+runs the tests of an example from the sources. The `bookshelf-*` examples (one directory per stage of the guide) continue one another; the guide on the website includes their files verbatim, and they are plain Hecate projects (`hecate test`, `hecate run tour/violations.lua`). CI runs `hello` on Linux, macOS
 and Windows whenever the kernel or the example changes (the build of the documentation site of `hello`, `tests/docs_build_test.lua`, also whenever `doc` or the site of the example changes). `hello` is now a project (`hecate.project.lua`, OpenAPI contract): `tools/tests/cli_e2e_test.lua` runs `hecate test` and
 `hecate contract lint` on it with the built executable, on the three platforms.

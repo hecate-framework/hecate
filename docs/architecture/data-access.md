@@ -1,7 +1,8 @@
 # Data access
 
 Packages: `sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration`, `orm`,
-later `mongodb`, `sqlserver`. Status: Phase 4 in progress (`sql`, `query`, `postgresql`, `mysql`, `sqlite`, `migration` and `orm` have code; see the package READMEs).
+later `mongodb`, `sqlserver`. Status: the Phase 4 packages are implemented (`sql`, `query`, `postgresql`, `mysql`, `sqlite`, `redis`, `migration` and
+`orm`; see the package READMEs, and release 0.2.0); `mongodb` and `sqlserver` are Phase 5.
 
 ## Driver coverage
 
@@ -72,7 +73,7 @@ written in Lua or native. `connection:execute(expression)` selects the translato
 descriptor, translates, then sends. The translation layer is an interface whose first
 implementations are SQL: it is the `hecate.query.Evaluator` interface (`name`, `capabilities`, `supports`, `compile`, which returns an immutable `Plan`
 with the bound parameters in walk order), checked by the conformance suite `hecate.query.evaluator_conformance` ([ADR 0036](../adr/0036-query-evaluators.md)); a cross-paradigm query language for Redis or MongoDB is not
-promised ([ADR 0026](../adr/0026-query-sql-layering.md), Proposed; OQ-58 resolved).
+promised ([ADR 0026](../adr/0026-query-sql-layering.md), Accepted; OQ-58 resolved).
 
 ## `hecate.query` — query builder
 
@@ -116,6 +117,21 @@ local q = query.from(users)
   and escaped (the quote doubled, the backslash as the dialect needs it, numbers in a locale-independent
   form), with a hostile-string golden test too; it collapses `??` to `?` in a `raw` default or check.
 
+### Reference semantics
+
+The expression tree has one meaning, whatever evaluates it ([ADR 0036](../adr/0036-query-evaluators.md)). The golden cases
+of `hecate.query.evaluator_conformance` are the executable form of these rules.
+
+- `NULL` is the node `query.null`. A comparison with it is *unknown*; `selection` keeps a tuple only when its predicate is
+  *true*; `negation` of unknown is unknown; `conjunction` and `disjunction` follow the three-valued logic of ISO/IEC 9075.
+  `is_null` and `is_not_null` are the only tests of it. Over Lua values, an absent or `nil` attribute is `NULL`; `false` and
+  `0` are not.
+- `like` is the standard pattern language: `%` for any sequence, `_` for one character, and one escape character.
+- Where the standard leaves the choice to the implementation, the tree says nothing and the evaluator reports its choice in
+  `capabilities()`: `collation` (`"binary"`, or `"database"`), `like_case_sensitive` (`true`, `false` or `"database"`) and
+  `integer_overflow` (`"error"`, `"wrap"` or `"database"`). An evaluator over lists uses byte order, never the locale. The
+  SQL translators leave all three to the database.
+
 ## `hecate.orm` — object-relational mapping
 
 Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike OQ-18). The mapping of an entity is declared by its class-level `entity()` (OQ-173).
@@ -142,6 +158,9 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
 - Entities can expose their representation schema for HTTP use, but the ORM never
   serialises entities to HTTP implicitly.
 
+An attribute that is not a number or a string declares its data type in `entity()` (`types`);
+`orm.relation` is typed by it. Arrays exist in PostgreSQL only.
+
 ## `hecate.migration`
 
 - Versioned migrations stored in the project (`migrations/`), each with `up` and
@@ -159,6 +178,6 @@ Status: [ADR 0011](../adr/0011-orm-data-mapper.md) (Accepted, 2026-12-19; spike 
 
 ## Redis and document databases
 
-`redis` is a client (commands, pipelining, publish/subscribe, `MULTI`/`EXEC`, Lua
-scripts), not an ORM. `mongodb` provides a client and a document mapper sharing the
+`redis` is a client (commands, pipelining, publish/subscribe, `MULTI`/`EXEC`), not an ORM; a helper for Lua scripts,
+a connection pool, cluster and sentinel are not written yet. `mongodb` provides a client and a document mapper sharing the
 unit-of-work vocabulary where it applies.

@@ -412,4 +412,104 @@ function T:test_the_child_program_is_valid_lua()
   self:assert_true(load(migrate.CHILD_PROGRAM, "=child") ~= nil)
 end
 
+--- Runs the child program in this process over a fake reactor, codec and driver; returns what it wrote.
+local function run_child(files, environment)
+  local sql = require("hecate.sql")
+  local driver = sql.FakeDriver({ dialect = "sqlite" })
+  driver:respond('SELECT "hecate_migrations"', sql.ResultSet({
+    columns = { { name = "id" }, { name = "name" }, { name = "checksum" }, { name = "applied_at" } }, rows = {},
+  }))
+  local written
+  local modules = {
+    ["hecate.reactor"] = {
+      run = function(task) task() end,
+      fs = {
+        stat = function() return true end,
+        list = function()
+          local entries = {}
+          for name in pairs(files) do entries[#entries + 1] = { name = name } end
+          return entries
+        end,
+        read_file = function(path) return files[path:match("[^/]+$")] end,
+      },
+    },
+    ["hecate.json"] = { array = require("hecate.json").array, encode = function(value) written = value return "" end },
+    ["hecate.sqlite"] = { connect = function(url) return driver:connect(url) end },
+    ["hecate.migration"] = require("hecate.migration"),
+  }
+  local variables = { HECATE_CLI_DATABASE = "sqlite://x.db", HECATE_CLI_DIRECTORY = "migrations" }
+  for name, value in pairs(environment) do variables[name] = value end
+  local env = setmetatable({
+    require = function(name) return modules[name] or require(name) end,
+    os = { getenv = function(name) return variables[name] end, exit = os.exit },
+    io = { stdout = { write = function() end }, stderr = io.stderr },
+  }, { __index = _G })
+  load(migrate.CHILD_PROGRAM, "=child", "t", env)()
+  return written
+end
+
+local function failing_file(body)
+  return 'local core = require("hecate.core") local migration = require("hecate.migration") '
+    .. 'local C = core.class("C", migration.Migration)\nfunction C:up(context)\n' .. body .. '\nend return core.finalise(C)'
+end
+
+function T:test_the_child_names_the_class_and_codes_of_the_cause_and_never_its_message()
+  local written = run_child({ ["1_a.lua"] = failing_file(
+    'error(require("hecate.sql").error_from_sqlstate("23505", { message = "Duplicate entry \'ada@example.org\'", native_code = 1062 }))') },
+    { HECATE_CLI_ACTION = "apply" })
+  self:assert_equal("hecate.sql.IntegrityViolationError (SQLSTATE 23505, code 1062)", written.failure.cause)
+end
+
+function T:test_the_child_gives_only_the_position_of_a_lua_error()
+  local written = run_child({ ["1_a.lua"] = failing_file('error("bad tuple ada@example.org")') }, { HECATE_CLI_ACTION = "apply" })
+  self:assert_equal("at 1_a.lua:3", written.failure.cause)
+end
+
+function T:test_the_cause_of_a_failed_migration_is_shown()
+  local failure = { message = "m", reason = "failed", id = "3", name = "c", done = {}, cause = "hecate.sql.SyntaxError (SQLSTATE 42601)" }
+  local _, _, err = run({ "migrate" }, failing(failure))
+  self:assert_true(err:find("cause: hecate.sql.SyntaxError (SQLSTATE 42601)", 1, true) ~= nil, err)
+  local deps = failing(failure)
+  run({ "migrate", "--json" }, deps)
+  self:assert_equal(failure.cause, deps.last_json.cause)
+end
+
+function T:test_absolute_paths_of_windows_are_not_joined_to_the_project()
+  local deps = dependencies({ files = {
+    ["/project/hecate.project.lua"] = 'return { name = "app", database_file = "C:/secrets/database.lua" }',
+    ["C:/secrets/database.lua"] = 'return { url = "' .. FILE_URL .. '" }',
+  }, decode = function() return { migrations = {} } end })
+  self:assert_equal(0, (run({ "migrate", "status" }, deps)))
+  self:assert_equal(FILE_URL, database_of(deps))
+  local made = dependencies()
+  self:assert_equal(0, (run({ "migrate", "new", "x", "--directory=D:\\db" }, made)))
+  self:assert_true(made.written["D:\\db/20261224000000_x.lua"] ~= nil)
+end
+
+function T:test_a_password_with_unencoded_delimiters_is_still_masked()
+  for _, password in ipairs({ "pa/ss", "pa?ss", "pa#ss" }) do
+    local url = "postgresql://app:" .. password .. "@db.example/app"
+    local deps = dependencies({ environment = { HECATE_DATABASE_URL = url }, decode = function() return { rolled_back = {} } end })
+    local _, out = run({ "migrate", "rollback" }, deps)
+    self:assert_true(out:find(password, 1, true) == nil, out)
+    self:assert_true(out:find("db.example", 1, true) ~= nil, out)
+  end
+end
+
+function T:test_the_lists_of_the_result_stay_json_arrays_when_they_are_empty()
+  local json = require("hecate.json")
+  for action, key in pairs({ status = "migrations", apply = "applied", rollback = "rolled_back" }) do
+    local written = run_child({}, { HECATE_CLI_ACTION = action, HECATE_CLI_STEPS = "1" })
+    self:assert_true(json.is_array(written[key]), action)
+  end
+  local failed = run_child({ ["1_a.lua"] = failing_file('context:execute("X") error("no")') }, { HECATE_CLI_ACTION = "apply" })
+  self:assert_true(json.is_array(failed.failure.done))
+  for command, key in pairs({ apply = "applied", rollback = "rolled_back" }) do
+    local empty = json.array({})
+    local deps = dependencies({ environment = { HECATE_DATABASE_URL = URL }, decode = function() return { [key] = empty } end })
+    run(command == "apply" and { "migrate", "--json" } or { "migrate", "rollback", "--json" }, deps)
+    self:assert_true(json.is_array(deps.last_json[key]), command)
+  end
+end
+
 return T

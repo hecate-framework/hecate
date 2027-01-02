@@ -26,9 +26,9 @@ function T:test_a_doubled_question_mark_is_a_literal_question_mark()
 end
 
 function T:test_a_dollar_number_in_the_input_is_plain_text()
-  local text, order = sql.translate_placeholders("select $1, ?", "dollar")
-  self:assert_equal("select $1, $1", text)
-  self:assert_equal({ 1 }, order)
+  local text, order = sql.translate_placeholders("select $1, $2", "dollar")
+  self:assert_equal("select $1, $2", text)
+  self:assert_equal({}, order)
   local kept, none = sql.translate_placeholders("select $1, $2", "question")
   self:assert_equal("select $1, $2", kept)
   self:assert_equal({}, none)
@@ -76,6 +76,35 @@ function T:test_bind_rejects_a_missing_parameter_and_keeps_null()
   local _, order = sql.translate_placeholders("a = :x", "dollar")
   self:assert_error(function() sql.bind(order, {}) end)
   self:assert_equal(sql.NULL, sql.bind(order, { x = sql.NULL })[1])
+end
+
+function T:test_a_question_mark_of_a_text_with_native_dollar_numbers_is_left_alone()
+  -- what the PostgreSQL translator writes for a raw `??` operator, which a driver scans again
+  local text, order = sql.translate_placeholders('"data" ? \'k\' AND "id" = $1', "dollar")
+  self:assert_equal('"data" ? \'k\' AND "id" = $1', text)
+  self:assert_equal({}, order)
+end
+
+function T:test_numbered_question_placeholders_are_kept_and_counted_once()
+  -- what the SQLite translator writes: `?1` may come after `?2`, and twice
+  local text, order = sql.translate_placeholders("b = ?2 AND a = ?1 AND c = ?1", "question")
+  self:assert_equal("b = ?2 AND a = ?1 AND c = ?1", text)
+  self:assert_equal({ 1, 2 }, order)
+  local err = self:assert_error(function() sql.translate_placeholders("a = ?1 AND b = ?", "question") end)
+  self:assert_true(core.is_instance_of(err, core.ArgumentError))
+end
+
+function T:test_a_backslash_escape_literal_does_not_hide_what_follows_it()
+  local _, escaped = sql.translate_placeholders([[a LIKE ?1 ESCAPE '\' AND b = ?2]], "question")
+  self:assert_equal({ 1, 2 }, escaped)
+  local text, order = sql.translate_placeholders([[a LIKE ? ESCAPE '\' AND b = ?]], "dollar")
+  self:assert_equal([[a LIKE $1 ESCAPE '\' AND b = $2]], text)
+  self:assert_equal({ 1, 2 }, order)
+  -- standard-conforming strings: only an `E'...'` literal escapes with the backslash
+  self:assert_equal([[x = 'C:\' AND y = $1]], (sql.translate_placeholders([[x = 'C:\' AND y = ?]], "dollar")))
+  self:assert_equal([[x = E'\'?' AND y = $1]], (sql.translate_placeholders([[x = E'\'?' AND y = ?]], "dollar")))
+  -- MySQL escapes in any literal
+  self:assert_equal([[x = '\'?' AND y = ?]], (sql.translate_placeholders([[x = '\'?' AND y = ?]], "question")))
 end
 
 return core.finalise(T)

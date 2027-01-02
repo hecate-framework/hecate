@@ -52,7 +52,8 @@ the test framework opens one per test. Rules:
    (OQ-26 (1)); without a hook it stays silent. No package binds the hook to `log` yet (the
    helper that returns the reactor options is deferred, `docs/roadmap.md`, Phase 2 `kernel` item). The hook
    is not called for a cancelled computation, and an error it raises is discarded.
-3. When a request is aborted (client disconnect, deadline), its scope is cancelled.
+3. When a request is aborted (a deadline, a shutdown), its scope is cancelled. A client that disconnects while its
+   action runs is not detected (OQ-70).
 4. Cancellation is **cooperative**: it is delivered as a `CancellationError` raised at
    the next suspension point of the cancelled coroutine, and again at every later suspension
    point of the cancelled scope (level-triggered, OQ-23). Cleanup in `<close>` variables runs
@@ -225,7 +226,8 @@ Accepted in [ADR 0023](../adr/0023-multi-process-serving.md), measured in
   between parent and child, with handle passing) and the TCP `reuseport` option. `kernel`
   provides the policy: the supervisor and the listening strategies.
 - A **listening strategy** decides where a worker accepts connections from; the code above it
-  is identical on every platform. `reuseport` (Linux default): each worker binds the port with
+  is identical on every platform. `reuseport` (the `auto` choice on Linux once luv exposes it for TCP, OQ-43; until
+  then `auto` is `round_robin`): each worker binds the port with
   `SO_REUSEPORT`, the kernel balances, the primary is not in the data path.
   `round_robin` (macOS and Windows, and the fallback when a strategy is not supported): the
   primary accepts and passes each connection to the next worker through IPC handle passing. A

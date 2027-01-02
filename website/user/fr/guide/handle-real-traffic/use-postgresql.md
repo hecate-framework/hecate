@@ -1,7 +1,7 @@
 ---
 description: Parler à PostgreSQL avec hecate.postgresql - se connecter avec une URL et TLS, s’authentifier, lier des paramètres, savoir comment les valeurs sont traduites, charger des données avec COPY, écouter les notifications, annuler une instruction et se remettre des erreurs.
 order: 12
-source_hash: 413d5e4e2481d4a3
+source_hash: 5121ed7e8f3e9315
 ---
 
 # Utiliser PostgreSQL
@@ -36,18 +36,18 @@ print(options.user, options.tls, options.application_name)
 ```
 
 - **TLS.** `sslmode=require` (ainsi que `verify-ca` et `verify-full`, qui ont ici le même sens) demande TLS et vérifie le
-  certificat avec le magasin de confiance du système, complété par `tls = { ca_pem = ... }` pour une autorité de
+  certificat avec le magasin de confiance du système ou, avec `tls = { ca_pem = ... }`, avec cette seule autorité de
   certification privée ; la vérification ne peut pas être désactivée. Sans `sslmode`, TLS est exigé pour tout hôte qui n’est
   pas local. Pour `localhost` et les adresses de bouclage, le choix par défaut est `sslmode=prefer`, qui utilise TLS quand le
   serveur le propose et une connexion en clair sinon ; `sslmode=disable` (`tls = false` dans une table d’options) ne
-  l’utilise jamais. Le certificat y est vérifié aussi : un serveur local au certificat auto-signé (le réglage par défaut de
-  plusieurs distributions Linux) est refusé, et `sslmode=disable` permet de s’y connecter. Un hôte qui commence par `/` est le répertoire d’une socket Unix.
+  l’utilise jamais. Le certificat y est vérifié aussi : un serveur local au certificat auto-signé (la configuration par défaut de plusieurs distributions Linux) est refusé, et `sslmode=disable` permet de s’y connecter. Un hôte qui commence par `/` est le répertoire d’une socket Unix.
 - **Limites de temps.** L’ouverture d’une session est limitée à 10 secondes (`connect_timeout`). Bornez une requête avec
   `reactor.deadline(seconds, connection.query, connection, text)` : à l’expiration, il est demandé au serveur d’annuler
   l’instruction et la connexion est fermée (un pool la remplace).
 - **Authentification.** `scram-sha-256` (la méthode par défaut depuis PostgreSQL 14, avec liaison de canal sur TLS), `md5`,
-  `password` et `trust`. Un serveur qui demande le mot de passe en clair le reçoit, même sur une connexion non chiffrée :
-  gardez TLS pour tout serveur dès que vous ne vous fiez pas au réseau. Kerberos, GSSAPI et SSPI ne sont pas pris en charge
+  `password` et `trust`. Un serveur qui demande le mot de passe en clair sur une connexion sans TLS est refusé
+  (`AuthenticationError`, raison `cleartext_refused`) avant tout envoi, sauf avec
+  `allow_cleartext_auth = true`. Kerberos, GSSAPI et SSPI ne sont pas pris en charge
   ([OQ-45](../../../../../docs/open-questions.md)).
 - **Un pool.** `postgresql.Driver()` est un `hecate.sql.Driver` : `sql.Pool({ driver = postgresql.Driver(), url = url })`.
 
@@ -57,7 +57,8 @@ print(options.user, options.tls, options.application_name)
 par session, gardée dans un cache, et les valeurs sont converties dans le type que le serveur a inféré. Sans paramètres, le
 texte peut contenir plusieurs instructions ; leur résultat est celui de la dernière, et ses valeurs sont des chaînes.
 `connection:prepare(text)` donne une `Statement` que vous exécutez autant de fois que voulu. Une valeur qui ne convient pas à
-son paramètre lève `ArgumentError`, et le message ne la cite jamais.
+son paramètre lève `ArgumentError`, et le message ne la cite jamais. `sql.Decimal`, `sql.Date`, `sql.Timestamp`,
+`sql.Uuid`, une liste et `sql.Array` sont liés comme leur texte.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.connect.lua -->
 ```lua
@@ -128,6 +129,11 @@ exception de données (classe `22` de SQLSTATE) se contente de nommer la conditi
 de nouveau utilisable. Un échec du transport, une violation du protocole ou une annulation de l’attente ferment au contraire
 la connexion ; le pool écarte une telle connexion.
 
+Dans une transaction, une instruction qui échoue interrompt la transaction, même si vous interceptez son erreur.
+PostgreSQL répondrait au `COMMIT` en annulant tout sans erreur ; `connection:transaction` lève une erreur à la place
+(SQLSTATE `25P02`), pour que vous ne preniez jamais un travail perdu pour un travail enregistré. Pour continuer après
+un échec, exécutez l’instruction dans une transaction imbriquée (un point de sauvegarde).
+
 ## Envoyer plusieurs instructions à la fois
 
 `connection:pipeline(function(p) p:query(...) ... end)` envoie les instructions ensemble et rend la liste de
@@ -142,6 +148,8 @@ lignes ; si la source lève une erreur, le chargement est annulé sur le serveur
 `connection:copy_to(statement, sink)` appelle la destination (`sink`) pour chaque fragment et rend le nombre de lignes
 (la ligne d’en-tête n’en est pas une), ou `nil` au format binaire. Le format (texte, CSV, binaire)
 est celui de l’instruction.
+La source et la destination s’exécutent pendant que la connexion est occupée : un appel sur cette même connexion lève
+`StateError`.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua
@@ -199,4 +207,4 @@ expire, envoie lui-même la demande puis ferme la connexion ; appelez `cancel` v
 ## Ce qu’il ne fait pas
 
 La réplication logique ; les authentifications Kerberos, GSSAPI et SSPI ; `numeric` au-delà d’environ 28 chiffres ; les types
-sans correspondance (convertissez-les en `text`) ; les réglages lus dans les variables `PG*` ou dans `.pgpass`.
+sans correspondance (convertissez-les en `text`) ; la configuration lue dans les variables `PG*` ou dans `.pgpass`.

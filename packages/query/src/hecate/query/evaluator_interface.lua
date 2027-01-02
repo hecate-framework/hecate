@@ -30,9 +30,20 @@ local node = require("hecate.query.node")
 --- A class declares it with `core.class(name, nil, { implements = { query.Evaluator } })`, and the conformance suite
 --- `hecate.query.evaluator_conformance` runs against any implementation.
 ---@class hecate.query.Evaluator
+--- A stable name (`"postgresql"`, `"lists"`). The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(1), space O(1)
 ---@field name fun(self: hecate.query.Evaluator): string
+--- The value of every required capability key. The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(1), space O(1)
 ---@field capabilities fun(self: hecate.query.Evaluator): table<string, any>
+--- Whether the evaluator handles a node kind, or a feature of it. The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(n), space O(n)
+--- n length of the server version text
 ---@field supports fun(self: hecate.query.Evaluator, kind: string, feature?: string): boolean
+--- Compiles a tree into a plan. The bound is that of the evaluators of `hecate.sql`; another implementation states its own.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@field compile fun(self: hecate.query.Evaluator, root: hecate.query.Node, options?: table): hecate.query.Plan
 local Evaluator = core.interface("Evaluator", { "name", "capabilities", "supports", "compile" })
 
@@ -77,12 +88,15 @@ local features = CapabilityValues({
   delete = { "returning" },
   drop_relation = { "if_exists" },
   drop_index = { "if_exists" },
+  alter_attribute = { "type", "not_null" },  -- a change of type; a change of nullability
 })
 
 --- The features, listed in `features`, that `current` itself uses (its own fields, not those of its children), as a list of
 --- names in the order of `features[current.kind]`. `join` uses the feature named by its `join_type`; an `insert` uses `default`
 --- when a tuple of its `values` holds a `default` node. A kind without a feature gives an empty list. Public API, for the
 --- evaluators that refuse a feature (`hecate.query.evaluator_interface.used_features`).
+--- Complexity: time O(n), space O(1)
+--- n number of items in the tuples of an insert (1 for any other node)
 ---@param current hecate.query.Node
 ---@return string[] used
 local function used_features(current)
@@ -103,6 +117,9 @@ local function used_features(current)
     if current.returning_items ~= nil then used[#used + 1] = "returning" end
   elseif kind == "update" or kind == "delete" then
     if current.returning_items ~= nil then used[1] = "returning" end
+  elseif kind == "alter_attribute" then
+    if current.type ~= nil then used[#used + 1] = "type" end
+    if current.not_null ~= nil then used[#used + 1] = "not_null" end
   elseif kind == "drop_relation" or kind == "drop_index" then
     if current.if_exists then used[1] = "if_exists" end
   end
@@ -111,6 +128,7 @@ end
 
 --- Checks a table returned by `capabilities()`: every required key is present and has a valid value. Public API, for the
 --- evaluators and their tests (`hecate.query.evaluator_interface.check_capabilities`).
+--- Complexity: time O(1), space O(1)
 ---@param capabilities any
 ---@return boolean ok
 ---@return string? problem  what is wrong, when `ok` is false
@@ -133,6 +151,7 @@ end
 --- The preliminary steps of every `compile`: the root must be a node, and a statement is checked (`statement:check()`)
 --- before anything else, so that an incomplete statement raises `InvalidExpressionError` `incomplete_statement`.
 --- Returns `root`. Public API, for the evaluators (`hecate.query.evaluator_interface.prepare`): call it first in `compile`.
+--- Complexity: time O(1), space O(1)
 ---@param root hecate.query.Node
 ---@return hecate.query.Node root
 local function prepare(root)
@@ -150,6 +169,8 @@ end
 --- parameters belong to the statement that holds them, and a node shared by two parents is visited once for each (the number of
 --- visits is the `weight` of the root, at most 1,000,000). It uses a stack, not recursion. Public API, for the evaluators
 --- (`hecate.query.evaluator_interface.walk_all`).
+--- Complexity: time O(n), space O(n)
+--- n number of nodes under `root`, a shared node counted at each use
 ---@param root hecate.query.Node
 ---@param visit fun(node: hecate.query.Node)
 local function walk_all(root, visit)

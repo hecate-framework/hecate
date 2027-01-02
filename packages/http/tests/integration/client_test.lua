@@ -379,6 +379,8 @@ function T:test_redirect_loops_and_chains_beyond_the_cap_are_protocol_errors()
     local loop = self:assert_error(function() client:get(base(port, "/loop-a")) end)
     self:assert_true(core.is_instance_of(loop, core.ProtocolError))
     self:assert_equal("redirect_loop", loop.context.reason)
+    -- The path and the query of a URL may hold a secret (CWE-532): the message names the origin only.
+    self:assert_nil((tostring(loop):find("/loop-", 1, true)))
     local chain = self:assert_error(function() client:get(base(port, "/chain")) end)
     self:assert_equal("too_many_redirects", chain.context.reason)
   end)

@@ -148,4 +148,25 @@ function T:test_traits_and_interfaces_apply()
   self:assert_true(core.implements(V(), I))
 end
 
+-- Construction pre-sizes its tables from the previous instance of the class, so instances that set different numbers of
+-- fields, one after the other, must stay exact.
+function T:test_instances_with_varying_field_counts_are_exact()
+  local V = core.value_class("V")
+  function V:init(fields) for key, value in pairs(fields) do self[key] = value end end
+  core.finalise(V)
+  local many = {}
+  for i = 1, 40 do many["f" .. i] = i end
+  for _, fields in ipairs({ { a = 1 }, many, {}, { a = 1, b = 2, c = 3 }, { z = 0 }, many, {} }) do
+    local count = 0
+    for key, value in pairs(V(fields)) do
+      self:assert_equal(fields[key], value)
+      count = count + 1
+    end
+    local expected = 0
+    for _ in pairs(fields) do expected = expected + 1 end
+    self:assert_equal(expected, count)
+    self:assert_equal(V(fields), V(fields))
+  end
+end
+
 return require("hecate.core").finalise(T)

@@ -1,6 +1,6 @@
 -- Repositories: typed finders over the entities of one class, reading through a unit of work so that every entity
 -- read is tracked and every identity has one instance. Custom repositories derive from `Repository`.
-global <const> require, type, error, pairs, ipairs, next, table
+global <const> require, type, error, pairs, ipairs, next, select, table
 
 local core = require("hecate.core")
 local query = require("hecate.query")
@@ -23,6 +23,10 @@ local Repository = core.class("Repository")
 --- Binds the repository to a unit of work and an entity class.
 ---
 --- Raises `hecate.core.ArgumentError` when `class` does not declare `orm.Entity`.
+--- The bound is that of the first use of a class; later calls are O(1).
+--- Complexity: time O(a log a + s log s), space O(a + s)
+--- a number of attributes of the class
+--- s number of associations of the class
 ---@param unit_of_work hecate.orm.UnitOfWork
 ---@param class table
 function Repository:init(unit_of_work, class)
@@ -35,14 +39,22 @@ local function equality(meta, values)
   for name in pairs(values) do names[#names + 1] = name end
   table.sort(names)
   for _, name in ipairs(names) do
-    local part = meta:attribute(name):equals(values[name])
+    local value = values[name]
+    -- a list is the value of an array attribute
+    local declared = meta.types[name]
+    if declared and declared.kind == "array_type" then value = meta:bindable(name, value) end
+    local part = meta:attribute(name):equals(value)
     predicate = predicate and query.conjunction(predicate, part) or part
   end
   return predicate
 end
 
 --- The entities whose attributes satisfy `predicate` (an expression over `metadata:attribute(name)`), or all of them
---- when it is `nil`. Entities already in the identity map are returned as the same instances.
+--- when it is `nil`. Entities already in the identity map are returned as the same instances. The cost of `options.with`
+--- is that of `UnitOfWork:load`.
+--- Complexity: time O(n * a), space O(n * a)
+--- n number of tuples read
+--- a size of the attributes of a tuple
 ---@async
 ---@param predicate? hecate.query.Expression
 ---@param options? hecate.orm.FindOptions
@@ -66,23 +78,37 @@ function Repository:where(predicate, options)
 end
 
 --- Every entity of the class.
+--- Complexity: time O(n * a), space O(n * a)
+--- n number of tuples read
+--- a size of the attributes of a tuple
 ---@async
 ---@param options? hecate.orm.FindOptions
 ---@return table[]
 function Repository:all(options) return self:where(nil, options) end
 
 --- The entity with this key (in the order of `key_names`), or `nil`. The identity map answers first, without a query.
+---
+--- Raises `hecate.core.ArgumentError` unless every key attribute is given a value.
+--- Complexity: time O(a), space O(a)
+--- a size of the key values and of the attributes of the entity
 ---@async
 ---@param ... any
 ---@return table|nil
 function Repository:find(...)
+  local key, names, count = { ... }, self.metadata.key_names, select("#", ...)
+  if count ~= #names then
+    error(core.ArgumentError(("orm.Repository: %s has a key of %d attribute(s), got %d value(s)")
+      :format(core.name(self.metadata.class), #names, count)), 2)
+  end
+  for index = 1, count do
+    -- an unset value must not widen the query to the other part of the key
+    if key[index] == nil then
+      error(core.ArgumentError(("orm.Repository: the key attribute %s of %s is nil"):format(names[index],
+        core.name(self.metadata.class))), 2)
+    end
+  end
   local known = self.unit_of_work:get(self.metadata.class, ...)
   if known then return known end
-  local key, names = { ... }, self.metadata.key_names
-  if #key ~= #names then
-    error(core.ArgumentError(("orm.Repository: %s has a key of %d attribute(s), got %d value(s)")
-      :format(core.name(self.metadata.class), #names, #key)), 2)
-  end
   local values = {}
   for index, name in ipairs(names) do values[name] = key[index] end
   return self:where(equality(self.metadata, values), { limit = 1 })[1]
@@ -91,6 +117,10 @@ end
 --- The entities whose named attributes equal the given values (`{ email = "a@b.c" }`).
 ---
 --- Raises `hecate.core.ArgumentError` for an attribute the entity does not declare or an empty table.
+--- Complexity: time O(v log v + n * a), space O(v + n * a)
+--- v number of values given
+--- n number of tuples read
+--- a size of the attributes of a tuple
 ---@async
 ---@param values table<string, any>
 ---@param options? hecate.orm.FindOptions
@@ -103,6 +133,9 @@ function Repository:find_by(values, options)
 end
 
 --- The first entity whose named attributes equal the given values, or `nil`.
+--- Complexity: time O(v log v + a), space O(v + a)
+--- v number of values given
+--- a size of the attributes of a tuple
 ---@async
 ---@param values table<string, any>
 ---@return table|nil

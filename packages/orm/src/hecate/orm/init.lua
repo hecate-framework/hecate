@@ -12,8 +12,21 @@ local unit_of_work = require("hecate.orm.unit_of_work")
 ---@field Metadata hecate.orm.Metadata
 ---@field UnitOfWork hecate.orm.UnitOfWork
 ---@field Repository hecate.orm.Repository
+--- Validates a declaration of an entity and returns it as written.
+--- Complexity: time O(a + s), space O(a + s)
+--- a number of declared attribute names (attributes, key, generated, foreign keys)
+--- s number of associations
 ---@field entity fun(declaration: hecate.orm.EntityDeclaration): hecate.orm.EntityDeclaration
+--- The metadata of an entity class, built at first use and cached. The bound is that of the first call for a class; later calls are O(1).
+--- Complexity: time O(a log a + s log s), space O(a + s)
+--- a number of attributes
+--- s number of associations
 ---@field of fun(class: table): hecate.orm.Metadata
+--- Attribute references for queries. The bound is that of the first call for a class; later calls are O(1).
+--- Complexity: time O(a log a + s log s), space O(a + s)
+--- a number of attributes
+--- s number of associations
+---@field relation fun(class: table): hecate.query.RelationNamespace
 local M = {
   version = "0.1.0",
   Entity = metadata.Entity,
@@ -22,6 +35,7 @@ local M = {
   Repository = repository.Repository,
   entity = metadata.entity,
   of = metadata.of,
+  relation = metadata.relation,
 }
 
 return M

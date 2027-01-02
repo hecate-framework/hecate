@@ -54,6 +54,11 @@ builds of `luasodium`, or bundling libsodium.
   (the `security` item).
 - `docs/architecture/overview.md` shows `security` and the others as depending on a third-party rock, not on a new layer.
 
+## Note (2027-01-01, owner, OQ-206)
+
+Since the database drivers bind Rust libraries ([ADR 0037](0037-database-drivers-bind-rust-libraries.md)), no package uses
+`luasodium`. The decision stands for the `security` item (Phase 5).
+
 ## Verification
 
 Before `security` is implemented: a throwaway workflow on Linux, macOS and Windows installs `luasodium` and libsodium and

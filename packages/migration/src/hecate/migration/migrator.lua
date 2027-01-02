@@ -17,6 +17,7 @@ local MigrationError = errors.MigrationError
 ---@overload fun(connection: table): hecate.migration.Context
 local Context = core.class("Context")
 
+--- Complexity: time O(1), space O(1)
 ---@param connection table
 function Context:init(connection)
   self.connection = connection
@@ -25,6 +26,8 @@ function Context:init(connection)
 end
 
 --- Sends a statement (text with its bound parameters, or an expression tree of `hecate.query`).
+--- Complexity: time O(1) amortised, space O(n)
+--- n number of tuples of the result
 ---@param statement string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
@@ -35,6 +38,8 @@ function Context:execute(statement, parameters)
 end
 
 --- Runs a query and returns its result set.
+--- Complexity: time O(1), space O(n)
+--- n number of tuples of the result
 ---@param statement string|hecate.query.Node
 ---@param parameters? any[]
 ---@return hecate.sql.ResultSet
@@ -52,9 +57,19 @@ function Context:query(statement, parameters) return self.connection:query(state
 ---@field connection table  a `hecate.sql` connection
 ---@field migrations hecate.migration.Migration[]
 ---@field table_name? string  the applied-migration relation (default `hecate_migrations`)
----@field transactional_ddl? boolean  overrides what the dialect says (default: PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB no, they commit implicitly on DDL)
+---@field transactional_ddl? boolean  overrides what the descriptor of the connection says (without it: PostgreSQL, SQLite and SQL Server yes; MySQL and MariaDB no, they commit implicitly on DDL)
 ---@field logger? hecate.log.Logger  receives the warning for a pending migration older than the latest applied one (default: `log.default()`)
 ---@field now? fun(): string  the clock, UTC, `YYYY-MM-DD hh:mm:ss` (tests); stored in a `timestamp` attribute (no zone)
+
+--- Whether identifier `a` is before `b`: digit strings compared as numbers, whatever their leading zeros.
+local function before(a, b)
+  local x, y = a:match("^0*(.*)$"), b:match("^0*(.*)$")
+  if #x ~= #y then return #x < #y end
+  if x ~= y then return x < y end
+  return a < b
+end
+
+local function by_identifier(a, b) return before(a.id, b.id) end
 
 --- Applies and rolls back migrations, and reports where the database stands.
 ---@class hecate.migration.Migrator
@@ -75,6 +90,8 @@ local function refuse(reason, message, context)
   error(MigrationError("migration: " .. message, { context = context }), 3)
 end
 
+--- Complexity: time O(m log m), space O(m)
+--- m number of migrations
 ---@param options hecate.migration.MigratorOptions
 function Migrator:init(options)
   if type(options) ~= "table" or type(options.connection) ~= "table" then
@@ -89,18 +106,18 @@ function Migrator:init(options)
     seen[migration.id] = migration
     ordered[#ordered + 1] = migration
   end
-  table.sort(ordered, function(a, b)
-    if #a.id ~= #b.id then return #a.id < #b.id end -- compare digit strings as numbers
-    return a.id < b.id
-  end)
+  table.sort(ordered, by_identifier)
   self._connection, self._migrations, self._by_id = options.connection, ordered, seen
   self._logger = options.logger
   local name = options.table_name or "hecate_migrations"
   self._relation = query.relation(name, { attribute_names = { "id", "name", "checksum", "applied_at" } })
   self._now = options.now or function() return tostring(os.date("!%Y-%m-%d %H:%M:%S")) end
-  local dialect = options.connection:descriptor().dialect
+  local descriptor = options.connection:descriptor()
+  -- The descriptor says whether the dialect has transactional DDL; a driver that does not report it is judged by name.
+  local reported = descriptor.capabilities and descriptor.capabilities.transactional_ddl
   if options.transactional_ddl ~= nil then self._transactional = options.transactional_ddl == true
-  else self._transactional = TRANSACTIONAL[dialect] == true end
+  elseif reported ~= nil then self._transactional = reported == true
+  else self._transactional = TRANSACTIONAL[descriptor.dialect] == true end
 end
 
 function Migrator:_ensure_relation()
@@ -125,14 +142,13 @@ function Migrator:_applied()
     relation.applied_at):ordering(relation.id:ascending()))
   local rows = {}
   for row in result:rows() do rows[#rows + 1] = { id = row[1], name = row[2], checksum = row[3], applied_at = row[4] ~= nil and tostring(row[4]) or nil } end
-  table.sort(rows, function(a, b)
-    if #a.id ~= #b.id then return #a.id < #b.id end
-    return a.id < b.id
-  end)
+  table.sort(rows, by_identifier)
   return rows
 end
 
 --- Where every migration stands: the known and the applied ones, ordered by identifier.
+--- Complexity: time O(n log n), space O(n)
+--- n number of migrations and of records of the applied-migration relation
 ---@return hecate.migration.Status[]
 function Migrator:status()
   local applied, report, by_id = self:_applied(), {}, {}
@@ -148,10 +164,7 @@ function Migrator:status()
       report[#report + 1] = { id = row.id, name = row.name, state = "missing", applied_at = row.applied_at }
     end
   end
-  table.sort(report, function(a, b)
-    if #a.id ~= #b.id then return #a.id < #b.id end
-    return a.id < b.id
-  end)
+  table.sort(report, by_identifier)
   return report
 end
 
@@ -205,10 +218,12 @@ function Migrator:_run(migration, direction)
   end
 end
 
---- Applies the pending migrations in order, each in its own transaction when the dialect has transactional DDL, and
+--- Applies the pending migrations in order (with `to`, none after that identifier), each in its own transaction when the dialect has transactional DDL, and
 --- records each one. Stops at the first failure (`MigrationError`, `reason = "failed"`). Refuses to run when an applied
 --- migration was edited (`checksum_mismatch`) or is gone (`missing_migration`). A pending migration older than the latest applied one is applied with a warning (logger).
----@param options? { to?: string }  stop after the migration `to`
+--- Complexity: time O(n log n), space O(n)
+--- n number of migrations and of records of the applied-migration relation
+---@param options? { to?: string }  apply nothing after the migration `to`
 ---@return string[] applied  the identifiers applied
 function Migrator:apply(options)
   options = options or {}
@@ -220,12 +235,12 @@ function Migrator:apply(options)
   local applied = {}
   for _, line in ipairs(report) do
     if line.state == "pending" then
-      if latest and (#line.id < #latest or (#line.id == #latest and line.id < latest)) then
+      if options.to and before(options.to, line.id) then break end
+      if latest and before(line.id, latest) then
         self:_warn_out_of_order(line, latest)
       end
       self:_run(self._by_id[line.id], "up")
       applied[#applied + 1] = line.id
-      if options.to == line.id then break end
     end
   end
   return applied
@@ -233,6 +248,8 @@ end
 
 --- Rolls back the latest applied migrations, newest first, with their `down`. A migration without `down` is
 --- `irreversible` and nothing after it is touched.
+--- Complexity: time O(n log n), space O(n)
+--- n number of migrations and of records of the applied-migration relation
 ---@param options? { steps?: integer }  how many (default 1)
 ---@return string[] rolled_back
 function Migrator:rollback(options)

@@ -14,7 +14,13 @@ local codecs = require("hecate.mysql.codecs")
 ---@field Driver hecate.mysql.Driver
 ---@field Statement hecate.mysql.Statement
 ---@field codecs hecate.mysql.codecs
----@field connect fun(target: string|hecate.mysql.ConnectOptions, overrides?: hecate.mysql.ConnectOptions, defaults?: hecate.mysql.ConnectOptions): hecate.mysql.Connection  `@async`, see `hecate.mysql.connect`
+--- Opens a session and returns the connection (`@async`), see `hecate.mysql.connect`.
+--- Complexity: time O(n), space O(n)
+--- n total size of the target and the options
+---@field connect fun(target: string|hecate.mysql.ConnectOptions, overrides?: hecate.mysql.ConnectOptions, defaults?: hecate.mysql.ConnectOptions): hecate.mysql.Connection
+--- Reads a connection URL into connect options.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@field parse_url fun(url: string): hecate.mysql.ConnectOptions
 ---@field AuthenticationError hecate.mysql.AuthenticationError
 ---@field ProtocolViolationError hecate.mysql.ProtocolViolationError

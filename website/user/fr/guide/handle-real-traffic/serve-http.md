@@ -1,7 +1,7 @@
 ---
 description: Comprendre ce qu’est un serveur hecate - une fonction appelée à chaque requête - démarrer la bibliothèque sur une vraie socket, lire la requête, construire des réponses, poser des cookies, voir à quoi ressemble une erreur côté client, et arrêter le serveur sans perdre une requête en cours.
 order: 2
-source_hash: 52ae29a942ef8282
+source_hash: 8f84d5fe9b20a0b7
 ---
 
 # Servir du HTTP
@@ -283,14 +283,15 @@ répertoire : `../../etc/passwd` sort du répertoire. `http.file.response(root, 
 construit la réponse :
 
 ```lua
-return http.file.response("public", request.params.name, { download_as = request.params.name })
+return http.file.response("public", request.params.name, { download_as = "export.csv" })
 ```
 
 Le nom doit être relatif, sans `..`, octet NUL, barre oblique inverse, deux-points ni nom de périphérique Windows, et le
 chemin réel (liens symboliques suivis) doit rester dans `root`. Un nom refusé et un fichier absent donnent le même
 problème `404`, qui ne nomme ni l’un ni l’autre. La réponse porte `Content-Type` (selon l’extension, ou
 `options.content_type`), `Content-Length` et `X-Content-Type-Options: nosniff` ; `download_as` ajoute
-`Content-Disposition` avec `filename` et `filename*` ([RFC 8187](https://www.rfc-editor.org/rfc/rfc8187)). Un nom dont un segment commence par un point (`.env`) donne aussi `404`, sauf `allow_hidden = true`, et les fichiers `html`, `svg`, `js` et `xml` portent `Content-Security-Policy: sandbox`. Le fichier est
+`Content-Disposition` avec `filename` et `filename*` ([RFC 8187](https://www.rfc-editor.org/rfc/rfc8187)). Choisissez ce nom dans votre code : des caractères de
+contrôle ou de l’UTF-8 invalide lèvent `ArgumentError`. Un nom dont un segment commence par un point (`.env`) donne aussi `404`, sauf `allow_hidden = true`, et les fichiers `html`, `svg`, `js` et `xml` (selon l’extension ou `content_type`) portent `Content-Security-Policy: sandbox`. Le fichier est
 lu en entier et borné par `max_size` (16 Mio). La vérification et la lecture sont deux étapes : gardez `root` hors de
 portée d’écrivains non fiables. Pour écrire des noms tirés d’une archive, testez chacun avec
 `reactor.fs.is_safe_name(name)` d’abord.

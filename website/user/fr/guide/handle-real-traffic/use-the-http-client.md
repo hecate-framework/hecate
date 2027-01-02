@@ -1,7 +1,7 @@
 ---
 description: Enrichir un livre de la bibliothèque avec les données d’un autre service grâce à hecate.http.Client - appeler une API JSON, réutiliser des connexions en pool, suivre ou refuser les redirections, borner chaque appel par un délai, et transformer chaque façon dont l’autre service peut échouer en une raison sur laquelle votre code peut agir.
 order: 7
-source_hash: 1f51882bd61076b2
+source_hash: f3a3109a7287a0be
 ---
 
 # Utiliser le client HTTP
@@ -306,8 +306,9 @@ nom valide le plus proche quand il y en a un. `strip_on_redirect` et les autres 
 
 ## Lire la réponse, et rendre la connexion
 
-Un appel rend la main quand la [tête](../../reference/glossary.md#http) (*head*) de la réponse est arrivée : sa ligne de statut et ses champs. Le contenu est lu paresseusement. `response:read_content(limit?)` renvoie tout le contenu (la borne par défaut est de
-10 Mio, `max_content` ; au-delà, `http.ContentError` avec `context.reason = "too_large"`).
+Un appel rend la main quand la [tête](../../reference/glossary.md#http) (*head*) de la réponse est arrivée : sa ligne de statut et ses champs. Le contenu est lu paresseusement. `response:read_content(limit?)` renvoie tout le contenu (il n’y a pas de borne par défaut, et le contenu entier est tenu en mémoire : posez
+`max_content` sur le client ou sur une requête pour le borner ; au-delà, `http.ContentError` avec
+`context.reason = "too_large"`).
 `response:stream_content()` renvoie un `ContentStream` et rien n’est mis en tampon au-delà d’une lecture : utilisez-le pour une grosse réponse, comme le montre
 [Diffuser du contenu HTTP](stream-http-content.md).
 
@@ -352,7 +353,7 @@ Une redirection qui échoue lève une `ProtocolError`, et son `context.reason` d
 
 Un [délai](../../reference/glossary.md#concurrency) (*timeout*), une durée relative en secondes, borne une partie de l’échange.
 
-- `connect_timeout`, 10 s : la connexion et la poignée de main TLS.
+- `connect_timeout`, 30 s : la connexion et la poignée de main TLS.
 - `head_timeout`, 30 s : de la fin de la requête à la fin de la tête de réponse.
 - `content_timeout`, 60 s : l’attente entre deux lectures de contenu.
 - `write_timeout`, 60 s : une écriture vers le serveur.
@@ -402,7 +403,7 @@ local client = http.Client({
 La vérification a lieu à chaque nouvelle connexion, redirections comprises, et la connexion est faite vers l’adresse qui a été
 vérifiée : un nom qui change de réponse ensuite n’y gagne rien. Une connexion du pool est réutilisée sans nouvel appel. Hecate
 ne fournit pas de liste de plages internes : la politique vous appartient. Pensez aux formes IPv6 mappées sur IPv4 comme
-`::ffff:127.0.0.1`. Seul `true` autorise une adresse ; toute autre valeur la refuse, et une erreur qu’elle lève fait échouer la requête.
+`::ffff:127.0.0.1`, et à `0.0.0.0` et `::`, qui atteignent la machine locale sur plusieurs systèmes. Seul `true` autorise une adresse ; toute autre valeur la refuse, et une erreur qu’elle lève fait échouer la requête.
 
 ## HTTPS, et ce qui n’existe pas encore
 

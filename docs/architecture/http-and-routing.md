@@ -1,6 +1,6 @@
 # HTTP, routing and the kernel
 
-Packages: `http`, `router`, `kernel`. Status: implemented (Phases 2 and 3, released as `0.1.0` release candidates); a statement about something not implemented says so.
+Packages: `http`, `router`, `kernel`. Status: implemented (Phases 2 and 3, released in `0.1.0`); a statement about something not implemented says so.
 
 ## `hecate.http`
 
@@ -17,7 +17,7 @@ Packages: `http`, `router`, `kernel`. Status: implemented (Phases 2 and 3, relea
   `request:stream_content()` streams (a `ContentStream`: `read()`, `read_all(limit?)`); responses accept strings or writer functions
   (`http` is bytes only and never serialises, OQ-76 a: the `Response` constructor refuses a table with `ArgumentError`; the kernel serialises).
 - Compression (gzip, br) is not implemented; it is a later addition.
-- A file named by untrusted input is read with `reactor.fs.read_file_within(root, name)` (or `resolve_within`), which refuses absolute names, `..`, `\`, `:`, NUL and Windows device names and checks the real path against the root (OQ-168). A response helper that sends such a file is a Phase 4 roadmap item.
+- A file named by untrusted input is read with `reactor.fs.read_file_within(root, name)` (or `resolve_within`), which refuses absolute names, `..`, `\`, `:`, NUL and Windows device names and checks the real path against the root (OQ-168). `http.file.response(root, name, options)` builds the response that sends such a file.
 
 ### Implemented surface
 
@@ -33,7 +33,7 @@ What exists in `hecate.http` (the package README has the full API and the limits
   address (default `127.0.0.1`: a name would bind every address it resolves to), with split timeouts (`head_timeout`,
   `idle_timeout`, `content_timeout`, `request_timeout`, `write_timeout`, `drain_timeout`), `max_content`, optional
   `max_connections`, TLS with handshake limits, and an `on_error` and a `logger` option.
-- `Client`: a pool per origin, redirects, deadlines, TLS, streaming, `read_json()`. It has no default `max_content` (OQ-71): the limit is the caller's choice, and the content is held in memory. The option `check_address(ip)` against requests to internal addresses is a Phase 4 roadmap item (OQ-74).
+- `Client`: a pool per origin, redirects, deadlines, TLS, streaming, `read_json()`. It has no default `max_content` (OQ-71): the limit is the caller's choice, and the content is held in memory. The option `check_address(ip)` guards against requests to internal addresses (OQ-74): `net.connect` calls it on each resolved address before it connects to that address, on every new connection, redirects included.
 - `http.problem`, `http.form`, `http.multipart`, `http.url` (`parse` raises `ArgumentError` with `context.reason`; `try_parse` returns `nil` and the reason, ADR 0018) and the error classes `ParseError`, `ContentError` and `FormError`.
 - The answers sent before any action runs (400 malformed, for an HTTP/1.1 request without a `Host`, for any request with more than one `Host` line or an invalid one, for a target with a fragment, and for the asterisk-form outside OPTIONS, RFC 9112 section 3.2; 408, 413, 414, 417, 431, 501 for an
   upgrade) are problem details built by `http.problem` and never reach the kernel.
@@ -104,7 +104,7 @@ What exists in `hecate.router` (the package README has the API; choices taken ar
   follow ADR 0018: `router.path.decode`, `router.path.split` and `router.template.parse` raise `ArgumentError` with
   `context.reason`; `try_decode`, `try_split` and `try_parse` return `nil` and the reason.
 - Gaps to RFC 6570 and RFC 3986 are allowed only for security or major performance reasons, and each is documented in
-  the guide `how-to/route-requests.md` ("Differences from the standards"); OQ-83 (resolved) records them.
+  the guide `guide/handle-real-traffic/route-requests.md` ("Differences from the standards"); OQ-83 (resolved) records them.
 - Ambiguous tables are `RouteTableError` at boot (`ambiguous_route` names both routes), as are invalid templates,
   duplicate names and invalid methods.
 
@@ -165,7 +165,7 @@ What exists in `hecate.kernel` (the package [README](../../packages/kernel/READM
 - A **feature module** (a table with `name`, `requires`, `services`, `routes` and `filters`) groups controllers, route modules,
   services (container bindings) and filters for one feature. Modules declare the modules they need in `requires`; the kernel
   orders initialisation topologically and rejects cycles and missing modules with `ModuleError`. Migrations and a
-  configuration schema per module are not part of a module yet (the `migration` package is a Phase 4 specification).
+  configuration schema per module are not part of a module yet (`hecate migrate` reads the `migrations/` directory of the project, not one per module).
 
 ### Filters (chain of responsibility)
 

@@ -1,8 +1,8 @@
 # Target developer experience
 
 This document describes what using Hecate should feel like. It is the north star for
-API design. Much of it exists today (version 0.1.0, Phases 0 to 3 of the [roadmap](roadmap.md)); the ORM, the database
-drivers and the migrations are still specifications (Phase 4). **Code below is illustrative**: names and signatures are settled by ADRs and
+API design. Much of it exists today (version 0.1.0, Phases 0 to 3 of the [roadmap](roadmap.md); the ORM, the database drivers and
+the migrations of Phase 4 are written and ship with 0.2.0). **Code below is illustrative**: names and signatures are settled by ADRs and
 specifications, which take precedence. In particular, classes are declared with
 `core.class` and finalised with `core.finalise` (ADR 0007), through `require "hecate.core"`; the meta-module `hecate` has no `class` alias
 ([OQ-57](open-questions.md), resolved).
@@ -43,7 +43,7 @@ acme-api/
         user.lua          entity class
         user_repository.lua
         user_controller.lua
-  migrations/             (with the `migration` package, Phase 4)
+  migrations/             (with the `migration` package)
   tests/
     users/user_controller_test.lua
   lua_modules/            project-local rocks tree (ignored by git)
@@ -59,8 +59,8 @@ return {
   lua     = "5.5",
   dependencies = {
     ["hecate"]            = "~> 0.1",
-    ["hecate-postgresql"] = "~> 0.2",   -- Phase 4
-    ["hecate-orm"]        = "~> 0.2",   -- Phase 4
+    ["hecate-postgresql"] = "~> 0.2",
+    ["hecate-orm"]        = "~> 0.2",
   },
   development_dependencies = {
     ["hecate-test"] = "~> 0.1",
@@ -168,30 +168,33 @@ end
 
 ## Entities and the ORM
 
-*Not written yet: the ORM is Phase 4 (see the [roadmap](roadmap.md)).*
+The mapping of an entity is declared by its class-level `entity()` (the `orm.Entity` interface). An entity holds data
+and knows no connection. The complete application is `examples/crud`; the guide "Use the ORM" explains it.
 
 ```lua
 local core = require "hecate.core"
-local orm  = require "hecate.orm"
+local schema = require "hecate.schema"
+local orm = require "hecate.orm"
 
----@class User : hecate.orm.Entity
----@field id integer
----@field email string
-local User = core.class("User", orm.Entity)
+local Author = core.class("Author", nil, { implements = { orm.Entity } })
 
-User.relation = orm.relation "users" {
-  id    = orm.attribute.integer { primary = true, generated = true },
-  email = orm.attribute.string { max_length = 254, unique = true },
-}
+function Author.entity()
+  return orm.entity({
+    relation = "authors",
+    key = { "id" },
+    generated = { "id" },
+    attributes = { id = schema.integer(), name = schema.string() },
+  })
+end
 
-core.finalise(User)
+core.finalise(Author)
 ```
 
 ```lua
 -- inside a service
-local unit = self.orm:unit_of_work()
-local user = User { email = "ada@example.org" }
-unit:persist(user)
+local unit <close> = orm.UnitOfWork(self.pool)
+local author = unit:add(core.allocate(Author))
+author.name = "Ada Lovelace"
 unit:commit()        -- one transaction, flushed in dependency order
 ```
 
@@ -217,7 +220,7 @@ against the schema its route declares.
 ## Contracts and documentation
 
 ```text
-$ hecate contract export --format json > openapi.json
+$ hecate contract export --output openapi.json
 $ hecate contract diff v0.1.0        # breaking-change detection against a Git reference
 $ hecate doc build                   # code reference + configuration reference + guides, static HTML
 ```

@@ -1,7 +1,6 @@
 # Versioning and distribution
 
-Status: implemented for the release candidates `0.1.0rc1` to `0.1.0rc8` (tags `0.1.0rc1-0` to `0.1.0rc8-0`); `0.1.0` is
-prepared (state of 2026-12-15). Docker Hub is the only registry, winget is postponed, and there are no installer scripts.
+Status: implemented; `0.1.0` is released (2026-12-15), after the release candidates `0.1.0rc1` to `0.1.0rc8`. Docker Hub is the only registry, winget is postponed, and there are no installer scripts.
 [ADR 0005](../adr/0005-single-brand-monorepo-lockstep-versioning.md)
 (Accepted), [ADR 0010](../adr/0010-self-contained-cli-and-managed-toolchains.md) (Accepted).
 
@@ -39,7 +38,7 @@ A user must know at a glance which Lua version a Hecate installation uses:
 
 | Hecate | Lua | Platforms | Status |
 |---|---|---|---|
-| 0.x | 5.5 | Linux (x86_64, aarch64), macOS (Apple silicon), Windows (x86_64, aarch64) | release candidates; `0.1.0` prepared |
+| 0.x | 5.5 | Linux (x86_64, aarch64), macOS (Apple silicon), Windows (x86_64, aarch64) | `0.1.0` released |
 
 When 5.4 support arrives (Phase 6), the same Hecate version may support several Lua
 lines; the matrix and `hecate doctor` state it explicitly. Artefact naming for 5.4 is

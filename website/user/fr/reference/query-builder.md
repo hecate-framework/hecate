@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate.query, le constructeur de requêtes - la correspondance entre algèbre relationnelle et SQL, les opérateurs, instructions et définitions qu’il construit, NULL, les erreurs et les genres de nœuds que lit un traducteur.
 order: 6
-source_hash: 9d6b9d440d5a9070
+source_hash: 4a106b3c8261034d
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/query/README.md and
@@ -90,7 +90,9 @@ Deux règles découlent de cet exemple.
   d’au plus 128 octets, sans caractère de contrôle. Tout autre nom est refusé (`invalid_name`). Un arbre a au plus 256
   nœuds de profondeur (`too_deep`), une liste contient au plus 10000 éléments (`too_many_items`), et un arbre compte au plus
   1 000 000 de nœuds lorsqu’un nœud partagé par deux parents est compté à chaque endroit où il sert (`too_large`), ce qui
-  borne tout parcours d’un arbre. Un message qui montre une chaîne de l’appelant la met entre guillemets et la coupe.
+  borne tout parcours d’un arbre. Une valeur refusée (un nombre de tuples, une
+  précision, une action, un texte brut) n’est désignée que par son type (`got a string`), pour qu’aucune donnée d’une requête
+  HTTP n’atteigne un journal ; un nom dans un message est mis entre guillemets et coupé.
 
 La valeur que renvoie `query.relation` est un espace de noms d’attributs et rien d’autre : lire une clé chaîne
 quelconque renvoie l’attribut de ce nom (la même valeur à chaque fois), écrire lève une erreur, et il n’a ni membre, ni
@@ -201,11 +203,27 @@ l’appelant ; les valeurs sont toujours liées. Préférez `conjunction(a, b)`
 `nil` : un `nil` final d’un tableau est lu comme la fin du tableau, alors que la forme à arguments refuse tout `nil`. L’`escape` de `like` est un seul
 caractère ASCII qui n’est pas un caractère de contrôle.
 
+### Valeurs typées et attributs typés
+
+Un littéral est un booléen, un nombre fini, une chaîne ou une **valeur typée** : un objet valeur d’une classe qui
+implémente `query.TypedValue` (`data_type_kind()` nomme son type portable). `query` n’en définit aucune ; `hecate.sql` le
+fait : `sql.Date`, `sql.Timestamp`, `sql.Decimal`, `sql.Uuid` et `sql.Array`. Elle est liée en paramètre comme tout
+littéral. Une table Lua ordinaire n’est pas un littéral. Une définition n’écrit aucune valeur typée dans le texte : une
+valeur par défaut est un booléen, un nombre ou une chaîne.
+
+L’option `attribute_types` de `query.relation` (des noms vers des types de `query.definition.types`) donne à un espace de
+noms des attributs **typés**. Une comparaison, `between` ou `in_list` sur un attribut de type `boolean`, `date`, `timestamp`,
+`decimal`, `uuid` ou tableau prend alors une expression ou une valeur typée de ce type (un entier est aussi un décimal, et seuls `true` et `false` sont des booléens) ;
+toute autre chose lève `InvalidExpressionError` de raison `type_mismatch`. Les autres types ne sont pas vérifiés. Le type
+ne fait pas partie de l’arbre. `orm.relation(Class)` est un tel espace de noms.
+
 ### NULL
 
 Le `nil` de Lua n’est jamais un opérande : c’est une erreur, de raison `missing_operand`. Le NULL de la base de données
 est `query.null`, une expression qui peut être projetée. On ne le compare jamais avec un opérateur, car `x = NULL` n’est
-jamais vrai. Testez-le avec `is_null()` et `is_not_null()`.
+jamais vrai. Testez-le avec `is_null()` et `is_not_null()`. Cela vaut des deux côtés d’un opérateur : `query.null:equals(1)`
+est refusé aussi (`null_operand`). Une clé de tri (`ascending()`, `descending()`) n’appartient qu’à un `ordering` ou à un
+index : aucun opérateur ne s’y applique (`invalid_operand`).
 
 ## Instructions de manipulation de données
 
@@ -279,7 +297,7 @@ Tous les constructeurs sont regroupés sous `query.definition`. Le premier argum
 
 | Groupe | Fonctions de `query.definition` |
 |---|---|
-| Types portables, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)` |
+| Types portables, `types` | `small_integer`, `integer`, `big_integer`, `text`, `boolean`, `binary`, `date`, `time`, `timestamp`, `timestamp_with_time_zone`, `uuid`, `json`, `decimal(precision, scale?)`, `varchar(length)`, `array(element)` (PostgreSQL seulement) |
 | Attribut | `attribute_definition(name, type, { not_null?, default?, identity? })` |
 | Contraintes | `primary_key`, `unique`, `foreign_key` (actions `no_action`, `restrict`, `cascade`, `set_null`, `set_default`), `check` |
 | Relations | `create_relation`, `drop_relation` (`if_exists`), `rename_relation`, `alter_relation` avec `add_attribute`, `drop_attribute`, `rename_attribute`, `alter_attribute`, `add_constraint`, `drop_constraint` |
@@ -358,7 +376,7 @@ local Lists = core.class("Lists", nil, { implements = { query.Evaluator } })
 |---|---|
 | `evaluator:name()` | un nom stable, `"postgresql"` ou `"lists"` |
 | `evaluator:capabilities()` | ce que l’évaluateur a choisi là où la sémantique de référence laisse le choix |
-| `evaluator:supports(kind, feature?)` | s’il traite un genre de nœud, ou une fonctionnalité optionnelle nommée d’un genre (`query.features` : une jointure `full`, le `all` d’un opérateur ensembliste, un `returning`, un `default` dans `values`, `if_exists`) ; `false` pour un genre ou une fonctionnalité inconnus |
+| `evaluator:supports(kind, feature?)` | s’il traite un genre de nœud, ou une fonctionnalité optionnelle nommée d’un genre (`query.features` : une jointure `full`, le `all` d’un opérateur ensembliste, un `returning`, un `default` dans `values`, `if_exists`, un changement de type ou de nullabilité d’un attribut) ; `false` pour un genre ou une fonctionnalité inconnus |
 | `evaluator:compile(root, options)` | parcourt l’arbre une fois et renvoie un plan |
 
 `compile` accepte tout nœud de requête, d’instruction ou de définition. Il appelle d’abord `statement:check()` sur une instruction :
@@ -504,6 +522,8 @@ Les genres et leurs champs sont listés dans le
   `plan.parameters`. Un dialecte à marqueurs numérotés peut lier dans l’ordre de `walk_all`. Un dialecte positionnel (`?`)
   construit `plan.parameters` dans l’ordre du texte : le parcours donne l’ordre de l’arbre, et le traducteur associe chaque
   nœud `parameter` à sa position.
+- Un plan contient autant de paramètres que l’arbre, jusqu’à 1 000 000 : la limite de 10000 éléments d’une liste ne
+  s’applique pas.
 
 ### Les outils d’un évaluateur
 

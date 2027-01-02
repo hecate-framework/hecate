@@ -41,7 +41,7 @@
 - Parallel runs: `run_parallel(paths, { jobs, lua, reporter, coverage, filter, ... })`: one worker process per file, a
   planning pass first, then the events streamed over a message pipe and replayed live in path order; a worker that
   fails becomes an errored suite.
-- Not yet: database fixtures (they come with `sql`).
+- Database fixtures are in `hecate.sql` (`sql.fixture.transactional`).
 - The repository's own tests run under it: the packages, `tools/tests` and the examples (the bootstrap harness is deleted).
 
 ## Responsibilities
@@ -51,7 +51,7 @@
 - assertions with structural diffs
 - in-process client and contract conformance report
 - property-based testing with shrinking from `schema` generators
-- fixtures (container overrides; database transactions come with the `sql` package)
+- fixtures (container overrides; database transactions are in the `sql` package)
 - coverage (LCOV)
 - parallel workers (by file; `test.run_parallel`)
 
@@ -136,7 +136,7 @@ FAIL	tests/unit/beta_test.lua (4 assertions, 1 failed, 1 errored) [.FF.]
 
 The runner delivers `run_started`, `suite_started`, `test_started`, `test_finished`, `suite_finished` and
 `run_finished` events, as they happen, to `Reporter:handle`. The stream is the integration point for tools:
-an IDE adapter, a CI annotator or the future JUnit XML reporter consume it and nothing else. A reporter only
+an IDE adapter, a CI annotator or the JUnit XML reporter consume it and nothing else. A reporter only
 writes through its `write` function; the framework writes nothing else to stdout.
 
 `JsonLinesReporter` writes one JSON object per line (keys in canonical order, flushed per line, no colour, no
@@ -155,8 +155,7 @@ New fields may be added to the objects without a new version; removing or renami
 The last test of a case finishes after its `tear_down_case`, whose failure is reported on it. The exit
 status of a command line runner is `Summary.exit_code` (0, or 1 when a test failed or errored).
 
-Self-hosting: a test file may use `hecate.test` itself; return `core.finalise(Case)` so the bootstrap
-harness can run it until it is deleted (ADR 0008).
+Self-hosting: a test file may use `hecate.test` itself and returns `core.finalise(Case)`.
 
 ## Layout (once implemented)
 

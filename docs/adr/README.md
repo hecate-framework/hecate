@@ -37,7 +37,7 @@ Use [`template.md`](template.md) or the `/new-adr` command.
 | [0023](0023-multi-process-serving.md) | Multi-process serving: share-nothing workers behind a listening-strategy abstraction | Accepted |
 | [0024](0024-tls-trust-store.md) | TLS trust store: the operating system's verifier by default | Accepted |
 | [0025](0025-ambient-context.md) | Ambient context: `reactor.with_ambient` and `reactor.ambient` | Accepted |
-| [0026](0026-query-sql-layering.md) | Data access layering: abstract API in `query`, translators in `sql` | Proposed |
+| [0026](0026-query-sql-layering.md) | Data access layering: abstract API in `query`, translators in `sql` | Accepted |
 | [0027](0027-kernel-depends-on-net.md) | `kernel` depends on `net` for the listening strategies | Accepted |
 | [0028](0028-cli-sha256-rock-behind-a-seam.md) | sha256 in the CLI: the `digest` rock behind a one-line seam | Accepted |
 | [0029](0029-executable-is-the-lua-5.5-interpreter.md) | The `hecate` executable embeds Lua and LuaRocks and is the interpreter of Lua 5.5 projects | Accepted |

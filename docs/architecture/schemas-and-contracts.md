@@ -1,6 +1,6 @@
 # Schemas and contracts
 
-Packages: `schema`, `openapi`. Status: `schema` and `openapi` implemented (Phases 2 and 3, released as `0.1.0` release candidates); the generation of sample values lives in `hecate.test`.
+Packages: `schema`, `openapi`. Status: `schema` and `openapi` implemented (Phases 2 and 3, released in `0.1.0`); the generation of sample values lives in `hecate.test`.
 
 ## `hecate.schema`
 

@@ -2,7 +2,7 @@
 
 Hecate is pre-release software; no version is supported for production use yet.
 
-Once releases begin, the latest minor version receives security fixes.
+The latest minor version receives security fixes.
 
 ## Reporting a vulnerability
 

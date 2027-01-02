@@ -36,13 +36,15 @@ function Plan:init(fields)
   if type(fields) ~= "table" then invalid("the fields must be a table") end
   if type(fields.evaluator) ~= "string" or fields.evaluator == "" then invalid("evaluator must be a non-empty string") end
   if type(fields.parameters) ~= "table" then invalid("parameters must be a list") end
-  local length = node.sequence_length("query.Plan", fields.parameters, "parameters")
+  -- one value per `parameter` node of a tree: the bound is the size of a tree, not that of one list (a batch insert binds
+  -- tuples times attributes)
+  local length = node.sequence_length("query.Plan", fields.parameters, "parameters", node.MAX_WEIGHT)
   for key, value in pairs(fields) do
     if key ~= "parameters" then self[key] = value end
   end
   local copy = {}
   for index = 1, length do copy[index] = fields.parameters[index] end
-  self.parameters = node.NodeList(copy)
+  self.parameters = node.NodeList(copy, node.MAX_WEIGHT)
 end
 core.finalise(Plan)
 

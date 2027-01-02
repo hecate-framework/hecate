@@ -55,12 +55,14 @@ end
 ---
 --- Raises `hecate.sql.InvalidUrlError` for a malformed URL and `hecate.core.ArgumentError` for another scheme or an
 --- unknown query option.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@param url string
 ---@return hecate.sqlite.ConnectOptions
 local function parse_url(url)
   if url == ":memory:" then return { path = ":memory:" } end
   local parsed = sql.parse_url(url)
-  if parsed.scheme ~= "sqlite" then bad("the URL scheme must be sqlite, not " .. parsed.scheme) end
+  if parsed.scheme ~= "sqlite" then bad("the URL scheme must be sqlite") end
   ---@type table<string, any>
   local options = { path = parsed.database or ":memory:" }
   for key, value in pairs(parsed.options) do
@@ -96,7 +98,7 @@ local function validate(options)
     bad("max_rows must be a positive integer")
   end
   if options.journal_mode ~= nil and not (type(options.journal_mode) == "string" and JOURNAL_MODES[options.journal_mode:lower()]) then
-    bad("unknown journal_mode " .. tostring(options.journal_mode))
+    bad("journal_mode must be delete, truncate, persist, memory, wal or off")
   end
   if options.connect_timeout ~= nil and (type(options.connect_timeout) ~= "number" or options.connect_timeout <= 0) then
     bad("connect_timeout must be a positive number")
@@ -153,6 +155,8 @@ end
 ---
 --- Raises `hecate.sql.ConnectionError` when the database cannot be opened, `hecate.core.ArgumentError` for a bad option
 --- (nothing is opened).
+--- Complexity: time O(n), space O(n)
+--- n length of the target and number of options
 ---@async
 ---@param target string|hecate.sqlite.ConnectOptions
 ---@param overrides? hecate.sqlite.ConnectOptions

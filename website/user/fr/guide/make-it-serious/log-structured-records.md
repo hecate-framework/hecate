@@ -1,7 +1,7 @@
 ---
 description: Faites dire à l’étagère ce qu’elle a fait - écrivez des enregistrements structurés avec hecate.log, choisissez une gravité et une destination, marquez chaque enregistrement d’une requête avec son identifiant, cachez les mots de passe et les jetons par leur nom, et gardez le volume sous contrôle.
 order: 5
-source_hash: 6904486900980e3a
+source_hash: 2d02069c941d2db1
 ---
 
 # Journaliser des enregistrements structurés
@@ -420,7 +420,7 @@ print(json.decode(lines[#lines]).message)
   (imbriqué dans `headers`) sont cachés, et `user` ne l’est pas. La liste `log.DEFAULT_REDACT` contient les noms dont
   presque toute application a besoin : `password`, `passwd`, `secret`, `client_secret`, `token`, `access_token`,
   `refresh_token`, `id_token`, `api_key`, `apikey`, `x-api-key`, `private_key`, `authorization`,
-  `proxy-authorization`, `cookie`, `set-cookie`, `session`, `sessionid` et `csrf`. Le journaliseur que le noyau construit
+  `proxy-authorization`, `cookie`, `set-cookie`, `session`, `sessionid`, `csrf`, `database_url`, `dsn` et `connection_string`. Le journaliseur que le noyau construit
   à partir de la configuration l’utilise. Pour ajouter vos propres noms, mettez-les dans la clé `logging.redact`
   (variable `HECATE_LOGGING__REDACT`, séparés par des virgules) : ils sont ajoutés à la liste, qui n’est jamais
   remplacée. Pour un journaliseur à vous, copiez la liste comme le fait le script, parce que la liste elle-même ne peut

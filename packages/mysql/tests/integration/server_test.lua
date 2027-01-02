@@ -169,6 +169,76 @@ function T:test_reset_frees_a_clean_session_and_gives_up_a_changed_one()
   end)
 end
 
+function T:test_a_compound_statement_gives_the_session_up_at_reset()
+  with_server(self, function(c)
+    if not c:is_mariadb() then return end -- `BEGIN NOT ATOMIC` is MariaDB's
+    c:query("BEGIN NOT ATOMIC SET SESSION div_precision_increment = 9; END")
+    self:assert_error(function() c:reset() end, { class = core.StateError })
+    self:assert_true(c:is_closed())
+  end)
+end
+
+function T:test_a_caught_deadlock_fails_the_transaction()
+  with_server(self, function(c)
+    local other <close> = mysql.connect(URL)
+    local accounts, journal = "hecate_deadlock_" .. c:connection_id(), "hecate_journal_" .. c:connection_id()
+    c:query(("CREATE TABLE %s (id INT PRIMARY KEY, v INT) ENGINE=InnoDB"):format(accounts))
+    c:query(("CREATE TABLE %s (v INT) ENGINE=InnoDB"):format(journal))
+    local ok, failure = pcall(function()
+      c:query(("INSERT INTO %s VALUES (1,0),(2,0),(3,0),(4,0),(5,0)"):format(accounts))
+      other:query("BEGIN")
+      -- the other session changes more rows, so the server gives up ours
+      other:query(("UPDATE %s SET v = 2 WHERE id >= 2"):format(accounts))
+      local done, err = pcall(c.transaction, c, function()
+        c:query(("UPDATE %s SET v = 1 WHERE id = 1"):format(accounts))
+        reactor.scope(function(scope)
+          scope:fork(function()
+            reactor.sleep(0.3)
+            other:query(("UPDATE %s SET v = 2 WHERE id = 1"):format(accounts))
+          end)
+          reactor.sleep(0.1)
+          local updated, deadlock = pcall(c.query, c, ("UPDATE %s SET v = 1 WHERE id = 2"):format(accounts))
+          self:assert_false(updated)
+          self:assert_true(core.is_instance_of(deadlock, sql.DeadlockDetectedError))
+        end)
+        pcall(c.query, c, ("INSERT INTO %s VALUES (1)"):format(journal))
+      end)
+      other:query("ROLLBACK")
+      self:assert_false(done)
+      self:assert_true(core.is_instance_of(err, sql.TransactionError))
+      self:assert_equal(0, c:query(("SELECT COUNT(*) FROM %s"):format(journal)):scalar())
+    end)
+    pcall(other.query, other, "ROLLBACK")
+    c:query(("DROP TABLE %s, %s"):format(accounts, journal))
+    if not ok then error(failure, 0) end
+  end)
+end
+
+function T:test_a_lock_wait_timeout_that_keeps_the_transaction_lets_it_commit()
+  with_server(self, function(c)
+    if c:query("SELECT @@innodb_rollback_on_timeout"):scalar() ~= 0 then return end
+    local other <close> = mysql.connect(URL)
+    local name = "hecate_wait_" .. c:connection_id()
+    c:query(("CREATE TABLE %s (id INT PRIMARY KEY) ENGINE=InnoDB"):format(name))
+    local ok, failure = pcall(function()
+      c:query("SET SESSION innodb_lock_wait_timeout = 1")
+      other:query("BEGIN")
+      other:query(("INSERT INTO %s VALUES (1)"):format(name))
+      c:transaction(function()
+        c:query(("INSERT INTO %s VALUES (2)"):format(name))
+        local inserted, err = pcall(c.query, c, ("INSERT INTO %s VALUES (1)"):format(name))
+        self:assert_false(inserted)
+        self:assert_equal(1205, err.context.native_code or err.native_code)
+      end)
+      other:query("ROLLBACK")
+      self:assert_equal(1, c:query(("SELECT COUNT(*) FROM %s"):format(name)):scalar())
+    end)
+    pcall(other.query, other, "ROLLBACK")
+    c:query(("DROP TABLE %s"):format(name))
+    if not ok then error(failure, 0) end
+  end)
+end
+
 function T:test_a_server_error_carries_its_code()
   with_server(self, function(c)
     local ok, err = pcall(c.query, c, "SELECT * FROM no_such_table_hecate")
@@ -216,6 +286,75 @@ function T:test_many_rows_and_a_limit_on_them()
     self:assert_true(limited:is_closed())
     self:assert_equal(5000, c:query([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
       SELECT i, j FROM n CROSS JOIN (SELECT 1 j UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) m]]):count())
+  end)
+end
+
+-- Typed values (OQ-204): a relation built with the definition API, written, read back and queried with trees.
+function T:test_typed_values_are_written_and_queried()
+  with_server(self, function(c)
+    c:query("DROP TABLE IF EXISTS typed_values")
+    local query = require("hecate.query")
+    local types = query.definition.types
+    local column = query.definition.attribute_definition
+    c:execute(query.definition.create_relation("typed_values",
+      column("id", types.uuid, { not_null = true }), column("day", types.date), column("price", types.decimal(12, 2)),
+      column("at", types.timestamp), column("bytes", types.binary), query.definition.primary_key({ "id" })))
+    local r = query.relation("typed_values")
+    local id = sql.Uuid("12345678-1234-5678-1234-567812345678")
+    local day, price = sql.Date(2024, 2, 29), sql.Decimal("1234567.50")
+    local at = sql.Timestamp(sql.Date(2024, 2, 29), 13, 14, 15.5)
+    c:execute(query.insert(r, { "id", "day", "price", "at", "bytes" })
+      :values({ id, day, price, at, "\0\1\255" }))
+    local row = c:query(query.from(r):selection(query.conjunction(r.id:equals(id), r.day:equals(day), r.price:equals(price),
+      r.at:between(at, at), r.day:in_list({ day }), r.bytes:equals("\0\1\255")))):first()
+    self:assert_true(row ~= nil, "no tuple")
+    self:assert_equal(tostring(id), tostring(row.id))
+    self:assert_equal("2024-02-29", tostring(row.day))
+    self:assert_equal("1234567.50", tostring(row.price))
+    self:assert_match("^2024%-02%-29 13:14:15%.50*Z?$", tostring(row.at))
+    self:assert_equal("\0\1\255", row.bytes)
+    c:query("DROP TABLE typed_values")
+  end)
+end
+
+-- A primary key is named `PRIMARY` by the server, whatever name it was given.
+-- `add_constraint` and `drop_constraint` (ISO/IEC 9075-2, 11.4): each constraint refuses the tuple while it exists only.
+function T:test_constraints_are_added_and_dropped()
+  with_server(self, function(c)
+    local query = require("hecate.query")
+    local d = query.definition
+    local column = d.attribute_definition
+    local function drop()
+      c:execute(d.drop_relation("hecate_child", { if_exists = true }))
+      c:execute(d.drop_relation("hecate_parent", { if_exists = true }))
+    end
+    drop()
+    c:execute(d.create_relation("hecate_parent", column("id", d.types.integer, { not_null = true }),
+      column("code", d.types.integer)))
+    c:execute(d.create_relation("hecate_child", column("parent", d.types.integer), column("size", d.types.integer)))
+    c:execute("INSERT INTO hecate_parent (id, code) VALUES (1, 1)")
+    local child = query.relation("hecate_child", { attribute_names = { "size" } })
+    -- the relation, the constraint, the name to drop it by, and a tuple that it refuses
+    local cases = {
+      { "hecate_parent", d.primary_key({ "id" }, { name = "hecate_pk" }), "PRIMARY",
+        "INSERT INTO hecate_parent (id, code) VALUES (1, 2)" },
+      { "hecate_parent", d.unique({ "code" }, { name = "hecate_uq" }), "hecate_uq",
+        "INSERT INTO hecate_parent (id, code) VALUES (2, 1)" },
+      { "hecate_child", d.foreign_key({ "parent" }, "hecate_parent", { "id" }, { name = "hecate_fk" }), "hecate_fk",
+        "INSERT INTO hecate_child (parent, size) VALUES (9, 1)" },
+      { "hecate_child", d.check(child.size:greater_than(0), { name = "hecate_ck" }), "hecate_ck",
+        "INSERT INTO hecate_child (parent, size) VALUES (NULL, -1)" },
+    }
+    -- the foreign key refers to the primary key: it is added after it and dropped before it
+    for _, case in ipairs(cases) do c:execute(d.alter_relation(case[1], d.add_constraint(case[2]))) end
+    for _, case in ipairs(cases) do self:assert_error(function() c:execute(case[4]) end) end
+    for index = #cases, 1, -1 do
+      local case = cases[index]
+      c:execute(d.alter_relation(case[1], d.drop_constraint(case[3])))
+      c:execute(case[4])
+      c:execute("DELETE FROM hecate_child")
+    end
+    drop()
   end)
 end
 

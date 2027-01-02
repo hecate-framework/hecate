@@ -1,6 +1,6 @@
 # Contributing to Hecate
 
-Thank you for your interest. Hecate is in early implementation (the foundations are written, the other packages are still specifications); contributions to
+Thank you for your interest. Hecate is in early implementation (the foundations and data access are written; WebSocket, security and templates are still specifications); contributions to
 the design are as welcome as code.
 
 ## Before writing code
@@ -22,5 +22,5 @@ the design are as welcome as code.
 ## Documentation translations
 
 The website source is written in English. Translations live under
-`website/<locale>/` and follow the process described in
+`website/user/<locale>/` and `website/maintainer/<locale>/` and follow the process described in
 [docs/architecture/documentation.md](docs/architecture/documentation.md).

@@ -9,9 +9,9 @@ reactor.run(function()
   local connection <close> = sqlite.connect("sqlite://:memory:")
   connection:execute("CREATE TABLE books (isbn TEXT PRIMARY KEY)")
   connection:transaction(function()
-    connection:execute("INSERT INTO books VALUES ($1)", { "978-0" })
+    connection:execute("INSERT INTO books VALUES (?)", { "978-0" })
   end)
-  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES ($1)", { "978-0" })
+  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES (?)", { "978-0" })
   ---@cast err any
   print(ok, core.is_instance_of(err, sql.IntegrityViolationError), err.context.kind)
   -- Prints: false	true	unique

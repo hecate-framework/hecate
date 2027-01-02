@@ -35,6 +35,7 @@ local Instrumentation = core.class("Instrumentation")
 --- Initialises the instrumentation.
 ---
 --- Raises `hecate.core.ArgumentError` for a negative or non-numeric `slow_threshold`.
+--- Complexity: time O(1), space O(1)
 ---@param options? hecate.sql.InstrumentationOptions
 function Instrumentation:init(options)
   options = options or {}
@@ -49,6 +50,7 @@ end
 
 --- Runs `fn(...)`, the work of one statement, and records its duration and outcome; the results of `fn` are
 --- returned, its failure is raised again unchanged.
+--- Complexity: time O(1), space O(1)
 ---@param statement string  the text with its placeholders
 ---@param fn fun(...): ...
 ---@param ... any
@@ -91,6 +93,7 @@ end
 --- slow-query warning of one second.
 ---
 --- Raises `hecate.core.ArgumentError` when `given` is neither an `Instrumentation`, `false` nor `nil`.
+--- Complexity: time O(1), space O(1)
 ---@param given? hecate.sql.Instrumentation|false
 ---@param logger? hecate.log.Logger
 ---@return hecate.sql.Instrumentation|nil
@@ -104,6 +107,7 @@ function Instrumentation.of_connection(given, logger)
 end
 
 --- A copy of the counters: `count`, `errors`, `slow`, `total_seconds`, `max_seconds`.
+--- Complexity: time O(1), space O(1)
 ---@return table
 function Instrumentation:stats()
   local copy = {}

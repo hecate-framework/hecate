@@ -1,6 +1,6 @@
 # CLI and packaging (`hecate.cli`)
 
-Status: partly implemented (Phase 3; the executable `hecate` is published as a release candidate of `0.1.0`: the
+Status: partly implemented (Phase 3; the executable `hecate` is published with release `0.1.0`: the
 commands marked below as implemented exist, the others are specifications); [ADR 0009](../adr/0009-project-manifest.md) and
 [ADR 0010](../adr/0010-self-contained-cli-and-managed-toolchains.md) (both Accepted).
 
@@ -17,7 +17,7 @@ commands marked below as implemented exist, the others are specifications); [ADR
 
 | Command | Purpose |
 |---|---|
-| `hecate new <name> [--template api\|minimal] [--ci github]` | create a project from a template (`crud` waits for the data-access packages); installs no toolchain, the executable is the interpreter (ADR 0029) |
+| `hecate new <name> [--template api\|minimal] [--ci github]` | create a project from a template (a `crud` template is not written yet); installs no toolchain, the executable is the interpreter (ADR 0029) |
 | `hecate init` | add Hecate to an existing directory |
 | `hecate install [--frozen]` | install dependencies from manifest + lockfile (`--frozen` fails if the lockfile is outdated) |
 | `hecate add <rock>[@constraint] [--dev]` / `hecate remove <rock>` | edit manifest, resolve, install, update lockfile |
@@ -262,7 +262,7 @@ The `release.yml` workflow builds the `hecate` executable and attaches it to a d
 3. The owner publishes the draft. `publish.yml` then publishes the rocks on luarocks.org (`release publish-rocks`) and
    writes the Homebrew formula to the tap; `docker.yml` pushes the images to Docker Hub. winget is postponed.
 
-The first published release is `0.1.0rc4-0` (2026-12-09); `0.1.0rc8-0` is the current release candidate.
+The first published release is `0.1.0rc4-0` (2026-12-09); the current release is `0.1.0` (2026-12-15).
 
 - **Names.** A tag and its release are named `<version>-<revision>` in LuaRocks form, without a `v` prefix (`0.1.0-1`).
   The version is `X.Y.Z`, optionally followed directly by a pre-release: `alpha`, `beta`, `rc` or `pre` and a number
@@ -358,8 +358,9 @@ Without Docker, a release is a folder that a server can run (owner agreement of 
    Hecate version, Lua release, platform) and a `.sha256` next to it. Tests, `.git`, `.hecate/` and `docs/dist` stay out.
 2. The server has the `hecate` executable and a unit made by `hecate generate systemd`; secrets and the environment
    come from an `EnvironmentFile` outside the release (`HECATE_*`, `HECATE_ENV=production`).
-3. A deploy unpacks the archive in a new directory, checks the checksum, switches a `current` symbolic link and runs
-   `systemctl reload` (SIGHUP, ADR 0023) or a restart; a rollback switches the link back. TLS and the public port are a
+3. A deploy unpacks the archive in a new directory, checks the checksum, switches a `current` symbolic link and restarts
+   the service (a `systemctl reload`, SIGHUP, ADR 0023, keeps the directory the primary started in, so it does not
+   follow the link); a rollback switches the link back and restarts. TLS and the public port are a
    reverse proxy's (Caddy, nginx) in front of `hecate serve`.
 
 ## Templates
@@ -367,6 +368,6 @@ Without Docker, a release is a folder that a server can run (owner agreement of 
 `api` (default: a health check and a resource with its schemas, route module and tests; `--ci github` also generates
 the `ci` workflow; `contract`, `docs-pages` and `release` are separate kinds) and `minimal` (the health check alone). Both
 write the manifest with `development_dependencies` (`hecate-test`, `hecate-doc`) and the `doc` section, `main.lua`,
-`config/`, the tests and a first documentation page. `crud` (PostgreSQL, ORM, migrations) waits for the data-access
-packages. Templates are Lua modules in `packages/cli/src/hecate/cli/templates/`, and `tools/tests/cli_e2e_test.lua`
+`config/`, the tests and a first documentation page. A `crud` template (PostgreSQL, ORM, migrations) is not written yet;
+`examples/crud` shows such an application. Templates are Lua modules in `packages/cli/src/hecate/cli/templates/`, and `tools/tests/cli_e2e_test.lua`
 generates, installs and tests a project.

@@ -4,8 +4,9 @@
 > asynchronous runtime (libuv via luv), HTTP stack, schemas, OpenAPI 3.1 generation,
 > test framework, documentation generator, database drivers, ORM and CLI. Status:
 > version 0.1.0 (runtime, HTTP stack, router, schemas, configuration, container,
-> kernel, OpenAPI, test framework, documentation generator and the `hecate` command are
-> written; data access, WebSocket, security and templates are still specifications).
+> kernel, OpenAPI, test framework, documentation generator and the `hecate` command);
+> data access (query builder, SQL drivers, Redis client, ORM, migrations) is written
+> and ships with 0.2.0; WebSocket, security and templates are still specifications.
 
 ## Start here
 
@@ -47,7 +48,7 @@
 - [UDP, Unix sockets, named pipes and DNS](website/user/en/guide/down-to-the-network/udp-pipes-and-dns.md): the transports other than TCP
 - [Run child processes and pass connections between processes](website/user/en/guide/concurrency-and-processes/run-processes-and-pass-connections.md): `run_process`, `spawn`, the message pipe
 - [Offload CPU-bound work to the thread pool](website/user/en/guide/concurrency-and-processes/offload-cpu-bound-work.md): `reactor.offload`, the values that cross, errors, cancellation
-- [Serve HTTP](website/user/en/guide/handle-real-traffic/serve-http.md): start a server, write a handler, answer with JSON and problem details, set cookies, shut down
+- [Serve HTTP](website/user/en/guide/handle-real-traffic/serve-http.md): start a server, write an action, answer with JSON and problem details, set cookies, shut down
 - [Stream HTTP content](website/user/en/guide/handle-real-traffic/stream-http-content.md): read request content chunk by chunk and stream a response
 - [Use the HTTP client](website/user/en/guide/handle-real-traffic/use-the-http-client.md): requests, pooled connections, redirects, deadlines and failures
 - [Handle forms and multipart](website/user/en/guide/handle-real-traffic/handle-forms-and-multipart.md): urlencoded forms, uploads and untrusted filenames
@@ -69,6 +70,13 @@
 - [Architecture and layers](website/maintainer/en/explanation/architecture-and-layers.md): packages and layers, native code, the life of a request, the boot
 - [The object model](website/user/en/guide/down-to-the-network/object-model.md): classes, traits, interfaces, finalisation, value classes, errors
 - [The concurrency model](website/user/en/guide/concurrency-and-processes/concurrency-model.md): the reactor, suspension points, structured concurrency, cooperative cancellation
+- [Use SQL](website/user/en/guide/handle-real-traffic/use-sql.md): connect from a URL, pool, transactions and savepoints, parameters, errors
+- [Use PostgreSQL](website/user/en/guide/handle-real-traffic/use-postgresql.md): TLS, type mapping, `COPY`, notifications, cancellation
+- [Use SQLite](website/user/en/guide/handle-real-traffic/use-sqlite.md): files and in-memory databases, transactions, bounded results
+- [Use MySQL and MariaDB](website/user/en/guide/handle-real-traffic/use-mysql.md): TLS, authentication, type mapping, transactions
+- [Use Redis](website/user/en/guide/handle-real-traffic/use-redis.md): commands, pipelines, `MULTI`/`EXEC`, publish/subscribe
+- [Use the ORM](website/user/en/guide/handle-real-traffic/use-orm.md): entities, unit of work, repositories, associations
+- [Migrate the schema](website/user/en/guide/handle-real-traffic/migrate-the-schema.md): reversible migration files and `hecate migrate`
 - [Glossary (public copy)](website/user/en/reference/glossary.md): the vocabulary, kept in step with `docs/glossary.md`
 - [Schema keywords and formats](website/user/en/reference/schema-keywords-and-formats.md): every `hecate.schema` option, its JSON Schema keyword, the `format` values and the violation codes
 - [The query builder](website/user/en/reference/query-builder.md): relational algebra and SQL correspondence, operators, statements, definitions, NULL and errors of `hecate.query`

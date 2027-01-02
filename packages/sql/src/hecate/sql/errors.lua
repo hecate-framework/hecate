@@ -71,6 +71,8 @@ local INTEGRITY_KINDS = { ["23505"] = "unique", ["23503"] = "foreign_key", ["235
 --- Builds the error class that stands for a SQLSTATE: the shared mapping every driver uses, so that
 --- `catch IntegrityViolationError` means the same on every database. An unknown or missing SQLSTATE gives a plain
 --- `DatabaseError`.
+--- Complexity: time O(k), space O(k)
+--- k number of entries of `fields.context`
 ---@param sqlstate string|nil  the five-character SQLSTATE
 ---@param fields? hecate.sql.NativeErrorFields
 ---@return hecate.sql.DatabaseError

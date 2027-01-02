@@ -1,8 +1,8 @@
 # 0026 — Data access layering: abstract API in `query`, translators in `sql`
 
-- **Status:** Proposed
-- **Date:** 2026-10-26
-- **Deciders:** project owner (direction agreed on 2026-10-26 in the review of #41, OQ-58); to be accepted by the owner
+- **Status:** Accepted
+- **Date:** 2026-10-26 (accepted 2027-01-01)
+- **Deciders:** project owner (direction agreed on 2026-10-26 in the review of #41, OQ-58; accepted on 2027-01-01)
 - **Packages:** query, sql, postgresql, mysql, sqlite, sqlserver, migration, orm
 - **Related:** [data-access.md](../architecture/data-access.md), [ADR 0011](0011-orm-data-mapper.md), [ADR 0021](0021-rust-native-modules.md), OQ-58
 

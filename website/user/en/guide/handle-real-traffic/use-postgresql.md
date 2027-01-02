@@ -33,8 +33,8 @@ print(options.user, options.tls, options.application_name)
 ```
 
 - **TLS.** `sslmode=require` (and `verify-ca`, `verify-full`, which mean the same here) asks for TLS and verifies the
-  certificate against the system store, plus `tls = { ca_pem = ... }` for a private authority; verification cannot be
-  switched off. Without `sslmode`, TLS is required for any host that is not local. For `localhost` and the loopback
+  certificate against the system store, or, with `tls = { ca_pem = ... }`, against that private authority instead;
+  verification cannot be switched off. Without `sslmode`, TLS is required for any host that is not local. For `localhost` and the loopback
   addresses the default is `sslmode=prefer`, which uses TLS when the server offers it and a plain connection otherwise;
   `sslmode=disable` (`tls = false` in an options table) never uses it. The certificate is verified there too: a local
   server with a self-signed certificate (the default of several Linux distributions) is refused, and `sslmode=disable` is
@@ -44,8 +44,9 @@ print(options.user, options.tls, options.application_name)
   `reactor.deadline(seconds, connection.query, connection, text)`: when it expires, the server is asked to cancel the
   statement and the connection is closed (a pool replaces it).
 - **Login.** `scram-sha-256` (the default of PostgreSQL 14 and later, with channel binding over TLS), `md5`, `password` and
-  `trust`. A server that asks for the password in clear text receives it, also over an unencrypted connection: keep TLS on
-  for any server you do not trust the network to. Kerberos, GSSAPI and SSPI are not supported
+  `trust`. A server that asks for the password in clear text on a connection without TLS is refused
+  (`AuthenticationError`, reason `cleartext_refused`) before anything is sent, unless you set
+  `allow_cleartext_auth = true`. Kerberos, GSSAPI and SSPI are not supported
   ([OQ-45](../../../../../docs/open-questions.md)).
 - **A pool.** `postgresql.Driver()` is a `hecate.sql.Driver`: `sql.Pool({ driver = postgresql.Driver(), url = url })`.
 
@@ -54,7 +55,8 @@ print(options.user, options.tls, options.application_name)
 Write `?` or `:name` and pass the values apart: they never become SQL. The statement is prepared once per session, kept in a
 cache, and the values are converted to the type the server inferred. Without parameters the text may hold several
 statements; their result is the last one's, and its values are strings. `connection:prepare(text)` gives a `Statement` you
-run many times. A value that does not fit its parameter raises `ArgumentError`, and the message never quotes it.
+run many times. A value that does not fit its parameter raises `ArgumentError`, and the message never quotes it. `sql.Decimal`,
+`sql.Date`, `sql.Timestamp`, `sql.Uuid`, a list and `sql.Array` are bound as their text.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.connect.lua -->
 ```lua
@@ -124,6 +126,10 @@ exception (SQLSTATE class `22`) names the condition only. After a server error t
 transport, a protocol violation or a cancellation of the wait closes the connection instead; the pool discards such a
 connection.
 
+Inside a transaction, a failed statement aborts the transaction, even when you catch its error. PostgreSQL would answer
+the `COMMIT` by rolling back without an error; `connection:transaction` raises instead (SQLSTATE `25P02`), so that you
+never take lost work for kept work. To go on after a failure, run the statement in a nested transaction (a savepoint).
+
 ## Send many statements at once
 
 `connection:pipeline(function(p) p:query(...) ... end)` sends the statements together and returns the list of their
@@ -136,6 +142,7 @@ value; inside a transaction the following statements fail with SQLSTATE `25P02` 
 if the source raises, the load is cancelled on the server and the error is raised again. `connection:copy_to(statement,
 sink)` calls the sink for each chunk and returns the number of rows (the header line is not one), or `nil` in the binary format.
 The format (text, CSV, binary) is the one of the statement.
+The source and the sink run while the connection is held: a call on that same connection raises `StateError`.
 
 <!-- example: packages/postgresql/examples/hecate.postgresql.Connection.copy_from.lua -->
 ```lua

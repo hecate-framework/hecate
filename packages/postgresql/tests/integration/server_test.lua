@@ -434,4 +434,121 @@ function T:test_an_impersonator_asking_for_the_password_receives_nothing()
   self:assert_equal("", table.concat(received))
 end
 
+function T:test_copy_with_the_wrong_statement_is_refused_and_the_session_continues()
+  with_server(self, function(c)
+    c:execute("CREATE TEMP TABLE k (a int)")
+    local calls = {
+      function() c:copy_from("SELECT 1", {}) end,
+      function() c:copy_from("COPY (SELECT 1) TO STDOUT", {}) end,
+      function() c:copy_to("SELECT 1") end,
+      function() c:copy_to("COPY k FROM STDIN") end,
+    }
+    for _, call in ipairs(calls) do
+      self:assert_error(call, { class = core.ArgumentError })
+      self:assert_equal(1, c:query("SELECT 1"):scalar())
+    end
+    -- comments nest (PostgreSQL documentation, "Lexical Structure")
+    self:assert_equal(1, c:copy_from("/* a /* b */ c */ COPY k FROM STDIN", { "1\n" }))
+    self:assert_error(function() c:query("/* a /* b */ c */ COPY k TO STDOUT") end, { class = core.ArgumentError })
+    self:assert_equal(1, c:query("SELECT 1"):scalar())
+  end)
+end
+
+function T:test_a_transaction_whose_failed_statement_was_caught_does_not_report_success()
+  with_server(self, function(c)
+    c:execute("CREATE TEMP TABLE kept (n int)")
+    local ok, err = pcall(c.transaction, c, function()
+      c:execute("INSERT INTO kept VALUES (1)")
+      pcall(c.query, c, "SELECT 1 / 0")
+    end)
+    self:assert_false(ok)
+    self:assert_true(core.is_instance_of(err, sql.DatabaseError))
+    self:assert_equal("25P02", err.context.sqlstate)
+    self:assert_equal(0, c:query("SELECT count(*) FROM kept"):scalar())
+    -- the same through a pipeline, whose errors are values
+    self:assert_false(pcall(c.transaction, c, function()
+      c:execute("INSERT INTO kept VALUES (2)")
+      c:pipeline(function(p) p:query("SELECT 1 / 0") end)
+    end))
+    -- and through a savepoint, which alone is rolled back
+    c:transaction(function()
+      c:execute("INSERT INTO kept VALUES (3)")
+      self:assert_false(pcall(c.transaction, c, function() pcall(c.query, c, "SELECT 1 / 0") end))
+    end)
+    self:assert_equal(3, c:query("SELECT sum(n) FROM kept"):scalar())
+  end)
+end
+
+-- Typed values (OQ-204): a relation built with the definition API, written, read back and queried with trees.
+function T:test_typed_values_are_written_and_queried()
+  with_server(self, function(c)
+    c:query("SET search_path TO pg_temp")
+    local query = require("hecate.query")
+    local types = query.definition.types
+    local column = query.definition.attribute_definition
+    c:execute(query.definition.create_relation("typed_values",
+      column("id", types.uuid, { not_null = true }), column("day", types.date), column("price", types.decimal(12, 2)),
+      column("at", types.timestamp), column("bytes", types.binary), column("tags", types.array(types.text)), column("days", types.array(types.date)), query.definition.primary_key({ "id" })))
+    local r = query.relation("typed_values")
+    local id = sql.Uuid("12345678-1234-5678-1234-567812345678")
+    local day, price = sql.Date(2024, 2, 29), sql.Decimal("1234567.50")
+    local at = sql.Timestamp(sql.Date(2024, 2, 29), 13, 14, 15.5)
+    local tags, days = sql.Array({ 'a,"b"', sql.NULL, "NULL" }), sql.Array({ day })
+    c:execute(query.insert(r, { "id", "day", "price", "at", "bytes", "tags", "days" })
+      :values({ id, day, price, at, "\0\1\255", tags, days }))
+    local row = c:query(query.from(r):selection(query.conjunction(r.id:equals(id), r.day:equals(day), r.price:equals(price),
+      r.at:between(at, at), r.day:in_list({ day }), r.bytes:equals("\0\1\255"), r.tags:equals(tags), r.days:equals(days)))):first()
+    self:assert_true(row ~= nil, "no tuple")
+    self:assert_equal(tostring(id), tostring(row.id))
+    self:assert_equal("2024-02-29", tostring(row.day))
+    self:assert_equal("1234567.50", tostring(row.price))
+    self:assert_match("^2024%-02%-29 13:14:15%.50*Z?$", tostring(row.at))
+    self:assert_equal("\0\1\255", row.bytes)
+    self:assert_equal(3, #row.tags)
+    self:assert_equal('a,"b"', row.tags[1])
+    self:assert_true(row.tags[2] == sql.NULL)
+    self:assert_true(row.days[1] == day)
+  end)
+end
+
+-- `add_constraint` and `drop_constraint` (ISO/IEC 9075-2, 11.4): each constraint refuses the tuple while it exists only.
+function T:test_constraints_are_added_and_dropped()
+  with_server(self, function(c)
+    local query = require("hecate.query")
+    local d = query.definition
+    local column = d.attribute_definition
+    local function drop()
+      c:execute(d.drop_relation("hecate_child", { if_exists = true }))
+      c:execute(d.drop_relation("hecate_parent", { if_exists = true }))
+    end
+    drop()
+    c:execute(d.create_relation("hecate_parent", column("id", d.types.integer, { not_null = true }),
+      column("code", d.types.integer)))
+    c:execute(d.create_relation("hecate_child", column("parent", d.types.integer), column("size", d.types.integer)))
+    c:execute("INSERT INTO hecate_parent (id, code) VALUES (1, 1)")
+    local child = query.relation("hecate_child", { attribute_names = { "size" } })
+    -- the relation, the constraint, the name to drop it by, and a tuple that it refuses
+    local cases = {
+      { "hecate_parent", d.primary_key({ "id" }, { name = "hecate_pk" }), "hecate_pk",
+        "INSERT INTO hecate_parent (id, code) VALUES (1, 2)" },
+      { "hecate_parent", d.unique({ "code" }, { name = "hecate_uq" }), "hecate_uq",
+        "INSERT INTO hecate_parent (id, code) VALUES (2, 1)" },
+      { "hecate_child", d.foreign_key({ "parent" }, "hecate_parent", { "id" }, { name = "hecate_fk" }), "hecate_fk",
+        "INSERT INTO hecate_child (parent, size) VALUES (9, 1)" },
+      { "hecate_child", d.check(child.size:greater_than(0), { name = "hecate_ck" }), "hecate_ck",
+        "INSERT INTO hecate_child (parent, size) VALUES (NULL, -1)" },
+    }
+    -- the foreign key refers to the primary key: it is added after it and dropped before it
+    for _, case in ipairs(cases) do c:execute(d.alter_relation(case[1], d.add_constraint(case[2]))) end
+    for _, case in ipairs(cases) do self:assert_error(function() c:execute(case[4]) end) end
+    for index = #cases, 1, -1 do
+      local case = cases[index]
+      c:execute(d.alter_relation(case[1], d.drop_constraint(case[3])))
+      c:execute(case[4])
+      c:execute("DELETE FROM hecate_child")
+    end
+    drop()
+  end)
+end
+
 return core.finalise(T)

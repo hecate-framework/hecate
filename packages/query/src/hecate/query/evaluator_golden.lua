@@ -20,6 +20,8 @@ end
 
 --- The corpus of trees, built anew by each call: two calls give trees that share no node (an evaluator whose plan depends on
 --- the identity of the nodes, not on the tree, is caught by comparing the plans of the two).
+--- Complexity: time O(1), space O(1)
+---@return { name: string, root: hecate.query.Node }[] trees
 local function corpus()
   local users, orders, people = relations()
   local trees = {}
@@ -97,6 +99,8 @@ local function corpus()
     definition.primary_key({ "id" }), definition.unique({ "name" }, { name = "uq_name" }),
     definition.foreign_key({ "owner" }, "users", { "id" }, { on_delete = "cascade" }),
     definition.check(query.relation("accounts").ratio:greater_than_or_equal(0), { name = "ck_ratio" })))
+  add("create relation with an array", definition.create_relation("tagged",
+    definition.attribute_definition("tags", types.array(types.text))))
   add("drop relation", definition.drop_relation("accounts"))
   add("drop relation if exists", definition.drop_relation("accounts", { if_exists = true }))
   add("rename relation", definition.rename_relation("accounts", "clients"))
@@ -106,6 +110,10 @@ local function corpus()
     definition.alter_attribute("ratio", { type = types.big_integer, not_null = true, default = 1 }),
     definition.alter_attribute("flag", { drop_default = true }),
     definition.add_constraint(definition.unique({ "memo" })), definition.drop_constraint("uq_name")))
+  add("alter attribute type", definition.alter_relation("accounts",
+    definition.alter_attribute("ratio", { type = types.big_integer })))
+  add("alter attribute nullability", definition.alter_relation("accounts",
+    definition.alter_attribute("ratio", { not_null = false })))
   add("create index", definition.create_index("ix_owner", "accounts", { "owner", query.relation("accounts").name:descending() },
     { unique = true }))
   add("drop index", definition.drop_index("ix_owner", "accounts"))
@@ -116,6 +124,8 @@ end
 
 --- Statements that are not complete: an `insert` without source, an `update` and a `delete` that say neither `where` nor
 --- `unrestricted`. `check` raises `incomplete_statement` for each.
+--- Complexity: time O(1), space O(1)
+---@return { name: string, root: hecate.query.Node, missing: string, kind: string }[] statements
 local function incomplete()
   local users = relations()
   return {

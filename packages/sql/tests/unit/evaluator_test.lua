@@ -30,8 +30,9 @@ end
 -- What each dialect refuses on a current server (version 99.0.0), as (kind, feature).
 local REFUSED = {
   postgresql = {},
-  mysql = { "join.full", "insert.returning", "update.returning", "delete.returning", "drop_index.if_exists" },
-  mariadb = { "join.full", "update.returning" },
+  mysql = { "join.full", "insert.returning", "update.returning", "delete.returning", "drop_index.if_exists",
+    "alter_attribute.type", "alter_attribute.not_null" },
+  mariadb = { "join.full", "update.returning", "alter_attribute.type", "alter_attribute.not_null" },
   sqlite = { "intersection.all", "difference.all", "insert.default" },
   sqlserver = { "intersection.all", "difference.all" },
 }
@@ -42,9 +43,11 @@ for _, name in ipairs(DIALECTS) do
     local refused = {}
     for _, key in ipairs(REFUSED[name]) do refused[key] = true end
     for kind, names in pairs(require("hecate.query").features) do
-      self:assert_true(evaluator:supports(kind))
+      -- SQLite and SQL Server refuse the alteration of an attribute as a whole kind
+      local whole = kind == "alter_attribute" and (name == "sqlite" or name == "sqlserver")
+      self:assert_equal(not whole, evaluator:supports(kind), kind)
       for _, feature in ipairs(names) do
-        self:assert_equal(not refused[kind .. "." .. feature], evaluator:supports(kind, feature), kind .. "." .. feature)
+        self:assert_equal(not whole and not refused[kind .. "." .. feature], evaluator:supports(kind, feature), kind .. "." .. feature)
       end
     end
     self:assert_false(evaluator:supports("join", "no_such_feature"))

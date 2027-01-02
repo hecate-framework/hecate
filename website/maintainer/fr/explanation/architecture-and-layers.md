@@ -1,7 +1,7 @@
 ---
 description: Comment hecate est construit - des paquets en couches sans dépendance montante, du Lua d’abord et du code natif seulement là où il le faut, la vie d’une requête, et un démarrage qui valide tout avant de servir.
 order: 6
-source_hash: 7892db9167b2b8bc
+source_hash: 91d2b95817d5a3eb
 ---
 
 # Architecture et couches
@@ -75,8 +75,8 @@ Les couches, du bas vers le haut :
 - **Couche 3, Framework** : `config`, `container` (le
   [conteneur](../../../../user/fr/reference/glossary/#object-model-and-architecture)), `kernel` (l’application),
   `openapi` et, prévus, `security` et `template`.
-- **Données** : `query`, `sql`, les pilotes de bases de données, `orm`, `migration`, `redis` et `mongodb`. Tous sont
-  spécifiés et prévus.
+- **Données** : `query`, `sql`, les pilotes de bases de données (`postgresql`, `mysql`, `sqlite`), `redis`, `orm` et
+  `migration` sont écrits ; `mongodb` et `sqlserver` sont prévus.
 - **Outillage** : `test`, `doc` et `cli`.
 - **Méta** : `hecate`, les réexportations de la surface du framework.
 
@@ -85,7 +85,7 @@ rock Lua.
 
 Tous les paquets n’existent pas encore. Les phases 0 à 3 de la [feuille de route](../roadmap.md) ont livré tous les
 paquets jusqu’à `cli`, `test`, `doc`, `openapi` et `hecate`. Les paquets de données (`sql`, `query`, `postgresql`,
-`mysql`, `sqlite`, `redis`, `migration`, `orm`) sont la phase 4. `websocket`, `security`, `template`, `mongodb` et
+`mysql`, `sqlite`, `redis`, `migration`, `orm`) ont été livrés par la phase 4. `websocket`, `security`, `template`, `mongodb` et
 `sqlserver` sont la phase 5. Le README de chaque paquet s’ouvre sur son statut, et
 [le catalogue](https://github.com/hecate-framework/hecate/blob/main/packages/README.md) les liste tous.
 
@@ -107,12 +107,17 @@ système nécessaires :
 - TLS utilise rustls ;
 - le générateur de documentation utilise comrak et syntect, dans un module Rust ;
 - l’exécutable `hecate` est un hôte en C qui embarque Lua 5.5, LuaRocks et les modules natifs ;
-- la cryptographie utilisera libsodium, par `luasodium`, quand les pilotes de bases de données en auront besoin
-  ([ADR 0030](../adr/0030-luasodium-for-cryptography.md)).
+- les pilotes de bases de données lient des bibliothèques Rust reconnues, chacun dans un module natif à lui :
+  `tokio-postgres` pour PostgreSQL, `sqlx` pour MySQL et MariaDB, `rusqlite` (avec SQLite embarqué) pour SQLite
+  ([ADR 0037](../adr/0037-database-drivers-bind-rust-libraries.md), [ADR 0038](../adr/0038-sqlite-binds-rusqlite.md)) ;
+- `luasodium` est la dépendance décidée pour la cryptographie ([ADR 0030](../adr/0030-luasodium-for-cryptography.md)) ;
+  aucun paquet n’en dépend encore.
 
-Seul `reactor` charge luv. Les autres paquets atteignent le système d’exploitation par lui, ils n’ont donc besoin
-d’aucun code natif qui leur soit propre. Les protocoles de bases de données sont prévus en Lua au-dessus de `hecate.net`,
-pour la même raison : ils coopèrent alors avec le réacteur et n’ont besoin d’aucune compilation par plateforme.
+Seul `reactor` charge luv. Les autres paquets atteignent le système d’exploitation par lui. Les pilotes de bases de
+données sont l’exception : leur bibliothèque fait ses entrées-sorties sur ses propres threads, et le module réveille le
+réacteur, de sorte qu’un appelant est suspendu comme pour toute autre entrée-sortie. Le client Redis est écrit en Lua
+au-dessus de `hecate.net`, comme le seront les pilotes MongoDB et SQL Server : ils coopèrent alors avec le réacteur et
+n’ont besoin d’aucune compilation par plateforme.
 
 Chaque composant natif a une décision derrière lui, et un nouveau exige un ADR. Le code C est du C11, compilé avec les
 avertissements traités comme des erreurs et testé sous AddressSanitizer et UndefinedBehaviorSanitizer sous Linux.
@@ -190,7 +195,7 @@ contiennent.
 
 Tout échec arrête le démarrage avec une erreur précise. Rien n’est vérifié pour la première fois à la première requête :
 une faute de frappe dans un nom de liaison ou dans un paramètre de chemin fait échouer le programme quand vous le
-démarrez, pas quand un client la découvre. Un démarrage qui échoue ne modifie pas non plus de réglage qui vaudrait pour tout le
+démarrez, pas quand un client la découvre. Un démarrage qui échoue ne modifie pas non plus d’état valable pour tout le
 processus. Quand vous ajoutez une vérification au framework, mettez-la ici, et donnez-lui une erreur qui nomme ce qui
 est faux.
 

@@ -25,6 +25,8 @@ end
 --- `Date`, `Timestamp` (in UTC) and `Uuid` as their text.
 ---
 --- Raises `hecate.core.ArgumentError` for any other value.
+--- Complexity: time O(n), space O(n)
+--- n length of the written value (a string is returned as it is)
 ---@param value any
 ---@return any
 function M.encode(value)
@@ -35,6 +37,7 @@ function M.encode(value)
   if core.is_instance_of(value, sql.Decimal) or core.is_instance_of(value, sql.Date) or core.is_instance_of(value, sql.Uuid) then
     return ("%s"):format(value)
   end
+  if core.is_instance_of(value, sql.Array) then bad("cannot bind an array: arrays exist only in PostgreSQL") end
   bad("cannot bind a value of type " .. kind .. " (use a number, string, boolean, Decimal, Date, Timestamp, Uuid or sql.NULL)")
 end
 

@@ -1,7 +1,7 @@
 ---
 description: Utiliser SQLite avec hecate.sqlite - ouvrir un fichier ou une base en mémoire depuis une URL, lier des paramètres, exécuter des transactions avec points de sauvegarde, borner un résultat, savoir quelle erreur est survenue, et comprendre ce qui s’exécute où (un thread par connexion, le réacteur ne bloque jamais).
 order: 13
-source_hash: ccde30c71245fa0b
+source_hash: 93240df6078d26ed
 ---
 
 # Utiliser SQLite
@@ -54,10 +54,18 @@ reactor.run(function()
 end)
 ```
 
-Écrivez `$1` ou `:nom` et passez les valeurs à part : elles ne deviennent jamais du SQL. Une chaîne en UTF-8 valide est
+Écrivez `?` ou `:nom` et passez les valeurs à part : elles ne deviennent jamais du SQL. Une chaîne en UTF-8 valide est
 toujours liée comme texte (NUL compris) ; seule une chaîne qui n’est pas de l’UTF-8 valide est liée comme blob. `connection:prepare(texte)` donne un `Statement` que vous exécutez
 plusieurs fois. `result:columns()` donne le `name` de chaque colonne et son `type` déclaré, tel qu’écrit dans le
 `CREATE TABLE` (`VARCHAR(20)`, `DATETIME`) ; une expression ou un agrégat n’en a pas.
+
+## Dates, décimaux et UUID
+
+SQLite n’a pas de tels types. `sql.Date`, `sql.Timestamp` (décalage 0), `sql.Decimal` et `sql.Uuid` sont liés comme du texte,
+et relus comme du texte, ou comme un nombre depuis une colonne `NUMERIC` ; l’[ORM](use-orm.md) les lit selon le type
+déclaré. Un décimal de plus de 15 chiffres significatifs est refusé, car une colonne `NUMERIC` l’arrondirait ; liez une
+chaîne pour le garder comme texte. Il n’y a pas de tableaux. Un booléen est stocké et
+relu sous la forme 0 ou 1 ; l’ORM le lit comme un booléen quand l’attribut déclare `types.boolean`.
 
 ## Transactions et erreurs
 
@@ -65,8 +73,9 @@ Une transaction est validée quand sa fonction retourne et annulée quand elle l
 est un point de sauvegarde. Seul le niveau d’isolation `serializable` existe, et `read_only` n’est pas pris en charge.
 Une contrainte violée lève `IntegrityViolationError` (`context.kind` vaut `unique`, `foreign_key`, `not_null` ou
 `check`), une base occupée ou verrouillée lève `SerializationFailureError` (rejouez la transaction), une instruction
-invalide lève `SyntaxError`. Les messages nomment les tables et les colonnes, jamais les valeurs des paramètres, mais SQLite peut y citer un fragment de
-l’instruction : n’écrivez aucun secret dans le texte d’une instruction.
+invalide lève `SyntaxError`. Les messages nomment les tables et les colonnes, mais SQLite peut y citer un fragment de
+l’instruction : n’écrivez aucun secret dans le texte d’une instruction. Quelques-uns citent aussi un paramètre que SQLite
+n’a pas pu utiliser (`bad JSON path`, une expression de recherche plein texte, le fichier d’un `ATTACH`).
 
 <!-- example: packages/sqlite/examples/hecate.sqlite.Connection.transaction.lua -->
 ```lua
@@ -81,9 +90,9 @@ reactor.run(function()
   local connection <close> = sqlite.connect("sqlite://:memory:")
   connection:execute("CREATE TABLE books (isbn TEXT PRIMARY KEY)")
   connection:transaction(function()
-    connection:execute("INSERT INTO books VALUES ($1)", { "978-0" })
+    connection:execute("INSERT INTO books VALUES (?)", { "978-0" })
   end)
-  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES ($1)", { "978-0" })
+  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES (?)", { "978-0" })
   ---@cast err any
   print(ok, core.is_instance_of(err, sql.IntegrityViolationError), err.context.kind)
   -- Prints: false	true	unique

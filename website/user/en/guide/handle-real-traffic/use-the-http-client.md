@@ -417,7 +417,7 @@ local client = http.Client({
 The check runs on every new connection, redirects included, and the connection is made to the address that was checked,
 so a name that changes its answer afterwards gains nothing. A pooled connection is reused without a new call. Hecate
 does not ship a list of internal ranges: the policy is yours. Remember the IPv4-mapped IPv6 forms such as
-`::ffff:127.0.0.1`. Only `true` allows an address; any other value refuses it, and an error it raises fails the request.
+`::ffff:127.0.0.1`, and `0.0.0.0` and `::`, which reach the local machine on several systems. Only `true` allows an address; any other value refuses it, and an error it raises fails the request.
 
 ## HTTPS, and what does not exist yet
 

@@ -24,6 +24,9 @@ local ResultSet = core.class("ResultSet")
 --- Initialises a result.
 ---
 --- Raises `hecate.core.ArgumentError` when a row does not hold one value per column.
+--- Complexity: time O(r * c), space O(r * c)
+--- r number of `rows` (0 with `tuples`)
+--- c number of columns
 ---@param fields hecate.sql.ResultSetFields
 function ResultSet:init(fields)
   local columns, rows = fields.columns or {}, fields.rows or {}
@@ -47,22 +50,27 @@ function ResultSet:init(fields)
 end
 
 --- Returns the attribute metadata, in order.
+--- Complexity: time O(1), space O(1)
 ---@return hecate.sql.Column[]
 function ResultSet:columns() return self._columns end
 
 --- Returns the number of tuples.
+--- Complexity: time O(1), space O(1)
 ---@return integer
 function ResultSet:count() return #self._tuples end
 
 --- Returns the number of rows an `INSERT`, `UPDATE` or `DELETE` changed (0 for a query).
+--- Complexity: time O(1), space O(1)
 ---@return integer
 function ResultSet:affected() return self._affected end
 
 --- Returns the identifier the database generated for the last inserted row, or `nil` when it does not report one.
+--- Complexity: time O(1), space O(1)
 ---@return any|nil
 function ResultSet:last_insert_id() return self._last_insert_id end
 
 --- Returns an iterator over the tuples, for `for row in rs:rows() do`.
+--- Complexity: time O(1), space O(1)
 ---@return fun(): table|nil
 function ResultSet:rows()
   local index, tuples = 0, self._tuples
@@ -73,10 +81,12 @@ function ResultSet:rows()
 end
 
 --- Returns the first tuple, or `nil` when the result is empty.
+--- Complexity: time O(1), space O(1)
 ---@return table|nil
 function ResultSet:first() return self._tuples[1] end
 
 --- Returns the first value of the first tuple, or `nil` when the result is empty.
+--- Complexity: time O(1), space O(1)
 ---@return any|nil
 function ResultSet:scalar()
   local tuple = self._tuples[1]

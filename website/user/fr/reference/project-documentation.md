@@ -1,7 +1,7 @@
 ---
 description: Le générateur de documentation pour les projets utilisateurs - la configuration du site, les pages générées à partir du schéma de configuration, les fichiers meta de LuaLS et les points d’extension du thème.
 order: 3
-source_hash: 8d1aba78d9ec240b
+source_hash: 4d3336953a30af6d
 ---
 
 <!-- Hand-written reference page (not generated): keep it in step with packages/doc/README.md. -->
@@ -117,8 +117,8 @@ doc.generate_project_documentation({
 Avec les fichiers `docs/user/en/index.md`, `docs/maintainer/en/index.md` et la référence de configuration générée dans
 `docs/maintainer/en/configuration.md`, la construction écrit `docs/dist/user/en/index.html`,
 `docs/dist/maintainer/en/index.html` et `docs/dist/maintainer/en/configuration/index.html`, et ne signale aucun
-problème. Sans `audiences`, seul `docs/dist/maintainer/` est écrit. Le site web de hecate est un seul arbre construit par
-le constructeur simple ; il passera dans `website/user/` et `website/maintainer/` plus tard.
+problème. Sans `audiences`, seul `docs/dist/maintainer/` est écrit. Le site web de hecate est fait de deux arbres de ce genre, `website/user/` et `website/maintainer/`, chacun construit
+par le constructeur simple.
 
 Une option ou une clé de `site.lua` qui n’est pas sur sa liste est refusée : un ancien nom (`colors`, `theme`, `logo`)
 avec le nom qui l’a remplacé, une faute de frappe (`audience`) avec la clé la plus proche.
@@ -192,7 +192,7 @@ partir de leurs annotations LuaLS, et aucune route.
 > `language_server_config_path`, aucun `--configpath` n’est passé et LuaLS trouve sa configuration par lui-même.
 > `lua-language-server` est trouvé par `PATH`, sauf si `language_server_path` le nomme : `PATH` doit donc être de
 > confiance lui aussi. La bibliothèque n’avertit pas ; c’est la commande `hecate doc
-> build` qui doit avertir et vous laisser arrêter (feuille de route, élément `cli`). Ne demandez pas de référence de
+> build` qui avertit et vous laisse arrêter. Ne demandez pas de référence de
 > code pour un projet que vous ne contrôlez pas.
 
 ## Fichiers meta de LuaLS

@@ -30,6 +30,12 @@ local MAX_NAME <const> = 4096
 
 local ACTIVE <const> = { html = true, htm = true, svg = true, js = true, mjs = true, xml = true }
 
+--- The media types a browser runs as script; any `+xml` type too.
+local ACTIVE_TYPES <const> = {
+  ["text/html"] = true, ["text/javascript"] = true, ["application/javascript"] = true, ["application/x-javascript"] = true,
+  ["text/ecmascript"] = true, ["application/ecmascript"] = true, ["application/xml"] = true, ["text/xml"] = true,
+}
+
 local KNOWN <const> = { content_type = true, download_as = true, disposition = true, max_size = true, allow_hidden = true }
 
 --- Default bound of a file held in memory: 16 MiB.
@@ -47,11 +53,34 @@ local TYPES <const> = {
 }
 
 --- The media type of a file name by its extension.
+--- Complexity: time O(n), space O(n)
+--- n length of `name` in bytes
 ---@param name string
 ---@return string
 function file.content_type_of(name)
   local extension = name:match("%.([^./]+)$")
   return extension and TYPES[extension:lower()] or "application/octet-stream"
+end
+
+--- Tells whether the file is of a type that runs script, by the extension of its name or by the media type sent.
+---@param name string
+---@param content_type string
+---@return boolean
+local function is_active(name, content_type)
+  local extension = name:match("%.([^./]+)$")
+  if extension ~= nil and ACTIVE[extension:lower()] then return true end
+  local essence = content_type:match("^ *([^; ]*)"):lower()
+  return ACTIVE_TYPES[essence] == true or essence:sub(-4) == "+xml"
+end
+
+--- Tells whether the real `path` has a segment below `root` that starts with a dot.
+---@async
+---@param root string
+---@param path string  a real path inside `root`
+---@return boolean
+local function hidden_below(root, path)
+  local base = reactor.fs.realpath(root):gsub("\\", "/"):gsub("/+$", "")
+  return path:gsub("\\", "/"):sub(#base + 1):find("/%.") ~= nil
 end
 
 ---@param kind string
@@ -72,15 +101,19 @@ end
 
 --- Builds the response that sends the file `name` inside `root`. `name` is untrusted (a path parameter, a query value):
 --- it is checked by `hecate.reactor.fs.resolve_within` (relative, no `..`, NUL, backslash, colon, Windows device; the
---- real path, symbolic links followed, must stay inside the real root). A name with a segment that starts with a dot (`.env`) answers 404 unless `options.allow_hidden`. A name that is refused, a file that does not
+--- real path, symbolic links followed, must stay inside the real root). A name with a segment that starts with a dot (`.env`),
+--- or a Windows short name (`ENV~1`) that leads to one, answers 404 unless `options.allow_hidden`. A name that is refused, a file that does not
 --- exist (or a name the file system rejects: too long, a loop, no access) and anything that is not a regular file answer the same `404` problem details response, which names neither
---- the file nor the reason. Any other failure of the file system is raised. The check and the read are two steps
+--- the file nor the reason. Any other failure of the file system is raised, a `root` that does not resolve included. The check and the read are two steps
 --- (see `resolve_within`): keep `root` out of reach of untrusted writers.
 ---
 --- The response has `Content-Type` (by extension, or `options.content_type`), `Content-Length`,
---- `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'` for the types that run script (html, svg, js, xml) and, with `options.download_as`, `Content-Disposition` with `filename` (ASCII
+--- `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'` for the types that run script (html, svg, js, xml; by the extension of the name or by the media type sent) and, with `options.download_as`, `Content-Disposition` with `filename` (ASCII
 --- fallback) and `filename*` (RFC 8187, UTF-8). Text types carry `charset=utf-8`, a claim about the encoding of the file; `svg` is sent as `image/svg+xml`, which can run script when displayed inline: send untrusted uploads as attachments. `disposition` needs `download_as`. The file is read whole: `options.max_size` (default 16 MiB) bounds it,
 --- and a larger file raises `hecate.core.IoError` (`context.reason` `too_large`), which the kernel answers with a 500 and a log entry.
+--- Complexity: time O(n + s), space O(n + s)
+--- n combined length of `root`, `name` and the option strings, in bytes
+--- s size of the file in bytes (at most `max_size`)
 ---@async
 ---@param root string  a directory the caller trusts
 ---@param name string  untrusted, relative, with `/` separators
@@ -123,9 +156,14 @@ function file.response(root, name, options)
     if core.is_instance_of(path, core.ArgumentError) and (failure.context.reason == "unsafe_name" or failure.context.reason == "outside_root") then
       return problem.response(404)
     end
-    if core.is_instance_of(path, reactor.IoError) and NAME_ERRORS[failure.context.errno] then return problem.response(404) end
+    if core.is_instance_of(path, reactor.IoError) and NAME_ERRORS[failure.context.errno] then
+      reactor.fs.realpath(root) -- a root that does not resolve is a failure of the server, not a missing file
+      return problem.response(404)
+    end
     error(path, 0)
   end
+  -- NTFS gives `.env` a short name such as `ENV~1`, which the rule on the name above does not see.
+  if options.allow_hidden ~= true and name:find("~%d") and hidden_below(root, path) then return problem.response(404) end
   local status = reactor.fs.stat(path) --[[@as { type: string, size: integer }?]]
   if status == nil or status.type ~= "file" then return problem.response(404) end
   if status.size > max_size then
@@ -138,11 +176,11 @@ function file.response(root, name, options)
     error(core.IoError({ message = "http.file.response: the file is larger than max_size", context = { reason = "too_large", limit = max_size } }), 2)
   end
   local response = Response(200, { content = content })
-  response.fields:set("Content-Type", options.content_type or file.content_type_of(name))
+  local content_type = options.content_type or file.content_type_of(name)
+  response.fields:set("Content-Type", content_type)
   response.fields:set("Content-Length", tostring(#content))
   response.fields:set("X-Content-Type-Options", "nosniff")
-  local extension = name:match("%.([^./]+)$")
-  if extension ~= nil and ACTIVE[extension:lower()] then
+  if is_active(name, content_type) then
     response.fields:set("Content-Security-Policy", "sandbox; default-src 'none'")
   end
   if header ~= nil then response.fields:set("Content-Disposition", header) end

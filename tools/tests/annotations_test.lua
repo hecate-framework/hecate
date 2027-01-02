@@ -151,4 +151,26 @@ function T:test_complexity_applies_to_typed_functions()
   self:assert_equal(1, #cscan(src))
 end
 
+function T:test_reference_function_page_needs_the_complexity_row()
+  local page = "# hecate.sql.bind\n\nBinds.\n\n%s## Syntax\n\n```lua\nfunction sql.bind() end\n```\n"
+  self:assert_equal({ "hecate.sql.bind" }, annotations.missing_rows(page:format("")))
+  self:assert_equal({}, annotations.missing_rows(page:format("**Complexity**: time `O(1)`, space `O(1)`.\n\n")))
+end
+
+function T:test_reference_class_page_needs_a_row_per_function_and_method()
+  local member = "#### `%s` {#x}\n\nDoes.\n\n%s```lua\n%s()\n```\n\n"
+  local page = "# hecate.sql.Pool\n\n## Parameters and return values\n\n### Fields\n\n"
+    .. "#### `size` {#size}\n\nSize.\n\nType: `integer`.\n\n### Methods\n\n"
+    .. member:format("Pool:acquire", "**Complexity**: time `O(1)`, space `O(1)`.\n\n", "Pool:acquire")
+    .. member:format("Pool:close", "", "Pool:close")
+    .. "## Errors raised\n\n**Complexity**: elsewhere.\n"
+  self:assert_equal({ "Pool:close" }, annotations.missing_rows(page))
+end
+
+function T:test_reference_option_callbacks_are_not_functions_of_the_library()
+  local page = "\n# hecate.sql.%s\n\n## Syntax\n\n### Fields\n\n#### `%s.connect` {#connect}\n\n```lua\nX.connect()\n```\n"
+  self:assert_equal({}, annotations.missing_rows(page:format("PoolOptions", "PoolOptions")))
+  self:assert_equal({ "Driver.connect" }, annotations.missing_rows(page:format("Driver", "Driver")))
+end
+
 return require("hecate.core").finalise(T)

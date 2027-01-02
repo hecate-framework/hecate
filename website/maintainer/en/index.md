@@ -30,8 +30,8 @@ Read these in order. Each takes a few minutes.
 hecate is at version 0.1.0 (Lua 5.5). Phases 0 to 3 of the roadmap are done, and each ended with a gate whose report is
 in the [reviews](reviews/index.md): the runtime, the HTTP stack, the router, schemas, the container, configuration, the
 kernel, OpenAPI contracts, the test framework, the documentation generator and the `hecate` command exist and are tested
-on Linux, macOS and Windows. Phase 4, data access (drivers, query builder, ORM, migrations), is next. Check the
-[roadmap](roadmap.md) for the exact state, as it is the authority.
+on Linux, macOS and Windows. Phase 4, data access (drivers, query builder, ORM, migrations), is written and ships with
+0.2.0, after its gate. Check the [roadmap](roadmap.md) for the exact state, as it is the authority.
 
 ## What is on this site
 

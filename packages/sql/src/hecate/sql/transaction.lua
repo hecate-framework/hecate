@@ -5,9 +5,13 @@
 global <const> require, type, error, pcall, tostring, table
 
 local core = require("hecate.core")
+local reactor = require("hecate.reactor")
 local errors = require("hecate.sql.errors")
 
 local TransactionError = errors.TransactionError
+
+-- The most seconds a statement that undoes a transaction may take once its computation is cancelled.
+local CLEANUP_SECONDS = 5
 
 local ISOLATION = {
   ["read uncommitted"] = "READ UNCOMMITTED", ["read committed"] = "READ COMMITTED",
@@ -30,6 +34,7 @@ local ISOLATION = {
 local Handle = core.class("TransactionHandle")
 
 --- Creates the handle of a transaction at `depth` on `connection`, with the given `options`.
+--- Complexity: time O(1), space O(1)
 ---@param connection table
 ---@param depth integer
 ---@param options hecate.sql.TransactionOptions
@@ -56,20 +61,48 @@ local function quote_name(name)
   return name
 end
 
+--- Sends a statement that undoes work, even when the computation is being cancelled (shielded, and bounded). Returns
+--- what `pcall` returns. Outside a managed coroutine nothing can cancel it and it is sent as it is.
+local function cleanup(connection, text)
+  local ok, failure = pcall(reactor.shield, CLEANUP_SECONDS, connection.execute, connection, text)
+  if not ok and core.is_instance_of(failure, core.NonYieldableContextError) then
+    return pcall(connection.execute, connection, text)
+  end
+  return ok, failure
+end
+
+--- Ends the transaction or savepoint at `depth`. A failed `COMMIT` or `RELEASE` is undone, because the database may
+--- keep the transaction open (SQLite does when a deferred constraint refuses the commit).
+local function conclude(connection, commit, depth, savepoint)
+  local ok, failure
+  if commit then
+    ok, failure = pcall(connection.execute, connection, depth == 0 and "COMMIT" or "RELEASE SAVEPOINT " .. savepoint)
+    if ok then return true end
+  end
+  local undone, undo_failure = cleanup(connection, depth == 0 and "ROLLBACK" or "ROLLBACK TO SAVEPOINT " .. savepoint)
+  if depth > 0 then cleanup(connection, "RELEASE SAVEPOINT " .. savepoint) end
+  if commit then return false, failure end
+  return undone, undo_failure
+end
+
 local function check_open(handle)
   if handle.done then
     error(TransactionError({ message = "the transaction is already finished" }), 3)
   end
 end
 
---- Commits the transaction now (releases the savepoint when nested). The function given to `transaction` then
---- returns normally; a second `commit` or `rollback` raises `TransactionError`.
+--- Decides that the transaction commits (releases the savepoint when nested) when the function given to `transaction`
+--- returns; nothing is sent before that, and a function that then raises still rolls it back. A second `commit` or
+--- `rollback` raises `TransactionError`.
+--- Complexity: time O(1), space O(1)
 function Handle:commit()
   check_open(self)
   self.done = "commit"
 end
 
---- Rolls the transaction back now (to the savepoint when nested), whatever `fn` returns.
+--- Decides that the transaction rolls back (to the savepoint when nested) when the function given to `transaction`
+--- ends, whatever it returns; nothing is sent before that.
+--- Complexity: time O(1), space O(1)
 function Handle:rollback()
   check_open(self)
   self.done = "rollback"
@@ -77,6 +110,8 @@ end
 
 --- Creates a savepoint and returns a function that rolls back to it. Savepoints are released with the
 --- transaction.
+--- Complexity: time O(n), space O(n)
+--- n length of the name
 ---@param name string  an identifier
 ---@return fun() rollback_to
 function Handle:savepoint(name)
@@ -107,7 +142,12 @@ end
 --- error is raised again unchanged). Inside a transaction, a new call creates a savepoint, so a failure rolls back
 --- only the nested part. `tx:rollback()` rolls back without an error.
 ---
+--- A rollback is sent even when the computation is cancelled (shielded, at most 5 seconds); a `COMMIT` that fails is
+--- followed by a `ROLLBACK`.
+---
 --- Raises `hecate.core.ArgumentError` for an unknown isolation level.
+--- Complexity: time O(r), space O(r)
+--- r number of results of `fn`
 ---@param connection { execute: fun(self, text: string, parameters?: any) }
 ---@param fn fun(tx: hecate.sql.TransactionHandle): any, ...  the work
 ---@param options? hecate.sql.TransactionOptions
@@ -124,17 +164,8 @@ local function transaction(connection, fn, options)
   local packed = table.pack(pcall(fn, handle))
   state.depth = depth
   local finish = (packed[1] and handle.done ~= "rollback") and "commit" or "rollback"
-  local text
-  if depth == 0 then
-    text = finish == "commit" and "COMMIT" or "ROLLBACK"
-  elseif finish == "commit" then
-    text = "RELEASE SAVEPOINT " .. savepoint
-  else
-    text = "ROLLBACK TO SAVEPOINT " .. savepoint
-  end
   handle.done = handle.done or finish
-  local ok, failure = pcall(connection.execute, connection, text)
-  if finish == "rollback" and depth > 0 then pcall(connection.execute, connection, "RELEASE SAVEPOINT " .. savepoint) end
+  local ok, failure = conclude(connection, finish == "commit", depth, savepoint)
   if not packed[1] then error(packed[2], 0) end
   if not ok then error(failure, 0) end
   return table.unpack(packed, 2, packed.n)
@@ -143,6 +174,8 @@ end
 --- Opens a transaction (a savepoint when nested) that outlives the calling function, for a fixture whose set-up
 --- and tear-down are separate calls. The returned `finish(action)` ends it: `"rollback"` (the default) or
 --- `"commit"`; calling it twice raises `TransactionError`.
+--- Complexity: time O(r), space O(r)
+--- r number of results of `fn`
 ---@param connection { execute: fun(self, text: string, parameters?: any) }
 ---@param options? hecate.sql.TransactionOptions
 ---@return fun(action?: "commit"|"rollback") finish
@@ -159,17 +192,13 @@ local function open(connection, options)
     if finished then error(TransactionError({ message = "the transaction is already finished" }), 2) end
     finished = true
     state.depth = depth
-    local commit = action == "commit"
-    local text
-    if depth == 0 then text = commit and "COMMIT" or "ROLLBACK"
-    elseif commit then text = "RELEASE SAVEPOINT " .. savepoint
-    else text = "ROLLBACK TO SAVEPOINT " .. savepoint end
-    connection:execute(text)
-    if not commit and depth > 0 then connection:execute("RELEASE SAVEPOINT " .. savepoint) end
+    local ok, failure = conclude(connection, action == "commit", depth, savepoint)
+    if not ok then error(failure, 0) end
   end
 end
 
 --- How many transactions (the outermost one and its savepoints) are open on `connection`.
+--- Complexity: time O(1), space O(1)
 ---@param connection table
 ---@return integer
 local function depth(connection)

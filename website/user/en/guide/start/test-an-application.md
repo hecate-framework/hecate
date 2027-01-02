@@ -325,11 +325,12 @@ that ends with more libuv handles open than it started with (a timer, a socket, 
 - Integers shrink toward zero, one step at a time near a far bound.
 - A failure message shows the values that were compared, and a counterexample is printed whole: do not give a test real
   secrets.
-- Not available yet: database fixtures with a transaction rolled back per test (they come with the `sql` package).
 - Coverage counts lines, not branches, and it sees only code running in the Lua state of the test.
 
 ## Going further
 
+- [Use SQL](../handle-real-traffic/use-sql.md): a database transaction per test, rolled back after it
+  (`sql.fixture.transactional`).
 - [Everyday commands](create-and-run-a-project.md): `hecate test --filter`, `--jobs` and the rest of the daily loop.
 - [Validate input with schemas](../make-it-serious/validate-with-schemas.md): what to test next, the refusals of an
   API, with the `422` answers that the schemas produce.

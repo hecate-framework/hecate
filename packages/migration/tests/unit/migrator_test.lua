@@ -199,4 +199,39 @@ function T:test_the_relation_is_created_when_it_is_missing()
   self:assert_true(joined(connection):find('CREATE TABLE "hecate_migrations"', 1, true) ~= nil)
 end
 
+function T:test_apply_to_never_goes_past_the_target()
+  local one, two = m("1", "first", "A"), m("2", "second", "B")
+  local _, connection = setup("postgresql", { { "1", "first", one.checksum, "T" }, { "2", "second", two.checksum, "T" } })
+  local migrator = migration.Migrator({ connection = connection, migrations = { one, two, m("3", "third", "C") } })
+  self:assert_equal({}, migrator:apply({ to = "2" }))
+  self:assert_equal({}, migrator:apply({ to = "1" }))
+  self:assert_true(joined(connection):find("\nC\n", 1, true) == nil)
+end
+
+function T:test_identifiers_are_ordered_as_numbers_even_with_leading_zeros()
+  local _, connection = setup()
+  local migrator = migration.Migrator({ connection = connection,
+    migrations = { m("010", "ten", "C"), m("2", "two", "B"), m("001", "one", "A") } })
+  self:assert_equal({ "001", "2", "010" }, migrator:apply())
+end
+
+function T:test_the_checksum_ignores_the_line_endings_of_the_checkout()
+  local text = source("A") .. "\n-- end\n"
+  local unix = migration.from_source("1_a.lua", text)
+  local windows = migration.from_source("1_a.lua", (text:gsub("\n", "\r\n")))
+  self:assert_equal(unix.checksum, windows.checksum)
+  self:assert_equal(migration.checksum(text), unix.checksum)
+end
+
+function T:test_the_transaction_follows_the_capability_of_the_descriptor()
+  for _, transactional in ipairs({ true, false }) do
+    local _, connection = setup()
+    connection.descriptor = function()
+      return { dialect = "postgresql", version = "0", capabilities = { transactional_ddl = transactional } }
+    end
+    migration.Migrator({ connection = connection, migrations = { m("1", "first", "A") } }):apply()
+    self:assert_equal(transactional, joined(connection):find("BEGIN", 1, true) ~= nil)
+  end
+end
+
 return T

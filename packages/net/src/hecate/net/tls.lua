@@ -421,6 +421,8 @@ end
 --- Raises `hecate.net.TlsError` for a failed handshake or verification,
 --- `hecate.core.DeadlineExceededError` when the handshake outlasts `handshake_timeout`,
 --- `hecate.reactor.TransportError` for a TCP failure, `hecate.core.ArgumentError` for a malformed option.
+--- Complexity: time O(n), space O(n)
+--- n number of addresses the name resolves to (`check_address` is called once for each)
 ---@async
 ---@param host string
 ---@param port integer

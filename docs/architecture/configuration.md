@@ -1,6 +1,6 @@
 # Configuration (`hecate.config`)
 
-Package: `config` (layer 3, Framework). Status: implemented (Phase 2, released with `0.1.0` release candidates). Decisions: none specific; the choices
+Package: `config` (layer 3, Framework). Status: implemented (Phase 2, released in `0.1.0`). Decisions: none specific; the choices
 that no ADR settles were taken conservatively and confirmed by the owner, see [OQ-101](../open-questions.md). Standard: The Twelve-Factor
 App, factor III ("Config"): configuration that varies between deploys is kept apart from the code and read from the
 environment. Vocabulary: [glossary](../glossary.md), section "Configuration".
@@ -325,7 +325,7 @@ through `json.DEFAULT_MAX_DEPTH`).
 | Class | When |
 |---|---|
 | `hecate.core.ConfigurationError` | any invalid configuration: unreadable or invalid file, unknown key, wrong type, missing required key, colliding environment variable names, a `file` sink without path |
-| `hecate.core.ArgumentError` | a wrong option of `load` (unknown option, bad `env_prefix`, `properties` that redeclare `logging`, `limits`, `errors`, `requests` or `server`, a property name with a `.`, an unknown secret path, `secrets` that is not a list); `get` or `source` of an undeclared or malformed path; wrong arguments of `config.variable_name` |
+| `hecate.core.ArgumentError` | a wrong option of `load` (unknown option, bad `env_prefix`, `properties` that redeclare `logging`, `limits`, `errors`, `requests`, `server` or `cors`, a property name with a `.`, an unknown secret path, `secrets` that is not a list); `get` or `source` of an undeclared or malformed path; wrong arguments of `config.variable_name` |
 | `hecate.core.ConformanceError` | a write to a frozen section or list, to the `Configuration` object or to a secret object |
 
 Messages follow [coding-standards.md](coding-standards.md#errors): the qualified prefix (`config.load: ...`), the offending value and

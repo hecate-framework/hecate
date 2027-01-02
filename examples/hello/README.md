@@ -135,9 +135,6 @@ the guides (`docs/<audience>/`, here `docs/maintainer/`), the site configuration
 The build is strict (`fail_on_problems`): a broken link fails it. Serve the output with any static server. The page "Theme tokens" of the
 website lists every property the CSS file can override.
 
-## Not built yet
+## Not built
 
-- No OpenAPI document (`contract`, later) and no `hecate.project.lua` or `hecate test` /
-  `hecate contract lint` (the `cli` and `hecate` packages, Phase 3). The example is run with `lua`
-  and tested by the repository harness.
-- Greetings are kept in memory only as a counter for `id`; nothing is stored.
+Greetings are kept in memory only as a counter for `id`; nothing is stored.

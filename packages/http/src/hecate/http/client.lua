@@ -106,6 +106,8 @@ end
 --- Creates a client. Nothing is connected until the first request.
 ---
 --- Raises `hecate.core.ArgumentError` for an unknown or invalid option.
+--- Complexity: time O(n), space O(n)
+--- n number of names in `options.strip_on_redirect`
 ---@param options? hecate.http.ClientOptions
 function Client:init(options)
   options = options or {}

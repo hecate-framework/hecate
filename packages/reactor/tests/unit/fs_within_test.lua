@@ -107,4 +107,19 @@ function T:test_is_safe_name_follows_the_rules_of_resolve_within()
   self:assert_false(reactor.fs.is_safe_name(nil))
 end
 
+function T:test_every_windows_device_name_is_refused()
+  for _, name in ipairs({ "COM0", "lpt0.txt", "CONIN$", "conout$.log", "COM\u{B9}", "com\u{B2}.txt", "LPT\u{B3}" }) do
+    self:assert_false(reactor.fs.is_safe_name(name), name)
+  end
+  for _, name in ipairs({ "COM10", "CONSOLE", "com\u{E9}" }) do self:assert_true(reactor.fs.is_safe_name(name), name) end
+end
+
+-- A backtracking trim of the spaces of a segment is quadratic: minutes at this length.
+function T:test_a_long_run_of_spaces_is_checked_in_linear_time()
+  local name = "x" .. string.rep(" ", 200000) .. "x"
+  local start = uv.hrtime()
+  self:assert_true(reactor.fs.is_safe_name(name))
+  self:assert_true((uv.hrtime() - start) / 1e9 < 5)
+end
+
 return T

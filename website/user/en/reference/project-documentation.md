@@ -108,8 +108,7 @@ doc.generate_project_documentation({
 With the files `docs/user/en/index.md`, `docs/maintainer/en/index.md` and the configuration reference generated into
 `docs/maintainer/en/configuration.md`, the build writes `docs/dist/user/en/index.html`,
 `docs/dist/maintainer/en/index.html` and `docs/dist/maintainer/en/configuration/index.html`, and reports no problem. Without
-`audiences`, only `docs/dist/maintainer/` is written. The Hecate website is one tree built by the plain builder; it moves
-into `website/user/` and `website/maintainer/` later.
+`audiences`, only `docs/dist/maintainer/` is written. The Hecate website is two such trees, `website/user/` and `website/maintainer/`, each built by the plain builder.
 
 An option or a key of `site.lua` that is not on its list is refused: an old name (`colors`, `theme`, `logo`) with the
 name that replaced it, a typo (`audience`) with the closest key.
@@ -150,7 +149,7 @@ The generator produces no HTTP API reference. The OpenAPI contract is the extern
 > `language_server_config_path` points elsewhere. Without `language_server_config_path`, no `--configpath` is passed and
 > LuaLS finds its configuration by itself. `lua-language-server` is found through `PATH` unless
 > `language_server_path` names it, so `PATH` must be trusted too. The library does not warn; the command `hecate doc
-> build` is to warn and let you stop (roadmap, `cli` item). Do not request a code reference for a project you do not
+> build` warns and lets you stop. Do not request a code reference for a project you do not
 > control.
 
 ## LuaLS meta files

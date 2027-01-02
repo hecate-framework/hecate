@@ -9,8 +9,24 @@ Each release heading states the supported Lua version.
 
 ## [Unreleased] — Lua 5.5
 
+### Changed
+
+- `core`: value objects (`sql.Date`, `sql.Timestamp` and every `value_class`) are constructed about 18 % faster.
+
 ### Added
 
+- bench: the CRUD and database scenarios compared with FastAPI and SQLAlchemy (report in `docs/reviews/phase-4-benchmarks.md`).
+- test(orm): the ORM is tested against PostgreSQL, MySQL, MariaDB and SQLite in `integration.yml` (ADR 0011).
+- feat(orm, query, sql, drivers): entities write the dates, timestamps, decimals, UUIDs and arrays (PostgreSQL) that they read; `orm.entity { types = ... }` declares them and `orm.relation` is typed by them (`query.TypedValue`, `attribute_types`, `query.definition.types.array`, `sql.Array`).
+- docs: correct stale statements about data access, sample generators, `---@meta` files, the release workflow, arm64 packages, signatures and log redaction (English and French).
+- feat(orm): `orm.relation(Class)`, the closed attribute references of an entity for `hecate.query`.
+- feat(cli): a failed `hecate migrate` names its cause (error class and codes, or the line of the migration file, never the message), also as `cause` under `--json`.
+- feat(doc): the code reference covers `sql`, `postgresql`, `mysql`, `sqlite`, `redis`, `orm` and `migration`.
+- feat(log): `database_url`, `dsn` and `connection_string` are among `log.DEFAULT_REDACT`.
+- docs: complexity blocks (ADR 0035) on the public functions of the data-access packages; benchmarks `query/build`, `sql/translate` and `redis/codec`.
+- docs: the production checklist covers database connections, bounds, what reaches the logs, file responses and outgoing requests (English and French); the website, README and architecture pages describe data access as implemented.
+- ci: `website.yml` checks that the reference functions of the pilot packages have a Complexity row (ADR 0035).
+- ci: the integration tests of `redis` run against Redis 7 and 8 and Valkey 8 and 9.
 - perf(postgresql): `reset` sends the rollback and the session reset in one batch, so one round trip instead of two on every release of a pooled connection (OQ-202).
 - feat(postgresql): when the certificate of a local server is refused under `sslmode=prefer`, the error names `sslmode=disable`; the guide says so.
 - bench: the database scenarios `db-single`, `db-multiple` and `db-updates` (PostgreSQL, with and without the ORM), run by `benchmarks.yml`, and their comparison with Go and `pgx` in `docs/reviews/phase-4-benchmarks.md`.
@@ -62,6 +78,25 @@ Each release heading states the supported Lua version.
 
 ### Fixed
 
+- fix(sql)!: `sql.Decimal` values of the same number are equal whatever their scale (`1.5 == 1.50`); each keeps its text. The ORM no longer writes an unchanged decimal or refuses such a value on a key.
+- fix(sql, query): `add_constraint` and `drop_constraint` are translated (SQLite cannot alter constraints and refuses with advice); the SQL evaluators compile definition statements, `update` and `with`, and `supports` matches what each dialect writes.
+- fix(postgresql): a `copy_from` source or `copy_to` sink that uses its own connection raises `StateError` instead of waiting for ever.
+- fix(orm, query): an attribute declared `types.boolean` reads as a Lua boolean on every database; other values are refused.
+- fix(orm): decimal keys of the same value at different scales (`1.5`, `1.50`) are one identity.
+- fix(postgresql): `transaction` raises (`25P02`) instead of reporting success when a failed statement, even caught, aborted the transaction.
+- fix(mysql): after a deadlock (or another error that rolls the transaction back) caught in the callback, later statements and `COMMIT` raise `TransactionError` instead of committing part of the work.
+- fix(postgresql): a statement with invalid UTF-8 or a NUL, and `copy_from`/`copy_to` given another kind of statement, raise `ArgumentError` and leave the session usable; `next_notification` queued behind a `reset` receives the next notification; `copy_to` counts rows correctly with `HEADER 0` and `HEADER 'false'`.
+- fix(mysql): a session that ran a MariaDB compound statement (`BEGIN NOT ATOMIC`) is closed at `reset()`.
+- fix(sqlite): native `$n` placeholders that do not first appear in order are refused (they bound values to the wrong places); `close` or cancellation before a statement starts interrupts it; a column name that is not UTF-8 no longer leaves the connection busy for ever; no stale `last_insert_id` after `WITH ... UPDATE`.
+- fix(sql): SQLite queries that use a parameter node twice, or `like` with a backslash escape, no longer fail; a PostgreSQL `?` operator in a raw fragment is not rewritten as a placeholder; a failed `COMMIT` is followed by `ROLLBACK`, which completes under cancellation; the pool opens no connection after `close`, bounds its health check and keeps its idle connections when an `acquire` is cancelled.
+- fix(query)!: a plan holds as many parameters as its tree, up to 1,000,000 (large batch inserts failed at `compile`); `query.null` and order keys are refused as the receiver of an operator; the builders with several arguments are linear.
+- fix(orm): `commit` orders writes by foreign key; `add` cancels a `remove`; `find` refuses a `nil` key value; the last inserted identifier goes to the generated key only; in-place changes of a table attribute are detected; concurrent first use no longer leaks a connection; smaller defects of `load` and `close`.
+- fix(migration): `apply{ to }` applies nothing after the target; the checksum reads CRLF as LF; identifiers with leading zeros are ordered as numbers; the descriptor's `transactional_ddl` is followed.
+- fix(cli): `hecate migrate` accepts absolute Windows paths and writes empty lists as JSON arrays.
+- fix(redis)!: concurrent `Subscription:next` calls are served one at a time; `redis.connect` checks its options.
+- fix(examples): `examples/crud` answers "Duplicate ISBN" for a unique violation only.
+- fix(http): `http.file.response` raises `IoError` for a `root` that does not resolve instead of answering 404.
+- fix(docker): Dependabot updates the base image of `hecateframework/dev`.
 - test(sqlite): three timing tests no longer fail on loaded macOS and Windows runners (bounds on the reactor relative to the wait; connections opened before the last one of a WAL database closes); the lock test now fails when a wait holds the reactor.
 - docs(sqlite): the README and the guide state that reopening a WAL database at once can fail as locked with a short `busy_timeout` (OQ-203).
 - test(openapi): the CPU time limit of the comparison of a long chain of references holds under coverage instrumentation, which made the nightly run fail.
@@ -69,6 +104,12 @@ Each release heading states the supported Lua version.
 
 ### Security
 
+- fix(sql, postgresql, mysql, sqlite): passwords, keys, refused values and certificates no longer reach error messages, a logged pool or a logged driver.
+- fix(query)!: a refused value is named by its type, no longer quoted in the error.
+- fix(redis): server error text is cleaned of control characters and capped at 512 bytes; a `ProtocolError` no longer quotes what the server sent; line replies count against the byte budget.
+- fix(cli): `hecate migrate` masks a password holding an unencoded `/`, `?` or `#`.
+- fix(http): `http.file.response` sends the `sandbox` policy when the type given by `content_type` runs script, and a Windows short name leading to a hidden file answers 404; the client's `redirect_loop` message names the origin only.
+- fix(reactor): more Windows device names are refused, and a long run of spaces in a name is checked in linear time.
 - fix(postgresql): SCRAM login over TLS now sends channel binding (`SCRAM-SHA-256-PLUS`, RFC 5929 `tls-server-end-point`), as the guide said; `tokio-postgres-rustls` 0.13 read the certificate wrongly and never did (fixed in 0.14). A proxy that terminates TLS with a certificate of its own, between the application and the server, is now refused at login.
 - chore(security): the OpenSSF Scorecard findings: `serde_json` 1.0.157 in the lockfiles of the OQ-52 spikes (it was 1.0.154: RUSTSEC-2026-0649, -0650 and -0659); an `osv-scanner.toml` for the `bincode` advisory that `deny.toml` already accepts (OQ-59); the base images of the shipped bookshelf example pinned by the digest of their manifest list (Hecate 0.1.0); the test of the Dockerfile rules renamed so that the Scorecard no longer reads its fixtures as a Dockerfile.
 

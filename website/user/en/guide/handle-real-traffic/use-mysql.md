@@ -70,6 +70,9 @@ now and gives a `Statement` you run many times.
 | NULL | `sql.NULL` |
 
 A `Timestamp` with a non-zero offset is refused as a parameter, because a `DATETIME` has no zone: convert it to UTC first.
+`sql.Decimal`, `sql.Date`, `sql.Timestamp` and `sql.Uuid` are bound as their text. There are no arrays: an `sql.Array` is
+refused. A `BOOLEAN` column is a `TINYINT(1)`, read back as 0 or 1; the ORM reads it as a boolean when the attribute
+declares `types.boolean`.
 
 ## Run a transaction
 
@@ -77,6 +80,10 @@ A `Timestamp` with a non-zero offset is refused as a parameter, because a `DATET
 opens a savepoint. The isolation level and the access mode are set with `SET TRANSACTION` just before an outermost
 transaction. MySQL and MariaDB **commit at each DDL statement**: a schema change inside a transaction is not undone by a
 rollback (`hecate.sql` knows it: its MySQL and MariaDB translators report `transactional_ddl = false`).
+
+Some errors make the server roll back the **whole** transaction, not the failed statement alone: a deadlock, and a lock
+wait timeout when the server sets `innodb_rollback_on_timeout`. Catching such an error does not keep the transaction:
+every later statement raises `TransactionError`, and so does `transaction`. Run the whole transaction again.
 
 <!-- example: packages/mysql/examples/hecate.mysql.Connection.transaction.lua -->
 ```lua

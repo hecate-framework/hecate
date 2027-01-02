@@ -106,8 +106,8 @@ pub fn verb(sql: &str) -> String {
         rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '(');
         if let Some(line) = rest.strip_prefix("--") {
             rest = line.split_once('\n').map_or("", |(_, after)| after);
-        } else if let Some(comment) = rest.strip_prefix("/*") {
-            rest = comment.split_once("*/").map_or("", |(_, after)| after);
+        } else if rest.starts_with("/*") {
+            rest = after_comment(rest);
         } else {
             break;
         }
@@ -116,6 +116,27 @@ pub fn verb(sql: &str) -> String {
         .take_while(char::is_ascii_alphabetic)
         .map(|c| c.to_ascii_lowercase())
         .collect()
+}
+
+/// What follows the block comment `sql` starts with. Comments nest (PostgreSQL documentation, "Lexical Structure").
+fn after_comment(sql: &str) -> &str {
+    let bytes = sql.as_bytes();
+    let (mut depth, mut at) = (0, 0);
+    while at + 1 < bytes.len() {
+        match &bytes[at..at + 2] {
+            b"/*" => depth += 1,
+            b"*/" => depth -= 1,
+            _ => {
+                at += 1;
+                continue;
+            }
+        }
+        at += 2;
+        if depth == 0 {
+            return &sql[at..];
+        }
+    }
+    ""
 }
 
 /// The library gives the count of the command tag, not the command: it is read from the statement. `affected` is the
@@ -147,6 +168,18 @@ fn is_copy_stream(statement: &str, text: &str) -> bool {
     }
     let text = text.to_ascii_lowercase();
     text.contains("stdin") || text.contains("stdout")
+}
+
+/// The library cannot leave the state another statement would put a COPY call in: refused before it is sent.
+fn expect_copy(sql: &str, stream: &str, call: &str) -> Result<(), Failure> {
+    if verb(sql) == "copy" && sql.to_ascii_lowercase().contains(stream) {
+        return Ok(());
+    }
+    let message = format!(
+        "{call} needs a COPY statement with {}",
+        stream.to_ascii_uppercase()
+    );
+    Err(Failure::new("argument", message))
 }
 
 fn copy_refused() -> Failure {
@@ -314,6 +347,7 @@ impl Session {
     }
 
     pub async fn copy_in_start(&self, sql: &str) -> Result<(), Failure> {
+        expect_copy(sql, "stdin", "copy_from")?;
         let sink = self.client.copy_in::<_, Bytes>(sql).await?;
         *lock(&self.copy_in) = Some(Box::pin(sink));
         Ok(())
@@ -342,6 +376,7 @@ impl Session {
     }
 
     pub async fn copy_out_start(&self, sql: &str) -> Result<(), Failure> {
+        expect_copy(sql, "stdout", "copy_to")?;
         let stream = self.client.copy_out(sql).await?;
         *lock(&self.copy_out) = Some(Box::pin(stream));
         Ok(())
@@ -365,7 +400,13 @@ pub type Shared = Arc<Session>;
 
 #[cfg(test)]
 mod tests {
-    use super::affected;
+    use super::{affected, verb};
+
+    #[test]
+    fn the_verb_follows_nested_comments() {
+        assert_eq!(verb("/* a /* b */ c */ COPY t FROM STDIN"), "copy");
+        assert_eq!(verb("/* never closed /* */ copy"), "");
+    }
 
     #[test]
     fn affected_counts_modifications_only() {

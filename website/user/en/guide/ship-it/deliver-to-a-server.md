@@ -62,7 +62,7 @@ written directly after `X.Y.Z`: `0.4.2rc1-1`). After an upgrade of Hecate, regen
 command prints the difference first. To build the archive on the platform of the server, add a job that runs
 `hecate install --frozen` and `hecate package`.
 
-Two more workflows are worth having:
+Three more workflows are worth having:
 
 - `hecate generate workflow contract` writes `.github/workflows/contract.yml`. On every pull request it runs
   `hecate contract diff origin/<base branch>` and fails on a breaking change of the contract. Commit `openapi.json` on
@@ -70,8 +70,8 @@ Two more workflows are worth having:
 - `hecate generate workflow docs-pages` writes `.github/workflows/docs.yml`. On a push to the default branch it builds
   the documentation with `hecate doc build --yes` and publishes it to GitHub Pages (set the source of Pages to "GitHub
   Actions").
-
-A workflow that publishes the release archive is not generated yet: add the upload step to your own job.
+- `hecate generate workflow release` writes `.github/workflows/release.yml`. When you push a tag, it tests and packages
+  the project on Linux, macOS and Windows, then creates a draft GitHub Release with the archives, which you publish.
 
 ## 3. Prepare the server, once
 

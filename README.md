@@ -31,16 +31,18 @@
 </p>
 
 > [!NOTE]
-> **Status: version 0.1.0 (Lua 5.5); Phases 0 to 3 of the [roadmap](docs/roadmap.md) are done, data access is not.** You can
-> build, test, document and ship an HTTP API with Hecate today, on Linux, macOS and Windows. The `hecate` executable is
-> published with each release (see [Install hecate](website/user/en/guide/start/install-hecate.md)).
+> **Status: version 0.1.0 (Lua 5.5); Phases 0 to 3 of the [roadmap](docs/roadmap.md) are done, and the data access of
+> Phase 4 is written and ships with 0.2.0.** You can build, test, document and ship an HTTP API with Hecate today, on
+> Linux, macOS and Windows. The `hecate` executable is published with each release (see
+> [Install hecate](website/user/en/guide/start/install-hecate.md)).
 > The packages that exist: the object model and errors (`core`), the asynchronous runtime (`reactor`), networking
 > with TLS (`net`), JSON (`json`), structured logging (`log`), the HTTP server and client (`http`), the router, schemas,
 > the container, configuration and the kernel with multi-process workers, OpenAPI contracts (`openapi`), the test
 > framework (`test`), the documentation generator (`doc`), Unicode normalisation (`unicode`, `unicode-data`), the
-> `hecate` command-line tool (`cli`), the meta-rock `hecate` and the GitHub Actions of the project (`actions`). The
-> database drivers, the query builder, the ORM and the migrations are specified in `docs/` and not written yet (Phase 4);
-> WebSocket, security and templates come later (Phase 5).
+> `hecate` command-line tool (`cli`), the meta-rock `hecate` and the GitHub Actions of the project (`actions`). For data
+> access: the query builder (`query`), SQL interfaces (`sql`), the PostgreSQL, MySQL and MariaDB, and SQLite drivers,
+> the Redis client (`redis`), the object-relational mapper (`orm`) and migrations (`migration`). WebSocket, security,
+> templates and the MongoDB and SQL Server drivers come later (Phase 5).
 
 Hecate is a complete ecosystem for building HTTP APIs in Lua: an asynchronous runtime,
 an HTTP server, a router, schemas and validation, automatic OpenAPI contracts, a test
@@ -90,7 +92,7 @@ The full catalogue, with status and dependencies, is in [packages/README.md](pac
 
 | Hecate | Lua | Status |
 |---|---|---|
-| 0.x | 5.5 | implemented up to Phase 3 (data access not yet) |
+| 0.x | 5.5 | implemented up to Phase 4 |
 | future | 5.4 | planned, through source lowering ([ADR 0001](docs/adr/0001-lua-5.5-as-sole-target.md)) |
 
 The supported Lua version is always visible: in `hecate version`, in every rockspec,

@@ -22,6 +22,7 @@ local MODULES <const> = {
 --- The translator class of the dialect that a driver's descriptor names.
 ---
 --- Raises `hecate.sql.TranslationError` (`unsupported_dialect`) for a dialect without translator.
+--- Complexity: time O(1), space O(1)
 ---@param descriptor { dialect: string, [string]: any }
 ---@return hecate.sql.Translator translator  a new instance
 function M.translator_for(descriptor)
@@ -37,6 +38,8 @@ end
 --- The descriptor of a driver for `dialect`: `{ dialect, version, capabilities }` where `capabilities` holds what the dialect
 --- fixes (`transactional_ddl`, `type_limits`) next to what the driver reports (`extra`, which wins). A driver builds its
 --- descriptor with it, so that `migration` and the pool read the same keys from every driver.
+--- Complexity: time O(n), space O(n)
+--- n number of extra capabilities
 ---@param dialect string
 ---@param version string
 ---@param extra? table<string, any>  the capabilities that the driver knows (`returning`, ...)
@@ -48,12 +51,16 @@ function M.describe(dialect, version, extra)
 end
 
 --- Translates `expression` for the dialect of `descriptor`: the statements to send, in order (see `Translator:translate`).
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param descriptor { dialect: string, [string]: any }
 ---@param expression hecate.query.Node
 ---@return hecate.sql.TranslatedStatement[] statements
 function M.translate(descriptor, expression) return M.translator_for(descriptor):translate(expression) end
 
 --- Whether `value` is a node of an expression tree (what `connection:execute` translates instead of sending as text).
+--- Complexity: time O(1), space O(1)
 ---@param value any
 ---@return boolean
 function M.is_expression(value) return type(value) == "table" and core.is_instance_of(value, query.Node) end
@@ -61,6 +68,9 @@ function M.is_expression(value) return type(value) == "table" and core.is_instan
 --- Translates `expression` with the dialect of the connection's descriptor and sends each statement with `method`
 --- (`execute` or `query`); the answer is the one of the last statement. This is what `connection:execute(expression)` of a
 --- driver calls.
+--- Complexity: time O(n * d), space O(n)
+--- n length of the written text
+--- d depth of the tree
 ---@param connection table  a connection: `descriptor`, and the `execute` or `query` named by `method`
 ---@param expression hecate.query.Node
 ---@param method "execute"|"query"

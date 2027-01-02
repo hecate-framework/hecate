@@ -7,6 +7,9 @@ local sha256 = require("hecate.migration.sha256").sha256
 
 local MigrationError = errors.MigrationError
 
+-- Lua reads every line ending as a newline, so a checkout that converts them (Windows) holds the same migration.
+local function checksum(source) return sha256((source:gsub("\r\n", "\n"))) end
+
 --- The base class of every migration. A migration is a class that extends it and overrides `up` (the change), and `down`
 --- when the change can be undone; both receive a `hecate.migration.Context`. The loader (`from_source`, or the command line)
 --- instantiates the class with the identifier and the name of its file and the checksum of its text.
@@ -30,9 +33,11 @@ local function refuse(reason, message, context)
   error(MigrationError("migration: " .. message, { context = context }), 3)
 end
 
---- Creates a migration from the identifier, the name and the source text (the text the checksum is computed over: the
---- file; a migration built in code gives any text that changes when the migration does). Raises `MigrationError`
+--- Creates a migration from the identifier, the name and the source text (the text the checksum is computed over, line endings
+--- read as `\n`: the file; a migration built in code gives any text that changes when the migration does). Raises `MigrationError`
 --- (`invalid_migration`) for an invalid identifier or name, and for a class that does not override `up`.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the source
 ---@param fields { id: string, name: string, source: string }
 function Migration:init(fields)
   if type(fields) ~= "table" then refuse("invalid_migration", "fields must be a table") end
@@ -47,15 +52,17 @@ function Migration:init(fields)
     refuse("invalid_migration", "the class must override up", { id = fields.id, name = fields.name })
   end
   self.id, self.name = fields.id, fields.name
-  self.checksum = sha256(fields.source)
+  self.checksum = checksum(fields.source)
 end
 
 --- The change. Overridden by every migration.
+--- Complexity: time O(1), space O(1)
 ---@param context hecate.migration.Context
 function Migration:up(context) refuse("invalid_migration", "the class must override up") end
 
 --- The inverse of `up`. A migration that can be undone overrides it; by default it raises `MigrationError`
 --- (`irreversible`).
+--- Complexity: time O(1), space O(1)
 ---@param context hecate.migration.Context
 function Migration:down(context)
   refuse("irreversible", "migration " .. tostring(self.id) .. (self.name ~= "" and (" (" .. tostring(self.name) .. ")") or "") .. " has no down",
@@ -63,6 +70,7 @@ function Migration:down(context)
 end
 
 --- Whether the class overrides `down`.
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Migration:is_reversible() return self.down ~= Migration.down end
 
@@ -78,7 +86,9 @@ end
 
 --- Reads a migration from the text of its file `<id>_<name>.lua`, or `<id>.lua` (the name is optional, it is then empty). The file returns a class that extends
 --- `hecate.migration.Migration`; it is instantiated with the identifier and the name of the file name and the checksum of
---- `source`.
+--- `source`, line endings read as `\n`.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the source
 ---@param file_name string  the base name, `20261220175800_create_users.lua` or `20261220175800.lua`
 ---@param source string
 ---@return hecate.migration.Migration

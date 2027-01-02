@@ -212,10 +212,11 @@ name of an asset): the files for `0.4.2rc1-1` are `hecate_0.4.2rc1-1_amd64.deb`,
 
 This is the first way to install hecate, and it is deliberately plain. Not available yet:
 
-- packages for arm64 (the Linux packages and the archive are built for x86_64 only);
-- apt, dnf, pacman and apk repositories, which would give updates through the system and signed packages;
+- an Arch package for arm64 (the other Linux packages and the archive exist for it);
+- apt, dnf, pacman and apk repositories, which would give updates through the system;
 - Homebrew, Scoop, winget, the AUR and a macOS installer;
-- signing: the packages and the archives are checked by their `.sha256` and their attestation, not by a signature of a key.
+- a key signature on the `.deb` package and on the archives: they are checked by their `.sha256` and their attestation
+  (the rpm, Arch and Alpine packages are signed).
 
 To install `hecate` in a CI workflow of your project, use the setup action instead; see
 [Deliver to a server](../ship-it/deliver-to-a-server.md).

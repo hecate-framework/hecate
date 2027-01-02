@@ -71,7 +71,8 @@ function M.follow(self, parts, method, fields, content, state, options)
     local key = new_method .. " " .. nxt.origin .. nxt.target
     if visited[key] then
       response:close()
-      error(protocol_error("redirect loop at " .. nxt.origin .. nxt.target, "redirect_loop"), 0)
+      -- The origin only: the path and the query of the Location may hold a secret (CWE-532).
+      error(protocol_error("redirect loop at " .. nxt.origin, "redirect_loop"), 0)
     end
     visited[parts.origin .. parts.target] = true
     visited[key] = true

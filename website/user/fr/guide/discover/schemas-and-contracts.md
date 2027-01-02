@@ -1,7 +1,7 @@
 ---
 description: Pourquoi hecate.schema décrit les types comme des données d’exécution, en quoi la validation, la coercition et la construction diffèrent, ce que l’ensemble de présence enregistre, et les bornes et limites à connaître.
 order: 4
-source_hash: 5bd778212d41c434
+source_hash: aeaa0250b2207696
 ---
 
 # Schémas et contrats
@@ -275,10 +275,12 @@ Ces mots-clés ne sont pas émis, par une limite délibérée : `allOf`, `not`, 
 `refine`, un prédicat personnalisé, n’est pas proposé. Un prédicat ne peut pas être émis en JSON Schema : le contrat
 émis serait donc plus lâche que le validateur.
 
-### Prévu, pas implémenté
+## Valeurs d’exemple et types pour l’éditeur
 
-Les générateurs de valeurs d’exemple (`generate`, `generate_invalid`, portés par le paquet `test`) n’existent pas
-encore. La génération de fichiers `---@meta` pour LuaLS (portée par `doc` ou `cli`) non plus.
+Deux autres usages d’un schéma vivent hors de `hecate.schema`. `test.generate` rend une valeur d’exemple valide, et
+`test.generate_invalid` une valeur cassée à un seul endroit avec la violation attendue
+([Tester une application](../start/test-an-application.md)). `hecate generate meta` écrit le fichier `---@meta` des
+schémas d’une application, pour qu’un éditeur connaisse leurs types.
 
 ## Aller plus loin
 

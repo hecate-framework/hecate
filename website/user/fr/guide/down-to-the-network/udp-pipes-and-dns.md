@@ -203,7 +203,7 @@ la réponse du worker, puis le chemin du flux.
 > [!NOTE] À ne pas confondre avec un tube de messages
 > `PipeStream` est un socket de flux local. Le [tube de messages](../../reference/glossary.md#concurrency) de
 > `reactor.ipc`, qui transporte des messages à trames entre un primaire et ses workers, est autre chose. [Lancer des
-> processus et se passer des connexions](../concurrency-and-processes/run-processes-and-pass-connections.md) l’utilise.
+> processus et transmettre des connexions](../concurrency-and-processes/run-processes-and-pass-connections.md) l’utilise.
 
 ### Options et permissions
 
@@ -239,7 +239,7 @@ n’est pas un problème : le tube disparaît avec le processus.
   fonctionne la contre-pression pour chaque transport.
 - [Client et serveur TLS](tls-client-and-server.md) : chiffrer un flux TCP ; un socket local n’en a pas besoin, puisque
   rien ne quitte la machine.
-- [Lancer des processus et se passer des connexions](../concurrency-and-processes/run-processes-and-pass-connections.md) :
+- [Lancer des processus et transmettre des connexions](../concurrency-and-processes/run-processes-and-pass-connections.md) :
   quand deux processus d’une même machine doivent se passer des connexions entières, pas des octets.
 - Référence : [`net.bind_udp`](../../reference/net/functions/bind_udp.md), [`UdpSocket`](../../reference/net/UdpSocket.md),
   [`net.resolve`](../../reference/net/functions/resolve.md),

@@ -22,6 +22,7 @@ local M = {}
 --- on the same connection gets savepoints, so it still rolls back with the test.
 ---
 --- Raises `hecate.core.ArgumentError` when `options.connect` is not a function.
+--- Complexity: time O(1), space O(1)
 ---@param case table  a case (`test.Case(...)`), before it is returned from its file
 ---@param options hecate.sql.FixtureOptions
 ---@return table case  the same case
@@ -33,15 +34,8 @@ function M.transactional(case, options)
   local field = options.field or "connection"
   local inner_set_up, inner_tear_down = case.set_up, case.tear_down
   local finish_key = "_sql_fixture_finish"
-  case.set_up = function(self)
-    local connection = options.connect(self)
-    self[field] = connection
-    self[finish_key] = transactions.open(connection, options.transaction)
-    if inner_set_up then inner_set_up(self) end
-  end
-  case.tear_down = function(self)
-    local ok, failure
-    if inner_tear_down then ok, failure = pcall(inner_tear_down, self) else ok = true end
+  --- Rolls the transaction of the test back and gives the connection back.
+  local function end_test(self)
     local finish, connection = self[finish_key], self[field]
     self[finish_key], self[field] = nil, nil
     local rolled, rollback_failure = pcall(finish, "rollback")
@@ -50,9 +44,27 @@ function M.transactional(case, options)
       if options.release then released, release_failure = pcall(options.release, self, connection)
       elseif type(connection.close) == "function" then released, release_failure = pcall(connection.close, connection) end
     end
-    if not ok then error(failure, 0) end
     if not rolled then error(rollback_failure, 0) end
     if not released then error(release_failure, 0) end
+  end
+  case.set_up = function(self)
+    local connection = options.connect(self)
+    self[field] = connection
+    self[finish_key] = transactions.open(connection, options.transaction)
+    if not inner_set_up then return end
+    local ok, failure = pcall(inner_set_up, self)
+    if not ok then
+      -- the runner calls no `tear_down` after a failed `set_up`: end the transaction and release here
+      pcall(end_test, self)
+      error(failure, 0)
+    end
+  end
+  case.tear_down = function(self)
+    local ok, failure
+    if inner_tear_down then ok, failure = pcall(inner_tear_down, self) else ok = true end
+    local ended, end_failure = pcall(end_test, self)
+    if not ok then error(failure, 0) end
+    if not ended then error(end_failure, 0) end
   end
   return case
 end
@@ -62,6 +74,8 @@ end
 --- among the workers (the reactor has no call for the process id yet, so the caller gives it). The name is an identifier of letters, digits and `_`.
 ---
 --- Raises `hecate.core.ArgumentError` for a `base` that is not such an identifier.
+--- Complexity: time O(n), space O(n)
+--- n length of the two names
 ---@param base string  for example `"app_test"`
 ---@param worker string|integer  for example the process id
 ---@return string name
@@ -77,8 +91,10 @@ function M.worker_schema(base, worker)
 end
 
 --- Creates the schema of the worker on `connection`, makes it the current one for the connection, and returns its
---- name and a function that drops it. Uses the SQL of the standard (`CREATE SCHEMA`, `SET search_path`): a dialect
---- that differs (MySQL, SQLite) gets its own handling in its driver.
+--- name and a function that drops it. The statements are those of PostgreSQL (`CREATE SCHEMA`, `SET search_path`,
+--- `DROP SCHEMA ... CASCADE`): MySQL, MariaDB and SQLite do not accept them.
+--- Complexity: time O(n), space O(n)
+--- n length of the two names
 ---@param connection { execute: fun(self, text: string) }
 ---@param base string
 ---@param worker string|integer

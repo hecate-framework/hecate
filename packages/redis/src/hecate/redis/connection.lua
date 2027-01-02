@@ -37,6 +37,8 @@ end
 ---@overload fun(stream: hecate.net.Stream, options: table): hecate.redis.Connection
 local Connection = core.class("Connection")
 
+--- Wraps a connected `stream` (made by `redis.connect`).
+--- Complexity: time O(1), space O(1)
 ---@param stream hecate.net.Stream
 ---@param options { protocol: integer, on_push?: fun(push: hecate.redis.Push), limits?: table }
 function Connection:init(stream, options)
@@ -52,13 +54,17 @@ function Connection:init(stream, options)
 end
 
 --- The protocol version in use: 3, or 2 when the server did not accept `HELLO 3`.
+--- Complexity: time O(1), space O(1)
 ---@return integer version
 function Connection:protocol() return self._protocol end
 
+--- Whether the connection is closed.
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Connection:is_closed() return self._closed end
 
 --- Closes the connection (idempotent, never suspends).
+--- Complexity: time O(1), space O(1)
 function Connection:close()
   if self._closed then return end
   self._closed = true
@@ -131,7 +137,11 @@ end
 local function unwrap(value) if value == resp.null then return nil end return value end
 
 --- Runs one command and returns its reply (*suspends*). A server error reply is raised as `RedisError`. A null
---- reply is `nil`; inside an aggregate it is `redis.null`.
+--- reply is `nil`; inside an aggregate it is `redis.null`. The message of the error is the text of the server, which
+--- may repeat arguments of the command: log `context.kind` and `context.command`, not the message.
+--- Complexity: time O(n + m), space O(n + m)
+--- n bytes of the command
+--- m size of the reply, bytes and elements
 ---@async
 ---@param ... string|number  the command name and its arguments
 ---@return any reply
@@ -140,6 +150,9 @@ function Connection:command(...)
 end
 
 --- As `command`, with the arguments in a list.
+--- Complexity: time O(n + m), space O(n + m)
+--- n bytes of the command
+--- m size of the reply, bytes and elements
 ---@async
 ---@param args (string|number)[]
 ---@return any reply
@@ -155,9 +168,12 @@ end
 ---@field _commands (string|number)[][]
 local Pipeline = core.class("Pipeline")
 --- Creates an empty pipeline (made by `Connection:pipeline` and `Connection:transaction`).
+--- Complexity: time O(1), space O(1)
 function Pipeline:init() self._commands = {} end
 
 --- Queues a command. Returns the pipeline.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the command
 ---@param ... string|number
 ---@return hecate.redis.Pipeline
 function Pipeline:command(...)
@@ -169,6 +185,7 @@ function Pipeline:command(...)
 end
 
 --- Number of queued commands.
+--- Complexity: time O(1), space O(1)
 ---@return integer
 function Pipeline:length() return #self._commands end
 
@@ -182,7 +199,10 @@ end
 
 --- Sends several commands in one write and reads all their replies (*suspends*). `fn(pipeline)` queues the commands.
 --- Returns the list of replies in order; a server error is a `RedisError` value at its position (the other commands
---- ran), a null reply is `redis.null`. Nothing is sent when `fn` queues nothing.
+--- ran), a null reply is `redis.null`. Nothing is sent when `fn` queues nothing. Calls `fn` once.
+--- Complexity: time O(n + m), space O(n + m)
+--- n bytes of all the commands
+--- m size of all the replies, bytes and elements
 ---@async
 ---@param fn fun(pipeline: hecate.redis.Pipeline)
 ---@return any[] replies
@@ -202,7 +222,10 @@ end
 --- (*suspends*). Returns the list of their replies (an error of one command is a `RedisError` value in the list: Redis
 --- does not roll back). Raises `RedisError` when a command was refused at queuing time (`EXECABORT`), and
 --- `TransactionAbortedError` when `EXEC` returned null because a watched key changed. To use `WATCH`, send it with
---- `command` on a connection no other computation uses, before this call: it is cleared by `EXEC`.
+--- `command` on a connection no other computation uses, before this call: it is cleared by `EXEC`. Calls `fn` once.
+--- Complexity: time O(n + m), space O(n + m)
+--- n bytes of all the commands
+--- m size of all the replies, bytes and elements
 ---@async
 ---@param fn fun(transaction: hecate.redis.Pipeline)
 ---@return any[] replies
@@ -234,11 +257,12 @@ local ACK_KINDS = { subscribe = true, unsubscribe = true, psubscribe = true, pun
 local Subscription = core.class("Subscription")
 
 --- Creates the subscription that takes over `connection` (made by `Connection:subscribe`).
+--- Complexity: time O(1), space O(1)
 ---@param connection hecate.redis.Connection
 function Subscription:init(connection)
   self._connection = connection
   self._count = 0
-  self._pending_acks = 0
+  self._receive_lock = reactor.Mutex() -- one `next` at a time: two readers would split a reply
   self._send_lock = reactor.Mutex()
 end
 
@@ -250,7 +274,6 @@ function Subscription:_normalise(value)
   if ACK_KINDS[kind] then
     local count = items[3]
     if type(count) == "number" then self._count = count end
-    if self._pending_acks > 0 then self._pending_acks = self._pending_acks - 1 end
     return nil
   end
   if kind == "pmessage" then
@@ -263,11 +286,14 @@ end
 
 --- Waits for the next message (*suspends*). Returns `{ kind, channel, payload, pattern? }` (`kind`: `message` or
 --- `pmessage`), or nil when the subscription is closed. Cancelling the wait (a deadline) loses nothing and keeps the
---- subscription usable.
+--- subscription usable. Computations that wait at the same time are served one after the other, one message each.
+--- Complexity: time O(m), space O(m)
+--- m size of the replies read before and with the message, bytes and elements
 ---@async
 ---@return { kind: string, channel: string, payload: string, pattern?: string }? message
 function Subscription:next()
   local connection = self._connection
+  local permit <close> = self._receive_lock:lock()
   while true do
     if connection._closed then return nil end
     local wrapper = connection._stream
@@ -277,6 +303,7 @@ function Subscription:next()
         if core.is_instance_of(chunk, core.CancellationError) or core.is_instance_of(chunk, core.DeadlineExceededError) then
           error(chunk, 0)
         end
+        if connection._closed then return nil end -- `close` ended the read
         connection:close()
         error(chunk, 0)
       end
@@ -284,7 +311,11 @@ function Subscription:next()
       wrapper.pending = chunk
     end
     local ok, value = pcall(reactor.shield, REPLY_SHIELD, resp.decode, connection._reader, connection._limits)
-    if not ok then connection:close() error(value, 0) end
+    if not ok then
+      if connection._closed then return nil end
+      connection:close()
+      error(value, 0)
+    end
     if core.is_instance_of(value, RedisError) then error(value, 0) end
     local message = value and self:_normalise(value)
     if message then return message end
@@ -292,6 +323,7 @@ function Subscription:next()
 end
 
 --- Iterates the messages until the subscription is closed: `for message in subscription:messages() do`.
+--- Complexity: time O(1), space O(1)
 ---@return fun(): table?
 function Subscription:messages()
   return function() return self:next() end
@@ -309,26 +341,41 @@ function Subscription:_send(name, names)
 end
 
 --- Subscribes to more channels (*suspends*; the acknowledgement is consumed by `next`).
+--- Complexity: time O(n), space O(n)
+--- n bytes of the names
 ---@async
 ---@param channels string[]
 function Subscription:subscribe(channels) self:_send("SUBSCRIBE", channels) end
+--- Subscribes to more patterns (*suspends*).
+--- Complexity: time O(n), space O(n)
+--- n bytes of the names
 ---@async
 ---@param patterns string[]
 function Subscription:psubscribe(patterns) self:_send("PSUBSCRIBE", patterns) end
+--- Unsubscribes from channels (*suspends*).
+--- Complexity: time O(n), space O(n)
+--- n bytes of the names
 ---@async
 ---@param channels string[]
 function Subscription:unsubscribe(channels) self:_send("UNSUBSCRIBE", channels) end
+--- Unsubscribes from patterns (*suspends*).
+--- Complexity: time O(n), space O(n)
+--- n bytes of the names
 ---@async
 ---@param patterns string[]
 function Subscription:punsubscribe(patterns) self:_send("PUNSUBSCRIBE", patterns) end
 
 --- Number of subscriptions (channels and patterns) as last acknowledged by the server.
+--- Complexity: time O(1), space O(1)
 ---@return integer
 function Subscription:count() return self._count end
 
 --- Closes the subscription and its connection (idempotent).
+--- Complexity: time O(1), space O(1)
 function Subscription:close() self._connection:close() end
 function Subscription:__close() self:close() end
+--- Whether the subscription is closed.
+--- Complexity: time O(1), space O(1)
 ---@return boolean
 function Subscription:is_closed() return self._connection._closed end
 
@@ -336,6 +383,8 @@ core.finalise(Subscription)
 
 --- Puts the connection in subscription mode on `channels` and `patterns` (*suspends*). The connection then belongs to
 --- the returned `Subscription`; open another connection for commands.
+--- Complexity: time O(n), space O(n)
+--- n bytes of the channel and pattern names
 ---@async
 ---@param channels? string[]
 ---@param patterns? string[]

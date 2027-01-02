@@ -23,6 +23,7 @@ local core = require("hecate.core")
 ---@field Aggregate hecate.query.Aggregate
 ---@field AlterAttribute hecate.query.AlterAttribute
 ---@field AlterRelation hecate.query.AlterRelation
+---@field ArrayType hecate.query.ArrayType
 ---@field Arithmetic hecate.query.Arithmetic
 ---@field Assignment hecate.query.Assignment
 ---@field Attribute hecate.query.Attribute
@@ -114,6 +115,7 @@ local nodes = NodeClasses(node.classes)
 ---@field Node hecate.query.Node  base class of every node of a tree
 ---@field NodeList hecate.query.NodeList  the immutable list a node holds
 ---@field Expression hecate.query.Expression  a node that denotes a value
+---@field TypedValue hecate.query.TypedValue  interface of a value object that a literal position accepts (a date, a decimal, an array)
 ---@field QueryExpression hecate.query.QueryExpression  a node that denotes a relation
 ---@field CommonTable hecate.query.CommonTable  the definition of a common table expression
 ---@field Statement hecate.query.Statement  base class of `insert`, `update` and `delete` (nodes that are not queries)
@@ -137,6 +139,7 @@ query.nodes = nodes
 query.Node = node.Node
 query.NodeList = node.NodeList
 query.Expression = expression.Expression
+query.TypedValue = expression.TypedValue
 query.QueryExpression = query_expression.QueryExpression
 query.CommonTable = query_expression.CommonTable
 query.Statement = statement.Statement

@@ -1,7 +1,7 @@
-//! What Lua receives when an operation fails. The message of SQLite names objects (`UNIQUE constraint failed: t.name`) and
-//! holds no parameter or row value, but it can quote a fragment of the statement text (`near "'x'": syntax error`, a
-//! `CHECK` expression), so values written into the text of a statement can appear in it (OQ-111). The text of the whole
-//! statement is never added. `hecate.sqlite.errors` maps the code.
+//! What Lua receives when an operation fails. The message of SQLite names objects (`UNIQUE constraint failed: t.name`),
+//! but it can quote a fragment of the statement text (`near "'x'": syntax error`, a `CHECK` expression), and a few
+//! messages quote a parameter SQLite could not use (`bad JSON path`, a full-text expression, the file of `ATTACH`), so
+//! values can appear in it (OQ-111). The text of the whole statement is never added. `hecate.sqlite.errors` maps the code.
 
 use mlua::prelude::*;
 use rusqlite::Error;

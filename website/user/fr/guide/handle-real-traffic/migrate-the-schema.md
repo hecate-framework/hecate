@@ -1,7 +1,7 @@
 ---
 description: Changer le schéma d’une base en toute sécurité avec hecate.migration - écrire des fichiers de migration réversibles, les appliquer dans l’ordre, les annuler, et être prévenu quand un fichier appliqué a été modifié.
-order: 12
-source_hash: 54dd2e55e346f967
+order: 16
+source_hash: 0087704d9fcb7552
 ---
 
 # Migrer le schéma
@@ -10,7 +10,8 @@ source_hash: 54dd2e55e346f967
 
 `hecate.migration` garde le schéma dans des fichiers versionnés. Une migration est une classe qui étend `hecate.migration.Migration`, écrite dans un fichier Lua nommé `<id>_<nom>.lua`
 qui la retourne. La classe redéfinit `up` (le changement) et, quand le changement peut être annulé, `down`. Le lanceur retient ce qu’il a
-appliqué dans une relation de la base elle-même, `hecate_migrations`, avec le SHA-256 de chaque fichier.
+appliqué dans une relation de la base elle-même, `hecate_migrations`, avec le SHA-256 de chaque fichier
+(les fins de ligne sont lues comme `\n` : une copie de travail sous Windows donne la même empreinte).
 
 ## Écrire une migration
 
@@ -46,11 +47,16 @@ print(#file.checksum, file:is_reversible())
 -- Prints: 64	true
 ```
 
+`query.definition` propose `add_constraint` et `drop_constraint`, dans `alter_relation`, pour PostgreSQL, MySQL, MariaDB et
+SQL Server. SQLite ne sait ni ajouter ni supprimer les contraintes d’une relation existante, et une migration qui le demande
+est refusée : recréez la relation avec les contraintes voulues, copiez les tuples, supprimez l’ancienne relation et renommez
+la nouvelle. `drop_constraint` prend le nom que connaît la base : MySQL et MariaDB nomment toute clé primaire `PRIMARY`.
+
 ## Appliquer et annuler
 
 Un `Migrator` prend une connexion et les migrations. `status()` liste ce qui est appliqué et ce qui est en attente,
-`apply{ to? }` exécute les migrations en attente dans l’ordre et retourne leurs identifiants, `rollback{ steps? }` annule les
-dernières avec leur `down`. Chaque migration s’exécute dans une transaction avec son enregistrement, quand le dialecte a
+`apply{ to? }` exécute les migrations en attente dans l’ordre, aucune après `to`, et retourne leurs identifiants,
+`rollback{ steps? }` annule les migrations appliquées aux identifiants les plus élevés, avec leur `down`. Chaque migration s’exécute dans une transaction avec son enregistrement, quand le dialecte a
 du DDL transactionnel (PostgreSQL, SQLite et SQL Server en ont ; MySQL et MariaDB non, et le lanceur s’exécute alors sans
 transaction).
 
@@ -118,9 +124,14 @@ crée un fichier, `hecate migrate` applique les migrations en attente, `hecate m
 `hecate migrate rollback` annule la dernière ; elles sont listées dans
 [La commande `hecate`](../../reference/cli.md#migrations-de-base-de-données). Quand une migration échoue, la commande sort avec `1` et dit ce
 qu’elle a appliqué et pourquoi elle s’est arrêtée, par exemple `applied 1, 2; 3 failed: ...`, avec la piste qui convient à la
-`reason` ci-dessus. `hecate migrate rollback` ne demande aucune confirmation : elle affiche la base visée, mot de passe masqué,
+`reason` ci-dessus. Une ligne `cause:` désigne l’erreur levée par la migration par sa classe et ses codes
+(`hecate.sql.SyntaxError (SQLSTATE 42601)`), ou par sa ligne dans le fichier ; son message est omis, car une base peut y citer
+une valeur. `hecate migrate rollback` ne demande aucune confirmation : elle affiche la base visée, mot de passe masqué,
 puis s’exécute.
 
 Une migration en attente plus ancienne qu’une migration déjà appliquée arrive quand deux développeurs ajoutent des migrations en
 parallèle. Elle est appliquée, dans l’ordre, et le lanceur journalise un avertissement (option `logger`, par défaut
 `log.default()`) : la refuser casserait l’environnement du second développeur pour une migration qui s’exécute très bien.
+
+Rien ne verrouille la base entre deux exécutions : appliquez les migrations depuis un seul endroit, une fois par
+déploiement, et non depuis chaque instance de l’application à son démarrage.

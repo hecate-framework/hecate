@@ -47,7 +47,7 @@ flowchart TD
     P --> E["main.lua<br/>démarre le serveur"]
     P --> S["src/bookshelf/<br/>votre application"]
     P --> T["tests/<br/>ses tests"]
-    P --> C["config/<br/>réglages"]
+    P --> C["config/<br/>configuration"]
     P --> D["docs/<br/>votre documentation"]
 ```
 

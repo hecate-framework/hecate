@@ -31,12 +31,14 @@ local M = {}
 ---@param qualifier string
 ---@param tree hecate.query.Node
 ---@param declared string[]?
+---@param types? table<string, hecate.query.DataType>  the declared data types of attributes, by name
 ---@return hecate.query.RelationNamespace
-function M.make(qualifier, tree, declared)
+function M.make(qualifier, tree, declared, types)
   local operation = "query.relation"
   local cache, order = {}, {}
   local function attribute(name)
     local found = Attribute({ qualifier = qualifier, name = name })
+    if types ~= nil then expression.attribute_types[found] = types[name] end
     cache[name] = found
     order[#order + 1] = name
     return found

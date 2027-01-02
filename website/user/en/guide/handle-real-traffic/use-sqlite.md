@@ -51,9 +51,17 @@ reactor.run(function()
 end)
 ```
 
-Write `$1` or `:name` and pass the values apart: they never become SQL. A string that is valid UTF-8 is always bound as text
+Write `?` or `:name` and pass the values apart: they never become SQL. A string that is valid UTF-8 is always bound as text
 (a NUL included); only a string that is not valid UTF-8 is bound as a blob. `connection:prepare(text)` gives a `Statement` you run many times. `result:columns()` gives each column's `name` and its
 declared `type` as written in the `CREATE TABLE` (`VARCHAR(20)`, `DATETIME`); an expression or an aggregate has none.
+
+## Dates, decimals and UUIDs
+
+SQLite has no such types. `sql.Date`, `sql.Timestamp` (offset 0), `sql.Decimal` and `sql.Uuid` are bound as text, and read
+back as text, or as a number from a `NUMERIC` column; the [ORM](use-orm.md) reads them as the declared type. A decimal of
+more than 15 significant digits is refused, because a `NUMERIC` column would round it; bind a string to keep it as text.
+There are no arrays. A boolean is stored and read back as 0 or 1; the ORM reads it as a boolean when the attribute
+declares `types.boolean`.
 
 ## Transactions and errors
 
@@ -61,8 +69,9 @@ A transaction commits when its function returns and rolls back when it raises; a
 `serializable` isolation level exists, and `read_only` is not supported. Constraint failures raise
 `IntegrityViolationError` (`context.kind` is `unique`, `foreign_key`, `not_null` or `check`), a busy or locked database
 raises `SerializationFailureError` (retry the transaction), a bad statement raises `SyntaxError`. The messages name
-tables and columns, never parameter values, but SQLite may quote a fragment of the statement in them: write no secret into the
-text of a statement.
+tables and columns, but SQLite may quote a fragment of the statement in them: write no secret into the
+text of a statement. A few also quote a parameter SQLite could not use (`bad JSON path`, a full-text search expression,
+the file of `ATTACH`).
 
 <!-- example: packages/sqlite/examples/hecate.sqlite.Connection.transaction.lua -->
 ```lua
@@ -77,9 +86,9 @@ reactor.run(function()
   local connection <close> = sqlite.connect("sqlite://:memory:")
   connection:execute("CREATE TABLE books (isbn TEXT PRIMARY KEY)")
   connection:transaction(function()
-    connection:execute("INSERT INTO books VALUES ($1)", { "978-0" })
+    connection:execute("INSERT INTO books VALUES (?)", { "978-0" })
   end)
-  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES ($1)", { "978-0" })
+  local ok, err = pcall(connection.execute, connection, "INSERT INTO books VALUES (?)", { "978-0" })
   ---@cast err any
   print(ok, core.is_instance_of(err, sql.IntegrityViolationError), err.context.kind)
   -- Prints: false	true	unique

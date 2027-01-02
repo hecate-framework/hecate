@@ -33,19 +33,40 @@ local types = require("hecate.sql.types")
 ---@field Date hecate.sql.Date
 ---@field Timestamp hecate.sql.Timestamp
 ---@field Uuid hecate.sql.Uuid
+---@field Array hecate.sql.Array  an array to bind (PostgreSQL only)
 ---@field TypeMap hecate.sql.TypeMap
 ---@field fixture hecate.sql.fixture
 ---@field SqlEvaluator hecate.sql.SqlEvaluator  the translator of a dialect as a `hecate.query.Evaluator` (ADR 0036)
 ---@field SqlPlan hecate.sql.SqlPlan
+--- The translator of a dialect as a `hecate.query.Evaluator` (ADR 0036).
+--- Complexity: time O(1), space O(1)
 ---@field evaluator fun(descriptor: { dialect: string, [string]: any }): hecate.sql.SqlEvaluator
 ---@field FakeDriver hecate.sql.FakeDriver
 ---@field FakeConnection hecate.sql.FakeConnection
 ---@field conformance { add: fun(case: table, options: hecate.sql.ConformanceOptions) }
+--- Runs `fn(tx)` in a transaction on `connection`: committed when `fn` returns, rolled back when it raises.
+--- Complexity: time O(r), space O(r)
+--- r number of results of `fn`
 ---@field transaction fun(connection: table, fn: (fun(tx: hecate.sql.TransactionHandle): any), options?: hecate.sql.TransactionOptions): any
+--- The error of the class that stands for a SQLSTATE.
+--- Complexity: time O(k), space O(k)
+--- k number of entries of `fields.context`
 ---@field error_from_sqlstate fun(sqlstate: string|nil, fields?: hecate.sql.NativeErrorFields): hecate.sql.DatabaseError
+--- Parses a connection URL.
+--- Complexity: time O(n), space O(n)
+--- n length of the URL
 ---@field parse_url fun(url: string): hecate.sql.Url
+--- Replaces the secrets of a URL by `***`, for messages and logs.
+--- Complexity: time O(n), space O(n)
+--- n length of the string
 ---@field redact_url fun(url: string): string
+--- Translates the uniform placeholders of a statement to the style of a driver.
+--- Complexity: time O(n), space O(n)
+--- n length of the statement
 ---@field translate_placeholders fun(text: string, style: "dollar"|"question"): string, (integer|string)[]
+--- Builds the list of parameters a driver sends, from `order` and the values of the caller.
+--- Complexity: time O(n), space O(n)
+--- n number of positions in `order`
 ---@field bind fun(order: (integer|string)[], values: table): any[]
 local M = {
   dialect = require("hecate.sql.dialect"),
@@ -70,6 +91,7 @@ local evaluator = require("hecate.sql.evaluator")
 M.SqlEvaluator, M.SqlPlan = evaluator.SqlEvaluator --[[@as any]], evaluator.SqlPlan --[[@as any]]
 
 --- The translator of a dialect as a `hecate.query.Evaluator` (ADR 0036): `compile(tree)` returns a `SqlPlan`.
+--- Complexity: time O(1), space O(1)
 ---@param descriptor { dialect: string, [string]: any }
 ---@return hecate.sql.SqlEvaluator
 function M.evaluator(descriptor) return evaluator.SqlEvaluator(descriptor) end

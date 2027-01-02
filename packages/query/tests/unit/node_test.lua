@@ -16,7 +16,7 @@ local ALL_KINDS = {
   "insert", "update", "delete", "tuple", "default", "assignment",
   -- database-schema definition
   "attribute_definition", "integer_type", "decimal_type", "varchar_type", "timestamp_type", "text_type", "boolean_type",
-  "binary_type", "date_type", "time_type", "uuid_type", "json_type", "primary_key", "unique", "foreign_key", "check",
+  "binary_type", "date_type", "time_type", "uuid_type", "json_type", "array_type", "primary_key", "unique", "foreign_key", "check",
   "create_relation", "drop_relation", "rename_relation", "alter_relation", "add_attribute", "drop_attribute",
   "rename_attribute", "alter_attribute", "add_constraint", "drop_constraint", "index_key", "create_index", "drop_index", "raw_definition",
 }

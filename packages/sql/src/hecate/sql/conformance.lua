@@ -15,6 +15,7 @@ local core = require("hecate.core")
 local M = {}
 
 --- Registers the conformance tests on `case`, named `test_conformance_*`.
+--- Complexity: time O(1), space O(1)
 ---@param case table  a `hecate.test` case
 ---@param options hecate.sql.ConformanceOptions
 function M.add(case, options)

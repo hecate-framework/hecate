@@ -1,6 +1,6 @@
 ---
 description: Change a database schema safely with hecate.migration - write reversible migration files, apply them in order, roll them back, and be told when an applied file was edited.
-order: 12
+order: 16
 ---
 
 # Migrate the schema
@@ -9,7 +9,8 @@ order: 12
 
 `hecate.migration` keeps the schema in versioned files. A migration is a class that extends `hecate.migration.Migration`, written in a Lua file named `<id>_<name>.lua` that returns
 it. The class overrides `up` (the change) and, when the change can be undone, `down`. The runner remembers what it applied in a relation
-of the database itself, `hecate_migrations`, with the SHA-256 of each file.
+of the database itself, `hecate_migrations`, with the SHA-256 of each file
+(line endings read as `\n`, so a Windows checkout gives the same checksum).
 
 ## Write a migration
 
@@ -44,10 +45,16 @@ print(#file.checksum, file:is_reversible())
 -- Prints: 64	true
 ```
 
+`query.definition` has `add_constraint` and `drop_constraint`, inside `alter_relation`, for PostgreSQL, MySQL, MariaDB and
+SQL Server. SQLite cannot add or drop the constraints of an existing relation, and a migration that asks for it is refused:
+create the relation again with the constraints wanted, copy the tuples, drop the old relation and rename the new one.
+`drop_constraint` takes the name that the database knows: MySQL and MariaDB name every primary key `PRIMARY`.
+
 ## Apply and roll back
 
 A `Migrator` takes a connection and the migrations. `status()` lists what is applied and what is pending, `apply{ to? }`
-runs the pending ones in order and returns their identifiers, `rollback{ steps? }` undoes the last ones with their `down`.
+runs the pending ones in order, none after `to`, and returns their identifiers, `rollback{ steps? }` undoes the applied ones
+with the highest identifiers, with their `down`.
 Each migration runs in one transaction together with its record, when the dialect has transactional DDL (PostgreSQL,
 SQLite and SQL Server do; MySQL and MariaDB do not, and the runner then runs without a transaction).
 
@@ -114,9 +121,14 @@ package: `hecate.migration` runs on the connection it is given. From a project, 
 `hecate migrate` applies the pending ones, `hecate migrate status` shows where each stands and `hecate migrate rollback`
 undoes the latest; they are listed in [The `hecate` command](../../reference/cli.md#database-migrations). When a migration
 fails, the command exits with `1` and tells what it applied and why it stopped, for example `applied 1, 2; 3 failed: ...`,
-with the advice that fits the `reason` above. `hecate migrate rollback` asks for no confirmation: it prints the database it
+with the advice that fits the `reason` above. A `cause:` line names the error the migration raised by its class and codes
+(`hecate.sql.SyntaxError (SQLSTATE 42601)`), or by its line in the file; its message is left out, since a database can quote a
+value there. `hecate migrate rollback` asks for no confirmation: it prints the database it
 acts on, with the password masked, and then runs.
 
 A pending migration older than one already applied happens when two developers add migrations in parallel. It is applied, in
 order, and the runner logs a warning (`logger` option, default `log.default()`): refusing it would break the second developer's
 environment for a migration that runs fine.
+
+Nothing locks the database between two runs: apply migrations from one place, once per deployment, not from every instance
+of the application as it starts.

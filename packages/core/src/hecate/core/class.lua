@@ -15,6 +15,7 @@ local registry = require("hecate.core.internal.registry")
 local raise = require("hecate.core.internal.raise")
 local validate = require("hecate.core.internal.validate")
 local trait_module = require("hecate.core.trait")
+local table_create = require("hecate.core.compat").table_create
 local interface_module = require("hecate.core.interface")
 
 local classes = registry.classes
@@ -49,7 +50,8 @@ function class_metatable_methods.__call(class, ...)
     raise.conformance(("%s is not finalised; call core.finalise before instantiating it"):format(describe(class)),
       { class = record.name })
   end
-  local object = setmetatable({}, class) -- hecate: raw-metatable instance of a class
+  local size = record.fields_size -- value classes only (value_class.lua)
+  local object = setmetatable(size and table_create(0, size) or {}, class) -- hecate: raw-metatable instance of a class
   local init = rawget(class, "init")
   if init then init(object, ...) end
   local freeze = record.freeze

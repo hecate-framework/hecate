@@ -1,9 +1,10 @@
 -- Loading of associations: one query per association and per level for a whole list of entities (explicit eager loading,
 -- `with`), or for one entity (`UnitOfWork:load`). The entities found go through the identity map of the unit of work.
-global <const> require, type, error, pairs, ipairs, table
+global <const> require, type, error, ipairs, table
 
 local core = require("hecate.core")
 local query = require("hecate.query")
+local sql = require("hecate.sql")
 local metadata = require("hecate.orm.metadata")
 
 local of = metadata.of
@@ -18,7 +19,8 @@ local function values_of(source, names)
   local values = {}
   for index, name in ipairs(names) do
     local value = source[name]
-    if value == nil then return nil end
+    -- a link tuple is read from the database, where NULL is `sql.NULL`
+    if value == nil or value == sql.NULL then return nil end
     values[index] = value
   end
   return values
@@ -95,7 +97,14 @@ local function load_one(uow, entities, association)
       local relation = through.relation
       local expression = query.from(relation):selection(matching(function(name) return relation[name] end,
         through.source_key, wanted))
-      for tuple in uow:connection():query(expression):rows() do links[#links + 1] = tuple end
+      local meta = of(core.class_of(entities[1]) --[[@as table]])
+      for tuple in uow:connection():query(expression):rows() do
+        local link = {}
+        for _, list in ipairs({ through.source_key, through.target_key }) do
+          for _, name in ipairs(list) do link[name] = meta:decode_link(through, name, tuple[name]) end
+        end
+        links[#links + 1] = link
+      end
     end
     local keys, seen = {}, {}
     for _, link in ipairs(links) do
@@ -149,7 +158,12 @@ end
 
 --- Loads the associations named in `paths` (`"orders"`, or `"orders.items"` for a nested one) for entities of one
 --- class, with one query per association and level. Raises `hecate.core.ArgumentError` for a name that is not an
---- association of the class.
+--- association of the class, for entities of several classes, or for more than 64 paths or 4 levels.
+--- Complexity: time O(p * n + m * k), space O(n + m)
+--- p number of association paths, counted by level
+--- n number of entities of a level
+--- m number of tuples read
+--- k number of key attributes
 ---@async
 ---@param uow hecate.orm.UnitOfWork
 ---@param entities table[]  instances of one entity class
@@ -158,6 +172,11 @@ local function load(uow, entities, paths)
   if #entities == 0 then return end
   local class = core.class_of(entities[1])
   if class == nil then error(core.ArgumentError("orm: expects instances of an entity class"), 3) end
+  for _, entity in ipairs(entities) do
+    if core.class_of(entity) ~= class then
+      error(core.ArgumentError("orm: one load takes the entities of one class"), 3)
+    end
+  end
   local meta = of(class)
   local nested = {}
   local order = {}

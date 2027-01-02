@@ -1,7 +1,7 @@
 ---
 description: Faire correspondre des classes à des relations avec hecate.orm - déclarer une entité à côté de sa classe, suivre les changements dans une unité de travail et les écrire en une transaction, lire par des dépôts, charger les associations avec une requête chacune, et être averti du motif N+1.
-order: 12
-source_hash: 39811d39d2ba0019
+order: 15
+source_hash: 94e4411711669c1b
 ---
 
 # Utiliser l’ORM
@@ -33,6 +33,85 @@ Une association se déclare au même endroit, avec un genre :
 La `target` est une classe, ou une fonction qui la renvoie, pour que deux entités puissent se référer l’une à l’autre. La
 déclaration est vérifiée contre la cible à la première utilisation de l’association, et un désaccord lève une
 `ArgumentError`.
+
+## Déclarer le type d’un attribut
+
+Un nombre et une chaîne ne demandent rien. Un attribut qui porte un booléen, une date, un horodatage, un décimal exact, un
+UUID ou un tableau le dit dans `types`, avec les types portables de `query.definition.types` :
+
+| Entrée de `types` | L’attribut porte | Bases |
+|---|---|---|
+| `types.boolean` | un booléen Lua | toutes |
+| `types.date` | `sql.Date` | toutes |
+| `types.timestamp`, `types.timestamp_with_time_zone` | `sql.Timestamp` (décalage 0, UTC) | toutes |
+| `types.decimal(precision, scale)` | `sql.Decimal` | toutes ; voir les limites ci-dessous |
+| `types.uuid` | `sql.Uuid` | toutes |
+| `types.array(element)` | une liste, `sql.NULL` pour un élément NULL | PostgreSQL seulement |
+
+<!-- example: packages/orm/examples/hecate.orm.entity.lua -->
+```lua
+-- The attributes that are not a number or a string declare their type; the
+-- fake driver stands in for a real one.
+local core = require("hecate.core")
+local query = require("hecate.query")
+local schema = require("hecate.schema")
+local sql = require("hecate.sql")
+local reactor = require("hecate.reactor")
+local orm = require("hecate.orm")
+
+local types = query.definition.types
+local Invoice = core.class("Invoice", nil, { implements = { orm.Entity } })
+function Invoice.entity()
+  return orm.entity({
+    relation = "invoices",
+    key = { "id" },
+    attributes = {
+      id = schema.integer(), paid = schema.boolean(),
+      due = schema.any(), total = schema.any(),
+    },
+    types = {
+      paid = types.boolean, due = types.date, total = types.decimal(12, 2),
+    },
+  })
+end
+core.finalise(Invoice)
+
+reactor.run(function()
+  local driver = sql.FakeDriver({ dialect = "sqlite" })
+  -- SQLite gives a boolean as 0 or 1, a date as text, a `NUMERIC` as a number.
+  driver:respond("^SELECT", sql.ResultSet({
+    columns = {
+      { name = "id" }, { name = "paid" }, { name = "due" }, { name = "total" },
+    },
+    rows = { { 1, 0, "2027-01-31", 12.5 } },
+  }))
+  local pool = sql.Pool({
+    driver = driver --[[@as hecate.sql.Driver]],
+    url = "fake://",
+  })
+  local uow <close> = orm.UnitOfWork(pool)
+
+  local due = orm.relation(Invoice).due
+  local invoice = uow:repository(Invoice):where(due:less_than(sql.Date(2027, 2, 1)))[1]
+  print(invoice.paid, invoice.due, invoice.total)
+  -- Prints: false	2027-01-31	12.50
+  local _, refused = pcall(due.equals, due, "2027-01-31")
+  print((refused --[[@as hecate.core.Error]]).context.reason)
+  -- Prints: type_mismatch
+end)
+```
+
+Le mappeur lit un tel attribut selon son type sur toutes les bases, même là où le pilote donne du texte ou un nombre. Il
+n’écrit qu’une valeur du type : une chaîne dans un attribut de date, ou `1` dans un attribut booléen, lève
+`ArgumentError`. SQLite, MySQL et MariaDB rendent un booléen sous la forme 0 ou 1, que le mappeur lit `false` ou `true` ;
+toute autre valeur est refusée. `orm.relation(Class)`
+est typé aussi, si bien qu’un prédicat prend une valeur du type (`invoice.due:less_than(sql.Date(2027, 1, 1))`, et pour
+une clé `find(sql.Uuid(texte))`). Une clé étrangère déclare le même type que la clé qu’elle porte. Un attribut binaire est
+une chaîne d’octets et ne demande pas de type.
+
+Sans `types`, ce qu’un pilote lit comme un objet (PostgreSQL, MySQL et MariaDB le font) est réécrit tel quel, mais SQLite
+lit du texte, et une liste ne peut pas être écrite. Un booléen sans son type reste 0 ou 1 avec SQLite, MySQL et MariaDB, et
+en Lua 0 est vrai.
 
 ## Suivre les changements dans une unité de travail
 
@@ -115,7 +194,10 @@ end)
 ```
 
 Changer un attribut de clé d’une entité suivie est refusé à `commit` par une `StateError` : une clé est une identité.
-`uow:changes()` montre ce que `commit` écrirait, sans l’écrire.
+`uow:changes()` montre ce que `commit` écrirait, sans l’écrire. L’ordre suit les associations déclarées : une entité qui
+en désigne une autre de l’ensemble des changements par sa clé étrangère est insérée après elle et supprimée avant elle.
+Sinon les insertions gardent l’ordre des `add`, et les suppressions suivent l’ordre inverse. `uow:add` sur une entité
+marquée par `uow:remove` annule la suppression.
 
 ## Lire par un dépôt
 
@@ -123,8 +205,10 @@ Un **dépôt** (*repository*) donne un accès de type collection aux entités d�
 bien que tout ce qu’il lit est suivi et que chaque identité a une seule instance. `uow:repository(Class)` le crée à la
 première utilisation.
 
-- `all(options)`, `where(predicate, options)` avec un prédicat construit sur `orm.of(Class):attribute(name)` ;
-- `find(...)` prend les valeurs de la clé et répond depuis la table d’identités avant d’interroger ;
+- `all(options)`, `where(predicate, options)` avec un prédicat construit sur `orm.relation(Class)`, les références aux
+  attributs de la classe : un nom que l’entité ne déclare pas lève une erreur dès sa lecture ;
+- `find(...)` prend les valeurs de la clé, aucune ne valant `nil`, et répond depuis la table d’identités avant
+  d’interroger ;
 - `find_by(values, options)` et `find_one_by(values)` comparent des attributs par égalité.
 
 Les options sont `order`, `limit`, `offset` et `with`. Un dépôt sur mesure dérive de `orm.Repository` et ajoute les
@@ -212,6 +296,12 @@ reactor.run(function()
   -- The identity map gives one instance per row.
   print(authors[1].books[1].id)
   -- Prints: 10
+
+  -- A predicate is built over the attribute references of a class.
+  local name = orm.relation(Author).name
+  uow:repository(Author):where(name:equals("Herbert"))
+  print(driver.connections[1].statements[3].parameters[1])
+  -- Prints: Herbert
 end)
 ```
 
@@ -227,12 +317,33 @@ toute une liste en un seul appel ne compte jamais.
 Une association ne se charge jamais de façon transparente quand vous la lisez : lire une association non chargée donne
 `nil`, et rien ne se charge dans votre dos. Chargez ce qu’il vous faut avec `with` ou `UnitOfWork:load`.
 
+## Ce que le mappeur ne fait pas encore
+
+- `commit` n’écrit que les attributs des entités. Affecter une entité ou une liste à une association n’écrit rien :
+  renseignez les attributs de clé étrangère. Les lignes d’une relation de liaison `many_to_many` s’écrivent avec
+  `hecate.query`.
+- Un tableau n’existe que dans PostgreSQL ; en écrire un ailleurs lève une `TranslationError`.
+- Un horodatage à écrire ou à comparer a un décalage de 0 : convertissez-le d’abord en UTC.
+- SQLite n’a pas de type décimal exact. Un décimal de plus de 15 chiffres significatifs y est refusé, de même qu’un nombre
+  relu qui n’est pas exact à l’échelle déclarée.
+- MySQL et MariaDB stockent un décimal exactement, mais comparent une colonne à une valeur liée en virgule flottante : ne
+  comptez pas sur une égalité au-delà de 15 chiffres significatifs.
+- La représentation d’une entité (ci-dessous) ne convertit pas une valeur typée : donnez à son attribut un schéma qui
+  l’accepte, ou construisez la représentation vous-même.
+- Un `UPDATE` ou un `DELETE` qui ne touche aucune ligne, parce qu’une autre transaction l’a supprimée, n’est pas signalé :
+  il n’y a pas de verrouillage optimiste.
+- Tant que `commit` n’a pas eu lieu, une requête peut encore renvoyer une entité marquée par `remove`.
+- Un chargement groupé envoie les clés de toute la liste en une seule requête : au-delà de quelques milliers d’entités,
+  chargez par tranches.
+- Sur une base sans `RETURNING`, la seule valeur générée relue est un attribut de clé généré.
+
 ## Montrer une entité à un client
 
 Une association chargée n’est jamais sérialisée implicitement. `orm.of(Class):representation()` renvoie un schéma d’objet
 des attributs mappés, sans aucune association, à utiliser comme `schema()` de classe d’une entité qui implémente
 `schema.Representable`. Le schéma donne alors les valeurs simples de l’entité, et vous choisissez ce qui sort de votre
-code.
+code. Pour inclure une association, nommez-la dans votre propre schéma et chargez-la d’abord : non chargée, elle est
+omise.
 
 ## Une application complète
 

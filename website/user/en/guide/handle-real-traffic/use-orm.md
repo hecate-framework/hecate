@@ -1,6 +1,6 @@
 ---
 description: Map classes to relations with hecate.orm - declare an entity next to its class, track changes in a unit of work and write them in one transaction, read through repositories, load associations with one query each, and be warned of the N+1 pattern.
-order: 12
+order: 15
 ---
 
 # Use the ORM
@@ -29,6 +29,84 @@ An association is declared in the same place, with a kind:
 
 The `target` is a class, or a function returning it, so that two entities can refer to each other. The declaration is
 checked against the target the first time the association is used, and a mismatch raises an `ArgumentError`.
+
+## Declare the type of an attribute
+
+A number and a string need nothing. An attribute that holds a boolean, a date, a timestamp, an exact decimal, a UUID or an
+array says so in `types`, with the portable types of `query.definition.types`:
+
+| `types` entry | The attribute holds | Databases |
+|---|---|---|
+| `types.boolean` | a Lua boolean | all |
+| `types.date` | `sql.Date` | all |
+| `types.timestamp`, `types.timestamp_with_time_zone` | `sql.Timestamp` (offset 0, UTC) | all |
+| `types.decimal(precision, scale)` | `sql.Decimal` | all; see the limits below |
+| `types.uuid` | `sql.Uuid` | all |
+| `types.array(element)` | a list, `sql.NULL` for a NULL element | PostgreSQL only |
+
+<!-- example: packages/orm/examples/hecate.orm.entity.lua -->
+```lua
+-- The attributes that are not a number or a string declare their type; the
+-- fake driver stands in for a real one.
+local core = require("hecate.core")
+local query = require("hecate.query")
+local schema = require("hecate.schema")
+local sql = require("hecate.sql")
+local reactor = require("hecate.reactor")
+local orm = require("hecate.orm")
+
+local types = query.definition.types
+local Invoice = core.class("Invoice", nil, { implements = { orm.Entity } })
+function Invoice.entity()
+  return orm.entity({
+    relation = "invoices",
+    key = { "id" },
+    attributes = {
+      id = schema.integer(), paid = schema.boolean(),
+      due = schema.any(), total = schema.any(),
+    },
+    types = {
+      paid = types.boolean, due = types.date, total = types.decimal(12, 2),
+    },
+  })
+end
+core.finalise(Invoice)
+
+reactor.run(function()
+  local driver = sql.FakeDriver({ dialect = "sqlite" })
+  -- SQLite gives a boolean as 0 or 1, a date as text, a `NUMERIC` as a number.
+  driver:respond("^SELECT", sql.ResultSet({
+    columns = {
+      { name = "id" }, { name = "paid" }, { name = "due" }, { name = "total" },
+    },
+    rows = { { 1, 0, "2027-01-31", 12.5 } },
+  }))
+  local pool = sql.Pool({
+    driver = driver --[[@as hecate.sql.Driver]],
+    url = "fake://",
+  })
+  local uow <close> = orm.UnitOfWork(pool)
+
+  local due = orm.relation(Invoice).due
+  local invoice = uow:repository(Invoice):where(due:less_than(sql.Date(2027, 2, 1)))[1]
+  print(invoice.paid, invoice.due, invoice.total)
+  -- Prints: false	2027-01-31	12.50
+  local _, refused = pcall(due.equals, due, "2027-01-31")
+  print((refused --[[@as hecate.core.Error]]).context.reason)
+  -- Prints: type_mismatch
+end)
+```
+
+The mapper reads such an attribute as its type on every database, even where the driver gives text or a number. It writes
+only a value of the type: a string in a date attribute, or `1` in a boolean one, raises `ArgumentError`. SQLite, MySQL and
+MariaDB give a boolean back as 0 or 1, which the mapper reads as `false` or `true`; any other value is refused. `orm.relation(Class)` is typed
+too, so that a predicate takes a value of the type (`invoice.due:less_than(sql.Date(2027, 1, 1))`, and for a key
+`find(sql.Uuid(text))`). A foreign key declares the same type as the key it holds. A binary attribute is a string of bytes
+and needs no type.
+
+Without `types`, what a driver reads as an object (PostgreSQL, MySQL and MariaDB do) is written back as it is, but SQLite
+reads text, and a list cannot be written. A boolean without its type stays 0 or 1 on SQLite, MySQL and MariaDB, and in Lua
+0 is true.
 
 ## Track changes in a unit of work
 
@@ -109,15 +187,19 @@ end)
 ```
 
 Changing a key attribute of a tracked entity is refused at `commit` with a `StateError`: a key is an identity.
-`uow:changes()` shows what `commit` would write, without writing it.
+`uow:changes()` shows what `commit` would write, without writing it. The order follows the declared associations: an
+entity that refers to another one of the change set by its foreign key is inserted after it and deleted before it.
+Otherwise inserts keep the order of `add`, and deletes run in the reverse order. `uow:add` on an entity marked by
+`uow:remove` cancels the removal.
 
 ## Read through a repository
 
 A **repository** gives collection-like access to the entities of one class, through a unit of work, so that everything it
 reads is tracked and every identity has one instance. `uow:repository(Class)` creates it at first use.
 
-- `all(options)`, `where(predicate, options)` with a predicate built over `orm.of(Class):attribute(name)`;
-- `find(...)` takes the key values and answers from the identity map before it queries;
+- `all(options)`, `where(predicate, options)` with a predicate built over `orm.relation(Class)`, the attribute
+  references of the class: a name the entity does not declare raises as soon as it is read;
+- `find(...)` takes the key values, none of them `nil`, and answers from the identity map before it queries;
 - `find_by(values, options)` and `find_one_by(values)` compare attributes for equality.
 
 The options are `order`, `limit`, `offset` and `with`. A custom repository derives from `orm.Repository` and adds the
@@ -204,6 +286,12 @@ reactor.run(function()
   -- The identity map gives one instance per row.
   print(authors[1].books[1].id)
   -- Prints: 10
+
+  -- A predicate is built over the attribute references of a class.
+  local name = orm.relation(Author).name
+  uow:repository(Author):where(name:equals("Herbert"))
+  print(driver.connections[1].statements[3].parameters[1])
+  -- Prints: Herbert
 end)
 ```
 
@@ -218,11 +306,30 @@ turn the detector off with `n_plus_one = false`. Loading a whole list in one cal
 An association is never loaded transparently when you read it: reading one that was not loaded gives `nil`, and nothing
 loads behind your back. Load what you need with `with` or `UnitOfWork:load`.
 
+## What the mapper does not do yet
+
+- `commit` writes the attributes of the entities only. Assigning an entity or a list to an association writes nothing:
+  set the foreign key attributes. The rows of a `many_to_many` link relation are written with `hecate.query`.
+- An array exists in PostgreSQL only; writing one elsewhere raises a `TranslationError`.
+- A timestamp to write or to compare has offset 0: convert it to UTC first.
+- SQLite has no exact decimal type. A decimal of more than 15 significant digits is refused there, and so is a number
+  read back that is not exact at the declared scale.
+- MySQL and MariaDB store a decimal exactly, but compare a column with a bound value as floating-point numbers: do not
+  rely on equality beyond 15 significant digits.
+- The representation of an entity (below) does not convert a typed value: give its attribute a schema that accepts it,
+  or build the representation yourself.
+- An `UPDATE` or a `DELETE` that matches no row, because another transaction deleted it, is not reported: there is no
+  optimistic locking.
+- Until the `commit`, a query can still return an entity marked by `remove`.
+- An eager load sends the keys of the whole list in one query: load more than a few thousand entities in slices.
+- On a database without `RETURNING`, the only generated value read back is a generated key attribute.
+
 ## Show an entity to a client
 
 A loaded association is never serialised implicitly. `orm.of(Class):representation()` returns an object schema of the
 mapped attributes, none of the associations, to use as the class-level `schema()` of an entity that implements
-`schema.Representable`. The schema then gives the plain values of the entity, and you choose what leaves your code.
+`schema.Representable`. The schema then gives the plain values of the entity, and you choose what leaves your code. To
+include an association, name it in your own schema and load it first: one that was not loaded is omitted.
 
 ## A complete application
 

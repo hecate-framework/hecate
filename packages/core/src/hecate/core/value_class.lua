@@ -11,6 +11,7 @@ global <const> type, next, setmetatable, getmetatable, rawget, rawset, tostring,
 local registry = require("hecate.core.internal.registry")
 local raise = require("hecate.core.internal.raise")
 local class_module = require("hecate.core.class")
+local table_create = require("hecate.core.compat").table_create
 
 local classes = registry.classes
 local frozen_fields = registry.frozen_fields
@@ -63,16 +64,27 @@ local function prepare(class, record)
     if type(key) == "string" and key:sub(1, 2) == "__" and not NOT_COPIED[key] then template[key] = value end
   end
   record.template = template
+  local size = 3 -- __index, __newindex, __pairs
+  for _ in next, template do size = size + 1 end
+  record.metatable_size = size
   record.fields_metatable = { __index = class } -- hecate: raw-metatable value object fields
 end
 
 --- Hook run after `init`: moves the fields out of the instance and freezes it.
 local function freeze(object, class, record)
-  local fields = {}
-  for key, value in next, object do fields[key] = value end
+  -- Pre-sizing this table, the metatable and (in class.lua) the instance from the last field count makes the
+  -- construction of a Date or a Timestamp about 18 % faster (benchmarks/value.lua). Large counts are not remembered,
+  -- so that one large instance does not over-allocate the next.
+  local fields = table_create(0, record.fields_size)
+  local size = 0
+  for key, value in next, object do
+    fields[key] = value
+    size = size + 1
+  end
+  record.fields_size = size <= 8 and size or nil
   for key in next, fields do object[key] = nil end
   setmetatable(fields, record.fields_metatable) -- hecate: raw-metatable value object fields
-  local metatable = {} -- hecate: raw-metatable value object
+  local metatable = table_create(0, record.metatable_size) -- hecate: raw-metatable value object
   for key, value in next, record.template do metatable[key] = value end
   metatable.__index = fields
   metatable.__newindex = frozen_write

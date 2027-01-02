@@ -1,7 +1,7 @@
 ---
 description: Le vocabulaire de hecate, tiré de la littérature académique, et les termes qu’il remplace.
 order: 1
-source_hash: 3eda267f08338762
+source_hash: 6c211295cd219ed2
 ---
 
 <!-- Public version of docs/glossary.md, adapted for the website (the name is never
@@ -34,7 +34,11 @@ termes de « À la place de » restent en anglais.
    de l’algèbre relationnelle face au `SELECT` de SQL), on utilise le terme théorique et on
    documente la correspondance de façon visible (voir « Algèbre relationnelle et SQL »
    ci-dessous).
-4. Les identifiants sont en anglais, en `snake_case` pour les fonctions, méthodes, champs et
+4. **Configuration, option, clé ; jamais « setting » (réglage).** La configuration est l’arbre validé avec lequel un
+   processus démarre, une clé en est une entrée, une option est un argument d’une fonction ou d’une commande. Le nom
+   qu’un produit ou une norme donne à sa propre chose reste tel quel (règle 2). « Expectation » et « hook » ne sont pas
+   employés non plus.
+5. Les identifiants sont en anglais, en `snake_case` pour les fonctions, méthodes, champs et
    modules, en `PascalCase` pour les classes, interfaces et traits.
 
 ## Concurrence {#concurrency}

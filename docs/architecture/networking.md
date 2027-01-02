@@ -1,6 +1,6 @@
 # Networking (`hecate.net`)
 
-Package: `net` (layer 1, Runtime). Status: implemented (alpha, in release candidate 0.1.0rc8-0 of `hecate`); this is the specification of the
+Package: `net` (layer 1, Runtime). Status: implemented (alpha, released in `0.1.0` of `hecate`); this is the specification of the
 behaviour and of the decided contract; decisions in [ADR 0002](../adr/0002-libuv-via-luv.md) (luv wrapped once, in `reactor`),
 [ADR 0003](../adr/0003-transparent-structured-concurrency.md) (suspension),
 [ADR 0018](../adr/0018-error-signalling.md) (errors), [ADR 0021](../adr/0021-rust-native-modules.md) (native modules)

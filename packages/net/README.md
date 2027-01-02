@@ -99,8 +99,8 @@ The behaviour, defaults, limits, error classes and cancellation rules are specif
 Implemented over `rustls` in a native module (ADR 0021, OQ-41); trust store, verification, errors and handshake
 deadlines are specified in [networking.md](../../docs/architecture/networking.md#tls). Build the module with a Rust
 toolchain: `lua tools/run.lua build-native` (installs into `.hecate/rocks`; macOS link flags are in
-`native/.cargo/config.toml`; on Windows set `LUA_LIB_NAME`, `LUA_LIB` and `LUA_INC` first). Installed rocks will ship
-the module once distribution lands. Without it, `net.tls.available()` is false and TLS calls raise `TlsError`
+`native/.cargo/config.toml`; on Windows set `LUA_LIB_NAME`, `LUA_LIB` and `LUA_INC` first). The binary rocks of a release ship
+the module. Without it, `net.tls.available()` is false and TLS calls raise `TlsError`
 (`context.reason = "native_missing"`).
 
 Certificate verification is on and cannot be turned off; the operating system's trust store is used (ADR 0024),

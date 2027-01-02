@@ -110,4 +110,61 @@ function T:test_bad_options_are_refused()
   self:assert_error(function() sql.Pool({}) end)
 end
 
+function T:test_a_waiter_of_a_closed_pool_opens_nothing()
+  local d = driver()
+  local pool = sql.Pool({ driver = d, url = "x", max_size = 1, acquire_timeout = 1 })
+  local a = pool:acquire()
+  local ok, err
+  reactor.scope(function(scope)
+    scope:fork(function() ok, err = pcall(pool.acquire, pool) end)
+    reactor.sleep(0.01)
+    pool:close()
+    pool:release(a)
+  end)
+  self:assert_equal(ok, false)
+  self:assert_equal(err and err.code, "hecate.core.StateError")
+  self:assert_equal(#d.made, 1)
+end
+
+function T:test_a_health_check_that_hangs_is_bounded()
+  local d = driver()
+  local pool = sql.Pool({ driver = d, url = "x", acquire_timeout = 0.05,
+    health_check = function() reactor.sleep(5) return true end })
+  pool:release(pool:acquire())
+  local started = reactor.now()
+  pool:acquire()
+  self:assert_true(reactor.now() - started < 1)
+  self:assert_equal(#d.made, 2)
+end
+
+function T:test_a_cancellation_during_a_health_check_keeps_the_other_idle_connections()
+  local d = driver()
+  local pool = sql.Pool({ driver = d, url = "x", max_size = 3, health_check = function()
+    -- as the drivers do, the check swallows what interrupts it
+    return (pcall(reactor.sleep, 1))
+  end })
+  local a, b, c = pool:acquire(), pool:acquire(), pool:acquire()
+  pool:release(a) pool:release(b) pool:release(c)
+  pcall(reactor.deadline, 0.02, function() pool:acquire() return nil end)
+  self:assert_equal(pool:stats().idle, 2)
+  self:assert_equal(pool:stats().lent, 0)
+end
+
+function T:test_a_pool_holds_no_url_in_a_field()
+  -- a logger that is given the pool writes its fields (CWE-532)
+  local pool = sql.Pool({ driver = driver(), url = "postgresql://a:s3cret@h/db" })
+  pool:release(pool:acquire())
+  local seen = {}
+  local function holds(value)
+    if type(value) == "string" then return value:find("s3cret", 1, true) ~= nil end
+    if type(value) ~= "table" or seen[value] then return false end
+    seen[value] = true
+    for key, item in pairs(value) do
+      if holds(key) or holds(item) then return true end
+    end
+    return false
+  end
+  self:assert_equal(false, holds(pool))
+end
+
 return core.finalise(T)

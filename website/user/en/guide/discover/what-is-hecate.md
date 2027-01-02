@@ -182,6 +182,9 @@ by purpose.
 - **Describe and check data.** Schemas, validation, JSON encoding and decoding. Packages `schema` and `json`.
 - **Structure an application.** Configuration, logging, a container that builds your services, filters around your
   actions, and the kernel that ties all of this to the request. Packages `config`, `log`, `container` and `kernel`.
+- **Keep data.** A query builder, SQL drivers with a connection pool and transactions, a Redis client, an
+  object-relational mapper and migrations. Packages `query`, `sql`, `postgresql`, `mysql`, `sqlite`, `redis`, `orm`
+  and `migration`, which your project declares as it needs them (release 0.2.0).
 - **Publish the contract.** The OpenAPI 3.1 document, with a lint and a comparison of two contracts. Package `openapi`.
 - **Test and document.** A test framework with test cases and fakes, and a generator that builds the documentation
   site of a project, this one included. Packages `test` and `doc`.
@@ -195,14 +198,16 @@ glue them together.
 hecate is young. Here is what exists now, and what is only planned.
 
 **Implemented, in alpha:** the runtime, the network layer, JSON, logging, HTTP, the router, schemas, configuration,
-the container, the kernel, the OpenAPI document with its lint, the test framework and the documentation generator.
-The command-line tool is in progress: it creates, runs and tests projects, and exports and lints the contract.
+the container, the kernel, the OpenAPI document with its lint, the test framework, the documentation generator, and
+data access: a query builder, SQL drivers for PostgreSQL, MySQL, MariaDB and SQLite, a Redis client, an
+object-relational mapper and migrations. Data access arrives with release 0.2.0. The command-line tool creates, runs
+and tests projects, exports and lints the contract, and runs migrations.
 
-**Not implemented yet:** data access (SQL, database drivers, the object-relational mapper, migrations), security
-(authentication as a package), HTML templates and WebSocket. You can write an authentication filter yourself, and
-you can use any database through your own code, but the framework does not provide them yet.
+**Not implemented yet:** security (authentication as a package), HTML templates and WebSocket, and the MongoDB and SQL
+Server drivers. You can write an authentication filter yourself, but the framework does not provide one yet.
 
-**Planned:** contract tests derived from the declaration, and generators of sample values from a schema.
+**Planned:** contract tests generated from the declaration. Today a test boots the application and checks each answer
+against the declared schemas, and `hecate.test` generates sample values from a schema.
 
 The guide only describes what works. When a page needs something that does not exist yet, it says so.
 

@@ -47,7 +47,9 @@ local shapes = {
 
 reactor.run(function()
   local connection <close> = mysql.connect(url)
-  connection:query(("SET SESSION cte_max_recursion_depth = %d"):format(ROWS + 1))
+  -- the bound on the depth of a recursive expression has another name on each server
+  local depth = connection:is_mariadb() and "max_recursive_iterations" or "cte_max_recursion_depth"
+  connection:query(("SET SESSION %s = %d"):format(depth, ROWS + 1))
   print(("# server %s, %d rows per large result set"):format(connection:server_version(), ROWS))
 
   for _, shape in ipairs(shapes) do
