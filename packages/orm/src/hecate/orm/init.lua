@@ -28,7 +28,7 @@ local unit_of_work = require("hecate.orm.unit_of_work")
 --- s number of associations
 ---@field relation fun(class: table): hecate.query.RelationNamespace
 local M = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   Entity = metadata.Entity,
   Metadata = metadata.Metadata,
   UnitOfWork = unit_of_work.UnitOfWork,

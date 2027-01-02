@@ -70,7 +70,7 @@ local types = require("hecate.sql.types")
 ---@field bind fun(order: (integer|string)[], values: table): any[]
 local M = {
   dialect = require("hecate.sql.dialect"),
-  version = "0.1.0",
+  version = "0.2.0rc1",
   NULL = require("hecate.sql.null"),
   ResultSet = require("hecate.sql.result_set"),
   Instrumentation = require("hecate.sql.instrumentation"),

@@ -28,7 +28,7 @@ local Driver = require("hecate.sqlite.driver")
 --- n length of the message
 ---@field sqlstate_of fun(code: integer, message: string): string|nil
 local sqlite = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   Connection = Connection,
   Driver = Driver,
   Statement = Connection.Statement,

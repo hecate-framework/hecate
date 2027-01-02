@@ -21,7 +21,7 @@ local sha256 = require("hecate.migration.sha256")
 --- n bytes of the text
 ---@field checksum fun(text: string): string
 local M = {
-  version = "0.1.0",
+  version = "0.2.0rc1",
   MigrationError = errors.MigrationError,
   Migration = migration.Migration,
   from_source = migration.from_source,
