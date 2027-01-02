@@ -2,13 +2,14 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T11:59:02Z
-- last_update: 2027-01-02T10:29:02Z
+- lock_until: 2027-01-02T12:06:39Z
+- last_update: 2027-01-02T10:36:39Z
 
 ## Done
 
 - Design: [ADR 0039](docs/adr/0039-security-design.md) (Proposed).
 - `Principal`, `BearerAuthentication`, `Authorisation` with unit tests, package README, changelog (`feat(security)`).
+- `net.is_internal_address` (OQ-206), tests and README (`feat(net)`).
 
 ## Next steps
 
@@ -16,9 +17,8 @@
 2. JWT verifier (`HS256`, `EdDSA`; asymmetric RSA/ECDSA waits on OQ-209).
 3. Sessions.
 4. OpenAPI `securitySchemes` emission and the link with the route field `security`.
-5. `net`: test that an address is internal (OQ-206), to give to `check_address`.
-6. Logging of refused authentications and authorisations (ASVS), without any credential value.
-7. Docs (guide, how-to, generated reference, French), tested example, security review.
+5. Logging of refused authentications and authorisations (ASVS), without any credential value.
+6. Docs (guide, how-to, generated reference, French), tested example, security review.
 
 ## Decisions taken (and where they are recorded)
 

@@ -22,6 +22,7 @@ build = {
   type = "builtin",
   modules = {
     ["hecate.net"] = "src/hecate/net/init.lua",
+    ["hecate.net.address"] = "src/hecate/net/address.lua",
     ["hecate.net.buffered_reader"] = "src/hecate/net/buffered_reader.lua",
     ["hecate.net.buffered_writer"] = "src/hecate/net/buffered_writer.lua",
     ["hecate.net.dns"] = "src/hecate/net/dns.lua",
