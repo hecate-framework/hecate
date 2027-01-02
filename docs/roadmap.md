@@ -867,6 +867,10 @@ Exit: `examples/crud` works unchanged on PostgreSQL, MySQL, MariaDB and SQLite.
       rebinding of parameters.
 - [ ] `orm`: writable associations (link writes and the foreign key of an assigned association), optimistic locking and
       an eager load in chunks (OQ-207, owner, 2027-01-02: needed, not by demand).
+- [ ] `tools`, all packages: the complexity blocks of [ADR 0035](adr/0035-complexity-annotation.md) on every package
+      that lacks them (`cli`, `config`, `container`, `doc`, `http`, `json`, `kernel`, `log`, `net`, `openapi`, `reactor`,
+      `router`, `schema`, `test`, `unicode`, `unicode-data`), then `check-annotations` enforces them everywhere (owner,
+      2027-01-02: a dedicated pull request, so that it does not flood the review of another one).
 - [ ] **Phase 5 gate**: verification of the phase, as described in [Phase gates](#phase-gates). Open
       questions to put to the owner before Phase 6: OQ-7.
       Also (OQ-207): decide whether `query` refuses `rename` used as an operand (today `sql` refuses it at translation).

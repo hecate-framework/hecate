@@ -30,6 +30,29 @@ function Decimal:init(value)
   self.text = value
 end
 
+--- The text without the zeros that do not change the value (`"-01.50"` gives `"-1.5"`, `"-0"` gives `"0"`).
+---@param text string  a text that `Decimal:init` accepted
+---@return string
+local function significant(text)
+  local sign, integer, point = text:match("^(%-?)0*(%d*)()")
+  local fraction = text:sub(point + 1) -- what follows the decimal point, empty without one
+  -- the integer part is empty for a zero: "0" and "0.5" leave nothing before the point
+  if integer == "" then integer = "0" end
+  fraction = fraction:gsub("0+$", "")
+  if integer == "0" and fraction == "" then return "0" end
+  return sign .. integer .. (fraction == "" and "" or "." .. fraction)
+end
+
+--- Whether two decimals are the same number: `1.5` equals `1.50`, and each keeps its text.
+--- Complexity: time O(n), space O(n)
+--- n length of the texts
+---@param other hecate.sql.Decimal
+---@return boolean
+function Decimal:__eq(other)
+  if not core.is_instance_of(other, Decimal) then return false end
+  return self.text == other.text or significant(self.text) == significant(other.text)
+end
+
 --- Renders the decimal text.
 ---@return string
 function Decimal:__tostring() return self.text end

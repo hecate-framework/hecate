@@ -249,4 +249,15 @@ function T:test_decimals_of_one_value_are_one_identity()
   self:assert_true(uow:get(Price, sql.Decimal(0)) == zero)
 end
 
+function T:test_the_same_decimal_at_another_scale_is_not_a_change()
+  local driver, pool = setup("sqlite", stored())
+  local uow <close> = orm.UnitOfWork(pool)
+  local invoice = uow:repository(Invoice):find(sql.Uuid(ID))
+  invoice.total = sql.Decimal("12.5000")
+  self:assert_equal(0, #uow:changes().updates)
+  local before = #statements(driver)
+  uow:commit()
+  self:assert_equal(before, #statements(driver))
+end
+
 return T

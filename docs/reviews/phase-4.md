@@ -101,7 +101,9 @@ rest comes from the representation of value objects and is deferred to the roadm
 The first verdict said that no gap was open, which was too early. Fixed since, each with a test: `add_constraint` and
 `drop_constraint` were translated by no dialect, so a migration that used them failed; the SQL evaluators refused to
 compile definition statements, `update` and `with`; a `COPY` source or sink that used its own connection waited for ever.
-Kept as limits (OQ-207 and the `orm` README). Open: whether `sql.Decimal` values that differ only in scale are equal.
+Kept as limits (OQ-207 and the `orm` README). `sql.Decimal` values that differ only in scale are now equal (owner).
+
+The sweep of the complexity blocks over the other packages is a Phase 5 item (owner).
 
 ## 8. Verdict
 
