@@ -15,6 +15,7 @@ description = {
 dependencies = {
   "lua >= 5.5, < 5.6",
   "hecate-core",
+  "hecate-http",
   "hecate-json",
   "hecate-kernel",
   "hecate-reactor",
@@ -32,5 +33,8 @@ build = {
     ["hecate.security.jwt"] = "src/hecate/security/jwt.lua",
     ["hecate.security.password"] = "src/hecate/security/password.lua",
     ["hecate.security.principal"] = "src/hecate/security/principal.lua",
+    ["hecate.security.session_authentication"] = "src/hecate/security/session_authentication.lua",
+    ["hecate.security.session_store"] = "src/hecate/security/session_store.lua",
+    ["hecate.security.sessions"] = "src/hecate/security/sessions.lua",
   },
 }

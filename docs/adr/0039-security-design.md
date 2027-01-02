@@ -43,8 +43,19 @@ Option 1.
   from its configuration, never from the token header, and `none` does not exist (RFC 8725 sections 3.1 and 3.2). It
   requires `iss`, `aud`, `exp` and `sub`, so that a token of another issuer or audience, or one that never expires, is
   refused; `issuer` and `audience` have no default. A refused token is nil (ADR 0018), as `verify` of the filter expects.
-- **Later steps of the item**, under the same decision: sessions and the OpenAPI `securitySchemes` emission are
-  designed when built.
+- **Sessions** are held by the server: the cookie carries a random token of 256 bits and nothing else, so that a
+  session can be ended at once and no data is on the client. The rejected alternative, a signed cookie holding the
+  principal, needs no store and cannot be revoked before it expires. `security.Sessions` works over a store of four
+  methods (`get`, `put`, `touch`, `delete`) under the SHA-256 of the token; `MemorySessionStore` is the one shipped. The
+  cookie is `__Host-session`, `Secure`, `HttpOnly`, `SameSite=Lax`, without `Max-Age`; there is no option to drop
+  `Secure`. A session ends after 30 minutes without use or 12 hours in all (OWASP ASVS), and `start` ends the session
+  the request came with.
+- **Cross-site requests.** `security.SessionAuthentication` answers `403` to a method other than `GET`, `HEAD` and
+  `OPTIONS` from another origin: `Sec-Fetch-Site` other than `same-origin` or `none`, else an `Origin` whose authority
+  is not `Host`; an origin of `trusted_origins` passes, as does a request with neither field (not a browser). No
+  anti-forgery token is issued. Without a live session it answers `401` with the challenge `Cookie` (no scheme is
+  registered for cookies); `Authorisation` then refuses without a Bearer challenge.
+- **Later step of the item**, under the same decision: the OpenAPI `securitySchemes` emission is designed when built.
 
 ## Consequences
 
@@ -55,13 +66,16 @@ Option 1.
 - The verification asked by ADR 0030 passed on Linux, macOS and Windows (2027-01-02, Lua 5.5.1, `luasodium` 2.4.1;
   Windows with libsodium of vcpkg). CI installs both with `.github/actions/libsodium`. How libsodium is provided in
   Docker images and binary rocks is still to be decided.
-- `security` depends on `core`, `json`, `kernel` and `reactor`. Bearer authentication and policies
+- `security` depends on `core`, `http`, `json`, `kernel` and `reactor`. Bearer authentication and policies
   need no native library.
 - The route field `security` stays a declaration of the contract: it does not install a filter. Linking the two is part
   of the OpenAPI step.
 - libsodium has no RSA or ECDSA: which JWT algorithms exist is OQ-209. `luasodium` gives HMAC-SHA-256 for a key of
   32 bytes only, so a longer `HS256` secret is refused (no HMAC of our own, ADR 0030).
 - Key rotation (`kid`, JWK sets) is not built: one verifier has one key.
+- `MemorySessionStore` is per process: an application of several processes gives its own store. Ending every session
+  of one subject is not built.
+- A route takes one authentication filter: each one resets `request.principal`.
 - The principal is not bound in the ambient context yet (ADR 0025 names it as a candidate).
 
 ## Verification
