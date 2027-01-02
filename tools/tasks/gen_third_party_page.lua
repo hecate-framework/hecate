@@ -16,6 +16,19 @@ local function absolute(root, path)
   return root .. "/" .. path
 end
 
+-- The French page is translated by hand, but its crate tables are not: they follow the English ones. Called before the
+-- English page is written, so that what changed is known.
+local function sync_french(root, read, rendered)
+  local path = absolute(root, (OUT:gsub("/en/", "/fr/")))
+  local french, english = read(path), read(absolute(root, OUT))
+  if not french or not english then return end
+  local synced = third_party.sync_translation(french, english, rendered)
+  if synced == french then return end
+  local f = assert(io.open(path, "wb"))
+  f:write(synced)
+  f:close()
+end
+
 return {
   description = "generate the third-party dependencies page of the user site (--check to verify only)",
   run = function(ctx)
@@ -81,7 +94,9 @@ return {
     local state = "not written"
     if #problems == 0 then
       local page_problems
-      state, page_problems = generated_page.apply(absolute(ctx.root, options.out), options.out, third_party.render(data), {
+      local rendered = third_party.render(data)
+      if options.out == OUT and not options.check then sync_french(ctx.root, read, rendered) end
+      state, page_problems = generated_page.apply(absolute(ctx.root, options.out), options.out, rendered, {
         check = options.check, task = TASK, is_generated = function(content) return content:find(third_party.MARKER, 1, true) ~= nil end,
       })
       for _, p in ipairs(page_problems) do problems[#problems + 1] = p end

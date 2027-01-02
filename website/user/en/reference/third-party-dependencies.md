@@ -69,7 +69,7 @@ header of each `LICENSES-rust.md`, which also reproduces the licence texts.
 | `bstr` | 1.13.1 | MIT OR Apache-2.0 | MIT |
 | `caseless` | 0.2.2 | MIT | MIT |
 | `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | MIT |
-| `comrak` | 1.4.0 | BSD-2-Clause | BSD-2-Clause |
+| `comrak` | 1.5.0 | BSD-2-Clause | BSD-2-Clause |
 | `crc32fast` | 1.5.3 | MIT OR Apache-2.0 | MIT |
 | `either` | 1.19.0 | MIT OR Apache-2.0 | MIT |
 | `fancy-regex` | 0.16.2 | MIT | MIT |
