@@ -11,6 +11,7 @@ local INTERNAL_V4 <const> = {
   { 0x64400000, 10 }, -- shared address space (RFC 6598)
   { 0x7F000000, 8 },  -- loopback (RFC 1122)
   { 0xA9FE0000, 16 }, -- link local (RFC 3927), cloud metadata services included
+  { 0xA83F8110, 32 }, -- the platform endpoint of Azure (168.63.129.16), internal although in no registry
   { 0xAC100000, 12 }, -- private (RFC 1918)
   { 0xC0000000, 24 }, -- IETF protocol assignments (RFC 6890)
   { 0xC0000200, 24 }, -- documentation (RFC 5737)

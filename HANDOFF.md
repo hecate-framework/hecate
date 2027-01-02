@@ -2,14 +2,16 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T12:06:39Z
-- last_update: 2027-01-02T10:36:39Z
+- lock_until: 2027-01-02T10:44:00Z
+- last_update: 2027-01-02T10:44:00Z
 
 ## Done
 
 - Design: [ADR 0039](docs/adr/0039-security-design.md) (Proposed).
 - `Principal`, `BearerAuthentication`, `Authorisation` with unit tests, package README, changelog (`feat(security)`).
 - `net.is_internal_address` (OQ-206), tests and README (`feat(net)`).
+- Security review of both: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
+  address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 

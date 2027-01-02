@@ -68,6 +68,16 @@ function T:test_a_value_that_is_not_a_principal_is_no_principal()
   self:assert_false(called)
 end
 
+-- A misspelled constant in the list is a nil: a list with a hole must never require fewer scopes than written.
+function T:test_a_scope_list_with_a_hole_or_another_key_is_refused()
+  local missing = nil
+  for _, scopes in ipairs({
+    { missing, "a" }, { "a", missing, "b" }, { missing, missing, "c" }, { "a", also = "b" }, { "a", [3] = "b" },
+  }) do
+    self:assert_error(function() security.Authorisation({ scopes = scopes }) end, core.ArgumentError)
+  end
+end
+
 function T:test_invalid_options_are_refused()
   for _, options in ipairs({
     {}, { scopes = {} }, { scopes = "a" }, { scopes = { "a b" } }, { scopes = { 'a"' } }, { policy = true },

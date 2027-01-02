@@ -10,7 +10,8 @@ local Principal = require("hecate.security.principal")
 ---@class hecate.kernel.Request
 ---@field principal hecate.security.Principal?  set by an authentication filter; nil for an anonymous request
 
---- Turns a token into the principal it stands for, or nil to refuse it.
+--- Turns a token into the principal it stands for, or nil to refuse it. An error it raises is logged with its
+--- message: do not put the token in it.
 ---@alias hecate.security.TokenVerifier async fun(token: string, request: hecate.kernel.Request): hecate.security.Principal?
 
 ---@class hecate.security.BearerOptions

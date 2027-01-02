@@ -40,8 +40,13 @@ function Authorisation:init(options)
   if options.scopes == nil and options.policy == nil then refuse("give scopes, a policy or both") end
   local scopes = {}
   if options.scopes ~= nil then
-    if type(options.scopes) ~= "table" or #options.scopes == 0 then refuse("scopes must be a non-empty list") end
-    for index, scope in ipairs(options.scopes) do
+    if type(options.scopes) ~= "table" then refuse("scopes must be a non-empty list") end
+    -- `#` and `ipairs` stop at holes: a nil in the list (a misspelled constant) would drop required scopes.
+    local count = 0
+    for _ in pairs(options.scopes) do count = count + 1 end
+    if count == 0 then refuse("scopes must be a non-empty list") end
+    for index = 1, count do
+      local scope = options.scopes[index]
       if not challenge.is_scope(scope) then refuse("a scope is visible ASCII without space, double quote or backslash") end
       scopes[index] = scope
     end
