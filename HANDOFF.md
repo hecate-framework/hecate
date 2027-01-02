@@ -3,21 +3,21 @@
 
 - roadmap_item: `mongodb`: OP_MSG protocol, BSON, document mapper.
 - status: in-progress
-- lock_until: 2027-01-02T14:12:06Z
-- last_update: 2027-01-02T12:42:06Z
+- lock_until: 2027-01-02T14:41:55Z
+- last_update: 2027-01-02T13:11:55Z
 
 ## Done
 
 - Design: [ADR 0040](docs/adr/0040-mongodb-design.md) (Proposed).
+- BSON codec `hecate.mongodb.bson` with tests, example, benchmark, README and changelog (`feat(mongodb)`).
 
 ## Next steps
 
-1. BSON codec (`hecate.mongodb.bson`) with unit tests.
-2. OP_MSG framing and a connection (`hello`, commands, errors) over `hecate.net`.
-3. SCRAM-SHA-256 (`luasodium`; PR #399 adds its installation to CI and `tools/cloud/setup.sh`: reuse it once merged).
-4. Client, pool, CRUD, cursors, transactions, aggregation.
-5. Document mapper, change streams.
-6. Integration tests against two server versions (`integration.yml`), docs (English, French), examples, benchmarks, review.
+1. OP_MSG framing and a connection (`hello`, commands, errors) over `hecate.net`.
+2. SCRAM-SHA-256 (`luasodium`; PR #399 adds its installation to CI and `tools/cloud/setup.sh`: reuse it once merged).
+3. Client, pool, CRUD, cursors, transactions, aggregation.
+4. Document mapper, change streams.
+5. Integration tests against two server versions (`integration.yml`), docs (English, French), examples, benchmarks, review.
 
 ## Decisions taken (and where they are recorded)
 
@@ -25,6 +25,8 @@
 - `security` is held by another run (PR #399, ADR 0039, OQ-209); this run takes the next item.
 
 ## Doubts and questions for the owner
+
+- The codec has had no reviewer agent yet: security review (untrusted input) and API review before the item is ticked.
 
 ## Commands to re-run
 

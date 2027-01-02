@@ -21,5 +21,9 @@ dependencies = {
 
 build = {
   type = "builtin",
-  modules = {},
+  modules = {
+    ["hecate.mongodb"] = "src/hecate/mongodb/init.lua",
+    ["hecate.mongodb.bson"] = "src/hecate/mongodb/bson.lua",
+    ["hecate.mongodb.bson.values"] = "src/hecate/mongodb/bson/values.lua",
+  },
 }

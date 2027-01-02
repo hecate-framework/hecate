@@ -53,7 +53,7 @@ Option 2.
 
 - The wrapper values are immutable `value_class` instances.
 - `bson.document(k1, v1, k2, v2, ...)` returns a plain table whose keys are written in the order given. A decoded document keeps
-  the order read. Keys added afterwards are written after the recorded ones, in byte order; so are all the keys of a table that
+  the order read. Keys added afterwards are written after the recorded ones, sorted (`<`, the byte order in the C locale); so are all the keys of a table that
   the codec did not make. The output is therefore deterministic.
 - A key is a UTF-8 string without a zero byte. A duplicated key in a received document is a protocol error.
 - Bounds: 16 MiB per document and 100 levels of nesting (the limits of the server), checked in both directions, and every
