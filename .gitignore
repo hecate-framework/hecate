@@ -71,6 +71,7 @@ website/user/en/reference/sqlite/
 website/user/en/reference/redis/
 website/user/en/reference/orm/
 website/user/en/reference/migration/
+website/user/en/reference/security/
 website/maintainer/en/reference/sql/
 website/maintainer/en/reference/postgresql/
 website/maintainer/en/reference/mysql/
@@ -78,6 +79,7 @@ website/maintainer/en/reference/sqlite/
 website/maintainer/en/reference/redis/
 website/maintainer/en/reference/orm/
 website/maintainer/en/reference/migration/
+website/maintainer/en/reference/security/
 # Architecture specifications and ADRs as maintainer pages (gen-maintainer-docs; the files of docs/ stay the source).
 website/maintainer/en/architecture/
 website/maintainer/en/adr/

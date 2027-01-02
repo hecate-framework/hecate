@@ -67,6 +67,7 @@ documents Lua modules, classes and functions, and no HTTP route.
 - [`hecate.orm`](orm/index.md): the data mapper: entities, unit of work, identity map, associations and repositories.
 - [`hecate.migration`](migration/index.md): versioned, reversible migrations and their runner.
 - [`hecate.openapi`](openapi/index.md): the OpenAPI 3.1 document assembled from the route table, its canonical encoding, lint and breaking-change diff.
+- [`hecate.security`](security/index.md): bearer token and session authentication, JSON Web Token verification, authorisation by scopes and policies, and password hashing.
 - [`hecate.container`](container/index.md): the inversion-of-control container, lifetimes, constructor injection, boot validation and disposal.
 - [`hecate.config`](config/index.md): layered configuration validated by schemas, environment variables, secrets and the immutable `Configuration`.
 - [`hecate.kernel`](kernel/index.md): the application, feature modules, controllers, route modules, filters, problem details, the supervisor and the listening strategies of multi-process serving.

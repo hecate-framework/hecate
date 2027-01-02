@@ -139,7 +139,7 @@ end
 --- Refuses, with `403`, an unsafe request that a page of another origin made: a browser sends a cookie, and accepts
 --- one, whoever wrote the page. A browser sends `Sec-Fetch-Site` (Fetch Metadata) or, on an unsafe request of another
 --- origin, `Origin` (RFC 6454); a request with neither is not from a browser. `start`, `finish` and
---- `SessionAuthentication` call it. Raises `hecate.kernel.problem.Forbidden`.
+--- `SessionAuthentication` call it. A refusal raises the `Forbidden` problem of the kernel.
 ---
 --- Complexity: time O(n), space O(n)
 --- n length of the header fields read

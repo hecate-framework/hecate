@@ -8,7 +8,7 @@
 | Rock | `hecate-security` |
 | Layer | 3 — Framework |
 | Roadmap phase | 5 |
-| Status | in progress: bearer authentication, authorisation, JWT verification, sessions, password hashing and the OpenAPI security schemes; documentation and review remain |
+| Status | in progress: bearer authentication, authorisation, JWT verification, sessions, password hashing and the OpenAPI security schemes; user guide and examples written; review remains |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`http`](../http), [`json`](../json), [`kernel`](../kernel), [`log`](../log), [`reactor`](../reactor) |
 | Used by | — |

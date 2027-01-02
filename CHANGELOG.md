@@ -18,6 +18,7 @@ Each release heading states the supported Lua version.
 
 - `net`: `net.is_internal_address(ip)`, the ready test of internal addresses for a `check_address` policy (OQ-206).
 - `security` (in progress): `Principal`, the filter `BearerAuthentication` (RFC 6750) and the filter `Authorisation` (required scopes and a policy), `PasswordHashing` (argon2id through `luasodium`, needs libsodium), `JwtVerifier` (`HS256` and `EdDSA`, RFC 8725; `security` now depends on `json`), `Sessions`, `SessionAuthentication` and `MemorySessionStore` (server-side sessions behind a `__Host-` cookie, cross-origin unsafe requests refused), `security_scheme()` and the `security_schemes` setting of the OpenAPI document (`openapi`, `kernel`), log records of refusals and of session starts, ADR 0039 (Proposed).
+- docs(security): user guide (password hashing, sessions, bearer tokens, authorisation and OpenAPI schemes), tested examples, libsodium installation, and `hecate.security` in the generated code reference.
 - ci: a Dependabot update of a Rust lockfile regenerates the licence pages on its pull request (`rust-licences.yml`).
 - bench: the CRUD and database scenarios compared with FastAPI and SQLAlchemy (report in `docs/reviews/phase-4-benchmarks.md`).
 - test(orm): the ORM is tested against PostgreSQL, MySQL, MariaDB and SQLite in `integration.yml` (ADR 0011).

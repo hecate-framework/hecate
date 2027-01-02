@@ -53,6 +53,11 @@ you have. The order below is the order in which the questions usually come.
   the changes of a business transaction at once, and load an association with one query instead of one per book.
 - [Migrate the schema](migrate-the-schema.md): change the database schema with reversible migration files, applied in
   order.
+- [Hash passwords](hash-passwords.md): the bookshelf gets accounts. What do you store, so that a stolen database does not
+  give the passwords away?
+- [Sign users in with sessions](use-sessions.md): sign-up, login and logout for a browser.
+- [Accept bearer tokens](use-bearer-tokens.md): verify the JSON Web Token a program sends.
+- [Authorise requests](authorise-requests.md): require scopes, apply a policy, and declare both in the contract.
 - [Document your project](document-your-project.md): build a documentation site for the people who call the API and one for the
   team, with the tool that builds this one.
 
