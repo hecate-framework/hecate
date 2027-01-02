@@ -2,8 +2,8 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T17:11:09Z
-- last_update: 2027-01-02T15:41:09Z
+- lock_until: 2027-01-02T17:21:54Z
+- last_update: 2027-01-02T15:51:54Z
 
 ## Done
 
@@ -13,16 +13,16 @@
 - ADR 0030 verification on Linux, macOS and Windows (throwaway workflow, removed): passed.
 - `PasswordHashing` (argon2id on the pool), tests, README, changelog, CI action `.github/actions/libsodium`.
 - CI of the password hashing green on Linux, macOS and Windows (`41212af`).
+- `JwtVerifier` (`HS256` with 32-byte secrets, `EdDSA`), tests, README, changelog, ADR 0039, OQ-209 and #400 (`6ca1222`).
 - Security review of `Principal`/filters and `is_internal_address`: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
   address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 
-1. JWT verifier (`HS256`, `EdDSA`; asymmetric RSA/ECDSA waits on OQ-209).
-2. Sessions.
-3. OpenAPI `securitySchemes` emission and the link with the route field `security`.
-4. Logging of refused authentications and authorisations (ASVS), without any credential value.
-5. Docs (guide, how-to, generated reference, French), tested example, security review.
+1. Sessions.
+2. OpenAPI `securitySchemes` emission and the link with the route field `security`.
+3. Logging of refused authentications and authorisations (ASVS), without any credential value.
+4. Docs (guide, how-to, generated reference, French), tested example, security review (`JwtVerifier` has had none).
 
 ## Decisions taken (and where they are recorded)
 
@@ -41,7 +41,8 @@
 
 ```sh
 lua tools/run.lua setup-luals   # once per session: pinned LuaLS into spikes/luals
-lua tools/run.lua build-native json  # and http, net: before the security tests, after eval "$(luarocks path)"
+export LUA_PATH="$(luarocks path --lr-path)" LUA_CPATH="$(luarocks path --lr-cpath)"  # luv, before the tests
+lua tools/run.lua build-native json  # and http, net: before the security tests
 luarocks --tree .hecate/rocks install luasodium 2.4.1-2  # after apt-get install libsodium-dev
 lua tools/run.lua typecheck     # required before every push (CI fails on any warning)
 ```
