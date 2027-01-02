@@ -1,5 +1,5 @@
 -- Verification of a JSON Web Token (RFC 7519) as RFC 8725 asks (ADR 0039).
-global <const> require, type, pairs, ipairs, error, pcall, os
+global <const> require, type, pairs, ipairs, error, pcall, os, math
 
 local core = require("hecate.core")
 local json = require("hecate.json")
@@ -85,7 +85,9 @@ function JwtVerifier:init(options)
   if options.type ~= nil and not is_text(options.type) then refuse("type must be a non-empty string") end
   local leeway = options.leeway or 0
   -- The comparison is false for a NaN too.
-  if type(leeway) ~= "number" or not (leeway >= 0) then refuse("leeway must be a number of seconds, 0 or more") end
+  if type(leeway) ~= "number" or not (leeway >= 0 and leeway < math.huge) then
+    refuse("leeway must be a finite number of seconds, 0 or more")
+  end
   if options.clock ~= nil and type(options.clock) ~= "function" then refuse("clock must be a function") end
   self._algorithm = options.algorithm
   self._key = options.key

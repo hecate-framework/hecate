@@ -12,6 +12,7 @@ local RouteModule = require("hecate.kernel.routes")
 ---@field servers? table
 ---@field tags? table
 ---@field external_docs? hecate.openapi.ExternalDocs
+---@field security_schemes? table<string, table>  the `securitySchemes` of the document (`hecate.openapi.build`)
 ---@field path? string  default `/openapi.json`
 ---@field name? string  route name, default `openapi`
 ---@field enabled? boolean  default: true in the `development` environment of the configuration, false otherwise
@@ -21,7 +22,7 @@ local RouteModule = require("hecate.kernel.routes")
 ---@class hecate.kernel.contract
 local contract = {}
 
-local FIELDS <const> = { info = true, servers = true, tags = true, external_docs = true, path = true, name = true, enabled = true, pretty = true }
+local FIELDS <const> = { info = true, servers = true, tags = true, external_docs = true, security_schemes = true, path = true, name = true, enabled = true, pretty = true }
 
 local function refuse(message)
   error(core.ArgumentError("hecate.kernel.contract.entries: " .. message), 3)
@@ -36,7 +37,7 @@ end
 function contract.render(options, documented, pretty)
   if pretty == nil then pretty = options.pretty end
   return openapi.encode(openapi.build({ info = options.info, servers = options.servers, tags = options.tags,
-    external_docs = options.external_docs, routes = documented }), { pretty = pretty })
+    external_docs = options.external_docs, security_schemes = options.security_schemes, routes = documented }), { pretty = pretty })
 end
 
 --- The route entries that serve the document (none when it is not served). The document is built from `documented`, the

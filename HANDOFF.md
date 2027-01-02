@@ -2,8 +2,8 @@
 
 - roadmap_item: `security`: authentication (bearer tokens, JWT, sessions), authorisation policies, password hashing. Also a ready-made test in `net` that an address is internal.
 - status: in-progress
-- lock_until: 2027-01-02T17:33:58Z
-- last_update: 2027-01-02T16:03:58Z
+- lock_until: 2027-01-02T17:56:28Z
+- last_update: 2027-01-02T16:26:28Z
 
 ## Done
 
@@ -15,14 +15,16 @@
 - CI of the password hashing green on Linux, macOS and Windows (`41212af`).
 - `JwtVerifier` (`HS256` with 32-byte secrets, `EdDSA`), tests, README, changelog, ADR 0039, OQ-209 and #400 (`6ca1222`).
 - `Sessions`, `SessionAuthentication`, `MemorySessionStore`, tests, README, changelog, ADR 0039.
+- `security_schemes` of the OpenAPI document (`openapi`, `kernel`) and `security_scheme()` on the authentications.
+- Security review of `JwtVerifier` and the sessions: no critical or high finding; the two medium and three low ones
+  fixed with tests.
 - Security review of `Principal`/filters and `is_internal_address`: a hole in `scopes` dropped required scopes (fixed, with test), the Azure platform
   address added. The review of the whole package is still due before the item is ticked.
 
 ## Next steps
 
-1. OpenAPI `securitySchemes` emission and the link with the route field `security`.
-2. Logging of refused authentications and authorisations (ASVS), without any credential value.
-3. Docs (guide, how-to, generated reference, French), tested example, security review (`JwtVerifier` and the sessions have had none).
+1. Logging of refused authentications and authorisations (ASVS), without any credential value.
+2. Docs (guide, how-to, generated reference, French), tested example, API and security review of the whole package before the item is ticked.
 
 ## Decisions taken (and where they are recorded)
 

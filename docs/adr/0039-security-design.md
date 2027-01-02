@@ -49,13 +49,18 @@ Option 1.
   methods (`get`, `put`, `touch`, `delete`) under the SHA-256 of the token; `MemorySessionStore` is the one shipped. The
   cookie is `__Host-session`, `Secure`, `HttpOnly`, `SameSite=Lax`, without `Max-Age`; there is no option to drop
   `Secure`. A session ends after 30 minutes without use or 12 hours in all (OWASP ASVS), and `start` ends the session
-  the request came with.
-- **Cross-site requests.** `security.SessionAuthentication` answers `403` to a method other than `GET`, `HEAD` and
-  `OPTIONS` from another origin: `Sec-Fetch-Site` other than `same-origin` or `none`, else an `Origin` whose authority
-  is not `Host`; an origin of `trusted_origins` passes, as does a request with neither field (not a browser). No
+  the request came with. The store holds copies of the scopes and claims. `MemorySessionStore` holds at most 10 sessions
+  of one subject and drops the least recently used, so that one account cannot push the others out.
+- **Cross-site requests.** `security.SessionAuthentication`, and `start` and `finish` of the sessions (login and logout
+  forgery), answer `403` to a method other than `GET`, `HEAD` and
+  `OPTIONS` from another origin: `Sec-Fetch-Site` other than `same-origin` or `none`, else an `Origin` that is not
+  `https://` and `Host` (plain HTTP on a loopback host only); an origin of `trusted_origins` passes, as does a request with neither field (not a browser). No
   anti-forgery token is issued. Without a live session it answers `401` with the challenge `Cookie` (no scheme is
   registered for cookies); `Authorisation` then refuses without a Bearer challenge.
-- **Later step of the item**, under the same decision: the OpenAPI `securitySchemes` emission is designed when built.
+- **OpenAPI.** `openapi.build`, and the `openapi` option of the application, take `security_schemes` (Security Scheme
+  Objects by name), which `BearerAuthentication:security_scheme()` and `Sessions:security_scheme()` provide; a route
+  names them in its `security` field, and a name that is not declared is refused. The field installs no filter and no
+  filter fills it: linking them would have the contract depend on how filters are nested.
 
 ## Consequences
 
@@ -68,8 +73,7 @@ Option 1.
   Docker images and binary rocks is still to be decided.
 - `security` depends on `core`, `http`, `json`, `kernel` and `reactor`. Bearer authentication and policies
   need no native library.
-- The route field `security` stays a declaration of the contract: it does not install a filter. Linking the two is part
-  of the OpenAPI step.
+- The route field `security` stays a declaration of the contract: an application keeps it and its filters in step.
 - libsodium has no RSA or ECDSA: which JWT algorithms exist is OQ-209. `luasodium` gives HMAC-SHA-256 for a key of
   32 bytes only, so a longer `HS256` secret is refused (no HMAC of our own, ADR 0030).
 - Key rotation (`kid`, JWK sets) is not built: one verifier has one key.

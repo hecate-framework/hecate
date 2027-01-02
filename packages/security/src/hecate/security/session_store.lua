@@ -1,5 +1,5 @@
 -- The sessions of one process, in memory (ADR 0039).
-global <const> require, type, pairs, error, math, os
+global <const> require, type, pairs, next, error, math, os
 
 local core = require("hecate.core")
 
@@ -20,30 +20,38 @@ local core = require("hecate.core")
 ---@field delete async fun(self, id: string)
 
 --- A store in the memory of the process: its sessions end with the process and are not seen by other processes. It
---- holds at most `limit` sessions; when full, it drops those past their lifetime, else the one that expires first.
+--- holds at most `limit` sessions, and `per_subject` of one subject, so that one account cannot push the others out.
+--- Beyond that it drops the least recently used session (of the subject, or of all once those past their lifetime are
+--- gone).
 ---@class hecate.security.MemorySessionStore : hecate.security.SessionStore
----@overload fun(options?: { limit?: integer, clock?: fun(): number }): hecate.security.MemorySessionStore
+---@overload fun(options?: { limit?: integer, per_subject?: integer, clock?: fun(): number }): hecate.security.MemorySessionStore
 local MemorySessionStore = core.class("MemorySessionStore")
 
---- Builds the store, of at most `limit` sessions (default 10000).
+--- Builds the store, of at most `limit` sessions (default 10000) and `per_subject` of one subject (default 10).
 ---
---- Raises `hecate.core.ArgumentError` for an unknown option, a `limit` that is not a positive integer or a `clock` that
+--- Raises `hecate.core.ArgumentError` for an unknown option, a `limit` or `per_subject` that is not a positive integer or a `clock` that
 --- is not a function.
----@param options? { limit?: integer, clock?: fun(): number }
+---@param options? { limit?: integer, per_subject?: integer, clock?: fun(): number }
 function MemorySessionStore:init(options)
   if options == nil then options = {} end
   local function refuse(message) error(core.ArgumentError("hecate.security.MemorySessionStore: " .. message), 5) end
   if type(options) ~= "table" then refuse("options must be a table, got " .. type(options)) end
   for key in pairs(options) do
-    if key ~= "limit" and key ~= "clock" then refuse("unknown option (valid: limit, clock)") end
+    if key ~= "limit" and key ~= "per_subject" and key ~= "clock" then
+      refuse("unknown option (valid: limit, per_subject, clock)")
+    end
   end
   local limit = options.limit or 10000
   if math.type(limit) ~= "integer" or limit < 1 then refuse("limit must be a positive integer") end
+  local per_subject = options.per_subject or 10
+  if math.type(per_subject) ~= "integer" or per_subject < 1 then refuse("per_subject must be a positive integer") end
   if options.clock ~= nil and type(options.clock) ~= "function" then refuse("clock must be a function") end
   self._limit = limit
   self._clock = options.clock or os.time
   self._records = {}
   self._count = 0
+  self._per_subject = per_subject
+  self._subjects = {} -- subject to the set of its identifiers
 end
 
 --- Complexity: time O(1), space O(1)
@@ -53,30 +61,50 @@ function MemorySessionStore:get(id)
   return self._records[id]
 end
 
--- Makes room for one session: forgets those past their lifetime, and when there is none the one that expires first.
+-- The identifier of the least recently used session among `ids`, and how many there are.
 ---@private
-function MemorySessionStore:_make_room()
-  local now, first, earliest = self._clock(), nil, math.huge
-  for id, record in pairs(self._records) do
-    if record.expires_at <= now then
-      self:delete(id)
-    elseif record.expires_at < earliest then
-      first, earliest = id, record.expires_at
-    end
+---@param ids table<string, any>
+---@return string?
+---@return integer
+function MemorySessionStore:_oldest(ids)
+  local oldest, seen, count = nil, math.huge, 0
+  for id in pairs(ids) do
+    local record = self._records[id]
+    count = count + 1
+    if record.seen_at < seen then oldest, seen = id, record.seen_at end
   end
-  if self._count >= self._limit and first then self:delete(first) end
+  return oldest, count
 end
 
---- Complexity: time O(1), space O(1); O(n) when the store is full
+-- Makes room for one session: forgets those past their lifetime, and when there is none the least recently used, which
+-- is where the sessions past their idle timeout are.
+---@private
+function MemorySessionStore:_make_room()
+  local now = self._clock()
+  for id, record in pairs(self._records) do
+    if record.expires_at <= now then self:delete(id) end
+  end
+  if self._count >= self._limit then
+    local oldest = self:_oldest(self._records)
+    if oldest then self:delete(oldest) end
+  end
+end
+
+--- Complexity: time O(k), space O(1); O(n) when the store is full
+--- k sessions of the subject
 --- n sessions held
 ---@param id string
 ---@param record hecate.security.SessionRecord
 function MemorySessionStore:put(id, record)
-  if not self._records[id] then
-    if self._count >= self._limit then self:_make_room() end
-    self._count = self._count + 1
-  end
+  self:delete(id)
+  local oldest, count = self:_oldest(self._subjects[record.subject] or {})
+  if count >= self._per_subject and oldest then self:delete(oldest) end
+  if self._count >= self._limit then self:_make_room() end
+  local ids = self._subjects[record.subject] or {}
+  ids[id] = true
+  self._subjects[record.subject] = ids
   self._records[id] = record
+  self._count = self._count + 1
 end
 
 --- Complexity: time O(1), space O(1)
@@ -90,10 +118,13 @@ end
 --- Complexity: time O(1), space O(1)
 ---@param id string
 function MemorySessionStore:delete(id)
-  if self._records[id] then
-    self._records[id] = nil
-    self._count = self._count - 1
-  end
+  local record = self._records[id]
+  if not record then return end
+  self._records[id] = nil
+  self._count = self._count - 1
+  local ids = self._subjects[record.subject]
+  ids[id] = nil
+  if next(ids) == nil then self._subjects[record.subject] = nil end
 end
 
 return core.finalise(MemorySessionStore)

@@ -56,6 +56,15 @@ function BearerAuthentication:init(options)
   self._optional = options.optional == true
 end
 
+--- The OpenAPI Security Scheme Object of this authentication, for the `security_schemes` setting of the document.
+--- Declaring it protects no route: a route is protected by the filter.
+---
+--- Complexity: time O(1), space O(1)
+---@return table
+function BearerAuthentication:security_scheme()
+  return { type = "http", scheme = "bearer" }
+end
+
 --- The challenge is raised as a problem, which the kernel turns into the response.
 ---@param class hecate.kernel.problem.ProblemDetails
 ---@param code? string

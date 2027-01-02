@@ -168,7 +168,7 @@ function T:test_invalid_options_are_refused_without_quoting_the_key()
   for _, changes in ipairs({
     { algorithm = "none" }, { algorithm = "RS256" }, { key = "short-secret" }, { key = ("q"):rep(33) },
     { key = 12345 }, { issuer = "" }, { issuer = 1 }, { audience = "" }, { audience = { "a" } }, { type = "" },
-    { leeway = -1 }, { leeway = "1" }, { leeway = 0 / 0 }, { clock = 1 }, { keys = {} },
+    { leeway = -1 }, { leeway = "1" }, { leeway = math.huge }, { leeway = 0 / 0 }, { clock = 1 }, { keys = {} },
   }) do
     local err = self:assert_error(function() verifier(changes) end, core.ArgumentError)
     self:assert_nil(tostring(err):find("short-secret", 1, true))

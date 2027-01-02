@@ -17,9 +17,9 @@ local function application(options)
   local store = options.store or security.MemorySessionStore({ clock = clock })
   local sessions = security.Sessions({
     store = store, clock = clock, idle_timeout = options.idle_timeout, lifetime = options.lifetime,
+    trusted_origins = { "https://app.example" },
   })
-  local optional = security.SessionAuthentication({ sessions = sessions, optional = true,
-    trusted_origins = { "https://app.example" } })
+  local optional = security.SessionAuthentication({ sessions = sessions, optional = true })
   local required = security.SessionAuthentication({ sessions = sessions })
   local public = kernel.routes("public", { filters = { optional } })
   public:post("/login", { name = "login", action = function(request)
@@ -42,7 +42,22 @@ local function application(options)
     filters = { required, security.Authorisation({ scopes = { "orders.write" } }) },
   })
   guarded:get("/orders", { name = "orders", action = function() return {} end })
-  local serve = kernel.Application({ routes = { public, private, guarded } }):boot()
+  -- A login without the filter, and a route that changes what it was given.
+  local bare = kernel.routes("bare", {})
+  bare:post("/bare-login", { name = "bare_login", action = function(request)
+    local principal = security.Principal({ subject = "ada", scopes = {}, claims = { roles = { "reader" } } })
+    local response = http.Response(204)
+    response:set_cookie(sessions:start(request, principal))
+    principal.scopes[1], principal.claims.roles[2] = "orders.write", "admin"
+    return response
+  end })
+  local roles = kernel.routes("roles", { filters = { required } })
+  roles:get("/roles", { name = "roles", action = function(request)
+    local seen = { scopes = #request.principal.scopes, roles = #request.principal.claims.roles }
+    request.principal.scopes[1], request.principal.claims.roles[2] = "orders.write", "admin"
+    return seen
+  end })
+  local serve = kernel.Application({ routes = { public, private, guarded, bare, roles } }):boot()
   local function call(method, target, cookie, extra)
     local fields = http.Fields()
     fields:add("Host", "api.example")
@@ -167,11 +182,40 @@ function T:test_a_missing_scope_of_a_session_is_forbidden_without_a_bearer_chall
   self:assert_nil(response.fields:get("WWW-Authenticate"))
 end
 
-function T:test_the_memory_store_drops_the_session_that_expires_first_when_full()
+function T:test_a_change_to_a_principal_does_not_reach_the_session()
+  local call = application()
+  local cookie = cookie_of(call("POST", "/bare-login"))
+  for _ = 1, 2 do
+    local content = call("GET", "/roles", cookie).content
+    self:assert_match('"scopes":0', content)
+    self:assert_match('"roles":1', content)
+  end
+end
+
+function T:test_a_login_or_logout_of_another_origin_is_refused_without_the_filter()
+  local call = application()
+  self:assert_equal(403, call("POST", "/bare-login", nil, { ["Sec-Fetch-Site"] = "cross-site" }).status)
+  self:assert_equal(403, call("POST", "/bare-login", nil, { Origin = "http://api.example" }).status)
+  self:assert_equal(204, call("POST", "/bare-login", nil, { Origin = "https://api.example" }).status)
+end
+
+function T:test_one_subject_holds_a_bounded_number_of_sessions()
+  local store = security.MemorySessionStore({ per_subject = 2, clock = function() return NOW end })
+  store:put("other", { subject = "bob", seen_at = NOW - 50, expires_at = NOW + 100 })
+  for index, id in ipairs({ "a", "b", "c" }) do
+    store:put(id, { subject = "ada", seen_at = NOW + index, expires_at = NOW + 100 })
+  end
+  self:assert_nil(store:get("a"))
+  self:assert_not_nil(store:get("b"))
+  self:assert_not_nil(store:get("c"))
+  self:assert_not_nil(store:get("other"))
+end
+
+function T:test_the_memory_store_drops_the_least_recently_used_session_when_full()
   local store = security.MemorySessionStore({ limit = 2, clock = function() return NOW end })
-  store:put("a", { expires_at = NOW + 10 })
-  store:put("b", { expires_at = NOW + 20 })
-  store:put("c", { expires_at = NOW + 30 })
+  store:put("a", { subject = "a", seen_at = NOW - 10, expires_at = NOW + 30 })
+  store:put("b", { subject = "b", seen_at = NOW, expires_at = NOW + 10 })
+  store:put("c", { subject = "c", seen_at = NOW, expires_at = NOW + 30 })
   self:assert_nil(store:get("a"))
   self:assert_not_nil(store:get("b"))
   self:assert_not_nil(store:get("c"))
@@ -193,11 +237,16 @@ function T:test_invalid_options_are_refused()
   end
   local sessions = security.Sessions({ store = store })
   for _, options in ipairs({
-    {}, { sessions = {} }, { sessions = sessions, optional = 1 }, { sessions = sessions, trusted_origins = "x" },
+    {}, { sessions = {} }, { sessions = sessions, optional = 1 }, { sessions = sessions, trusted_origins = {} },
   }) do
     self:assert_error(function() security.SessionAuthentication(options) end, core.ArgumentError)
   end
+  for _, origin in ipairs({ "null", "app.example", "https://app.example/path" }) do
+    self:assert_error(function() security.Sessions({ store = store, trusted_origins = { origin } }) end,
+      core.ArgumentError)
+  end
   self:assert_error(function() security.MemorySessionStore({ limit = 0 }) end, core.ArgumentError)
+  self:assert_error(function() security.MemorySessionStore({ per_subject = 0 }) end, core.ArgumentError)
 end
 
 return T
