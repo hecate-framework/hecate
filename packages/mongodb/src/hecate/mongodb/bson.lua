@@ -95,6 +95,14 @@ end
 ---@return hecate.mongodb.bson.Int64 int64
 function bson.int64(value) return Int64(value) end
 
+--- Whether the order of the keys of `document` is recorded (`bson.document`, `bson.decode`).
+---@param document table
+---@return boolean
+function bson._has_order(document)
+  local shape = shapes[document]
+  return shape ~= nil and shape.kind == "document"
+end
+
 -- Encoding. The output is a list of parts; the length of a document is filled in once its elements are written.
 
 ---@class hecate.mongodb.bson.Writer

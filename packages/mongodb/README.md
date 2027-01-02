@@ -8,7 +8,7 @@
 | Rock | `hecate-mongodb` |
 | Layer | Data |
 | Roadmap phase | 5 |
-| Status | in progress: the BSON codec is written; no client yet |
+| Status | in progress: the BSON codec and unauthenticated connections are written; no client yet |
 | Lua | 5.5 (`lua >= 5.5, < 5.6`) |
 | Depends on | [`core`](../core), [`reactor`](../reactor), [`net`](../net) |
 | Used by | — |
@@ -36,11 +36,14 @@
 
 ## Public API
 
-`require "hecate.mongodb"` exports `bson`, the codec (`require "hecate.mongodb.bson"`). The mapping of types is that of
+`require "hecate.mongodb"` exports `connect`, `Connection`, `CommandError` and `bson`, the codec (`require "hecate.mongodb.bson"`). The mapping of types is that of
 [ADR 0040](../../docs/adr/0040-mongodb-design.md).
 
 | Name | Description |
 |---|---|
+| `mongodb.connect(options?)` | *suspends*. A connection to `host` (127.0.0.1) and `port` (27017), with `tls`, `nodelay`, `keepalive`. No authentication yet. |
+| `connection:command(database, command)` | *suspends*. The reply of the server; raises `CommandError` (`context.code`, `code_name`, `command`). A command of several keys is made with `bson.document`. A cancelled or broken exchange closes the connection. |
+| `connection:server_description()`, `connection:is_closed()`, `connection:close()` | The reply to `hello`; the state; closing (`<close>`). |
 | `bson.encode(document)` | The bytes of a document (a table with string keys). At most 16 MiB and 100 levels; raises `core.ArgumentError`. |
 | `bson.decode(bytes)` | The document as a plain table; raises `core.ProtocolError` on malformed input and on the deprecated types (undefined, DBPointer, symbol, code with scope). |
 | `bson.document(k1, v1, ...)` | A table whose keys are written in the order given (a command needs it). |

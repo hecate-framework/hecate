@@ -25,5 +25,8 @@ build = {
     ["hecate.mongodb"] = "src/hecate/mongodb/init.lua",
     ["hecate.mongodb.bson"] = "src/hecate/mongodb/bson.lua",
     ["hecate.mongodb.bson.values"] = "src/hecate/mongodb/bson/values.lua",
+    ["hecate.mongodb.connection"] = "src/hecate/mongodb/connection.lua",
+    ["hecate.mongodb.errors"] = "src/hecate/mongodb/errors.lua",
+    ["hecate.mongodb.internal.wire"] = "src/hecate/mongodb/internal/wire.lua",
   },
 }

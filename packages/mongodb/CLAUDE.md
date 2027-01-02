@@ -26,6 +26,7 @@ MongoDB driver (OP_MSG + BSON) and document mapper sharing the unit-of-work voca
 ## Invariants (must hold after every change)
 
 - BSON round-trip fidelity (types and key order of a decoded document)
+- a reply is matched to its request, or the connection is closed
 - every length received is checked against the bytes present before it is used
 
 ## Test strategy

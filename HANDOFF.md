@@ -3,21 +3,21 @@
 
 - roadmap_item: `mongodb`: OP_MSG protocol, BSON, document mapper.
 - status: in-progress
-- lock_until: 2027-01-02T14:41:55Z
-- last_update: 2027-01-02T13:11:55Z
+- lock_until: 2027-01-02T14:49:51Z
+- last_update: 2027-01-02T13:19:51Z
 
 ## Done
 
 - Design: [ADR 0040](docs/adr/0040-mongodb-design.md) (Proposed).
 - BSON codec `hecate.mongodb.bson` with tests, example, benchmark, README and changelog (`feat(mongodb)`).
+- `OP_MSG` framing, `mongodb.connect` with `hello`, `Connection:command`, `CommandError`, TLS (`feat(mongodb)`).
 
 ## Next steps
 
-1. OP_MSG framing and a connection (`hello`, commands, errors) over `hecate.net`.
-2. SCRAM-SHA-256 (`luasodium`; PR #399 adds its installation to CI and `tools/cloud/setup.sh`: reuse it once merged).
-3. Client, pool, CRUD, cursors, transactions, aggregation.
-4. Document mapper, change streams.
-5. Integration tests against two server versions (`integration.yml`), docs (English, French), examples, benchmarks, review.
+1. SCRAM-SHA-256 (`luasodium`; PR #399 adds its installation to CI and `tools/cloud/setup.sh`: reuse it once merged).
+2. Client, pool, CRUD, cursors, transactions, aggregation.
+3. Document mapper, change streams.
+4. Integration tests against two server versions (`integration.yml`), docs (English, French), examples, benchmarks, review.
 
 ## Decisions taken (and where they are recorded)
 
@@ -27,6 +27,8 @@
 ## Doubts and questions for the owner
 
 - The codec has had no reviewer agent yet: security review (untrusted input) and API review before the item is ticked.
+- The connection has run against a scripted server only: no `mongod` in the cloud environment; the integration
+  tests (step 4) are the first check against a real server, so bring them forward if a server can be installed.
 
 ## Commands to re-run
 
