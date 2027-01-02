@@ -11,12 +11,14 @@ Each release heading states the supported Lua version.
 
 ### Changed
 
+- `doc`: comrak 1.4.0 → 1.5.0 (Markdown), which fixes a memory exhaustion when writing CommonMark (GHSA-qgmf-w5x9-43cp).
 - `core`: value objects (`sql.Date`, `sql.Timestamp` and every `value_class`) are constructed about 18 % faster.
 
 ### Added
 
 - `net`: `net.is_internal_address(ip)`, the ready test of internal addresses for a `check_address` policy (OQ-206).
 - `security` (in progress): `Principal`, the filter `BearerAuthentication` (RFC 6750) and the filter `Authorisation` (required scopes and a policy), ADR 0039 (Proposed).
+- ci: a Dependabot update of a Rust lockfile regenerates the licence pages on its pull request (`rust-licences.yml`).
 - bench: the CRUD and database scenarios compared with FastAPI and SQLAlchemy (report in `docs/reviews/phase-4-benchmarks.md`).
 - test(orm): the ORM is tested against PostgreSQL, MySQL, MariaDB and SQLite in `integration.yml` (ADR 0011).
 - feat(orm, query, sql, drivers): entities write the dates, timestamps, decimals, UUIDs and arrays (PostgreSQL) that they read; `orm.entity { types = ... }` declares them and `orm.relation` is typed by them (`query.TypedValue`, `attribute_types`, `query.definition.types.array`, `sql.Array`).
